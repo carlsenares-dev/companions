@@ -81,7 +81,8 @@ async function lookBack(g, dir) {
 }
 
 export default {
-  label: 'Flits ahead and looks back',
+  label: 'Flies ahead',
+  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

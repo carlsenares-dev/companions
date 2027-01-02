@@ -10,7 +10,9 @@
 import { clockNow } from '../clock.js';
 import { env, clamp, rand, pick, hash } from '../core.js';
 import { props } from '../stage.js';
+import { changesBy } from '../changes.js';
 import { blit } from '../pixels.js';
+import { Recent } from '../recent.js';
 import { evilLook } from '../skins.js';
 import * as fx from '../particles.js';
 import { letterColor } from './fire.js';
@@ -24,13 +26,12 @@ export function moonOf(me) {
 
 // A glint of light at (x, y): a little four-pointed star that flares and fades over `life` ms,
 // `arm` of its pixels long at its brightest. Drawn in front of everyone.
-export function glint(me, x, y, { color = moonOf(me)[0], life = 520, arm = 2, delay = 0 } = {}) {
-  const s = me.s, t0 = clockNow() + delay;
-  const prop = { kind: 'glint', owner: me, alpha: 1, drawFront(now) {
-    const t = (now - t0) / life;
-    if (t < 0) return;
-    if (t >= 1) { props.delete(prop); return; }
-    const k = Math.sin(Math.PI * t), n = Math.round(k * arm), u = Math.max(1, Math.round(s * 0.6)), ctx = env.ctx;
+export function glint(me, x, y, { color = moonOf(me)[0], life = 520, arm = 2, delay = 0, aboveFloor = false } = {}) {
+  const s = me.s, t0 = clockNow() + delay, longAt = now => Math.round(Math.sin(Math.PI * (now - t0) / life) * arm);
+  const prop = { kind: 'glint', owner: me, aboveFloor, alpha: 1, drawFront(now) {
+    if (now < t0) return;
+    if (now >= t0 + life) { props.delete(prop); return; }
+    const n = longAt(now), u = Math.max(1, Math.round(s * 0.6)), ctx = env.ctx;
     const cx = Math.round(x - u / 2), cy = Math.round(y - u / 2);
     ctx.fillStyle = color;
     ctx.fillRect(cx, cy, u, u);
@@ -41,16 +42,18 @@ export function glint(me, x, y, { color = moonOf(me)[0], life = 520, arm = 2, de
     }
     ctx.globalAlpha = 1;
   } };
+  changesBy(prop, now => (now < t0 || now >= t0 + life ? -1 : longAt(now)));
   props.add(prop);
   return prop;
 }
 
 // Motes of moonlight around (x, y), `spread` of its pixels either way: specks that drift up
 // slowly and fade.
-export function motes(me, x, y, light, { n = 6, spread = 4, rise = 5, life = 700 } = {}) {
+export function motes(me, x, y, light, { n = 6, spread = 4, rise = 5, life = 700, aboveFloor = false } = {}) {
   const s = me.s;
   for (let k = 0; k < n; k++) fx.emit({ kind: 'square', x: x + rand(-spread, spread) * s, y: y + rand(-spread, spread) * 0.6 * s, vx: rand(-1.5, 1.5) * s,
-    vy: -rand(0.4, 1) * rise * s, life: rand(0.6, 1.1) * life, size: rand(0.35, 0.65), color: pick(light.slice(0, 3)), shrink: true, fade: 0.9 });
+    vy: -rand(0.4, 1) * rise * s, life: rand(0.6, 1.1) * life, size: rand(0.35, 0.65), color: pick(light.slice(0, 3)), shrink: true, fade: 0.9,
+    ...(aboveFloor && { aboveFloor, owner: me }) });
 }
 
 // A silver trail off something flying at (x, y) the way (dx, dy) (unit), a speck or two a frame.
@@ -66,11 +69,11 @@ export function trail(me, x, y, dx, dy, light, thick = 1) {
 // pale moonlight with a few soft craters and a darker rim. `phase` cuts it into a crescent: 0 is
 // full, toward 1 a thinner crescent lit on its left (its dark side to the right); `tilt` turns
 // the cut (radians), so the horns can point up for a moon to sit in.
-const drawn = new Map();                // (worked out once per size and look: a nap shows the same moon for minutes)
+const drawn = new Recent(8);             // (worked out once per size and look: a nap shows the same moon for minutes)
 export function moonPx(r, light, { phase = 0, tilt = 0 } = {}) {
   const key = `${r}|${phase}|${tilt}|${light.join()}`;
-  if (drawn.has(key)) return drawn.get(key);
-  if (drawn.size > 300) drawn.clear();
+  const kept = drawn.get(key);
+  if (kept) return kept;
   const px = [], R = Math.ceil(r), cut = phase * 2 * r, cx = Math.cos(tilt) * cut, cy = Math.sin(tilt) * cut;
   for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
     const d = Math.hypot(x, y) / (r + 0.35);
@@ -87,7 +90,7 @@ export function moonPx(r, light, { phase = 0, tilt = 0 } = {}) {
 // tilt make it a crescent, see moonPx), with a soft glow around it; `alpha` fades it. Drawn
 // behind the companions, or in front with front: true.
 export function moonProp(me, { x, y, r = 6, phase = 0, tilt = 0, glow = 1, front = false, alpha = 1 } = {}) {
-  const prop = { kind: 'moon', owner: me, x, y, r, phase, tilt, glow, alpha, light: moonOf(me), s: me.s };
+  const prop = { kind: 'moon', redraw: 'still', owner: me, x, y, r, phase, tilt, glow, alpha, light: moonOf(me), s: me.s };
   const draw = now => {
     const { s, light } = prop, ctx = env.ctx, a = ctx.globalAlpha;
     if (prop.glow > 0) {                                       // its glow: two soft rings of light around it
@@ -144,14 +147,15 @@ export function shaftProp(me, { x, bottom, w = 7, alpha = 1 } = {}) {
 }
 
 // A burst of moonlight at (x, y): a ring of specks flying out, a glint, and motes.
-export function flare(me, x, y, light, { n = 14, speed = 14, arm = 3 } = {}) {
+export function flare(me, x, y, light, { n = 14, speed = 14, arm = 3, aboveFloor = false } = {}) {
   const s = me.s;
   for (let k = 0; k < n; k++) {
     const a = (k / n) * Math.PI * 2 + rand(-0.15, 0.15);
-    fx.emit({ kind: 'square', x, y, vx: Math.cos(a) * speed * s, vy: Math.sin(a) * speed * s, life: rand(300, 460), size: rand(0.5, 0.8), color: light[k % 3], shrink: true, fade: 1 });
+    fx.emit({ kind: 'square', x, y, vx: Math.cos(a) * speed * s, vy: Math.sin(a) * speed * s, life: rand(300, 460), size: rand(0.5, 0.8), color: light[k % 3], shrink: true, fade: 1,
+      ...(aboveFloor && { aboveFloor, owner: me }) });
   }
-  glint(me, x, y, { color: light[0], arm, life: 560 });
-  motes(me, x, y, light, { n: 6, spread: 3 });
+  glint(me, x, y, { color: light[0], arm, life: 560, aboveFloor });
+  motes(me, x, y, light, { n: 6, spread: 3, aboveFloor });
 }
 
 // How far through a fade-in, steady, fade-out over a span: 0..1 at t (0..1), `edge` each end.

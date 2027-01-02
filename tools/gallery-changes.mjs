@@ -1,6 +1,7 @@
 // Which gallery pictures a change alters. Draws the gallery (tools/gallery.mjs) at another commit and
 // at the checked-out one, on this same computer, and keeps every picture that is new, changed or
-// gone, before and after, with a page that shows them side by side. gallery/ itself stays as it is.
+// gone, before and after, with a page that shows them side by side; the list of them (gallery/README.md)
+// too, when it changes. gallery/ itself stays as it is.
 //
 //   node tools/gallery-changes.mjs --base <commit> --out <folder>
 //
@@ -63,7 +64,9 @@ try {
     if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Gallery not compared::${why}`);
   } else {
     const changes = compareFolders(path.join(before, 'gallery'), path.join(after, 'gallery'));
-    for (const { file } of changes) for (const [side, folder] of [['before', before], ['after', after]]) {
+    const list = 'README.md', [listBefore, listAfter] = [before, after].map(folder => { const f = path.join(folder, 'gallery', list); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''; });
+    const kept = [...changes.map(c => c.file), ...(listBefore !== listAfter ? [list] : [])];
+    for (const file of kept) for (const [side, folder] of [['before', before], ['after', after]]) {
       const from = path.join(folder, 'gallery', file), to = path.join(OUT, side, file);
       if (!fs.existsSync(from)) continue;
       fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -77,7 +80,8 @@ try {
 ${changes.map(({ file, what }) => `<section><h2>${what}: ${file}</h2><div>${picture('before', file, what !== 'new')}</div><div>${picture('after', file, what !== 'removed')}</div></section>`).join('\n')}\n`);
     }
     say(['### Gallery', '', changes.length ? `${changes.length} pictures differ from ${base}:` : `No picture differs from ${base}.`, '',
-      ...changes.slice(0, LISTED).map(({ file, what }) => `- ${what}: \`${file}\``), ...(changes.length > LISTED ? [`- and ${changes.length - LISTED} more`] : [])]);
+      ...changes.slice(0, LISTED).map(({ file, what }) => `- ${what}: \`${file}\``), ...(changes.length > LISTED ? [`- and ${changes.length - LISTED} more`] : []),
+      ...(listBefore !== listAfter ? ['', 'The list of them, `gallery/README.md`, changes too.'] : [])]);
   }
 } finally {
   for (const folder of [before, after]) try { git('worktree', 'remove', '--force', folder); } catch { /* it was never made */ }

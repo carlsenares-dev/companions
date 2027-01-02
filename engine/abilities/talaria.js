@@ -10,7 +10,9 @@ import { sandalWings, sandalTrail } from './hermesparts.js';
 import { sparkle } from './starlight.js';
 
 export default {
-  label: 'Flies on winged sandals',
+  label: 'Winged shoes',
+  size: 'medium',
+  quick: true,                                  // (off its place within half a second: getaway.js)
   walk(ledge, toX, g, opts) {
     if (Math.abs(toX - g.me.x) < 0.5) return !!ledge.geom();
     return bobWalk(ledge, toX, g, opts, 0.65);

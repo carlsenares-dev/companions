@@ -27,7 +27,7 @@ DIGITS.forEach((d, n) => { pictures[n] = wide(d); });
 
 // The letters that show a picture ("N" lit, "R" its body).
 const letters = {};
-function lettersFor(name, dim) {
+export function lettersFor(name, dim) {
   const key = `${name}${dim ? '-' : ''}`;
   if (letters[key]) return letters[key];
   const px = pictures[name].split('/').join(''), out = dim ? { R: 'r', P: 'r', l: 'r' } : {};

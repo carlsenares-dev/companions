@@ -122,3 +122,14 @@ test('others who need room don\'t send anyone away who is in a meeting, only who
   assert.deepEqual([got.left, got.errors], [[], []]);
   assert.deepEqual(sent, { friend: false, bystander: true });
 });
+
+test('somebody whose every pixel was erased in an editor is no trouble for whoever looks at them', async () => {
+  E.designs.blank = { ...E.designs.duck, id: 'blank', name: 'Blank', moves: {}, body: { kind: 'art', art: Array(10).fill('............'), eyes: { style: 'none', at: [] }, legs: { style: 'none', length: 0 } } };
+  const things = { lull: 'waxportrait', kappa: 'bowback', kratt: 'breadladder', pigeon: 'cooing', 'blue-jackal': 'falseking', matryoshka: 'findpip', almost: 'fullatlast',
+    'mantis-shrimp': 'gentlefive', heinzel: 'halfasleep', goldfish: 'nicetomeetyou', floppy: 'savepoint', ahuizotl: 'tailears' };
+  for (const [id, thing] of Object.entries(things)) {
+    const got = await trial(E, id, thing, { company: ['blank'], seed: 1 });
+    // (There's nothing of them Lull could make in wax, so it makes itself.)
+    assert.deepEqual([got.tested, got.left, got.errors, got.helpers], [true, [], [], id === 'lull' ? [] : ['blank']], `${id}: ${got.note}`);
+  }
+});

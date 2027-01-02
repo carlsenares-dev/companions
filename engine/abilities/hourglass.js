@@ -12,7 +12,7 @@ const SAND = 1300;               // ms each look of the sand shows
 const TURN = 500;                // ms the hourglass takes to turn over
 
 export default {
-  label: 'Busy (an hourglass)',
+  label: 'Hourglass',
   sleep: {
     zeds: me => ({ x: me.x + 3 * me.s, y: me.y - 17 * me.s }),
     async fallAsleep(g) {

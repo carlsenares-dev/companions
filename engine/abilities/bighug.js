@@ -14,7 +14,7 @@ import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { free } from './company.js';
-import { comeBeside } from './gatherflowers.js';
+import { canMeet, comeBeside } from './gatherflowers.js';
 import { tentacleProp, rootOf, reachOut, pullBack } from './tentacle.js';
 
 const AGAIN = 3 * 60000;         // on its own, at most one hug in this long (ms), at normal activity
@@ -95,7 +95,8 @@ async function selfHug(g) {
 }
 
 export default {
-  label: 'Hugs a friend with all its arms',
+  label: 'Big hug',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, now = clockNow();
     // Not too often (or never, as the screen's pace for getting together says); asked to, always.
@@ -103,7 +104,7 @@ export default {
     const friends = due ? cast.filter(o => free(me, o)) : [];
     if (friends.length) {
       const friend = pick(friends);
-      if (hooks.playWith?.(me, [friend], ([gH, gF]) => hug(gH, gF))) { me.hugAt = now; return; }   // together from here
+      if (canMeet(me, friend, Math.ceil((me.shapes.normal.bw + friend.shapes.normal.bw) / 2) + 3) && hooks.playWith?.(me, [friend], ([gH, gF]) => hug(gH, gF))) { me.hugAt = now; return; }   // together from here
     }
     await selfHug(g);
   },

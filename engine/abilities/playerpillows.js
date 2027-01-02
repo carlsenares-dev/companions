@@ -22,6 +22,7 @@ import { FLOOR, castleLeft, discoverLedges, restsOnFloor, surfaceBelow, visibleO
 import { hooks, lookAround } from '../acts.js';
 import { gatherings, keepsStill } from '../activity.js';
 import * as fx from '../particles.js';
+import { armOf, differ } from '../arms.js';
 import { free } from './company.js';
 import { drawBlock, blockWork, burst, kindOf } from './playerblocks.js';
 import { plunge, duckOff, landingAt } from './playerplunge.js';
@@ -30,6 +31,7 @@ const AGAIN = 6 * 60000;         // at most one in this long (ms), whoever start
 const DEEP = 24;                 // the drop beside the window at least, its pixels
 const OUT = 9;                   // how far beside the window it comes down
 const FROM_EDGE = 25;            // where it stands as they begin, from the edge
+const WIDEST = 13;               // half as wide as a friend for this is at most
 const SIZE = 0.85;               // the blocks they fight with, of a whole one
 const UNDER = 900;               // ms from its splash to when the friend's block may land on it
 const GUARD = 1.15, BACK = 2.75, HIT = 1.35;   // the arm with the block: held ready, drawn back, landed (radians outward)
@@ -84,8 +86,9 @@ export async function fight([gA, gB], place) {
   // A block in the hand (or beside whoever has no hands) of `who`, turned out with its arm; or where it flies.
   const pillow = who => { const q = { who, x: 0, y: 0, rot: 0, turn: GUARD, size: 0, mood: 'calm', kind: kindOf(A) }; pillows.add(q); return q; };
   const sideOf = who => (who === A ? -dir : dir);
+  const reaches = ({ design: { body: { arms } } }, side) => arms?.style === 'block' && !(differ(arms) && armOf(arms, side > 0 ? 'R' : 'L').missing);   // (an arm on that side)
   const hold = q => {
-    const o = q.who, side = sideOf(o), arm = o.design.body.arms?.style === 'block', high = o.y - o.jump - o.s * (o.sink || 0) * 10;
+    const o = q.who, side = sideOf(o), arm = reaches(o, side), high = o.y - o.jump - o.s * (o.sink || 0) * 10;
     const reach = (arm ? 7.5 : 5) * o.s, from = (arm ? halfOf(o) : halfOf(o) - 1) * o.s, up = heightOf(o) * (arm ? 0.44 : 0.4);
     q.x = o.x + side * (from + Math.sin(q.turn) * reach); q.y = Math.min(high - up + Math.cos(q.turn) * reach, high - 3.5 * s); q.rot = side * (Math.PI / 2 - q.turn);
     if (arm) o.pose[side > 0 ? 'armR' : 'armL'] = q.turn;
@@ -288,11 +291,13 @@ export async function fight([gA, gB], place) {
 }
 
 export default {
-  label: 'Has a pillow fight',
+  label: 'Pillow fight',
+  size: [null, 'big'],
   partners: ['clawd', 'cat', 'bit', 'duck', 'fox'],
+  needs: me => ({ up: DEEP + 2, sky: heightOf(me) / me.s + 14, ledge: FROM_EDGE + halfOf(me) + 11 + 2 * WIDEST + 8 }),
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - last > AGAIN * gatherings().wait;
-    const friends = due ? cast.filter(o => free(me, o) && o.idle && !keepsStill(o) && o.shapes.normal.bw <= 26).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)) : [];
+    const friends = due ? cast.filter(o => free(me, o) && o.idle && !keepsStill(o) && o.shapes.normal.bw <= 2 * WIDEST).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)) : [];
     for (const o of friends) {
       const place = edgeFor(me, o);
       if (place && hooks.playWith?.(me, [o], gs => fight(gs, place))) { last = clockNow(); return; }   // together from here

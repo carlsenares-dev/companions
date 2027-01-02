@@ -26,7 +26,7 @@ function eyesOf(me) {
 }
 
 export default {
-  label: 'The Gorgon\'s stare',
+  label: 'Stone stare',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, name = me.design.body.arms?.gripL;
@@ -35,7 +35,7 @@ export default {
     setShape(me, 'side', 'side', dir);
     p.variant = 'noshield';
     await wait(160, g);
-    const low = () => ({ x: me.x + dir * 4 * s, y: me.y - 7 * s }), high = () => ({ x: me.x + dir * 7 * s, y: me.y - 12 * s });
+    const low = () => ({ x: me.x + dir * 3 * s, y: me.y - 5 * s }), high = () => ({ x: me.x + dir * 6 * s, y: me.y - 9 * s });
     const shield = name ? itemProp(me, name, { ...low(), front: true }) : null;
     const eyes = () => (shield ? eyesOf(me).map(([c, r]) => ({ x: shield.x + (dir > 0 ? c : -c) * s, y: shield.y + r * s })) : [high()]);
     let ray = null, stone = null, tint = null, glow = null;

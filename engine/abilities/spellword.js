@@ -10,7 +10,7 @@
 // first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { wait, chance, pick, rand, isCurrent } from '../core.js';
+import { wait, chance, pick, rand, still, isCurrent } from '../core.js';
 import { cast, fits, pulse } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -71,6 +71,7 @@ export async function spell([g, ...gFs], word = null) {
     if (row) {
       me.pose.eyes = 'left';
       await Promise.allSettled(order.map((i, k) => travelTo({ ledge: row.base, dx: row.xs[k] - row.base.geom().x1, rest: 'stand' }, gFs[i], 'walk')));
+      still(g);
       for (const gf of gFs) if (isCurrent(gf)) gf.me.pose.eyes = 'right';
       await wait(300, g);
     }
@@ -103,6 +104,7 @@ export async function spell([g, ...gFs], word = null) {
     const hoppers = holders.filter(h => h.gf && there(h.gf)).map(h => h.gf);
     for (const gf of hoppers) gf.me.pose.eyes = 'closed';
     await Promise.allSettled([g, ...hoppers].map(gx => happyHop(gx, 2)));
+    still(g);
     tiles.forEach((t, k) => {
       const q = holders[k].at();
       fx.burst(q.x, q.y - 4 * s, s, ['#FFFFFF', '#FFE38A'], 5, 6, 0, 260);
@@ -129,7 +131,8 @@ function friendsFor(me) {
 }
 
 export default {
-  label: 'Spells words with friends',
+  label: 'Spells words',
+  size: ['medium', null],
   async idle(g) {
     const me = g.me;
     standHere(me);

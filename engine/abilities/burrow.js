@@ -18,6 +18,7 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { restingX } from './anybody.js';
+import { knockFlying } from './knockback.js';
 
 export const DIRT = ['#B07C46', '#8A5A32', '#6A4122'];   // light, middle, dark
 const SPEED = 55;                // how fast the mound races along, its pixels per second
@@ -40,11 +41,11 @@ function moundPx(w, rows, crater) {
 
 // The mound as a prop in front of it: m = { x, y (where it stands on screen), w, rows, crater },
 // drawn in its pixels.
-export function moundOf(me) {
-  const m = { kind: 'mound', owner: me, x: me.x, y: me.y, w: 0, rows: 3, crater: false };
+export function moundOf(me, { follows = false } = {}) {
+  const m = { kind: 'mound', redraw: 'still', owner: me, x: me.x, y: me.y, w: 0, rows: 3, crater: false };
   m.drawFront = now => {
     const w = Math.round(m.w);
-    if (w >= 2) blit(moundPx(w, m.rows, m.crater), m.x - (w % 2 ? me.s / 2 : 0), m.y, me.s, now, null);
+    if (w >= 2) blit(moundPx(w, m.rows, m.crater), follows ? me.x : m.x - (w % 2 ? me.s / 2 : 0), follows ? me.y : m.y, me.s, now, null);
   };
   props.add(m);
   return m;
@@ -118,7 +119,7 @@ async function shakeOff(g, mound) {
   await animate(520, g, t => {
     me.rot = 0.1 * Math.sin(t * Math.PI * 6) * (1 - t);
     mound.w = w0 * (1 - t);
-    if (Math.random() < 0.3) fx.emit({ kind: 'square', x: me.x + rand(-5, 5) * s, y: me.y - rand(4, 12) * s, vx: rand(-9, 9) * s, vy: -rand(3, 8) * s,
+    if (Math.random() < 0.3) fx.emit({ kind: 'square', x: me.x + rand(-5, 5) * s, y: me.y - rand(3, 9) * s, vx: rand(-9, 9) * s, vy: -rand(3, 8) * s,
       g: 70 * s, life: 400, size: 0.6, color: pick(DIRT), fade: 1 });
   });
   me.rot = 0;
@@ -139,10 +140,11 @@ async function flung(g, mite) {
 
 const groundOf = me => (me.anchor ? baseOf(me.anchor) : null);
 // How far it digs in to sleep: everything below its nose.
-const nose = me => clamp(1 - 9.5 / (me.shape.bh + me.shape.leg), 0, 1);
+const nose = me => clamp(1 - 6.5 / (me.shape.bh + me.shape.leg), 0, 1);
 
 export default {
-  label: 'Burrows',
+  label: 'Digs in',
+  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, there = baseOf(spot);
     let end = spotPoint(me, spot);
@@ -178,6 +180,17 @@ export default {
       // The mound races over to it and stops right under it (a wide one's side, near the end of the
       // surface).
       await tunnel(g, base, restingX(me, base, mite.x), mound);
+      if (mite.foe) {
+        // The first jolt launches the other one. No more blows from underground as it flies.
+        await wait(38, g);
+        mite.hit = 1;
+        const dir = Math.sign(mite.foe.x - me.x) || 1;
+        const flight = !mite.missed && knockFlying(g, mite, dir, { high: 26, far: 20, ms: 900, turns: 1 });
+        await popOut(g, mound, { look: flight ? 'up' : 'center' });
+        await flight;
+        p.eyes = 'center';
+        return;
+      }
       // A rumble under its feet...
       await animate(380, g, t => { mound.x = me.x + (Math.floor(t * 24) % 2 ? 0.5 : -0.5) * me.s; mite.hit = Math.floor(t * 10) % 2; });
       mite.hit = 0;

@@ -10,7 +10,7 @@ import { ballOf, rollTo, spin, dizzy } from './ballroll.js';
 import { groundLift } from './roll.js';
 import { settle } from './curlroll.js';
 
-const R = 7;                     // its radius as it rolls, its pixels
+const R = 6;                     // its radius as it rolls, its pixels
 
 // It rolls: the whole of it turns around its middle, resting on whatever is lowest (its stem, as
 // that comes round). (For its attack too: seedspit.js.)
@@ -37,6 +37,7 @@ export function unroll(me) {
 
 export default {
   label: 'Rolls',
+  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, end = spotPoint(me, spot);
     if (!end) return;

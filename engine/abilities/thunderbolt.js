@@ -41,7 +41,7 @@ export async function boltFromTheSky(g) {
 }
 
 export default {
-  label: 'Hurls a thunderbolt',
+  label: 'Thunderbolt',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, colors = lightningOf(me), tempo = g.tempo ?? 1;

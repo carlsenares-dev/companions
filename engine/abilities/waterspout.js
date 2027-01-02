@@ -18,7 +18,10 @@ const SINK = 17;          // how fast the column lets it down, its pixels per se
 const SHORT = 16;         // a drop shorter than this (its pixels) is only a splash that catches it
 
 export default {
-  label: 'Rides a waterspout down',
+  label: 'Fountain ride',
+  size: 'big',
+  // (It leaps out of the way of a big attack, or comes down: getaway.js.)
+  leaves: (me, x, y, lands) => splash(me, x, y, waterOf(me), lands ? 0.45 : 0.9),
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

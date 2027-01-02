@@ -22,7 +22,7 @@ export const MOVES = [
 const FAR = 22;
 
 export default {
-  label: 'Golden touch, gold bar and coins',
+  label: 'Gold attacks',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

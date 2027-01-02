@@ -12,25 +12,21 @@ import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { clank } from './chainrattle.js';
 
-const SUNK = 0.12;               // how far down in it he sits (of his height): to his chin
+const SUNK = 0.08;               // how far down in it he sits (of his height): to his chin
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
 // His basket set down, its bottom middle at (0, 0), in his skin's wicker colors (L, l, d): the far
 // rim, behind him, and the front wall, over him. Wider at the top, woven.
-const TALL = 10;
+const TALL = 6;
 const rows = list => list.flatMap((line, r) => [...line].flatMap((ch, c) => (ch === '.' ? [] : [[c - line.length / 2, r - TALL, '@' + ch]])));
-const BACK = rows(['.dddddddddddddddddddd.']);
+const BACK = rows(['.dddddddddddd.']);
 const FRONT = rows([
-  '......................',
-  'LlLlLlLlLlLlLlLlLlLlLl',
-  'dddddddddddddddddddddd',
-  '.LLLlLLLlLLLlLLLlLLLl.',
-  '.lLLLlLLLlLLLlLLLlLLL.',
-  '.LLLlLLLlLLLlLLLlLLLl.',
-  '..lLLLlLLLlLLLlLLLlL..',
-  '..LLLlLLLlLLLlLLLlLL..',
-  '..lLLLlLLLlLLLlLLLlL..',
-  '..dddddddddddddddddd..',
+  '..............',
+  'LlLlLlLlLlLlLl',
+  'dddddddddddddd',
+  '.LLLlLLLlLLLl.',
+  '.lLLLlLLLlLLL.',
+  '.dddddddddddd.',
 ]);
 const RIM = 1;                   // the row of the front drawing that's its rim (from the top)
 
@@ -38,7 +34,7 @@ const RIM = 1;                   // the row of the front drawing that's its rim 
 // hangs over the rim.
 function basketProp(me, ledge, x) {
   const q = ledge.geom(), s = me.s;
-  const b = { kind: 'krampusBasket', owner: me, ledge, dx: x - q.x1, x, y: q.y, s, alpha: 1, tongue: false };
+  const b = { kind: 'krampusBasket', redraw: 'still', owner: me, ledge, dx: x - q.x1, x, y: q.y, s, alpha: 1, tongue: false };
   b.draw = now => blit(BACK, b.x - s / 2, b.y, s, now, me.look);
   b.drawFront = now => {
     blit(FRONT, b.x - s / 2, b.y, s, now, me.look);
@@ -58,7 +54,7 @@ function basketProp(me, ledge, x) {
 const baskets = new WeakMap();
 
 export default {
-  label: 'Naps in his basket',
+  label: 'Basket nap',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: me.y - (1 - me.sink) * (me.shape.bh + me.shape.leg) * me.s + 3 * me.s }),
     async fallAsleep(g) {
@@ -75,7 +71,7 @@ export default {
       await wait(320, g);
       // In he hops, and settles down with a wriggle.
       Object.assign(p, { armL: 'up', armR: 'up' });
-      await animate(460, g, t => { me.jump = 4 * 8 * s * t * (1 - t); });
+      await animate(460, g, t => { me.jump = 4 * 7 * s * t * (1 - t); });
       me.jump = 0;
       Object.assign(p, { armL: 'none', armR: 'none' });
       pulse(me, 'squash');
@@ -98,7 +94,7 @@ export default {
       const sunk = me.sink;
       Object.assign(p, { armL: 'up', armR: 'up' });
       await animate(520, g, t => {
-        me.jump = 4 * 9 * me.s * t * (1 - t);
+        me.jump = 4 * 8 * me.s * t * (1 - t);
         me.sink = sunk * (1 - easeInOut(Math.min(1, t * 2)));
         if (t > 0.55 && props.has(basket)) { props.delete(basket); p.variant = null; fx.puff(basket.x, basket.y - 4 * basket.s, basket.s); }
       });

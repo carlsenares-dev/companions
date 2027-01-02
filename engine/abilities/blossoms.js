@@ -13,6 +13,7 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import { blendHex } from '../color.js';
 import * as fx from '../particles.js';
+import { knowsLetters } from './fire.js';
 
 const PLAIN = { I: '#FFFFFF', O: '#FFF1C8', A: '#F49AC0', C: '#FFD54A', V: '#6CC46A', v: '#3E8A44', K: '#E8DDB8' };
 const LETTERS = Object.keys(PLAIN);
@@ -21,8 +22,8 @@ export const WITHERED = ['#8A6E46', '#6E5636', '#A8906A'];
 // Its blooms' colors, by letter: from the colors of the look it wears (or `look`: its own skin's,
 // or its drawing's palette; a winter look carries its own), else spring's.
 export function bloomOf(me, look = me.look) {
-  const d = look.design || me.design, own = d.skins?.[look.key]?.colors || {};
-  return Object.fromEntries(LETTERS.map(k => [k, own[k] || d.body.palette?.[k] ? look.color('@' + k, 0, 0, 0) : PLAIN[k]]));
+  const d = look.design || me.design, known = knowsLetters(me.design), own = d.skins?.[look.key]?.colors || {};
+  return Object.fromEntries(LETTERS.map(k => [k, known && (own[k] || d.body.palette?.[k]) ? look.color('@' + k, 0, 0, 0) : PLAIN[k]]));
 }
 // Its petals: light, main and the second flower's.
 export const petalsOf = me => { const b = bloomOf(me); return [b.I, b.O, b.A]; };
@@ -60,8 +61,8 @@ export function flowerPx(kind, colors, grow = 1, dry = 0) {
 export function meadow(me, { front = false, scale = me.s } = {}) {
   const flowers = [];
   const m = { kind: 'meadow', owner: me, alpha: 1, done: false, flowers,
-    plant(x, y, { ledge = null, kind = pick(KINDS), grow = 320, life = 2600, wilt = 600, delay = 0, colors = bloomOf(me), size = 1 } = {}) {
-      const q = ledge?.geom(), f = { dx: q ? x - q.x1 : x, dy: q ? y - q.y : y, ledge, kind, grow, life, wilt, colors, size, t0: clockNow() + delay, until: null };
+    plant(x, y, { ledge = null, kind = pick(KINDS), grow = 320, life = 2600, wilt = 600, delay = 0, colors = bloomOf(me), size = 1, shown = null } = {}) {
+      const q = ledge?.geom(), f = { dx: q ? x - q.x1 : x, dy: q ? y - q.y : y, ledge, kind, grow, life, wilt, colors, size, shown, t0: clockNow() + delay, until: null };
       flowers.push(f);
       return f;
     },
@@ -79,7 +80,7 @@ export function meadow(me, { front = false, scale = me.s } = {}) {
       if (dry >= 1) { flowers.splice(i, 1); continue; }
       const at = m.where(f);
       if (!at) continue;
-      const px = flowerPx(f.kind, f.colors, age / f.grow, Math.max(0, dry));
+      const px = flowerPx(f.kind, f.colors, f.shown ?? age / f.grow, Math.max(0, dry));
       blit(px, at.x - scale / 2, at.y, scale * f.size, now, RAW);
     }
     if (m.done && !flowers.length) props.delete(m);
@@ -95,14 +96,14 @@ export const canBloom = ledge => !ledge || (ledge.kind !== 'text' && ledge.geom(
 
 // A ring of flowers around (x, y) on its surface, seen from the side: `n` of them spread `w` of
 // its pixels either side, every other one in front of whoever stands in the middle, the ones
-// further out a little later (stagger ms), each growing in over `grow` ms. wiltAll(ms) lets them
-// go, end() takes them away at once.
-export function ring(me, x, y, { ledge = null, n = 7, w = 9, grow = 360, stagger = 260, life = Infinity, colors = bloomOf(me) } = {}) {
+// further out a little later (stagger ms), each growing in over `grow` ms and `size` times as big.
+// wiltAll(ms) lets them go, end() takes them away at once.
+export function ring(me, x, y, { ledge = null, n = 7, w = 9, grow = 360, stagger = 260, life = Infinity, colors = bloomOf(me), size = 1 } = {}) {
   const back = meadow(me), front = meadow(me, { front: true }), q = ledge?.geom();
   for (let i = 0; i < (canBloom(ledge) ? n : 0); i++) {
     const k = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
     if (q && (x + k * w * me.s < q.x1 + me.s || x + k * w * me.s > q.x2 - me.s)) continue;   // (not off the end of its surface)
-    (i % 2 ? front : back).plant(x + k * w * me.s, y + (i % 2 ? 0.5 * me.s : 0), { ledge, kind: KINDS[(i + 1) % KINDS.length], grow, life, delay: Math.abs(k) * stagger, colors });
+    (i % 2 ? front : back).plant(x + k * w * me.s, y + (i % 2 ? 0.5 * me.s : 0), { ledge, kind: KINDS[(i + 1) % KINDS.length], grow, life, delay: Math.abs(k) * stagger, colors, size });
   }
   return { back, front, wiltAll(ms) { back.wiltAll(ms); front.wiltAll(ms); }, end() { back.end(); front.end(); } };
 }

@@ -74,7 +74,7 @@ function littleBubble(me, r, side, life = 900) {
     const size = r * clamp(t * 6, 0.4, 1);
     film(px, py, size, size, s, now);
   } };
-  props.add(little);
+  props.add(little, me);
 }
 
 // The jar: wide and straight, open at the top, with foam standing on the water, a bubble painted on
@@ -204,8 +204,10 @@ export async function floatDown(spot, g, from, plan = bubbleSpot(g.me, spot, fro
 }
 
 export default {
-  label: 'Floats down in a soap bubble, with hiccups',
+  label: 'Soap bubble',
+  size: 'medium',
   down: true,
+  needs: { down: DROP[0] + 2, sky: SKY },
   often: 2.5,
   travel: (spot, g, from) => floatDown(spot, g, from),
 };

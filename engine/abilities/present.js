@@ -16,7 +16,7 @@ import { props } from '../stage.js';
 import { say, saying } from '../speech.js';
 import * as fx from '../particles.js';
 import { free } from './company.js';
-import { comeBeside } from './gatherflowers.js';
+import { canMeet, comeBeside } from './gatherflowers.js';
 import { arc } from './pebble.js';
 import { EMPTY } from './weapons.js';
 import { sackPoint, presentProp, presentAt, confetti, lidOff, toyProp, leaveToy, PAPERS } from './sack.js';
@@ -123,13 +123,14 @@ async function checkSack(g) {
 }
 
 export default {
-  label: 'Hands out presents',
+  label: 'Gives presents',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, now = clockNow();
     const friends = cast.filter(o => free(me, o));
     if (friends.length && (!me.idle || now > (me.presentAt || 0))) {   // (asked to, a Show me: always)
       const friend = pick(friends);
-      if (hooks.playWith?.(me, [friend], ([gS, gF]) => givePresent(gS, gF))) { me.presentAt = now + AGAIN; return; }   // together from here
+      if (canMeet(me, friend, Math.ceil((me.shapes.normal.bw + friend.shapes.normal.bw) / 2) + 6) && hooks.playWith?.(me, [friend], ([gS, gF]) => givePresent(gS, gF))) { me.presentAt = now + AGAIN; return; }   // together from here
     }
     await checkSack(g);
   },

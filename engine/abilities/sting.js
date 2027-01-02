@@ -22,7 +22,7 @@ async function dash(g, x0, x1, arc, ms) {
 }
 
 export default {
-  label: 'Stings',
+  label: 'Sting',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, x0 = me.x;
     if (me.design.body.variants?.angry) p.variant = 'angry';

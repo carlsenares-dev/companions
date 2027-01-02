@@ -2,7 +2,8 @@
   "id": "clawd",
   "name": "Clawd",
   "group": "Mascots",
-  "about": "The crab from Claude Code's start screen.",
+  "kind": "crab",
+  "about": "The crab from Claude Code's start screen. It wants to help with all its heart, and thinks enormously hard about very small things. It works its way up its to-do list, sends out its little ones, asks before it hops, and its head is soon full.",
   "body": {
     "kind": "block",
     "eyes": {
@@ -13,6 +14,7 @@
     "body": "#D77757",
     "eye": "#211A16"
   },
+  "fight": { "godmode": true, "ultra": ["ultracode", "ultrathink"] },
   "outfits": [
     "head",
     "body"
@@ -61,8 +63,38 @@
     ]
   },
   "bed": true,
-  "does": {
-    "party.host": true,
-    "basketball.throw": true
+  "moves": {
+    "no": ["lean"],
+    "idle": [
+      "noodling",
+      "headfull",
+      "littlehelpers",
+      "mayi"
+    ],
+    "travel": [
+      "todosteps",
+      "thinkspin"
+    ]
+  },
+  "does": { "party.host": true },
+  "wardrobe": {
+    "suit": { "arms": "j", "legs": "p",
+      "front": { "on": ["jjjlwkkwljjj", "jjjjlttljjjj"], "over": [5, 2, ["tt"]] },
+      "side": { "on": ["jjjjjlwkw", "jjjjjjltl"], "over": [7, 2, ["t"]] } },
+    "hoodie": { "arms": "m",
+      "front": { "behind": [-1, -1, ["h............h"]], "on": ["hhhhhhhhhhhh", "mmmmsppsmmmm"] },
+      "side": { "behind": [-2, -1, ["hh", "hh"]], "on": ["hhhhhhhhh", "mmmmpppsm"] } },
+    "cape": {
+      "front": { "behind": [-3, -1, ["..o............o..", "..oiiiiiiiiiiiio..", ".ooiiiiiiiiiiiioo.", "oooiiiiiiiiiiiiooo"]], "on": ["oo........go", "............"] },
+      "side": { "behind": [-4, -1, ["...o.....", "..ooiiii.", ".oooiiii.", "ooooiiii."]], "on": ["oog......", "........."] } },
+    "armor": { "arms": "m", "legs": "p",
+      "front": { "behind": [-1, -1, ["l............l"]], "on": ["lmdllllmmdlm", "mddmmmmmmddm"] },
+      "side": { "on": ["lmdllllmd", "mddmmmmdd"] } },
+    "scarf": { "give": 0,
+      "front": { "on": ["rrrrrrrrrrrr", ".drrrrrrrrd."], "over": [-1, 0, ["r............r", ".......drr....", ".......drr...."]] },
+      "side": { "on": ["rrrrrrrrr", ".drrrrrd."], "over": [4, 1, ["drr", "drr"]] } },
+    "chain": { "give": 0,
+      "front": { "on": ["g..........g", ".dgdgdgdgdg."], "over": [5, 2, ["ll"]] },
+      "side": { "on": ["g.......g", ".dgdgdgd."], "over": [5, 2, ["ll"]] } }
   }
 }

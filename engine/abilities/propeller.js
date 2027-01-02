@@ -25,13 +25,14 @@ const whir = (me, every) => { me.pose.variant = Math.floor(clockNow() / every) %
 // A puff of air blown down from the blades now and then.
 function draft(me) {
   if (Math.random() > 0.25) return;
-  const q = pointOf(me, [me.view === 'side' ? 5 : 6, 1]), s = me.s;
-  fx.emit({ kind: 'square', x: q.x + rand(-4, 4) * s, y: q.y + s, vx: rand(-2, 2) * s, vy: rand(6, 10) * s, life: 320, size: 0.4,
+  const q = pointOf(me, [me.view === 'side' ? 4 : 5, 1]), s = me.s;
+  fx.emit({ kind: 'square', x: q.x + rand(-3, 3) * s, y: q.y + s, vx: rand(-2, 2) * s, vy: rand(6, 10) * s, life: 320, size: 0.4,
     color: AIR[Math.floor(Math.random() * 2)], shrink: true, fade: 0.9 });
 }
 
 export default {
-  label: 'Whirs down on a propeller',
+  label: 'Propeller',
+  size: 'medium',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;
@@ -39,20 +40,23 @@ export default {
     if (!end) return;
     if (end.y < me.y + 4 * me.s) return upInstead(spot, g, from);
     const geo = from?.geom?.();
-    if (!geo || end.y - me.y < SHORT * me.s) { await hopTo(() => spotPoint(me, spot), g, spotScale(me, spot)); return; }
+    if (geo && end.y - me.y < SHORT * me.s) { await hopTo(() => spotPoint(me, spot), g, spotScale(me, spot)); return; }
     // To the end of its surface nearer the spot (where it already is, if the spot is under it).
-    const W = me.shapes.normal.bw, dir = end.x > geo.x2 ? 1 : end.x < geo.x1 ? -1 : (end.x - geo.x1 < geo.x2 - end.x ? -1 : 1);
-    const edge = dir > 0 ? geo.x2 : geo.x1;
-    if (!(await walkOn(from, edge - dir * (W / 2 - 2) * me.s, g))) return;
+    if (geo) {
+      const W = me.shapes.normal.bw, dir = end.x > geo.x2 ? 1 : end.x < geo.x1 ? -1 : (end.x - geo.x1 < geo.x2 - end.x ? -1 : 1);
+      const edge = dir > 0 ? geo.x2 : geo.x1;
+      if (!(await walkOn(from, edge - dir * (W / 2 - 2) * me.s, g))) return;
+    }
     try {
       // A look over the edge, and out comes the propeller, whirring up.
+      // (With nothing under it any more it is out at once, and there is no hop.)
       setShape(me, 'normal', 'front');
       p.eyes = 'down';
-      await wait(350, g);
+      if (geo) await wait(350, g);
       p.eyes = 'up';
       p.variant = 'prop1';
-      fx.puff(me.x, (me.bbox ? me.bbox.t : me.y - 18 * me.s), me.s);
-      await animate(500, g, t => { whir(me, lerp(140, 50, t)); draft(me); me.jump = 2 * me.s * t; });
+      fx.puff(me.x, (me.bbox ? me.bbox.t : me.y - 14 * me.s), me.s);
+      if (geo) await animate(500, g, t => { whir(me, lerp(140, 50, t)); draft(me); me.jump = 2 * me.s * t; });
       // Off the edge and gently down onto the spot, swaying.
       p.eyes = 'down';
       const x0 = me.x, y0 = me.y - me.jump, s0 = me.s, s1 = spotScale(me, spot);
@@ -74,7 +78,7 @@ export default {
       p.eyes = 'center';
       await animate(500, g, t => whir(me, lerp(60, 200, t)));
       p.variant = null;
-      fx.star(me.x + 2 * me.s, (me.bbox ? me.bbox.t : me.y - 18 * me.s), 380);
+      fx.star(me.x + 2 * me.s, (me.bbox ? me.bbox.t : me.y - 14 * me.s), 380);
       showCharge(me);
       await wait(200, g);
     } finally {

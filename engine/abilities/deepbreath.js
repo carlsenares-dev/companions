@@ -4,7 +4,7 @@
 // gone, and after the third there's nothing left but a smile. Oh, that's good.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, lerp, rand, easeInOut } from '../core.js';
+import { may, env, wait, animate, lerp, rand, easeInOut } from '../core.js';
 import { setShape } from '../companion.js';
 import { props } from '../stage.js';
 import { standHere } from '../acts.js';
@@ -17,18 +17,27 @@ const AIR = ['#CFE6F7', '#E6F2FB', '#B9D9F0'];
 
 // The air it breathes: a soft round of it behind it, `r` of its pixels across the middle, growing
 // as it breathes in.
-function airProp(me) {
+const AROUND = '#A9CBEA';     // and of a small quiet breath, seen on white, too
+function airProp(me, smooth = false) {
   const air = { kind: 'air', owner: me, r: 0, alpha: 0, draw() {
     if (air.alpha <= 0) return;
-    const ctx = env.ctx, s = me.s, y0 = me.y - (me.shapes.normal.bh / 2 + me.shapes.normal.leg) * s, r = Math.round(air.r);
+    const ctx = env.ctx, s = me.s, y0 = me.y - (me.shapes.normal.bh / 2 + me.shapes.normal.leg) * s, r = smooth ? 9 : Math.round(air.r);
+    if (smooth) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, env.W, me.y); ctx.clip();
+      ctx.translate(me.x, y0); ctx.scale(air.r / r, air.r / r);
+    }
     ctx.globalAlpha *= air.alpha;
-    ctx.fillStyle = AIR[0];
+    ctx.fillStyle = smooth ? AROUND : AIR[0];
     for (let k = -r; k <= r; k++) {
       const half = Math.round(Math.sqrt(Math.max(0, (r + 0.4) ** 2 - k * k)));
-      if (y0 + k * s < me.y) ctx.fillRect(Math.round(me.x - half * s), Math.round(y0 + k * s), (2 * half + 1) * s, s);
+      if (smooth) ctx.fillRect((-half - 0.5) * s, (k - 0.5) * s, (2 * half + 1) * s, s);
+      else if (y0 + k * s < me.y) ctx.fillRect(Math.round(me.x - half * s), Math.round(y0 + k * s), (2 * half + 1) * s, s);
     }
     ctx.globalAlpha /= air.alpha;
+    if (smooth) ctx.restore();
   } };
+  if (smooth) air.layer = -1;
   props.add(air);
   return air;
 }
@@ -50,6 +59,10 @@ export async function fret(g, to = LOTS, { first = 420, last = 110 } = {}) {
   }
 }
 
+export function exhale(me, s, half = 6) {
+  for (const side of [-1, 1]) fx.emit({ kind: 'square', x: me.x + side * half * s, y: me.y - 8 * s, vx: side * rand(9, 15) * s, vy: rand(-3, 2) * s, life: rand(380, 620), size: rand(0.6, 1), color: AIR[Math.floor(rand(0, 3))], shrink: true, fade: 0.9 });
+}
+
 // One breath, in and out, with `left` of its worries left after it.
 async function breathe(g, air, left) {
   const me = g.me, p = me.pose, s = me.s, from = count(me);
@@ -66,14 +79,43 @@ async function breathe(g, air, left) {
     setCount(me, Math.round(lerp(from, left, Math.min(1, t * 1.25))), { quiet: true });
     if (t < 0.7 && clockNow() > next) {
       next = clockNow() + 80;
-      for (const side of [-1, 1]) fx.emit({ kind: 'square', x: me.x + side * 6 * s, y: me.y - 8 * s, vx: side * rand(9, 15) * s, vy: rand(-3, 2) * s, life: rand(380, 620), size: rand(0.6, 1), color: AIR[Math.floor(rand(0, 3))], shrink: true, fade: 0.9 });
+      exhale(me, s);
     }
   });
 }
 
+// Three slow breaths lift its arms and open a small circle of air.
+async function quiet(g) {
+  const me = g.me, p = me.pose, { eyes, armL, armR } = p;
+  if (!me.anchor) return;
+  const air = airProp(me, true);
+  try {
+    for (let k = 0; k < 3; k++) {
+      p.eyes = 'center';
+      await animate(1300, g, t => {
+        const q = easeInOut(t);
+        air.r = lerp(6, 9, q); air.alpha = 0.55 * q;
+        p.armL = p.armR = -0.32 * q;
+      });
+      p.eyes = 'closed';
+      await animate(1550, g, t => {
+        const q = 1 - easeInOut(t);
+        air.r = lerp(6, 9, q); air.alpha = 0.55 * q;
+        p.armL = p.armR = -0.32 * q;
+      });
+      await wait(250, g);
+    }
+  } finally {
+    props.delete(air);
+    Object.assign(p, { eyes, armL, armR });
+  }
+}
+
 export default {
-  label: 'Takes a deep breath',
+  label: 'Deep breath',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s, w = worriesOf(me);
     if (!me.anchor || (me.idle && clockNow() - (w.breathed ?? -Infinity) < AGAIN)) return;
     standHere(me);

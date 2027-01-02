@@ -18,7 +18,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { HIGH, LONG } from './playerblocks.js';
 import { cushion, drawCushion, toss, tumble, dust, darkGap, letGoOf, meanwhile, look, halfOf, highOf, handsOf, asTwo, placeAt, partnerFor } from './playerbox.js';
-import { roomFor } from './playerfort.js';
+import { roomFor } from './playerbedparts.js';
 import { walkOver } from './pond.js';
 
 const AGAIN = 6 * 60000;          // this seldom at most, whoever starts it (ms, at normal activity)
@@ -208,7 +208,8 @@ export async function hideAndSeek([mine, others]) {
 }
 
 export default {
-  label: 'Hides as a cushion',
+  label: 'Hide-and-seek',
+  size: [null, 'medium'],
   async idle(g) {
     const me = g.me;
     if (!me.anchor || g.together) return;

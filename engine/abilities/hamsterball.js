@@ -14,13 +14,13 @@ const CLICK = ['#FFFFFF', '#CDEEFF', '#9ED6F2'];
 const STEP = 2.2;                // its pixels per step, running (as it walks)
 
 // Its radius (its pixels): round the companion side-on, standing on the inside of its bottom.
-const radiusOf = me => Math.ceil(Math.max(me.shapes.side.bw / 2 + 2, (me.shapes.side.bh + me.shapes.side.leg) / 2 + 2));
+export const radiusOf = me => Math.ceil(Math.max(me.shapes.side.bw / 2 + 2, (me.shapes.side.bh + me.shapes.side.leg) / 2 + 2));
 
 // The ball, drawn in front of it (clear, so it shows through): a pale tint, its rim darker
 // underneath, air vents in a ring that turn as it rolls, and a shine at its upper left that stays
 // put. b.r is its radius (0: not there), b.split how far apart its two halves are (its pixels),
 // b.air how high off the ground it is (screen pixels).
-function shellOf(me) {
+export function shellOf(me) {
   const b = { kind: 'hamsterball', owner: me, r: 0, angle: 0, air: 0, split: 0, alpha: 1 };
   b.drawFront = () => {
     if (b.r < 1) return;
@@ -43,7 +43,8 @@ function shellOf(me) {
 }
 
 export default {
-  label: 'Rolls off in its hamster ball',
+  label: 'Hamster ball',
+  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, R = radiusOf(me);
     const dir = Math.sign((spotPoint(me, spot)?.x ?? me.x) - me.x) || me.face;

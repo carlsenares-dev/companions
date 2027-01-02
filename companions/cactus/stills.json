@@ -1,0 +1,18 @@
+{
+  "near": {"at":0,"of":"61fd9a36"},
+  "nap": {"at":1,"of":"bc54eb3a"},
+  "flowerlift": {"at":2,"of":"52e00aa7"},
+  "desertwind": {"at":3,"of":"aee124a5"},
+  "seasons": {"at":4,"of":"2c576cf3"},
+  "rainshower": {"at":5,"of":"5e378dfd"},
+  "batvisit": {"at":6,"of":"38fbf93e"},
+  "sunturn": {"at":7,"of":"2eddc700"},
+  "pointer": {"at":8,"of":"f43cefac"},
+  "party.join": {"at":9,"of":"624b8b43"},
+  "party.host": {"at":10,"of":"624b8b43"},
+  "pests:bug": {"at":11,"of":"c71b2078"},
+  "fight.duel": {"at":12,"of":"624b8b43"},
+  "text": {"at":13,"of":"e1251b84"},
+  "fight.evil": {"at":14,"of":"146f85f1"},
+  "weather": {"at":15,"of":"f43cefac"}
+}

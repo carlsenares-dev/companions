@@ -11,8 +11,9 @@
 // other moves (its attack: haunt.js); behind and jumpScare too for others that play a prank
 // (licksurprise.js).
 
-import { clockNow, later } from '../clock.js';
-import { env, wait, animate, rand, chance, easeOut } from '../core.js';
+import { laterIn } from './recipient.js';
+import { clockNow } from '../clock.js';
+import { env, wait, animate, rand, chance, easeOut, readable } from '../core.js';
 import { cast, setShape, pulse, spotPoint, fits } from '../companion.js';
 import { arrive, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -38,7 +39,7 @@ const near = (me, o) => free(me, o) && Math.hypot(o.x - me.x, o.y - me.y) < NEAR
 // ---------- its boo ----------
 // "BOO!" rising over its head (a little toward dir), each letter wobbling, then fading.
 export function booText(me, dir = 0, text = spoken('BOO!').toUpperCase()) {
-  const s = me.s, u = Math.max(1, Math.round(s * 0.55)), t0 = clockNow();
+  const s = me.s, u = Math.max(1, Math.round(readable(s) * 0.55)), t0 = clockNow();
   const top = me.bbox ? me.bbox.t : me.y - 18 * s, x0 = me.x + dir * 8 * s - textWidth(text, u) / 2;
   const prop = { kind: 'boo', owner: me, drawFront(now) {
     const t = (now - t0) / 1100;
@@ -81,7 +82,7 @@ export async function boo(g, dir = 0) {
 export async function giggle(g, ms = 1000) {
   const me = g.me, p = me.pose, s = me.s;
   p.eyes = 'closed';
-  for (const k of [0, 1]) later(() => fx.star(me.x + (k ? 6 : -6) * s, me.y - 12 * s, 360), 200 + k * 380);
+  for (const k of [0, 1]) laterIn(g, () => fx.star(me.x + (k ? 6 : -6) * s, me.y - 12 * s, 360), 200 + k * 380);
   try {
     await animate(ms, g, t => {
       const a = Math.sin(t * Math.PI * 6);
@@ -154,7 +155,7 @@ export async function sneakUp(gG, gF) {
   F.pose.eyes = toward;
   if (chance(0.6)) {
     F.pose.eyes = 'closed';
-    for (let k = 0; k < 2; k++) later(() => fx.heart(F.x + rand(-3, 3) * F.s, F.y - 10 * F.s, F.s), k * 220);
+    for (let k = 0; k < 2; k++) laterIn(gG, () => fx.heart(F.x + rand(-3, 3) * F.s, F.y - 10 * F.s, F.s), k * 220, gF);
     await happyHop(gF, 1);
   } else {
     sweat(F);
@@ -179,6 +180,7 @@ async function practise(g) {
 
 export default {
   label: 'Says boo',
+  size: 'medium',
   async idle(g) {
     // On its own a friend only now and then (and less often, or never, as the screen's pace for
     // getting together says); asked to (the preview's test button), it always looks for one.

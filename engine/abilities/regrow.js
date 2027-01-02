@@ -6,23 +6,25 @@
 // Its design's looks "lost" (one gill missing) and "bud" (a small new one), and "gill" in its body:
 // where that gill is ([col, row], its root), for the piece that falls.
 
-import { wait, animate, chance, easeOut } from '../core.js';
+import { may, wait, animate, chance, easeOut } from '../core.js';
 import { setShape, pointOf, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
+import { whileHere } from './recipient.js';
 import { crownOf, friendToDress, wearAWhile } from './wearawhile.js';
 
 const NEAR = 60;                 // a friend this close gets the old gill as a flower (its pixels)
 const WORN = 20000;              // ms the friend wears it
 // The gill on its own, lying: its root on the left. In its own colors, so its skins color it.
-const GILL = [[0, 0, '@g'], [1, -1, '@G'], [1, 0, '@g'], [1, 1, '@G'], [2, -1, '@o'], [2, 0, '@G'], [2, 1, '@o'], [3, 0, '@g'], [4, -1, '@o'], [4, 0, '@G'], [4, 1, '@o'], [5, 0, '@o']];
+const GILL = [[0, 0, '@g'], [1, 0, '@G'], [2, -1, '@o'], [2, 0, '@G'], [2, 1, '@o'], [3, 0, '@o']];
 const UP = GILL.map(([c, r, t]) => [r, -c, t]);   // standing up, worn like a flower
 
 export default {
-  label: 'Grows back a lost gill',
+  label: 'Grows back',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -65,7 +67,7 @@ export default {
 async function keepsake(g, gill) {
   const me = g.me, p = me.pose, s = me.s, x0 = gill.x, y0 = gill.y;
   const friend = friendToDress(me, NEAR);
-  if (!friend) {
+  if (!friend || !may(g, 'medium', [friend])) {
     p.armR = 'up';
     await animate(420, g, t => { gill.y = y0 - 5 * s * easeOut(t); });
     fx.burst(gill.x + 2 * s, gill.y, s, ['#FFFFFF', me.look.color('@G', 0, 0, 0), me.look.color('@o', 0, 0, 0)], 8, 7, 10, 420);
@@ -74,12 +76,13 @@ async function keepsake(g, gill) {
   }
   // Up in an arc onto its head, where it stays a while, whatever the friend does.
   p.eyes = friend.x > me.x ? 'right' : 'left';
+  const here = whileHere(friend);
   gill.px = UP;
   await animate(620, g, t => {
     const top = crownOf(friend);
     gill.x = x0 + (top.x - x0) * t; gill.y = y0 + (top.y - y0) * t - 40 * s * t * (1 - t);
   });
-  wearAWhile(me, friend, UP, WORN, me.look);
+  if (!wearAWhile(me, friend, UP, WORN, me.look, here)) return;
   if (chance(0.8)) fx.heart(friend.x, crownOf(friend).y - 7 * s, s);
   p.eyes = 'closed';
   await wait(700, g);

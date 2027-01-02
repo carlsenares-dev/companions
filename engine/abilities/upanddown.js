@@ -4,18 +4,20 @@
 // On the floor, or with no room, it throws the loop up into the air and climbs up to it and down
 // again instead.
 
-import { env, clamp, lerp, animate, wait, easeInOut } from '../core.js';
-import { pulse } from '../companion.js';
+import { may, env, clamp, lerp, animate, wait, easeInOut } from '../core.js';
+import { pulse, setShape } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, surfaceBelow, showsAt } from '../world.js';
 import { standHere } from '../acts.js';
+import { opaque } from '../color.js';
+import { layOver, takeOff } from '../look-over.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { stringProp, unwind, throwLoop, windIn, spinBy, sleeper, upright, rewound, radiusOf } from './yoyostring.js';
+import { stringProp, unwind, throwLoop, windIn, spinBy, sleeper, upright, rewound, radiusOf, hubOf } from './yoyostring.js';
 
-const DEEP = 38;                 // how far down it goes, at most, and
-const ROOM = 24;                 // how much room it wants for that, its pixels
-const HIGH = 32;                 // how high the loop holds over the floor
+const DEEP = 34;                 // how far down it goes, at most, and
+const ROOM = 21;                 // how much room it wants for that, its pixels
+const HIGH = 28;                 // how high the loop holds over the floor
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
 // The end of what it stands on that's nearest, with how far down it can go there; or null.
@@ -43,8 +45,53 @@ async function run(g, y, dir, speed) {
   });
 }
 
+const TOP = 7;                 // how far above it the loop of its string hangs, its pixels
+
+// It climbs up its string slowly, comes down it again, and does it once more.
+async function quiet(g) {
+  const me = g.me, p = me.pose, { armL, armR, eyes } = p, { jump, target } = me;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  let curl = 1, str = null;
+  const rim = { make(under) {
+    return Object.assign(Object.create(under), { moves: true, color(tag, c, r, now, ink) {
+      const color = under.color(tag, c, r, now, ink);
+      if (tag !== '@S' && tag !== '@s') return color;
+      return color.slice(0, 7) + Math.round(opaque(color) * curl).toString(16).padStart(2, '0');
+    } });
+  } };
+  try {
+    p.eyes = 'up';
+    layOver(me, rim);
+    await animate(1250, g, t => {
+      curl = 1 - easeInOut(t);
+      me.jump = jump + (1 - curl) * 0.8 * me.s;
+    });
+    p.armL = p.armR = 'none';
+    takeOff(me, rim);
+    str = stringProp(me, () => ({ x: hubOf(me).x, y: me.y - (me.shape.bh + me.shape.leg + TOP) * me.s }));
+    await animate(8400, g, t => {
+      str.alpha = easeInOut(Math.min(1, 9 * t, 9 * (1 - t)));
+      me.jump = jump + (0.8 + 4.7 * Math.sin(2 * Math.PI * t) ** 2) * me.s;
+    });
+    props.delete(str);
+    p.armL = armL; p.armR = armR;
+    layOver(me, rim);
+    await animate(1250, g, t => {
+      curl = easeInOut(t);
+      me.jump = jump + (1 - curl) * 0.8 * me.s;
+    });
+  } finally {
+    if (str) props.delete(str);
+    takeOff(me, rim);
+    Object.assign(p, { armL, armR, eyes });
+    Object.assign(me, { jump, target });
+  }
+}
+
 export default {
-  label: 'Goes down its string and back up',
+  label: 'Up and down',
+  size: 'small',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);
@@ -52,10 +99,10 @@ export default {
     if (!q0) return;
     let str = null;
     try {
-      if (edge) {
+      if (edge && may(g, 'big')) {
         // Over to the edge, the loop over it, and off.
         const q = edge.base.geom();
-        await travelTo({ ledge: edge.base, dx: edge.at().x - edge.dir * 5 * s - q.x1, rest: 'stand' }, g, 'walk');
+        await travelTo({ ledge: edge.base, dx: edge.at().x - edge.dir * 4 * s - q.x1, rest: 'stand' }, g, 'walk');
         if (!edge.at() || !me.anchor) return;
         p.eyes = 'down';
         await wait(300, g);
@@ -69,12 +116,12 @@ export default {
         p.eyes = 'center';
         await run(g, () => top() + edge.deep * s, edge.dir, 80);
         await sleeper(g, 700, { dir: edge.dir });
-        await run(g, () => top() + 10 * s, edge.dir, 55);
+        await run(g, () => top() + 9 * s, edge.dir, 55);
         await run(g, () => top() + edge.deep * s, edge.dir, 80);
         await sleeper(g, 350, { dir: edge.dir });
         await run(g, () => top() + 4 * s, edge.dir, 55);
         // Back up onto the edge, with a hop.
-        const x1 = me.x, y1 = me.y, back = () => (edge.at()?.x ?? x0) - edge.dir * 5 * s;
+        const x1 = me.x, y1 = me.y, back = () => (edge.at()?.x ?? x0) - edge.dir * 4 * s;
         await Promise.all([windIn(g, str), animate(380, g, t => {
           me.x = lerp(x1, back(), t); me.y = lerp(y1, top(), easeInOut(t)); me.jump = 4 * 5 * s * t * (1 - t); me.rot -= edge.dir * 0.2;
         })]);
@@ -82,6 +129,7 @@ export default {
         fx.burst(me.x, me.y, s, DUST, 5, 5, 0, 280);
         await upright(g, -edge.dir);
       } else {
+        if (!may(g, 'medium')) return await quiet(g);
         const ground = () => (me.anchor && baseOf(me.anchor).geom()?.y) ?? me.y, dir = me.face || 1;
         p.eyes = 'up';
         await wait(300, g);
@@ -93,7 +141,7 @@ export default {
         await throwLoop(g, str);
         p.eyes = 'center';
         for (const ms of [700, 350]) {
-          await run(g, () => ground() - (HIGH - 11) * s, dir, 55);
+          await run(g, () => ground() - (HIGH - 9) * s, dir, 55);
           await run(g, () => ground() - 1.5 * s, dir, 80);
           await sleeper(g, ms, { dir });
         }

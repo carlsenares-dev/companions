@@ -9,6 +9,8 @@ export function hexToRgb(hex) {
   const n = parseInt(hex.slice(1, 7), 16);
   return [n >> 16, (n >> 8) & 255, n & 255];
 }
+// How opaque a color is, of 255: all of it without those two digits.
+export const opaque = hex => (hex.length === 9 ? parseInt(hex.slice(7), 16) : 255);
 export const rgbToHex = rgb => '#' + rgb.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('').toUpperCase();
 
 // A color given as hue (degrees), saturation and lightness (0..100), as CSS's hsl() has them. The
@@ -30,11 +32,12 @@ export function blendHex(a, b, t) {
   return rgbToHex(p.map((v, i) => v + (q[i] - v) * t));
 }
 
-const toLinear = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+// One channel, 0..1, as linear light, and back. The mean of several pixels is taken in linear light.
+export const toLinear = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const toGamma = c => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
 
-export function toLab(hex) {
-  const [r, g, b] = hexToRgb(hex).map(v => toLinear(v / 255));
+export const toLab = hex => linearToLab(hexToRgb(hex).map(v => toLinear(v / 255)));
+export function linearToLab([r, g, b]) {
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
@@ -54,6 +57,16 @@ export function fromLab([L, A, B]) {
 }
 
 export const lightness = hex => toLab(hex)[0];
+
+// How far apart two colors look: 0.02 can hardly be seen, black to white is 1.
+export function apart(a, b) {
+  const p = toLab(a), q = toLab(b);
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+}
+// How far apart two of a drawing's colors are as things (points from toLab): a lighter or darker shade of one is
+// still the same thing, so light and dark count less. Two that touch and are closer than ALIKE are one to a person.
+export const farApart = (p, q) => Math.hypot((p[0] - q[0]) * 0.3, p[1] - q[1], p[2] - q[2]);
+export const ALIKE = 0.08;
 
 // A ramp: colors from dark to light. at(L) is the ramp's color with lightness L, blended in
 // OKLab between the two stops around it. Asking for a stop's own lightness returns that stop exactly.

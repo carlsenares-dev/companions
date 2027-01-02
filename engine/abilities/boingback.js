@@ -20,29 +20,29 @@ function belly(me, deep) {
 }
 
 export default {
-  label: 'Lets it bounce off',
+  label: 'Belly bounce',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'normal', 'front');
     p.eyes = dir > 0 ? 'right' : 'left';
     try {
       if (mite.foe) {
-        const near = onSurface(me, mite.x - dir * 15 * s);
+        const near = onSurface(me, mite.x - dir * 13 * s);
         await shove(g, near, clamp(Math.abs(near - me.x) / (22 * s), 0.15, 0.9) * 1000, t => t, t => { p.legs = Math.floor(t * 6) % 2 ? 'walkA' : 'walkB'; });
         p.legs = 'stand';
         await animate(420, g, t => belly(me, 3 * easeOut(t)));
-        await animate(90, g, t => belly(me, lerp(3, -5, t)));
+        await animate(90, g, t => belly(me, lerp(3, -4, t)));
         const flies = knockFlying(g, mite, dir, { far: 20, high: 8, ms: 620 });
         flies.catch(() => {});                                   // awaited below
-        await animate(420, g, t => belly(me, -5 * Math.cos(t * 9) * (1 - t)));
+        await animate(420, g, t => belly(me, -4 * Math.cos(t * 9) * (1 - t)));
         await flies;
         p.eyes = 'closed';
         await wait(160, g);
         return;
       }
       const edge = () => me.x + dir * (me.shapes.normal.bw / 2 + 3) * s;
-      await miteTo(g, mite, me.x + dir * 20 * s, 900);
-      for (const [far, deep, ms] of [[9, 2, 420], [15, 4, 560], [0, 7, 0]]) {
+      await miteTo(g, mite, me.x + dir * 17 * s, 900);
+      for (const [far, deep, ms] of [[9, 2, 420], [15, 3, 560], [0, 5, 0]]) {
         if (!mite.alive) return;
         // It charges...
         const x0 = mite.x, y0 = mite.y;

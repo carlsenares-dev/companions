@@ -19,13 +19,17 @@ const WHIP = 1100;               // how long the cane whips about once it's let 
 
 // The cane from its foot (foot(), read live), `h` of its pixels tall, bent (0..1) over toward `to()`, grown
 // (0..1). at(u) is a point along it with the way it runs there (an angle: -90 degrees is straight up).
-function caneProp(me, foot, h, to = null) {
+export function caneProp(me, foot, h, to = null) {
   const cane = { kind: 'cane', owner: me, grown: 0, bend: 0, s: me.s, let: null };
   cane.at = u => {
     const s = cane.s, a = foot(), e = to?.() || a, k = cane.bend * Math.PI / 2, top = a.y - h * s;
     // Its tip goes round in a quarter circle, from straight above its foot to the place it bends to.
-    const tip = { x: a.x + (e.x - a.x) * Math.sin(k), y: e.y + (top - e.y) * Math.cos(k) };
+    const tip = cane.tip ?? { x: a.x + (e.x - a.x) * Math.sin(k), y: e.y + (top - e.y) * Math.cos(k) };
     const c1 = { x: a.x, y: lerp(a.y, top, 0.4) }, c2 = { x: lerp(a.x, tip.x, 0.12), y: lerp(lerp(a.y, top, 0.75), top - 5 * s, Math.sin(k)) };
+    if (cane.low) {
+      c1.y = lerp(c1.y, top, Math.sin(k));
+      c2.x = a.x; c2.y = tip.y - 6 * s;
+    }
     const b = bezier(a, c1, c2, tip, u), q = bezier(a, c1, c2, tip, Math.min(1, u + 0.02)), o = u > 0.98 ? bezier(a, c1, c2, tip, u - 0.02) : null;
     return { x: b.x, y: b.y, angle: o ? Math.atan2(b.y - o.y, b.x - o.x) : Math.atan2(q.y - b.y, q.x - b.x) };
   };
@@ -43,13 +47,13 @@ function caneProp(me, foot, h, to = null) {
     }
     if (cane.grown < 0.02) return;
     const s = cane.s, n = Math.round(h * 1.15), ctx = env.ctx;
-    for (let k = 0; k <= n * cane.grown; k++) {
-      const p = cane.at(k / n), joint = k % 7 === 6;
+    for (let k = 0; k <= n * cane.grown; k += cane.low ? 0.25 : 1) {
+      const p = cane.at(k / n), joint = Math.floor(k) % 7 === 6;
       ctx.fillStyle = joint ? CANE.dark : CANE.mid;
       ctx.fillRect(Math.round(p.x - s), Math.round(p.y - s), 2 * s, s + 1);
       ctx.fillStyle = joint ? CANE.dark : CANE.light;
       ctx.fillRect(Math.round(p.x - s), Math.round(p.y - s), s, s + 1);
-      if (joint && k > 8 && k < n - 2) leaf(ctx, p.x, p.y, (k / 7 | 0) % 2 ? 1 : -1, k % 3);
+      if (joint && Number.isInteger(k) && k > 8 && k < n - 2) leaf(ctx, p.x, p.y, (k / 7 | 0) % 2 ? 1 : -1, k % 3);
     }
     // A tuft of leaves at its tip.
     const tip = cane.at(cane.grown);
@@ -59,7 +63,7 @@ function caneProp(me, foot, h, to = null) {
   return cane;
 }
 
-const shed = (x, y, s, n = 5) => {
+export const shed = (x, y, s, n = 5) => {
   for (let k = 0; k < n; k++) fx.emit({ kind: 'square', x: x + rand(-3, 3) * s, y: y + rand(-2, 2) * s, vx: rand(-9, 9) * s, vy: rand(-6, 3) * s, g: 16 * s, life: rand(700, 1200), size: rand(0.6, 1), color: pick(LEAF), fade: 1 });
 };
 
@@ -154,7 +158,8 @@ async function headFirst(spot, g) {
 }
 
 export default {
-  label: 'Climbs bamboo and lets it bend over',
+  label: 'Climbs bamboo',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, end = spotPoint(me, spot);
     if (!end) return;

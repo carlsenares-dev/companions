@@ -6,12 +6,13 @@
 // its points are (also while it spins), and specks of sparkle it leaves behind. Its light is its
 // palette's letters I, Q, A and C (starlight.js), so a skin changes it too.
 
-import { wait, animate, rand, pick, chance } from '../core.js';
+import { may, wait, animate, rand, pick, chance, easeInOut } from '../core.js';
 import { pointOf, pulse } from '../companion.js';
 import { blendHex } from '../color.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { starlightOf, starProp } from './starlight.js';
+import { fitted } from './anybody.js';
 
 // Its rainbow, as soft as the rest of it: pink, peach, lemon, mint, sky, lilac; and brighter, for
 // its shooting star's tail.
@@ -20,8 +21,8 @@ export const BRIGHT = ['#FF8FB1', '#FFB067', '#FFE36B', '#8EE68A', '#7CC8FF', '#
 
 // Glowing: each of its colors blended toward its white-hot light by k (0..1); a rainbow skin's stay,
 // and the rest of it glows toward white there (its light isn't a hex color in that skin).
-export function glowing(me, k) {
-  const light = starlightOf(me)[0], hot = light[0] === '#' ? light.slice(0, 7) : '#FFFFFF';
+export function glowing(me, k, light = starlightOf(me)[0]) {
+  const hot = light[0] === '#' ? light.slice(0, 7) : '#FFFFFF';
   return c => (c[0] === '#' ? blendHex(c.slice(0, 7), hot, k) : c);
 }
 
@@ -64,9 +65,39 @@ async function shineAt(me, g, at, size = 5, ms = 520) {
   } finally { props.delete(star); }
 }
 
+// It warms to white, holds one glint on its crown, then cools.
+async function quiet(g) {
+  const me = g.me, tint = me.tint, eyes = me.pose.eyes;
+  const point = () => {
+    const body = (me.look.design || me.design).body, row = (me.view === 'side' && body.side?.art || body.art)[0];
+    const cols = [...row].flatMap((ch, c) => ch === '.' || ch === ' ' ? [] : [c]);
+    return pointOf(me, [cols[Math.floor(cols.length / 2)] ?? (row.length - 1) / 2, 0]);
+  };
+  const wash = k => { me.tint = glowing(me, k, '#FFFFFF'); };
+  let star;
+  try {
+    me.pose.eyes = 'closed';
+    await animate(1700, g, t => wash(0.55 * easeInOut(t)));
+    star = starProp(me, { size: 1, shimmer: 0 });
+    const draw = star.drawFront;
+    star.drawFront = now => { Object.assign(star, point()); draw(now); };
+    star.alpha = 0;
+    await animate(650, g, t => { star.alpha = easeInOut(t); });
+    await wait(600, g);
+    await animate(650, g, t => { star.alpha = 1 - easeInOut(t); });
+    await animate(1700, g, t => wash(0.55 * (1 - easeInOut(t))));
+  } finally {
+    if (star) props.delete(star);
+    me.tint = tint;
+    me.pose.eyes = eyes;
+  }
+}
+
 export default {
   label: 'Twinkles',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     try {
       // Eyes scrunched shut, a little crouch, and brighter and brighter.
@@ -77,11 +108,12 @@ export default {
       // The flash: a twinkle from its top point and then a side point, and a ring of rainbow sparkles.
       pulse(me, 'stretch');
       const [top, right, left] = pointsOf(me), side = chance(0.5) ? right : left, mid = middleOf(me);
+      const far = fitted(20, me.shapes.normal.bw, 13, 18);                       // (out past its sides)
       const first = shineAt(me, g, top, 6);
       first.catch(() => {});
       for (let k = 0; k < 18; k++) {
         const a = (k / 18) * Math.PI * 2;
-        fx.emit({ kind: 'square', x: mid.x, y: mid.y, vx: Math.cos(a) * 20 * s, vy: Math.sin(a) * 20 * s, life: 560, size: 0.65,
+        fx.emit({ kind: 'square', x: mid.x, y: mid.y, vx: Math.cos(a) * far * s, vy: Math.sin(a) * far * s, life: 560, size: 0.65,
           color: RAINBOW[k % RAINBOW.length], shrink: true, fade: 1 });
       }
       await wait(170, g);

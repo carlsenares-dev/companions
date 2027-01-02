@@ -12,7 +12,7 @@
 // hold their breath with it.
 
 import { clockNow } from '../clock.js';
-import { env, tick, wait, animate, rand, chance, pick, clamp, easeOut, isCurrent } from '../core.js';
+import { may, during, env, tick, wait, animate, rand, chance, pick, clamp, easeOut, isCurrent } from '../core.js';
 import { cast, setShape, resetPose, spotPoint, spotScale, heightOf, fits, pulse } from '../companion.js';
 import { arrive } from '../travel.js';
 import { FLOOR, castleLeft, discoverLedges, visibleOn, restsOnFloor, openAir } from '../world.js';
@@ -119,7 +119,7 @@ async function turnAt(g, f, touch, touched) {
 function burstOut(me, corner) {
   const s = me.s, h = me.shape.bh * s, inward = corner[1] === 'l' ? 1 : -1;
   const x = me.x - inward * (me.shape.bw / 2) * s, y = corner[0] === 't' ? me.y - h : me.y, up = corner[0] === 'b';
-  for (let k = 0; k < 3; k++) confetti(x + inward * rand(2, 14) * s, up ? y - rand(4, 10) * s : y + rand(2, 8) * s, s, 14);
+  for (let k = 0; k < 3; k++) confetti(x + inward * rand(2, 10) * s, up ? y - rand(4, 10) * s : y + rand(2, 8) * s, s, 14);
   fx.star(x + inward * 2 * s, up ? y - 2 * s : y + 2 * s, 900);
 }
 
@@ -207,9 +207,9 @@ function spotAt(me, x, y) {
   const s = me.s;
   for (const ledge of discoverLedges()) {
     const q = ledge.geom();
-    if (!q || ledge.kind === 'pill' || ledge.kind === 'text' || q.at || Math.abs(q.y - y) > 2 || x < q.x1 + 9 * s || x > q.x2 - 9 * s) continue;
-    if (!fits(me, ledge) || !visibleOn(ledge, x, q.y, s) || (ledge === FLOOR && (!restsOnFloor(x - 9 * s, x + 9 * s) || x > castleLeft() - 9 * s))) continue;
-    if (cast.some(o => o !== me && o.alpha > 0 && Math.hypot(o.x - x, o.y - y) < 18 * s)) continue;
+    if (!q || ledge.kind === 'pill' || ledge.kind === 'text' || q.at || Math.abs(q.y - y) > 2 || x < q.x1 + 7 * s || x > q.x2 - 7 * s) continue;
+    if (!fits(me, ledge) || !visibleOn(ledge, x, q.y, s) || (ledge === FLOOR && (!restsOnFloor(x - 7 * s, x + 7 * s) || x > castleLeft() - 7 * s))) continue;
+    if (cast.some(o => o !== me && o.alpha > 0 && Math.hypot(o.x - x, o.y - y) < 16 * s)) continue;
     return { ledge, dx: x - q.x1, rest: 'stand' };
   }
   return null;
@@ -305,17 +305,18 @@ export async function switchOver(g, spot) {
 }
 
 export default {
-  label: 'Drifts like a screen saver',
+  label: 'Screen saver',
+  size: 'small',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;
     const due = !me.idle || clockNow() - (me.driftedAt ?? -Infinity) > AGAIN * activityOf(me).rest, to = due ? wayOff(me) : null;
-    // (Not again so soon, or nowhere to drift: only the little one on its face.)
-    if (!to) { if (can(me, 'tilesaver')) await tilesaver.idle(g); return; }
-    me.driftedAt = clockNow();
-    const company = !g.together && clockNow() - (me.companyAt ?? -Infinity) > WATCH_AGAIN * gatherings().wait && chance(0.5);
+    const company = to && !g.together && clockNow() - (me.companyAt ?? -Infinity) > WATCH_AGAIN * gatherings().wait && chance(0.5);
     const friends = company ? cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, WATCHERS) : [];
-    if (friends.length && hooks.playWith?.(me, friends, gs => watched(gs))) { me.companyAt = clockNow(); return; }
+    if (friends.length && may(g, 'medium', friends) && hooks.playWith?.(me, friends, gs => watched(gs))) { me.driftedAt = me.companyAt = clockNow(); return; }
+    // (Not again so soon, or nowhere to drift: only the little one on its face.)
+    if (!to || !may(g, 'medium')) { if (can(me, 'tilesaver')) await during(g, 'tilesaver', () => tilesaver.idle(g)); return; }
+    me.driftedAt = clockNow();
     await drift(g, { to });
   },
 };

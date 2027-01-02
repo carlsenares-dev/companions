@@ -73,8 +73,8 @@ export class BoundsContext {
   paint(box, style = this.fillStyle) {
     if (!(this.globalAlpha > 0) || /^(#[\da-f]{6}00|transparent)$/i.test(style)) return;
     if (this.filter !== 'none') throw new Error(`Unmeasured canvas filter: ${this.filter}`);
-    // Painting `source-in` only recolors what is there already (and takes away the rest): it adds nothing.
-    if (this.globalCompositeOperation === 'source-in') return;
+    // Painting `source-in` only recolors what is there already (and takes away the rest), `source-atop` colors over it: they add nothing.
+    if (['source-in', 'source-atop'].includes(this.globalCompositeOperation)) return;
     if (this.globalCompositeOperation !== 'source-over') throw new Error(`Unmeasured way of painting: ${this.globalCompositeOperation}`);
     const clipped = intersect(box, this.clipBox);
     if (valid(clipped)) this.include(clipped);
@@ -98,6 +98,8 @@ export class BoundsContext {
     const dx = Math.hypot(rx*c, ry*s), dy = Math.hypot(rx*s, ry*c);
     this.include(this.box(x-dx, y-dy, 2*dx, 2*dy), this.path);
   }
+  // (All of the circle's box counts, whatever part of it is drawn.)
+  arc(x, y, r) { this.ellipse(x, y, r, r); }
   fill() { this.paint(this.path); }
   // The path, wider by half the line on every side, more at pointed corners and square ends.
   stroke() {
@@ -108,11 +110,20 @@ export class BoundsContext {
   }
   clip() { this.clipBox = intersect(this.clipBox, this.path); }
   createLinearGradient() { return { addColorStop() {} }; }
+  createImageData(w, h) { return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; }
+  // (Single pixels, wherever this canvas is turned or cut: all of the box counts.)
+  putImageData({ width, height }, x, y, l = 0, t = 0, w = width, h = height) { this.include([x + l, y + t, x + l + w, y + t + h]); }
   drawImage(canvas, x, y, w = canvas.width, h = canvas.height) {
+    if (arguments.length === 9) return this.drawPart(...arguments);
     if (arguments.length !== 3 && arguments.length !== 5) throw new Error('Unsupported drawImage overload');
     const b = canvas.getContext('2d').bounds;
     if (!valid(b)) return;
     this.paint(this.box(x+b[0]*w/canvas.width, y+b[1]*h/canvas.height,
       (b[2]-b[0])*w/canvas.width, (b[3]-b[1])*h/canvas.height), null);
+  }
+  // (A part of it: as much of that as is painted.)
+  drawPart(canvas, left, top, wide, high, x, y, w, h) {
+    const b = intersect(canvas.getContext('2d').bounds, [left, top, left + wide, top + high]);
+    if (valid(b)) this.paint(this.box(x + (b[0]-left)*w/wide, y + (b[1]-top)*h/high, (b[2]-b[0])*w/wide, (b[3]-b[1])*h/high), null);
   }
 }

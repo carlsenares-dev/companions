@@ -16,7 +16,7 @@ import { travelTo } from '../travel.js';
 import { hooks, standHere, lookAround, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
-import { FILE } from '../props.js';
+import { FILE } from '../game-art.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { drawPill, popIn, unitOf } from './badge.js';
@@ -99,7 +99,8 @@ export async function copyTo(gU, gF) {
 }
 
 export default {
-  label: 'Copies files to a friend',
+  label: 'Copies files',
+  size: [null, 'medium'],
   // Its favorite friend to copy to (Show me brings Foldi on screen when he isn't: runtime/showme.js).
   partners: ['explorer'],
   async idle(g) {

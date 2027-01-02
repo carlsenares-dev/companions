@@ -2,7 +2,8 @@
   "id": "bit",
   "name": "Bit",
   "group": "Originals",
-  "about": "Bit, a living pixel and the face of Companions: one big soft square pixel with big eyes, the stuff every picture on a screen is made of, come alive. It scoots along in squishy little springs and hops like jelly, breaks into a stream of its own pixels that pours across the screen and builds it back up over there, and drips down off edges like a drop of jelly. It squashes pests flat, flicks pixels at them or pixelates them into a mosaic that blinks out. It tries on colors (red, green, blue, then all at once), goes low-res and sharpens back, loses a pixel off its corner and gets it back, and splits into four little Bits that hop about and click back together. It sleeps on standby: flopped flat, dimmed, a little light breathing. Its own outfits: Subpixels, Phosphor, Strawberry jelly and Ice cube.",
+  "kind": "pixel",
+  "about": "A living pixel, the stuff every picture on a screen is made of, and the face of Companions. It hops like jelly, breaks into a stream of pixels and builds itself up again over there, and tries on colors. Now and then it loses a corner and gets it back. It sleeps on standby, with a little light breathing.",
   "body": {
     "kind": "art",
     "art": [
@@ -47,6 +48,7 @@
       "style": "none",
       "length": 0
     },
+    "clothesRow": 9,
     "head": {
       "cols": [1, 12],
       "top": 0
@@ -137,6 +139,7 @@
   "outfits": [
     "head"
   ],
+  "fight": { "with": { "byte": "overflow" } },
   "moves": {
     "walk": "scoot",
     "hop": "bounce",
@@ -397,7 +400,7 @@
       }
     },
     "jelly": {
-      "label": "Strawberry jelly",
+      "label": "Strawberry",
       "body": {
         "art": [
           "..JJJJJJJJJJ..",

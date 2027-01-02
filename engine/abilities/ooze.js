@@ -7,13 +7,13 @@ import { setShape } from '../companion.js';
 import * as fx from '../particles.js';
 import { setSize } from './goo.js';
 
-const STEP = 6;                  // its pixels along per stretch
+const STEP = 5;                  // its pixels along per stretch
 const MS = 760;
 const OUT = 0.52;                // the part of it that is the stretching out
-const SHORT = [17, 15], LONG = [23, 10];
+const SHORT = [13, 12], LONG = [18, 8];
 
 export default {
-  label: 'Oozes along',
+  label: 'Slides along',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();
@@ -42,7 +42,7 @@ export default {
           if (!out && !wet) {
             wet = true;
             for (let i = 0; i < 2; i++) {
-              fx.emit({ kind: 'square', x: me.x - dir * rand(8, 11) * me.s, y: me.y - 0.5 * me.s, vx: 0, vy: 0, life: rand(900, 1500), size: 1,
+              fx.emit({ kind: 'square', x: me.x - dir * rand(6, 8) * me.s, y: me.y - 0.5 * me.s, vx: 0, vy: 0, life: rand(900, 1500), size: 1,
                 color: me.look.color(i ? '@g' : '@G', 0, 0, clockNow()), shrink: true, fade: 0.8 });
             }
           }

@@ -16,7 +16,7 @@ use super::uia::wide;
 
 /// The icon of the program in `file`, or None (not a local program, no icon in it).
 pub fn app_icon(file: &str, size: u32) -> Option<Vec<u8>> {
-    if !is_local_program(file) {
+    if !is_here(file) {
         return None;
     }
     let size = size.clamp(16, 256);
@@ -35,6 +35,11 @@ pub fn app_icon(file: &str, size: u32) -> Option<Vec<u8>> {
     }
 }
 
+/// Whether it is a program on this computer's own disks, also where its path has links in it.
+pub(super) fn is_here(file: &str) -> bool {
+    is_local_program(file) && super::start_menu::local_path(std::path::Path::new(file))
+}
+
 /// Only an executable on a local drive (`C:\...\x.exe`): a path to a network share would make
 /// Windows reach out to it.
 fn is_local_program(file: &str) -> bool {
@@ -47,8 +52,8 @@ unsafe fn icon_pixels(icon: HICON, size: u32) -> Option<Vec<u8>> {
     GetIconInfo(icon, &mut info).ok()?;
     let dc = GetDC(None);
     // Monochrome icons (no color bitmap) are left out: programs have color icons.
-    let color = (!info.hbmColor.is_invalid()).then(|| bits(dc, info.hbmColor, size)).flatten();
-    let mask = color.as_ref().and_then(|_| bits(dc, info.hbmMask, size));
+    let color = (!info.hbmColor.is_invalid()).then(|| bits(dc, info.hbmColor, size, size)).flatten();
+    let mask = color.as_ref().and_then(|_| bits(dc, info.hbmMask, size, size));
     ReleaseDC(None, dc);
     for b in [info.hbmColor, info.hbmMask] {
         if !b.is_invalid() {
@@ -59,12 +64,12 @@ unsafe fn icon_pixels(icon: HICON, size: u32) -> Option<Vec<u8>> {
 }
 
 /// A bitmap's pixels as 32-bit BGRA, top row first.
-unsafe fn bits(dc: HDC, bitmap: HBITMAP, size: u32) -> Option<Vec<u8>> {
+pub(super) unsafe fn bits(dc: HDC, bitmap: HBITMAP, width: u32, height: u32) -> Option<Vec<u8>> {
     let mut header = BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: size_of::<BITMAPINFOHEADER>() as u32,
-            biWidth: size as i32,
-            biHeight: -(size as i32), // top-down
+            biWidth: width as i32,
+            biHeight: -(height as i32), // top-down
             biPlanes: 1,
             biBitCount: 32,
             biCompression: BI_RGB.0,
@@ -72,14 +77,14 @@ unsafe fn bits(dc: HDC, bitmap: HBITMAP, size: u32) -> Option<Vec<u8>> {
         },
         ..Default::default()
     };
-    let mut out = vec![0u8; (size * size * 4) as usize];
-    let rows = GetDIBits(dc, bitmap, 0, size, Some(out.as_mut_ptr() as *mut c_void), &mut header, DIB_RGB_COLORS);
-    (rows == size as i32).then_some(out)
+    let mut out = vec![0u8; (width * height * 4) as usize];
+    let rows = GetDIBits(dc, bitmap, 0, height, Some(out.as_mut_ptr() as *mut c_void), &mut header, DIB_RGB_COLORS);
+    (rows == height as i32).then_some(out)
 }
 
 /// BGRA into RGBA. An icon without an alpha channel (every pixel's alpha 0) takes it from its
 /// mask: black is drawn, white is see-through.
-fn to_rgba(mut bgra: Vec<u8>, mask: Option<&[u8]>) -> Vec<u8> {
+pub(super) fn to_rgba(mut bgra: Vec<u8>, mask: Option<&[u8]>) -> Vec<u8> {
     if bgra.chunks_exact(4).all(|p| p[3] == 0) {
         match mask {
             Some(mask) => {

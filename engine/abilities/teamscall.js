@@ -1,12 +1,11 @@
 // A quiet ringing call: both companions answer from their own spots, wave and trade reactions.
 import { clockNow } from '../clock.js';
-import { wait, isCurrent } from '../core.js';
+import { wait, isCurrent, stoppable } from '../core.js';
 import { cast, setShape } from '../companion.js';
 import { hooks, standHere, lookAround, wave } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import { say } from '../speech.js';
-import { stoppable } from '../pointer.js';
 import { free } from './company.js';
 import { friendNow } from './bitride.js';
 import { reaction } from './teamsreact.js';
@@ -51,7 +50,8 @@ export async function callFriend([own, visitor]) {
 }
 
 export default {
-  label: 'Calls a friend',
+  label: 'Calls friend',
+  size: 'small',
   partners: ['discord'],
   async idle(g) {
     const me = g.me;

@@ -8,13 +8,13 @@ import { wait } from '../core.js';
 import { setShape, snapShape } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { itemProp, plantSpear, pullSpear, onSurface } from './weapons.js';
+import { itemPx, itemProp, plantSpear, pullSpear, onSurface } from './weapons.js';
 
 const DUST = ['#EDE7DF', '#D8CFC2'];
-const SPEAR_AT = 9, SHIELD_AT = -9;   // where they go, from its middle (its pixels): its right hand's side, its left's
+const SPEAR_AT = 8, SHIELD_AT = -7;   // where they go, from its middle (its pixels): its right hand's side, its left's
 
 export default {
-  label: 'Naps between its spear and shield',
+  label: 'Shield nap',
   sleep: {
     // Its z's rise from the top of its helmet.
     zeds: me => ({ x: me.x + 3 * me.s, y: me.y - (me.shape.bh + me.shape.leg - 2) * me.s }),
@@ -31,7 +31,8 @@ export default {
       await wait(220, g);
       p.armL = 'none';
       const at = onSurface(me, me.x + SHIELD_AT * s);
-      const leaning = shield && itemProp(me, shield, { x: at, y: y - 4.5 * s, angle: 0.18 });
+      const below = Math.max(...itemPx(me, shield).map(([, r]) => r)) + 0.5;   // from its handle to its rim
+      const leaning = shield && itemProp(me, shield, { x: at, y: y - below * s, angle: 0.18 });
       fx.burst(at, y, s, DUST, 4, 4, 10, 260);
       me.napGear = { stuck, leaning };
       // It sits down between them, arms folded, and the glow of its eyes goes out.

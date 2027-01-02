@@ -11,8 +11,15 @@ const SPEED = 24;                // its pixels per second
 const WAG = 0.5;                 // how far its tail beats (radians)
 const PITCH = 0.3;               // the most it noses up or down (radians)
 
+// The beat runs along it: the tail first, the body a little behind.
+export function wriggle(me, ms, strength, pitch) {
+  me.pose.tail = WAG * Math.sin(ms / 95) * strength;
+  me.rot = pitch + 0.06 * Math.sin(ms / 95 - 1.1) * strength;
+}
+
 export default {
-  label: 'Swims through the air, tail and all',
+  label: 'Swims in air',
+  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s;
     let end = spotPoint(me, spot);
@@ -34,14 +41,12 @@ export default {
         const dx = Math.abs(me.x - last.x), dy = me.y - last.y;
         pitch = lerp(pitch, dx + Math.abs(dy) > 0.05 ? clamp(Math.atan2(dy, dx), -PITCH, PITCH) * soft : 0, 0.15);
         last = { x: me.x, y: me.y };
-        // The beat runs along it: the tail first, the body a little behind.
-        p.tail = WAG * Math.sin(now / 95) * soft;
-        me.rot = dir * pitch + 0.06 * Math.sin(now / 95 - 1.1) * soft;
+        wriggle(me, now, soft, dir * pitch);
         me.s = Math.round(lerp(s0, spotScale(me, spot), clamp((t - 0.6) / 0.3, 0, 1)));
         if (now > next && t < 0.93) {
           next = now + rand(110, 230);
-          const back = pointOf(me, [1, 7]);
-          bubble(back.x - dir * 6 * me.s, back.y + rand(-1, 1) * me.s, me.s, Math.random() < 0.3);
+          const back = pointOf(me, [1, 5]);
+          bubble(back.x - dir * 5 * me.s, back.y + rand(-1, 1) * me.s, me.s, Math.random() < 0.3);
         }
         if (t >= 1) break;
       }

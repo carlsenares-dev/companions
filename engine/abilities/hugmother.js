@@ -10,7 +10,7 @@
 // has (where it is, a pose, hopping, its tint), so it works whatever she wears.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, lerp, rand, easeOut } from '../core.js';
+import { may, easeInOut, wait, animate, lerp, rand, easeOut } from '../core.js';
 import { cast, setShape, pulse, pointOf, fits } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
@@ -19,7 +19,7 @@ import { props } from '../stage.js';
 import { blendHex } from '../color.js';
 import * as fx from '../particles.js';
 import { free, beside } from './company.js';
-import { heartProp, heartBurst, floatHeart, petals, petalsOf } from './hearts.js';
+import { heartProp, heartBurst, floatHeart, petals, petalsOf, heartColors } from './hearts.js';
 import { lower, putAway } from './archery.js';
 import { shootLove } from './lovearrow.js';
 import { takeWing, flyAt, wingbeat } from './wingflight.js';
@@ -31,7 +31,7 @@ const PINK = '#FF7FA0';
 // (less than none: cheek to cheek).
 function byHerFace(C, A, side, gap) {
   const top = A.bbox ? A.bbox.t : A.y - (A.shape.bh + A.shape.leg) * A.s, face = top + 6 * A.s;
-  return { x: A.x + side * ((A.shape.bw / 2) * A.s + (C.shape.bw / 2 + gap) * C.s), y: face + (C.shapes.normal.leg + C.shapes.normal.bh - 6) * C.s };
+  return { x: A.x + side * ((A.shape.bw / 2) * A.s + (C.shape.bw / 2 + gap) * C.s), y: face + (C.shapes.normal.leg + C.shapes.normal.bh - 5) * C.s };
 }
 
 // The hug, with his run token and hers.
@@ -61,7 +61,7 @@ export async function hug(gC, gA) {
     await animate(1100, gC, t => { Object.assign(beat, over()); if (Math.random() < 0.05) floatHeart(C, over().x + rand(-6, 6) * s, over().y + 4 * s, { size: 0 }); });
     props.delete(beat); beat = null;
     // She kisses his curls: a little heart there, and he goes pink.
-    const curls = pointOf(C, [6, 1]);
+    const curls = pointOf(C, [5, 1]);
     floatHeart(C, curls.x, curls.y, { size: 1 });
     const blush = c => (c[0] === '#' ? blendHex(c.slice(0, 7), PINK, 0.3) : c);
     C.tint = blush;
@@ -74,7 +74,7 @@ export async function hug(gC, gA) {
     await animate(800, gC, t => {
       const a = Math.PI / 2 + t * Math.PI * 2;
       C.x = c0.x + side * Math.cos(a) * 6 * s; C.y = c0.y + Math.sin(a) * 5 * s;
-      if (Math.random() < 0.3) floatHeart(C, C.x, C.y - 10 * s, { size: 0, vy: -2, life: 600 });
+      if (Math.random() < 0.3) floatHeart(C, C.x, C.y - 8 * s, { size: 0, vy: -2, life: 600 });
     });
     if (C.tint === blush) C.tint = null;
     // ...and an arrow high up, that bursts into her rose petals and hearts over them both.
@@ -110,7 +110,7 @@ async function blowKiss(g) {
   try {
     p.eyes = 'closed';
     await animate(260, g, t => { p.armR = lerp(0, -2.5, easeOut(t)); });
-    const lips = () => pointOf(me, [7, 9]);
+    const lips = () => pointOf(me, [5, 7]);
     kiss = heartProp(me, { ...lips(), size: 0 });
     await wait(400, g);
     // He blows: his hand opens out, and the heart floats off, growing, up and away.
@@ -131,8 +131,41 @@ async function blowKiss(g) {
   await wait(200, g);
 }
 
+// He blows one kiss into his palm and smiles after the heart as it floats off.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const kiss = heartProp(me, { size: 1, colors: heartColors(me, true), pixel: 1 });
+  kiss.alpha = 0;
+  const place = (up, out, alpha) => {
+    const s = me.s, lips = pointOf(me, [5, 7]), dir = me.face;
+    kiss.x = me.x + dir * (3 + out) * s;
+    kiss.y = me.y + (Math.round((lips.y - me.y) / s) - 2 - up) * s;
+    kiss.alpha = alpha;
+  };
+  try {
+    p.eyes = 'closed';
+    await animate(1000, g, t => { p.armR = lerp(0.3, -2.5, easeInOut(t)); });
+    await animate(900, g, t => { place(0, 0, t); });
+    p.eyes = 'up';
+    await animate(2650, g, t => {
+      p.armR = lerp(-2.5, 1.6, easeInOut(Math.min(1, t * 2)));
+      place(Math.round(5 * t), Math.round(3 * t), 1);
+    });
+    await animate(1350, g, t => { place(5, 3, 1 - t); p.armR = lerp(1.6, 0.3, easeInOut(t)); });
+    p.eyes = 'closed';
+    await wait(950, g);
+  } finally {
+    props.delete(kiss);
+    Object.assign(p, { armR: 'side', eyes: 'center' });
+  }
+}
+
 export default {
-  label: 'Flies to his mother for a hug',
+  label: 'Hugs mother',
+  size: ['small', 'big'],
   // Who it does this with (Show me brings her on screen when she isn't: runtime/showme.js).
   partners: ['aphrodite'],
   async idle(g) {
@@ -141,7 +174,8 @@ export default {
     // Not too often (or never, as the screen's pace for getting together says); asked to, always.
     const due = !me.idle || clockNow() - (me.huggedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const mom = due && cast.find(o => o.design.id === 'aphrodite' && free(me, o));
-    if (mom && hooks.playWith?.(me, [mom], ([gC, gA]) => hug(gC, gA))) { me.huggedAt = clockNow(); return; }   // together from here
+    if (mom && hooks.playWith && may(g, 'big', [mom]) && hooks.playWith?.(me, [mom], ([gC, gA]) => hug(gC, gA))) { me.huggedAt = clockNow(); return; }   // together from here
+    if (!may(g, 'medium')) return quiet(g);
     await blowKiss(g);
   },
 };

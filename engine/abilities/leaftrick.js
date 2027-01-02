@@ -18,9 +18,10 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import { say } from '../speech.js';
 import { free } from './company.js';
-import { comeBeside } from './gatherflowers.js';
+import { canMeet, comeBeside } from './gatherflowers.js';
 import { drawCopy } from './superposition.js';
 import { smoke } from './shapeshift.js';
+import { hatBack, hatOff } from './hatoff.js';
 import { headTop } from './ontop.js';
 import { drawTurned } from './weapons.js';
 
@@ -28,8 +29,8 @@ const AGAIN = 3 * 60000;         // on its own, at most one trick on a friend in
 
 // The leaf, its stem's foot at (0, 0).
 const LEAF = ['..gG', '.gGG.', 'gGGg.', 'gGg..', '.s...'];
-const LEAF_COLORS = { G: '#8BCB6E', g: '#55A04E', s: '#8A6440' };
-const leafPx = () => LEAF.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 1, r - LEAF.length + 1, LEAF_COLORS[ch]]])));
+export const LEAF_COLORS = { G: '#8BCB6E', g: '#55A04E', s: '#8A6440' };
+export const leafPx = () => LEAF.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 1, r - LEAF.length + 1, LEAF_COLORS[ch]]])));
 
 // The bush it turns into alone, its bottom middle at (0, 0); e: its eyes, when they peek out.
 const BUSH = [
@@ -94,11 +95,13 @@ async function swish(g, n = 4) {
   p.variant = 'tails';
 }
 
-// Into its disguise: a hop, a puff of smoke, and only its tails are left of it.
-async function disguise(g, leaf) {
+// Into its disguise: a hop, a puff of smoke, and only its tails are left of it. (As a friend it wears what the friend does, so its own hat
+// goes, too. The bush has it on.)
+async function disguise(g, leaf, friend = false) {
   const me = g.me;
   await happyHop(g, 1);
   smoke(me);
+  if (friend) hatOff(me);
   leaf.alpha = 0;
   Object.assign(me.pose, { variant: 'tails', legs: 'none', eyes: 'center' });
   await wait(120, g);
@@ -108,6 +111,7 @@ async function disguise(g, leaf) {
 async function reveal(g, leaf) {
   const me = g.me, p = me.pose;
   smoke(me);
+  hatBack(me);
   Object.assign(p, { variant: null, legs: 'stand' });
   pulse(me, 'stretch');
   leaf.alpha = 1;
@@ -134,7 +138,7 @@ export async function trick(gK, gF) {
     p.eyes = 'center';
     await settle(gK, leaf);
     await wait(250, gK);
-    await disguise(gK, leaf);
+    await disguise(gK, leaf, true);
     props.add(copy);
     await wait(500, gK);
     // The friend looks at its double, and back, and again.
@@ -158,6 +162,7 @@ export async function trick(gK, gF) {
     props.delete(copy);
     props.delete(leaf);
     Object.assign(p, { variant: null, legs: 'stand', eyes: 'center' });
+    hatBack(K);
     F.pose.eyes = 'center';
   }
 }
@@ -198,14 +203,16 @@ async function bush(g) {
 }
 
 export default {
-  label: 'Plays the leaf trick',
+  label: 'Leaf trick',
+  size: 'medium',
   async idle(g) {
     const me = g.me, now = clockNow();
     if (!me.anchor) return;
     // Not too often on a friend (or never, as the screen's pace for getting together says); asked to, always.
     const due = !me.idle || now - (me.trickedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friends = due ? cast.filter(o => free(me, o)) : [];
-    if (friends.length && hooks.playWith?.(me, [pick(friends)], ([gK, gF]) => trick(gK, gF))) { me.trickedAt = now; return; }   // together from here
+    const friend = friends.length && pick(friends);
+    if (friend && canMeet(me, friend, Math.ceil((me.shapes.normal.bw + friend.shapes.normal.bw) / 2) + 6) && hooks.playWith?.(me, [friend], ([gK, gF]) => trick(gK, gF))) { me.trickedAt = now; return; }   // together from here
     await bush(g);
   },
 };

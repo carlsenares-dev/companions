@@ -211,8 +211,11 @@ export async function race([gA, gB], track) {
 }
 
 export default {
-  label: 'Races a friend over two bridges',
+  label: 'Bridge race',
+  size: [null, 'big'],
   partners: ['cat', 'clawd', 'bit', 'duck', 'fox'],
+  // (floor: from the edge the shortest race and what is free past its finish, and on the other side the window.)
+  needs: { up: DEEP + 2, sky: LANE + 8 + 24, ledge: WAITS + 17, floor: SHORTEST * LONG + 21 + WAITS + 22 },
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - last > AGAIN * gatherings().wait;
     const friends = due ? cast.filter(o => free(me, o) && o.idle && !keepsStill(o) && o.shapes.normal.bw <= 26).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)) : [];

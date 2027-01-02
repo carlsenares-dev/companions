@@ -35,7 +35,8 @@ function stackOf(me) {
 }
 
 export default {
-  label: 'Asks a smaller self',
+  label: 'Small copies',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);
@@ -50,7 +51,7 @@ export default {
     const pills = () => stack.forEach(c => {
       if (c.number == null) return;
       const u = Math.max(1, Math.round(me.s * 0.5));
-      drawPill(env.ctx, { x: c.x - c.face * (10 * c.s + 5 * u), y: c.y - 6 * c.s, u, k: c.pop, text: String(c.number),
+      drawPill(env.ctx, { x: c.x - c.face * (8.5 * c.s + 5 * u), y: c.y - 5 * c.s, u, k: c.pop, text: String(c.number),
         color: c.gold ? GOLD[0] : me.look.color('@F', 0, 0, 0), ink: '#FFFFFF' });
     });
     const scene = { kind: 'callstack', owner: me, draw: now => copies(now, true), drawFront(now) { copies(now, false); pills(); } };

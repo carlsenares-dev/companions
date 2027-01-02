@@ -10,7 +10,7 @@ import { squeeze } from './squeak.js';
 const ROCK = 0.035;              // how far it rocks each way while it floats asleep (radians)
 
 export default {
-  label: 'Tucks its head in to sleep',
+  label: 'Tucks head in',
   sleep: {
     // Its z's rise from its tucked-in head.
     zeds: me => {

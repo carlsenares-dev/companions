@@ -7,6 +7,8 @@
 // Playing together needs the host's hooks.playWith (runtime/index.js), and only what every
 // companion has (where it is, walking, jumping, turning, an arm up), so it works with any Tux.
 
+import { modeOf } from '../modes.js';
+import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
 import { wait, chance, rand } from '../core.js';
 import { cast, setShape, fits } from '../companion.js';
@@ -25,16 +27,24 @@ const STARS = ['#FFFFFF', '#3DDC84', '#F5BD0D', '#B8F5D2'];
 // Free to play: on screen, standing somewhere, not busy.
 const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing && !o.evil;
 
+function meeting(A, B) {
+  const s = A.s;
+  const base = A.anchor && baseOf(A.anchor), q = base?.geom();
+  if (!q || !fits(B, base)) return null;
+  const lo = q.x1 + 12 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 12 * s;
+  const from = Math.sign(B.x - A.x) || 1, side = [from, -from].find(k => A.x + k * GAP * s >= lo && A.x + k * GAP * s <= hi);
+  if (!side) return null;
+  return canMakeRoom([A, B, { x: A.x + side * GAP * s, y: A.y }], 14 * s) ? { base, q, side } : null;
+}
+
 // The high five. (Exported, with waveTo, for the gallery's strip of them.)
 export async function highFive(gA, gB) {
   const A = gA.me, B = gB.me, s = A.s;
   standHere(A); standHere(B);
-  const base = baseOf(A.anchor), q = base.geom();
-  if (!q || !fits(B, base)) return waveTo(gA, gB);
-  const lo = q.x1 + 12 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 12 * s;
-  const from = Math.sign(B.x - A.x) || 1, side = [from, -from].find(k => A.x + k * GAP * s >= lo && A.x + k * GAP * s <= hi);
-  if (!side) return waveTo(gA, gB);
-  hooks.makeRoom?.([A, B, { x: A.x + side * GAP * s, y: A.y }], 14 * s);
+  const place = meeting(A, B);
+  if (!place) return waveTo(gA, gB);
+  const { base, q, side } = place;
+  if (hooks.makeRoom?.([A, B, { x: A.x + side * GAP * s, y: A.y }], 14 * s) === false) return waveTo(gA, gB);
   A.pose.eyes = side > 0 ? 'right' : 'left';
   A.pose.variant = 'perk';
   await travelTo({ ledge: base, dx: A.x + side * GAP * s - q.x1, rest: 'stand' }, gB);
@@ -75,15 +85,17 @@ export async function waveTo(gA, gB) {
 }
 
 export default {
-  label: 'High-fives Tux',
+  label: 'High five',
+  size: [null, 'medium'],
   // Who it does this with (Show me brings him on screen when he isn't: runtime/showme.js).
+  roomForPair: meeting,
   partners: [FRIEND],
   async idle(g) {
     const me = g.me;
     // Not too often (or never, as the screen's pace for getting together says); asked to, always.
     const due = !me.idle || clockNow() - (me.highFivedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const tux = due ? cast.find(o => o.design.id === FRIEND && free(me, o)) : null;
-    if (tux && hooks.playWith?.(me, [tux], ([gA, gB]) => (chance(0.65) ? highFive(gA, gB) : waveTo(gA, gB)))) { me.highFivedAt = clockNow(); return; }
+    if (tux && (!modeOf(me) || meeting(me, tux)) && hooks.playWith?.(me, [tux], ([gA, gB]) => (chance(0.65) ? highFive(gA, gB) : waveTo(gA, gB)))) { me.highFivedAt = clockNow(); return; }
     // Not around: antennae up, and a look about for him.
     standHere(me);
     me.pose.variant = 'perk';

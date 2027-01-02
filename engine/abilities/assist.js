@@ -25,7 +25,7 @@ const ANYWHERE = [
   { text: saying("It looks like you're busy. Would you like help?"), options: [saying('Yes please'), saying('No thanks')] },
   { text: saying("It looks like you're taking a break. Can I help?"), options: [saying('Sure'), saying('Not now')] },
 ];
-// What it says to a pest, by its kind (pests.js), and in a duel.
+// What it says to a pest, by its kind (pestkinds.js), and in a duel.
 const AT_PEST = {
   bug: saying('It looks like you have a bug. Would you like help?'),
   glitch: saying('It looks like you have a glitch. Would you like help?'),
@@ -95,6 +95,7 @@ async function offer(g, { text, options }) {
 
 export default {
   label: 'Offers help',
+  size: 'medium',
   async idle(g) {
     const me = g.me, now = clockNow();
     if (now < (me.helpAgain || 0)) { await raiseBrows(g, 700); return; }   // it helped not long ago: just a look
@@ -110,8 +111,16 @@ export default {
   },
   async attack(g, mite) {
     const me = g.me;
+    if (mite.foe) {                                   // (a duel, fights.js: it doesn't wait for an answer, and says so all the way over)
+      raiseBrows(g, 520).catch(() => {});
+      const bubble = await speak(g, AT_PEST.duel);
+      me.pose.eyes = mite.x > me.x ? 'right' : 'left';
+      await wait(600, g);
+      await Promise.all([springOnto(g, mite), wait(880, g).then(bubble.close)]);
+      return;
+    }
     await raiseBrows(g, 300);
-    const bubble = await speak(g, mite.foe ? AT_PEST.duel : AT_PEST[mite.type] ?? AT_PEST.bug);   // (mite.foe: a duel, fights.js)
+    const bubble = await speak(g, AT_PEST[mite.type] ?? AT_PEST.bug);
     me.pose.eyes = mite.x > me.x ? 'right' : 'left';
     await wait(1500, g);
     await bubble.close();

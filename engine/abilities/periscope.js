@@ -40,6 +40,7 @@ async function lookOut(g, eyes, looks) {
 
 export default {
   label: 'Nobody home',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     if (!me.anchor) return;
@@ -51,7 +52,7 @@ export default {
     try {
       await goIn(g, { quick: true });
       await wait(900, g);
-      eyes.push(eyeProp(me, -4), eyeProp(me, 3));
+      eyes.push(eyeProp(me, -3), eyeProp(me, 3));
       const first = chance(0.5) ? 0 : 1;
       await lookOut(g, [eyes[first]], [-1, 1]);
       await wait(420, g);

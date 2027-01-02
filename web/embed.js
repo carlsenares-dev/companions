@@ -12,28 +12,44 @@
 import { createRuntime } from '../runtime/index.js';
 import { createBrowserInput } from '../runtime/input.js';
 import { ACTIVITY, GATHERINGS } from '../engine/activity.js';
+import { choice, screenSize } from '../engine/setting-values.js';
 import { SKINS, skinsFor, lookFor, holdSkins } from '../engine/skins.js';
 import { wardrobe } from '../engine/outfits.js';
 import { SIZES, holdIdle, cast as onScreen } from '../engine/companion.js';   // (the engine's list; the runtime's is `cast` below)
 import { baseOf } from '../engine/travel.js';
+import { duelOn } from '../engine/duel.js';
+import { busyIn } from '../engine/world.js';
+import { count } from '../engine/particles.js';
 import { paintBubble } from '../engine/speech.js';
-import { tick } from '../engine/core.js';
+import { env, tick } from '../engine/core.js';
 import { loadApart } from '../engine/load-apart.js';
-import { wave as waveAct } from '../engine/acts.js';
-import { drawPortrait as paintPortrait } from '../ui/portrait.js';
-import { GROUP_ORDER } from '../ui/content.js';
+import { wave as waveAct, restBox, boxesAhead } from '../engine/acts.js';
+import { drawPortrait as paintPortrait } from '../ui/draw-portrait.js';
+import { shows } from '../engine/lost.js';
+import { GROUP_ORDER } from '../ui/groups.js';
 import { swatchBackground } from '../ui/swatches.js';
 import { catalog, load } from './designs.js';
 import { loadLanguage } from './languages.js';
-import { frameClock } from './clock.js';
+import { report } from '../runtime/clock.js';
+import { frameClock, guardFrames } from './clock.js';
 import { namespaced, forget, prefixOf } from './storage.js';
 import { createOverlay } from './overlay.js';
 import { loadMenu } from './menu.js';
+import { loadDirected, loadMade, loadSnow, weather } from './on-demand.js';
+import { forget as forgetStands, stands } from './snow-later.js';
+import { request } from './snow-wish.js';
+import paint from '../runtime/paint-source.js';
 import { createPageWorld } from './page-world.js';
+import { isElement, reading, runningScript } from './dom.js';
 import { createStill } from './still.js';
+import { createBuilds } from './builds.js';
+import { createOrders } from './orders.js';
 
 export const VERSION = '0.1.0';
 const MOTIONS = ['moving', 'still', 'hidden'];
+// ms without a known control under it until it takes clicks again: one that jumps about over a wide one comes to parts
+// of it that nobody has asked about yet.
+const GIVES = 500;
 const DEFAULTS = { size: 4, phoneSize: 3, activity: 'calm', gatherings: 'normal' };
 // Who comes when the page doesn't say: Bit, the app's face (or the first companion there is).
 const FACE = 'bit';
@@ -55,7 +71,7 @@ function tagOptions(tag) {
   if (!d) return {};
   const o = {};
   if (d.companions !== undefined) o.companions = d.companions.split(',').map(id => id.trim()).filter(Boolean);
-  if (d.size) o.size = Number(d.size);
+  if (d.size) o.size = d.size;
   if (d.activity) o.activity = d.activity;
   if (d.gatherings) o.gatherings = d.gatherings;
   if (d.language) o.language = d.language;
@@ -81,11 +97,18 @@ function startingSpots(spots, world, ids) {
       catch { warn(`spots.${id}.on "${spot.on}" is not a valid selector; ignored.`); continue; }
       if (!el) { warn(`spots.${id}.on "${spot.on}" matches nothing; ignored.`); continue; }
     }
-    if (!(el instanceof Element)) continue;
+    if (!isElement(el)) continue;
     result[id] = { surfaceId: world.startIds(el), at: Number.isFinite(spot.at) ? Math.max(0, Math.min(1, spot.at)) : 0.5,
       rest: spot.rest === 'sit' ? 'sit' : 'stand' };
   }
   return result;
+}
+
+// The size a page asks for. Whatever isn't one gives the usual one, and that is said.
+function sizeFrom(wanted, phone) {
+  const usual = phone ? DEFAULTS.phoneSize : DEFAULTS.size;
+  if (wanted != null && !screenSize(wanted, 0)) warn(`size "${wanted}" is not one from ${env.MIN_S} to ${env.MAX_S}, like 4 or 2.5; using ${usual}.`);
+  return screenSize(wanted, usual);
 }
 
 // Who's on screen, the size and the levels, after the page's options and the visitor's choices.
@@ -98,48 +121,23 @@ function choose(options, ids, store, phone) {
   let saved = null;
   try { saved = JSON.parse(store.get('onScreen', 'null')); } catch { /* the page's choice */ }
   // A saved list whose companions are all gone counts as none; one saved empty stays (everyone was taken off).
-  const here = Array.isArray(saved) ? saved.filter(id => listed.has(id)) : null;
-  const companions = here && (here.length || !saved.length) ? here : page.length ? page : faceOf(ids);
+  const defaults = page.length ? page : faceOf(ids);
+  store.roster = list => {
+    if (!Array.isArray(list)) return [...defaults];
+    return !list.length || list.some(id => listed.has(id)) ? list : [...list, ...defaults];
+  };
+  const companions = store.roster(saved).filter(id => listed.has(id));
 
-  const fallback = phone ? DEFAULTS.phoneSize : DEFAULTS.size, wanted = phone ? options.phone?.size : options.size;
-  let size = Number(wanted ?? fallback);
-  if (!Number.isFinite(size)) { warn(`size "${wanted}" is not a number; using ${fallback}.`); size = fallback; }
-  const savedSize = store.get('size');
-  if (savedSize !== null && Number.isFinite(Number(savedSize))) size = Number(savedSize);
+  const size = screenSize(store.get('size'), sizeFrom(phone ? options.phone?.size : options.size, phone));
 
   const level = (key, levels, saved = store.get(key)) => {
-    const wanted = options[key];
-    if (wanted !== undefined && !(wanted in levels)) warn(`${key} "${wanted}" is not one of ${Object.keys(levels).join(', ')}; ignored.`);
-    return saved in levels ? saved : wanted in levels ? wanted : DEFAULTS[key];
+    const wanted = options[key], level = choice(levels, wanted);
+    if (wanted !== undefined && !level) warn(`${key} "${wanted}" is not one of ${Object.keys(levels).join(', ')}; ignored.`);
+    return choice(levels, saved, level ?? DEFAULTS[key]);
   };
   // The gatherings level is only ever the page's (the settings don't offer it any more), so a
   // visitor's old choice is left alone.
   return { companions, size, activity: level('activity', ACTIVITY), gatherings: level('gatherings', GATHERINGS, null) };
-}
-
-// The page world owns the visible bottom of the screen (page-world.js: the visual viewport, a phone's
-// keyboard and safe areas, a fixed bar along the bottom, where nothing passes under it). The embed
-// adds what is its own: the opener's corner stays free, and the floor holds still while the visitor
-// types on a phone (the keyboard would lift companions onto the field).
-function embedWorld(world, { corner, typing }) {
-  let source = null, mode = false, out = null, held = null;
-  return {
-    snapshot() {
-      const s = world.snapshot(), hold = typing();
-      if (!s.floor) return s;                            // destroyed
-      if (s === source && mode === hold) return out;
-      source = s; mode = hold;
-      const x1 = Math.max(s.floor.x1, corner());
-      let floor = { ...s.floor, x1, rest: s.floor.rest?.map(([a, b]) => [Math.max(a, x1), b]).filter(([a, b]) => b > a) };
-      if (hold) floor = held ??= floor; else held = null;
-      out = { ...s, floor };
-      return out;
-    },
-    subscribe: changed => world.subscribe(changed),
-    clearFloor: scale => world.clearFloor(scale),
-    colorAt: (x, y) => world.colorAt(x, y),
-    destroy: () => world.destroy(),
-  };
 }
 
 // Moving skins, and what a drawing does by itself (swinging legs, a floater's bob), held still or let go.
@@ -147,13 +145,19 @@ const holdStill = on => { holdSkins(on); holdIdle(on); };
 
 // A field the visitor types in (not a button, a box to tick or our own settings sheet).
 const NOT_TYPING = new Set(['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'hidden']);
-const typesIn = node => node instanceof Element && !node.matches('companions-overlay')
-  && (node.isContentEditable || node.matches('textarea') || (node.matches('input') && !NOT_TYPING.has(node.type)));
+const typesIn = (node, dom) => isElement(node) && !dom.matches(node, 'companions-overlay')
+  && (dom.editable(node) || dom.matches(node, 'textarea') || (dom.matches(node, 'input') && !NOT_TYPING.has(node.type)));
 
 function install() {
   const events = new Map();
-  let current = null, starting = null, destroying = null, lastOptions = {};
-  const tag = document.currentScript;               // the bundle's own <script>; null in an ES module
+  let current = null, starting = null, destroying = null, lastOptions = {}, startup;
+  // The companions the page brings itself (made.js), once it has asked for one: a promise.
+  let made = null;
+  const ofPage = { runtime: () => current?.runtime, starting: () => starting, paint };
+  const madePart = () => (made ??= loadMade().then(m => m.createMade(ofPage), e => { made = null; throw e; }));
+  const bringSnow = () => loadSnow().catch(e => { report(e); });
+  const forNow = (id, wants) => need().runtime.forNow(id, wants);
+  const tag = runningScript(document);              // the bundle's own <script>; null in an ES module
   const fromTag = tagOptions(tag);
 
   function emit(name, value) {
@@ -166,63 +170,148 @@ function install() {
     return current;
   };
 
-  async function boot(options) {
-    if (document.readyState === 'loading') await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
-    const prefix = prefixOf(options.storage), store = namespaced('localStorage', prefix), visit = namespaced('sessionStorage', prefix);
+  // `undo`: takes away again what a start put on the page, the last first. All of it goes at once, whatever goes wrong in
+  // one of them, and it's over when the slowest is (the runtime waits for what everyone is doing).
+  async function takeAway(undo) {
+    const ended = await Promise.allSettled(undo.splice(0).reverse().map(async off => off()));
+    forgetStands();                 // also if the runtime failed partway through startup
+    for (const { reason } of ended) if (reason) report(reason);
+  }
+  // A start that fails on its way leaves nothing behind.
+  async function boot(options, controller, reset) {
+    const { signal } = controller, undo = [];
+    signal.throwIfAborted();
+    const stopped = new Promise((_, reject) => { signal.onabort = () => reject(signal.reason); });
+    stopped.catch(() => {});
+    const timer = setTimeout(() => controller.abort(new Error('Startup timed out')), 30000);
+    try {
+      const instance = await build(options, undo, signal, p => Promise.race([p, stopped]), reset);
+      signal.throwIfAborted();
+      current = instance;
+      emit('start', api);
+      return api;
+    } catch (e) { controller.abort(); await takeAway(undo); throw e; }
+    finally { clearTimeout(timer); signal.onabort = null; }
+  }
+  // The page can't be worked with: the companions leave it, and come back only when it calls start().
+  function leave(error) {
+    console.error('Companions have left this page: something in it keeps them from being drawn.', error);
+    destroy();
+  }
+
+  async function build(options, undo, signal, waitForStart, reset) {
+    if (document.readyState === 'loading') await waitForStart(new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true, signal })));
+    const prefix = prefixOf(options.storage), builtIn = await waitForStart(catalog());
+    if (reset) forget(prefix, new Set(builtIn.map(c => c.id)));
+    const store = namespaced('localStorage', prefix), visit = namespaced('sessionStorage', prefix);
     // Every companion is listed; only those on screen load now (their designs and moves), the others
     // when they're put on screen, and all designs when a menu needs their pictures.
-    const list = await catalog(), names = new Map(list.map(c => [c.id, c.name]));
+    const own = await waitForStart(made?.then(m => m.designs(), () => {})) || {};
+    const list = [...builtIn, ...Object.values(own)], ids = new Set(list.map(c => c.id));
     const phone = isPhone(), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const chosen = choose(options, list.map(c => c.id), store, phone);
+    const chosen = choose(options, [...ids], store, phone);
     const scroll = ['fall', 'ride'].includes(options.scroll) ? options.scroll : 'fall';
     if (options.scroll !== undefined && options.scroll !== scroll) warn(`scroll "${options.scroll}" is not one of fall, ride; using fall.`);
-    const designs = await loadApart(load, chosen.companions, { moves: true });   // (the runtime asks again for one that fails, and says so)
+    // (The runtime asks again for one that fails, and says so.)
+    const designs = { ...await waitForStart(loadApart(load, chosen.companions.filter(id => !own[id]), { moves: true })), ...own };
     // Reduced motion starts still (no moves of their own, no parties or games, no moving skins)
     // until the visitor picks Moving in the sheet; that choice, like Still and Hidden, lasts the visit.
     let motion = MOTIONS.includes(visit.get('motion')) ? visit.get('motion') : reduced ? 'still' : 'moving';
-    let typing = false, regions = [], sheet = null, menu = null, sheetWanted = false, gone = false;
-    const holds = new Set();
-    const listeners = new AbortController(), signal = listeners.signal;
+    let regions = [], sheet = null, menu = null, sheetWanted = false, gone = false, focus;
+    const holds = new Set(), builds = createBuilds();
+    // The overlay takes the runtime's own (with the parts of each that take clicks), but of nobody who is in the way of a
+    // control; the page hears of the boxes of all.
+    // (`exact`: a thing to grab, the snow's, and no companion.)
+    const showRegions = list => {
+      regions = list.filter(r => !r.exact).map(regionOf);
+      overlay.setRegions(list.filter(r => r.exact || !inTheWay(all[r.id])));
+      emit('hitRegions', regions);
+    };
+    // (Without a good frame nobody knows where they are: the pointer is the page's again.)
+    const active = () => showing.size || count() || runtime.inspect.props.size || /^(active|fast)$/.test(runtime.inspect.weatherLevel());   // (a snowball in the hand, also in Still)
+    const quiet = () => motion === 'still' && !active() && pageWorld.quiet() && cast.every(me => (me.idle || !me.alpha) && !me.held);
+    const frames = guardFrames(frameClock(30, quiet), { missed: () => showRegions([]), over: leave });
 
-    const overlay = createOverlay({ nonce: options.nonce, button: options.settingsButton !== false,
-      nameOf: id => names.get(id) || id, onOpen: opener => openSettings(opener) });
-    const pageWorld = createPageWorld({ exclude: [overlay.host], riders: scroll === 'ride' ? () => onScreen.flatMap(me =>
+    const dom = reading(document);                      // (a form's fields can hide the document's own properties)
+    const overlay = createOverlay({ nonce: options.nonce, mount: options.mount, body: () => dom.body(document), button: options.settingsButton !== false,
+      nameOf: id => all[id]?.design.name, activate: id => runtime.commands.activate(id), onOpen: opener => openSettings(opener),
+      onTouch: () => stands.things?.real?.pointerAt(null), warn });
+    undo.push(() => overlay.destroy());
+    overlay.canvas.addEventListener('contextlost', () => showRegions([]), { signal });
+    // Whoever isn't on its way somewhere is asked about, whatever it does there (a nap; in a duel nobody is on its way).
+    // One over a control that is known gives its own clicks up, all of them, until the control has gone or it has left: it
+    // may not be able to leave (asleep, held by the page, in a duel), or needn't: only something it has on or holds up for a
+    // while is over it (a nightcap, a stretch), not its body (bodyAt in engine/companion.js). In the visitor's hand it keeps them.
+    const spots = new WeakMap(), giving = new WeakMap();   // the spot each was last on; when it was last over a control
+    const boxOf = me => {
+      if (me.anchor) spots.set(me, { id: baseOf(me.anchor).id, kind: me.anchor.ledge.kind });
+      return { ...(me.anchor ? restBox(me) : { ...me.bbox, b: Math.min(me.bbox.b, me.y) }), ...(spots.get(me) || { id: '' }) };
+    };
+    const stays = me => me.bbox && !me.held && (duelOn()?.fighters.includes(me) || (!me.dest && !me.along));
+    // (And where one is going, and under the edge where it may sit down: known before it is there.)
+    const ahead = me => (me.held ? [] : boxesAhead(me).map(box => ({ ...box, id: baseOf(me.dest || me.anchor).id, kind: (me.dest || me.anchor).ledge.kind })));
+    const resting = () => [...onScreen.filter(stays).map(boxOf), ...onScreen.flatMap(ahead)];
+    function inTheWay(me) {
+      const t = performance.now(), gives = () => t - giving.get(me) < GIVES, box = me.bbox && !me.held && (gives() || stays(me)) && boxOf(me);
+      if (!box || !pageWorld.asked(box)) return false;
+      if (busyIn(box)) giving.set(me, t);
+      return gives();
+    }
+    const pageWorld = createPageWorld({ exclude: [overlay.host], overlay, focus: phone ? () => focus?.() : null, resting, riders: scroll === 'ride' ? () => onScreen.flatMap(me =>
       [me.anchor, me.dest].filter(Boolean).flatMap(spot => [spot.ledge.id, baseOf(spot).id])) : null });
-    const initialSpots = startingSpots(phone ? options.phone?.spots ?? options.spots : options.spots, pageWorld, new Set(names.keys()));
-    const world = embedWorld(pageWorld, { corner: overlay.corner, typing: () => typing });
+    undo.push(() => pageWorld.destroy());
+    const initialSpots = startingSpots(phone ? options.phone?.spots ?? options.spots : options.spots, pageWorld, ids);
+    // The next frame retries a failed look under guardFrames.
+    const world = { ...pageWorld, subscribe: changed => pageWorld.subscribe(() => { try { changed(); } catch {} }) };
     // Still (still.js) places companions itself wherever the runtime would move them on its own.
     const still = createStill({ on: () => motion === 'still', ride: scroll === 'ride' });
+    undo.push(() => { still.destroy(); holdStill(false); });
     holdStill(motion !== 'moving');
     // The language: 'auto' (unless the visitor chose one in the sheet) takes the page's own first
     // (the option or data-language, else <html lang>), then the browser's. Each language's texts
     // are a file of their own, loaded only when it's the one in use.
-    const languages = { load: loadLanguage,
-      preferred: () => [options.language, document.documentElement.lang, ...(navigator.languages || [])].filter(Boolean) };
-    let runtime;
-    try {
-      // Newcomers start on the page's own spots (the floor only when there are none); in Still
-      // without the puff and the hop.
-      runtime = await createRuntime({
-        canvas: overlay.canvas, designs, catalog: list, load, world, storage: store, clock: frameClock(30), languages,
-        input: createBrowserInput({ target: overlay.host }),
-        options: { ...chosen, looks: options.looks, initialSpots, checkInitialSpots: true, ride: scroll === 'ride',
-          alive: motion === 'moving', startOn: 'surfaces', place: still.place },
-      });
-    } catch (e) {
-      holdStill(false); world.destroy(); overlay.destroy();
-      throw e;
-    }
+    const languages = { load: loadLanguage, page: () => [options.language, dom.documentElement(document).lang] };
+    // Newcomers start on the page's own spots (the floor only when there are none); in Still
+    // without the puff and the hop.
+    const runtime = await createRuntime({
+      canvas: overlay.canvas, designs, catalog: list, load, world, storage: store, clock: frames.clock, languages, weather, waitForStart,
+      // (Presses on the companions' own targets and the snow's, not on all of the overlay: the settings are in it, too, and what is pressed there is
+      // theirs, also where a companion stands on the page behind them.)
+      input: createBrowserInput({ target: overlay.targets }),
+      options: { ...chosen, mode: options.mode, looks: options.looks, initialSpots, checkInitialSpots: true, ride: scroll === 'ride',
+        alive: motion === 'moving', startOn: 'surfaces', place: still.place },
+    });
+    const orders = createOrders(runtime);
+    undo.push(() => runtime.destroy(), () => { gone = true; sheet?.destroy(); });
     const { all, cast, free } = runtime.inspect;
+    // The snow is the page's (Companions.snow): no menu offers any, nor what they do in it.
+    const { list: showsOf } = runtime.showMe;
+    runtime.showMe.list = id => showsOf(id).filter(({ key }) => key !== 'weather');
+    runtime.hasWeather = false;
 
-    // Drawing and actions run unless something holds them: a hidden tab, the page (pause()),
-    // or the visitor's Hidden.
-    const pauseFor = (reason, on) => {
-      if (on) holds.add(reason); else holds.delete(reason);
-      if (holds.size) runtime.pause(); else runtime.resume();
-    };
-    const applyAlive = () => {
+    // Only the last release restarts the clock and discovery. Focus can move inside a
+    // shadow tree during a pause, while its ordinary listeners are disconnected.
+    function syncHolds(initial = false) {
+      const typing = holds.has('typing');
+      overlay.setHidden(typing || holds.has('hidden'));
+      if (overlay.opener) overlay.opener.disabled = holds.has('page') || holds.has('tab');
+      if (holds.size) {
+        if (initial) pageWorld.suspend();                  // the runtime hasn't subscribed yet
+        else runtime.pause();
+        overlay.setRegions([]);
+      } else runtime.resume();
+      pageWorld.layout(holds.size > 0);
       const alive = motion === 'moving' && !typing;
       if (runtime.getOptions().alive !== alive) runtime.setOptions({ alive });
+    }
+    const setHold = (reason, on) => { if (on) holds.add(reason); else holds.delete(reason); };
+    const pauseFor = (reason, on) => {
+      setHold(reason, on);
+      if (on && (reason === 'page' || reason === 'tab')) sheetWanted = false;
+      try {
+        if (phone && !on && reason !== 'typing') setHold('typing', typingNow());
+        syncHolds();
+      } catch (e) { leave(e); }
     };
     // Their own lives stop or go on first (the runtime settles each where it is), then Still places
     // those that can't stay where they are, or Moving brings back those Still kept out of sight.
@@ -230,9 +319,10 @@ function install() {
       if (!MOTIONS.includes(next)) throw new Error(`motion is one of ${MOTIONS.join(', ')}.`);
       if (next === motion) return;
       motion = next;
+      kept.clear();                                     // changing Motion releases the page's holds
       visit.set('motion', next);
+      if (next === 'hidden') { hiddenAt++; builds.stop(); }
       motionHolds();
-      applyAlive();
       if (next === 'still') still.enter();
       else if (next === 'moving') still.leave();
       sheet?.refresh();
@@ -271,30 +361,39 @@ function install() {
       pageRun(me, g => waveAct(g));
       return true;
     }
-    const regionOf = r => { const me = all[r.id]; return { ...r, asleep: !!me.sleeping, free: free(me), onHold: onHold(me) }; };
+    const regionOf = ({ id, x, y, width, height }) => { const me = all[id]; return { id, x, y, width, height, at: me.x, asleep: !!me.sleeping, free: free(me), held: !!me.held, onHold: onHold(me) }; };
 
     // Show me from the sheet (runtime/showme.js). Moving: it plays. Still: it plays, with the
     // moving skins and the drawings' own motion let go for it; then they hold still again, each
     // where it can stay (still.js places any that can't). Hidden: they show for it (the others
     // hold still meanwhile, as in Still) and are hidden again after. Outside Moving a visitor
-    // leaves in a puff instead of walking off.
-    let showing = 0;
+    // leaves in a puff instead of walking off. Only release Hidden once the files
+    // are here, and only if the visitor hasn't chosen Hidden again meanwhile.
+    const showing = new Set();
+    let hiddenAt = 0;
     function motionHolds() {
-      holdStill(motion !== 'moving' && !showing);
-      overlay.setHidden(motion === 'hidden' && !showing);
-      pauseFor('hidden', motion === 'hidden' && !showing);
+      if (showing.size) holds.delete('empty');
+      holdStill(motion !== 'moving' && !showing.size);
+      pauseFor('hidden', motion === 'hidden' && !showing.size);
     }
-    async function showMe(id, key, { with: partner = null } = {}) {
-      showing++;
-      motionHolds();
-      try {
-        return await runtime.showMe.run(id, key, { with: partner, puff: motion !== 'moving' });
-      } finally {
-        showing--;
+    // Resolves to { played, reason } (runtime/showme.js): the menu has words for some reasons. A page's script hears only whether it played.
+    async function play(id, key, { with: partner, what, step, ended } = {}) {
+      const show = {}, asked = hiddenAt;
+      const wake = () => {
+        if (gone || (motion === 'hidden' && asked !== hiddenAt)) return;
+        showing.add(show);
         motionHolds();
-        if (!showing && motion === 'still') still.enter();
+      };
+      try {
+        return await runtime.showMe.play(id, key, { with: partner, what, step, ended, puff: motion !== 'moving', wake });
+      } finally {
+        if (showing.delete(show) && !gone) {
+          motionHolds();
+          if (!showing.size && motion === 'still') still.enter();
+        }
       }
     }
+    const showMe = async (id, key, options) => !gone && (await play(id, key, options)).played;
 
     // The opener shows the first companion on screen (or the first there is). With nobody on screen at
     // the start no design is here yet: the face's comes for it, and its `loaded` change paints it.
@@ -302,36 +401,51 @@ function install() {
       if (!overlay.portrait) return;
       const me = cast[0] || Object.values(all)[0];
       if (me) paintPortrait(overlay.portrait, me, { room: 2 });
-      else runtime.ready(faceOf([...names.keys()]), { moves: false }).catch(e => console.error(e));
+      else runtime.ready(faceOf([...ids].filter(id => !chosen.companions.includes(id)))).catch(e => console.error(e));
     };
-    let size = runtime.getOptions().size;
-    const offs = [
+    let size = runtime.getOptions().size, hits = [], painted;
+    undo.push(
+      shows(() => { if (overlay.portrait) overlay.portrait.width = overlay.portrait.width; paintOpener(); }),   // (set up anew: lost.js)
       runtime.on('click', detail => emit('click', detail)),
+      runtime.on('mode', mode => emit('mode', mode)),
       runtime.on('change', change => {
+        if (cast.length && holds.has('empty')) pauseFor('empty', false);
         // The runtime keeps the levels and who's on screen; the size is kept here.
         if (change.type === 'options' && runtime.getOptions().size !== size) { size = runtime.getOptions().size; store.set('size', String(size)); }
         if ((change.type === 'onScreen' && !change.on) || change.type === 'failed') { kept.delete(all[change.id]); still.removed(all[change.id]); }
         emit('change', change);
+        if (change.type === 'options') overlay.label();
         if (change.type !== 'options') paintOpener();          // last: a face that can't be drawn keeps nobody from hearing of it
       }),
-      runtime.on('hitRegions', list => { regions = list.map(regionOf); overlay.setRegions(regions); emit('hitRegions', regions); }),
-      runtime.on('frame', now => {
+      runtime.on('drawn', now => { painted = now; }),
+      runtime.on('hitRegions', list => { hits = list; overlay.dropThings(list); }),
+      runtime.on('frame', now => frames.drawn(() => {
+        // (While the browser has lost its pictures nobody is there to be clicked at, and the frame isn't a bad one: it brings them back.)
+        const lost = overlay.canvas.getContext('2d').isContextLost?.();
+        if (!lost && (painted !== now || !overlay.canvas.width || !overlay.canvas.height)) throw new Error('No picture');
+        showRegions(hits);
         for (const me of kept) if (!ours(me)) kept.delete(me);   // something else moved it: the hold is over
         still.frame(now);
         emit('frame', now);
-      }),
-    ];
+        if (!cast.length && !active()) pauseFor('empty', true);
+      })),
+    );
+    overlay.label();
     paintOpener();
 
     // Still brings back companions that lost their spot once the page has stopped scrolling.
-    document.addEventListener('scroll', () => still.scrolled(), { capture: true, passive: true, signal });
-    globalThis.visualViewport?.addEventListener('scroll', () => still.scrolled(), { passive: true, signal });
-    globalThis.visualViewport?.addEventListener('resize', () => still.scrolled(), { passive: true, signal });
+    const moved = () => { still.scrolled(); if (holds.size) pageWorld.moved(); };
+    store.watch(window, signal);
+    document.addEventListener('scroll', moved, { capture: true, passive: true, signal });
+    globalThis.visualViewport?.addEventListener('scroll', moved, { passive: true, signal });
+    globalThis.visualViewport?.addEventListener('resize', moved, { passive: true, signal });
+    window.addEventListener('resize', moved, { passive: true, signal });
     document.addEventListener('visibilitychange', () => pauseFor('tab', document.visibilityState === 'hidden'), { signal });
     // Any element with data-companions-settings opens the sheet, including ones added later.
+    const openerAt = e => e.composedPath().find(node => isElement(node) && dom.hasAttribute(node, 'data-companions-settings'));
     document.addEventListener('click', e => {
-      const opener = e.target.closest?.('[data-companions-settings]');
-      if (!opener) return;
+      const opener = openerAt(e);
+      if (!opener || holds.has('page')) return;
       e.preventDefault();
       openSettings(opener);
     }, { signal });
@@ -339,19 +453,30 @@ function install() {
     // The settings sheet and the menu in it are a part of their own (menu.js). It loads when the
     // visitor reaches for the settings (a pointer or a finger on the button or on an element with
     // data-companions-settings, or the keyboard's focus there), so it's here by the click; a visitor
-    // who never does never loads it. The sheet is made the first time it opens.
-    const menuPart = () => (menu ??= loadMenu().catch(e => { menu = null; throw e; }));
+    // who never does never loads it. The sheet is made the first time it opens. What plays a Show me comes along (runtime/showme.js),
+    // so the first one asked for there plays at once.
+    const menuPart = () => {
+      if (!menu) { runtime.showMe.bring(); menu = loadMenu().catch(e => { menu = null; throw e; }); }
+      return menu;
+    };
     const reach = () => { menuPart().catch(() => { /* said when it's opened */ }); };
     for (const type of ['pointerover', 'pointerdown', 'focusin']) {
       overlay.opener?.addEventListener(type, reach, { signal, passive: true });
-      document.addEventListener(type, e => { if (e.target.closest?.('[data-companions-settings]')) reach(); }, { signal, passive: true });
+      document.addEventListener(type, e => { if (openerAt(e)) reach(); }, { signal, passive: true });
     }
+    // What the visitor does next takes precedence over a menu or its language that is still loading: a press, Escape, typing, a
+    // field or a dialog of the page entered. What is left of the press that asked for it doesn't: its click, and the focus that a
+    // page's menu gives back to a button.
+    for (const type of ['pointerdown', 'input', 'keydown', 'focusin']) document.addEventListener(type, e => {
+      if (type === 'keydown' ? e.key === 'Escape' : type !== 'focusin' || e.composedPath().some(node => typesIn(node, dom) || node.localName === 'dialog')) sheetWanted = false;
+    }, { capture: true, signal });
     function openSheet(opener) {
-      sheetWanted = true;
+      const request = sheetWanted = {}, page = document.body;
       menuPart().then(({ createSheet }) => {
-        if (gone || !sheetWanted) return;             // closed (or gone) while it loaded
-        sheet ??= createSheet({ root: overlay.root, runtime, nonce: options.nonce, motion: () => motion, setMotion, showMe,
-          onToggle: open => { sheetWanted = open; emit('settings', { open }); } });
+        if (gone || sheetWanted !== request || document.body !== page) return;   // (a router can have gone on to another page)
+        sheet ??= createSheet({ root: overlay.root, runtime, nonce: options.nonce, motion: () => motion, setMotion, showMe: play,
+          onToggle: open => emit('settings', { open }) });
+        overlay.attach();                                // (the page may have swapped its body, with nobody watching)
         sheet.open(opener);
       }).catch(e => { sheetWanted = false; console.error('Companions: the settings could not be opened.', e); });
     }
@@ -359,66 +484,76 @@ function install() {
       sheetWanted = false;
       sheet?.close();
     }
-    // On a phone they keep still while the visitor types (the keyboard takes half the screen).
-    if (phone) {
-      const setTyping = on => { if (typing !== on) { typing = on; applyAlive(); } };
-      document.addEventListener('focusin', e => setTyping(typesIn(e.target)), { signal });
-      document.addEventListener('focusout', e => setTyping(typesIn(e.relatedTarget)), { signal });
-      setTyping(typesIn(document.activeElement));
+    // Blur on the field itself still arrives during suspension, even when focus moves
+    // to another control inside the same shadow tree and the document hears nothing.
+    const blurred = () => queueMicrotask(focusChanged);
+    function typingNow() {
+      let node = document.activeElement;
+      while (isElement(node) && node !== overlay.host && dom.shadowRoot(node)?.activeElement) node = dom.shadowRoot(node).activeElement;
+      if (!typesIn(node, dom)) return false;
+      node.addEventListener('blur', blurred, { once: true, signal });
+      return true;
+    }
+    function focusChanged() {
+      if (gone) return;
+      const on = typingNow();
+      if (on !== holds.has('typing')) pauseFor('typing', on);
     }
 
-    overlay.setHidden(motion === 'hidden');
-    still.attach(runtime);                              // Still: no opening hop; those without a spot stay out of sight
-    if (motion === 'hidden') for (const me of cast) runtime.commands.run(me, async () => {});   // no opening hop
-    if (motion === 'hidden') holds.add('hidden');
+    still.attach(runtime);
+    if (motion === 'hidden') {
+      for (const me of cast) runtime.commands.run(me, async () => {});   // no opening hop
+      holds.add('hidden');
+    }
     if (document.visibilityState === 'hidden') holds.add('tab');
-    if (!holds.size) runtime.start();
+    if (phone) {
+      focus = focusChanged;
+      document.addEventListener('focusin', focus, { capture: true, signal });
+      setHold('typing', typingNow());
+    }
+    syncHolds(true);
 
     return {
-      runtime,
+      runtime, orders, signal, builds, phone, dom, world: pageWorld, canvas: overlay.canvas, emit, on: api.on,
+      stands,
       scroll,
       get motion() { return motion; },
-      get regions() { return regions; },
+      // (Where the last picture had them, and how they are at this very moment: one can have been picked up since.)
+      get regions() { return regions.filter(r => all[r.id]).map(regionOf); },
       setMotion, pauseFor, keep, wave, showMe,
       openSheet, closeSheet,
-      async destroy() {
-        gone = true;
-        listeners.abort();
-        sheet?.destroy();
-        for (const off of offs) off();
-        await runtime.destroy();
-        still.destroy(); world.destroy(); overlay.destroy(); holdStill(false);
-      },
+      destroy: () => takeAway(undo),
     };
   }
 
-  function start(options = {}) {
-    if (starting && !destroying) return starting;     // already running, or on its way
-    lastOptions = { ...fromTag, ...options };
-    starting = (destroying || Promise.resolve()).then(() => boot(lastOptions)).then(instance => {
-      current = instance;
-      emit('start', api);
-      return api;
-    }, e => { starting = null; throw e; });
+  function start(options = {}, reset = false) {
+    if (starting) return starting;
+    const chosen = lastOptions = { ...fromTag, ...options }, controller = startup = new AbortController();
+    starting = Promise.resolve(destroying).then(() => boot(chosen, controller, reset)).catch(e => {
+      if (startup === controller) starting = null;
+      throw e;
+    });
     return starting;
   }
 
   function destroy() {
-    if (destroying) return destroying;
-    if (!starting) return Promise.resolve();
-    const was = starting;
-    destroying = (async () => {
+    if (!starting) return destroying || Promise.resolve();
+    const was = starting, instance = current;
+    starting = current = null;
+    startup.abort();
+    const going = destroying = (async () => {
       try { await was; } catch { return; }           // it never started
-      const instance = current;
-      current = null;
       await instance.destroy();
       emit('destroy');
-    })().finally(() => { if (starting === was) starting = null; destroying = null; });
-    return destroying;
+    })();
+    // (Now: the page hears of what ends with them, and may start them again right then. That waits for `destroying`.)
+    instance?.builds.stop();
+    instance?.orders.stop();
+    return going;
   }
 
   function openSettings(opener) {
-    if (current) current.openSheet(opener instanceof Element ? opener : null);
+    if (current) current.openSheet(isElement(opener) ? opener : null);
     else starting?.then(() => openSettings(opener), () => {});
   }
 
@@ -430,20 +565,18 @@ function install() {
     return id;
   };
   const instance = id => need().runtime.inspect.all[loaded(id)];
+  const directed = async (...args) => request(need(), loadDirected, ...args);
+  const snow = options => request(current, bringSnow, 'snow', options);
 
   const api = {
     version: VERSION,
-    start, destroy,
+    start: options => start(options), destroy,
+    setMode: (mode, how) => need().runtime.commands.setMode(mode, how),
     // The page's own pause (a video playing, say): everything holds still until resume().
     pause() { current?.pauseFor('page', true); },
     resume() { current?.pauseFor('page', false); },
     // Forgets the visitor's choices and starts again with the page's options.
-    async reset() {
-      const options = lastOptions;
-      await destroy();
-      forget(prefixOf(options.storage));
-      return start(options);
-    },
+    reset() { destroy(); return start(lastOptions, true); },
     openSettings, closeSettings() { current?.closeSheet(); },
     on(name, fn) {
       if (!events.has(name)) events.set(name, new Set());
@@ -452,17 +585,53 @@ function install() {
     },
 
     // Settings, as the runtime keeps them (runtime/README.md), plus the Pause choice as `motion`.
-    setOnScreen: (id, on) => need().runtime.setOnScreen(id, on),
+    // With { place: { on, x, rest } } it is put at that very point, or not at all: a promise of whether it is (directed.js).
+    setOnScreen(id, on, { place } = {}) {
+      const page = need(), order = page.orders.next(id);
+      if (on && place) return request(page, loadDirected, 'putAt', id, place, order);
+      // (The end of the order before can have called the page, and that asked for something newer.)
+      if (!order.aborted) return page.runtime.setOnScreen(id, on);
+    },
+    // Everybody dances, for { ms } or until party(false). A promise of the ids of all who did, once the last has stopped.
+    party: options => directed('party', options),
+    async snow(on) {
+      if (arguments.length > 1 || (arguments.length && typeof on !== 'boolean')) throw new TypeError('Use snow(), snow(true) or snow(false).');
+      if (on !== false) return snow();
+      current?.builds.stop('snow');
+      return true;
+    },
+    // Only for our own page, built with this script. None of these names,
+    // options or messages (tell, scoped to a single request) are promised.
+    ours: {
+      bringSnow: async () => !!await bringSnow(), bringSnowman: () => directed('bringSnowman'),
+      snow,
+      build: (id, options) => directed('build', options, id),
+      endSnowman: async () => need().builds.stop('build')?.remove() ?? true,
+      play: async (id, options) => current?.builds.current?.play?.(id, options) ?? false,
+      made: madePart,                              // (for add() with only some of its plan's moves, and fallSlowly(): made.js)
+      forNow,
+    },
     setCompanion: (id, settings) => need().runtime.setCompanion(loaded(id), settings),
     getCompanion: id => need().runtime.getCompanion(loaded(id)),
+    // A level and switches the page wants of it for a while, never saved and not in its settings; null takes them back.
+    forNow(id, wants) {
+      if (wants?.does?.weather !== undefined) throw new Error('weather is not a switch for forNow.');
+      forNow(id, wants);
+    },
     getCompanions: () => need().runtime.getCompanions(),
-    getOptions: () => ({ ...need().runtime.getOptions(), motion: need().motion, scroll: need().scroll }),
+    // (Nothing of the weather, either way: snow is the page's to ask for, and none of the options. What getOptions() gave would switch it off.)
+    getOptions() { const { weather, ...options } = need().runtime.getOptions(); return { ...options, motion: need().motion, scroll: need().scroll }; },
     setOptions(next = {}) {
-      const { motion, alive, ...rest } = next, run = need();
+      const { motion, alive, weather, ...rest } = next, run = need();
       if (motion !== undefined) run.setMotion(motion);
       else if (typeof alive === 'boolean') run.setMotion(alive ? 'moving' : 'still');
+      if (Object.hasOwn(rest, 'size')) rest.size = sizeFrom(rest.size, run.phone);
       if (Object.keys(rest).length) run.runtime.setOptions(rest);
     },
+
+    // Companions of the page's own, made in the pixel editor or from a player skin (made.js checks them): promises.
+    addDesign: async design => (await madePart()).add(design),
+    removeDesign: async id => (await madePart()).remove(id),
 
     // What a page's own menu needs, without importing the engine. Every companion is listed (id,
     // name, group); its description, portrait, skins, outfits and settings need its design: load()
@@ -471,7 +640,8 @@ function install() {
       const { runtime } = need(), on = new Set(runtime.inspect.cast.map(me => me.design.id));
       return runtime.catalog().map(c => ({ ...c, onScreen: on.has(c.id) }));
     },
-    load: (ids = null) => need().runtime.ready(ids ?? need().runtime.getCompanions(), { moves: false }),
+    // (A few come in files of their own, as when they go on screen. More take less in the one with every design.)
+    load: (ids = null) => need().runtime.ready(ids ?? need().runtime.getCompanions(), { moves: ids?.length < 9 }),
     groups() {
       const groups = [...new Set(api.designs().map(d => d.group))];
       return groups.sort((a, b) => (GROUP_ORDER.indexOf(a) + 1 || 99) - (GROUP_ORDER.indexOf(b) + 1 || 99));
@@ -498,8 +668,8 @@ function install() {
       return size;
     },
     // Where they are now, in viewport pixels, and how they are: [{ id, x, y, width, height, asleep,
-    // free, onHold }] (also the hitRegions event). free: on the page, idle, awake and not picked up.
-    regions: () => need().regions.map(r => ({ ...r })),
+    // free, held, onHold }] (also the hitRegions event). free: on the page, idle, awake and not picked up. held: in the visitor's hand.
+    regions: () => need().regions,
     // Waves, if it's on screen and free (or on hold: then it stays on hold). True when it does.
     wave: id => need().wave(instance(id)),
     // hold(id): it stays where it is and starts nothing new of its own (a bubble over it, say) until
@@ -513,10 +683,17 @@ function install() {
     // It does that now, once, with the partner `with` if it needs one (one not on the page visits for
     // it). A promise: true once it played, false when it couldn't. In Still it plays and they hold
     // still again; in Hidden they show for it and are hidden again.
-    showMe: (id, key, options) => need().showMe(id, key, options),
+    // With { place } it goes to that point by one of its ways to travel (true once it's there).
+    showMe(id, key, options) {
+      if (key === 'snowman' || key === 'weather') return Promise.resolve(false);
+      if (!options?.place) return need().showMe(id, key, options);
+      const was = !!current?.runtime.inspect.cast.some(me => me.design.id === id);
+      current?.runtime.showMe.bring();   // (beside the part for the place, not after it)
+      return directed('goTo', id, key, options, was);
+    },
   };
 
-  if (tag && tag.dataset.autostart !== 'false') start().catch(e => console.error('Companions could not start:', e));
+  if (tag && tag.dataset.autostart !== 'false') start().catch(e => { if (e.name !== 'AbortError') console.error('Companions could not start:', e); });
   return api;
 }
 
@@ -524,6 +701,9 @@ function install() {
 const existing = globalThis[slot];
 if (existing) {
   if (!existing.warned) { existing.warned = true; console.warn('Companions: this page loads the companions script more than once; only the first copy runs.'); }
+} else if (Object.hasOwn(globalThis, 'Companions')) {   // (not an element with that id or name)
+  globalThis[slot] = { warned: true };
+  warn('window.Companions is already in use; the embed did not start.');
 } else {
   globalThis[slot] = { api: install(), warned: false };
   globalThis.Companions = globalThis[slot].api;

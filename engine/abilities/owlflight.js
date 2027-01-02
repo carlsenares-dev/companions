@@ -26,15 +26,21 @@ export function feathersOf(me) {
   return [color('G') || main, color('L') || main, color('g') || main, main];
 }
 
+export function featherArt(me) {
+  const [body, light, dark] = feathersOf(me);
+  return [[0, 0, light], [1, 1, body], [1, 2, body], [2, 3, dark]];
+}
+
 // A loose feather at (x, y) that drifts down, rocking from side to side, and fades.
 export function looseFeather(me, x, y) {
-  const s = me.s, [body, light, dark] = feathersOf(me), u = Math.max(1, Math.round(s * 0.6));
-  const art = [[0, 0, light], [1, 1, body], [1, 2, body], [2, 3, dark]];
+  const s = me.s, u = Math.max(1, Math.round(s * 0.6));
+  const art = featherArt(me);
   fx.emit({ kind: 'sprite', art, x, y, vx: rand(-2, 2) * s, vy: rand(3, 5) * s, life: rand(1400, 1900), scale: u, wobble: true, fade: 1 });
 }
 
 export default {
   label: 'Flies',
+  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose, feathers = feathersOf(me);
     let end = spotPoint(me, spot);
@@ -57,7 +63,7 @@ export default {
         me.x = x; me.y = (1 - k) * (1 - k) * y0 + 2 * (1 - k) * k * c + k * k * end.y;
         me.s = Math.round(lerp(s, s1, k));               // (bigger or smaller there: a line of text)
         if (t < GLIDE) beat(me, now); else { p.variant = 'fly'; me.bob = 0; }
-        if (t < GLIDE && Math.random() < FEATHER) looseFeather(me, me.x - dir * 3 * s, me.y - 8 * s);
+        if (t < GLIDE && Math.random() < FEATHER) looseFeather(me, me.x - dir * 3 * s, me.y - me.shape.bh / 2 * s);
         if (t >= 1) break;
       }
       me.x = end.x; me.y = end.y;

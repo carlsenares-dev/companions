@@ -1,7 +1,7 @@
-// Things a player skin wears that are made of pieces: its armor (playerarmor.js) and what it finds in
-// the kitchen (playerkitchen.js). A set is data, drawn here on the body the way outfits.js draws
-// clothes, so it goes along with everything the body does. A piece can be left out, and drawn on its
-// own through the air: that's how a set goes on and comes off (playerdressing.js).
+// Things a player skin wears that are made of pieces: its armor (playerarmor.js). A set is data, drawn
+// here on the body the way outfits.js draws clothes, so it goes along with everything the body does. A
+// piece can be left out, and drawn on its own through the air: that's how a set goes on and comes off
+// (playerdressing.js).
 //
 //   { id, label, high, hatOn, colors: { letter: color }, pieces: [{ id, way, head, front: [part, ...], side: [part, ...] }] }
 //
@@ -26,7 +26,7 @@
 // The body has to be the skin import's (the "player" plan, engine/plans.js): 8 wide, a big head on a short body.
 
 import { clockNow } from '../clock.js';
-import { env, clamp, rand } from '../core.js';
+import { env, density, clamp, rand } from '../core.js';
 import { toLab } from '../color.js';
 import { mainColors } from '../maincolors.js';
 import { evilLook } from '../skins.js';
@@ -172,7 +172,7 @@ export function drawPiece(me, set, piece, x, y, { rot = 0, size = 1, alpha = 1, 
   ctx.globalAlpha = a * alpha;
   if (!rot && size === 1) blit(px, Math.round(x - mx * s), Math.round(y - my * s), s, clockNow(), look);
   else {
-    const dpr = window.devicePixelRatio || 1, w = c1 - c0, h = r1 - r0;
+    const dpr = density(), w = c1 - c0, h = r1 - r0;
     spare.width = Math.ceil(w * s * dpr); spare.height = Math.ceil(h * s * dpr);
     pen.setTransform(dpr, 0, 0, dpr, 0, 0);
     pen.clearRect(0, 0, w * s, h * s);
@@ -211,6 +211,6 @@ export function comesOff(me, set, id, { vx = rand(-26, 26), vy = -rand(30, 58), 
     if (gone >= 1) { fx.puff(q.x, q.y, s); props.delete(q); return; }
     drawPiece(hold, set, piece, q.x, q.y, { rot: q.rot, alpha: gone > 0 ? 1 - gone : 1, side, show, colors });
   };
-  props.add(q);
+  props.add(q, me);
   return q;
 }

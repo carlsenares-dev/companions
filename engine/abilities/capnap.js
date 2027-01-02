@@ -3,6 +3,7 @@
 // on and off, the way a sleeping computer's does. Waking, its light blinks on, and the cap flips
 // back down onto its back end.
 
+import { napSwap, endDrawing } from './temporary.js';
 import { animate, wait } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
@@ -28,9 +29,11 @@ async function flipCap(g, up, to) {
   } finally { props.delete(cap); }
 }
 
+
 export default {
-  label: 'Naps with its cap on',
+  label: 'Cap nap',
   sleep: {
+    cutShort: endDrawing,
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
       standHere(me);
@@ -43,7 +46,7 @@ export default {
       // short (its things cleared away) leaves it on again.
       const glow = glowProp(me, LIGHT);
       naps.set(me, glow);
-      me.pose.swap = () => (props.has(glow) ? { e: 'o' } : null);
+      napSwap(me, () => (props.has(glow) ? { e: 'o' } : null));
       await animate(500, g, t => { glow.level = 0.2 * t; });
     },
     sleeping(me, now) {

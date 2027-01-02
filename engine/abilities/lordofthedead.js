@@ -31,7 +31,7 @@ export const MOVES = [
 const FAR = 20;
 
 export default {
-  label: 'Bident, fire, souls and the dead',
+  label: 'Dark attacks',
   range: 'near',
   moves: MOVES,
   // Each of its moves on its own, and the summons once with each creature (the gallery shows them

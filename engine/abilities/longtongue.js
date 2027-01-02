@@ -14,10 +14,10 @@ import { killMite, miteTo } from '../acts.js';
 import * as fx from '../particles.js';
 import { groundOf } from './weapons.js';
 
-const REACH = 19;                // how close it lets a pest come, its pixels
-const REEL = 12;                 // how long the tongue is as it swings round, its pixels
+const REACH = 16;                // how close it lets a pest come, its pixels
+const REEL = 10;                 // how long the tongue is as it swings round, its pixels
 const OVER = 2.45, LET_GO = 1.15;   // how far back over its head it swings, and where it lets go (radians up from straight ahead)
-const FAR = 28;                  // how far the pest flies, its pixels
+const FAR = 25;                  // how far the pest flies, its pixels
 
 const mouthLook = me => me.design.body.side.variants.mouth.art;
 
@@ -55,7 +55,7 @@ export function tongueProp(me, root, tip) {
 }
 
 export default {
-  label: 'Flings it with its long tongue',
+  label: 'Tongue throw',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;

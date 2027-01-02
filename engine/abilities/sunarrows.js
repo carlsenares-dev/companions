@@ -60,7 +60,7 @@ function rayProp(me, from, to, { ms = 320 } = {}) {
 }
 
 const goldenArrow = {
-  label: 'A golden arrow of sunlight',
+  label: 'Golden arrow',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, dir = Math.sign(mite.x - me.x) || 1, sun = sunOf(me);
@@ -95,7 +95,7 @@ const goldenArrow = {
 };
 
 const raysFromTheSun = {
-  label: 'Rays from the sun',
+  label: 'Sun rays',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
@@ -151,7 +151,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Golden arrows of sunlight',
+  label: 'Sun attacks',
   range: 'far',
   moves: MOVES,
   // Each move on its own (the gallery shows them all on his moves sheet): [label, attack(g, mite)].

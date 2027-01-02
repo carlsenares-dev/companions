@@ -1,0 +1,23 @@
+[front]
+origin -3 -7
+..AA..
+.ABBA.
+AAAAAA
+.A..A.
+A=#d88978 B=#f4e3a8
+
+[left]
+origin -3 -7
+..A..
+.ABA.
+AAAAA
+.A.A.
+A=#d88978 B=#f4e3a8
+
+[side]
+origin -2 -7
+..A..
+.ABA.
+AAAAA
+.A.A.
+A=#d88978 B=#f4e3a8

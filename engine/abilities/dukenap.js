@@ -3,7 +3,7 @@ import { wait, animate } from '../core.js';
 import { lieDown, getUp, bodyPoint } from './snooze.js';
 
 export default {
-  label: 'Snoozes with his nose in the air',
+  label: 'Sleeps on back',
   sleep: {
     zeds: me => { const q = bodyPoint(me, [9, 9]); return { x: q.x + 2 * me.s, y: q.y - 3 * me.s }; },
     async fallAsleep(g) {

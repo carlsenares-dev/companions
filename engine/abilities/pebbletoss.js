@@ -10,7 +10,7 @@ import { killMite } from '../acts.js';
 import { thing, arc, pawsOf, clack } from './pebble.js';
 
 export default {
-  label: 'Lobs its pebble',
+  label: 'Stone throw',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;

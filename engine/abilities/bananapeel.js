@@ -13,6 +13,7 @@ import { killMite, miteTo } from '../acts.js';
 import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
 import * as fx from '../particles.js';
+import { whileHere } from './recipient.js';
 import { turnTo } from './jump.js';
 import { headTop } from './ontop.js';
 import { groundOf, ledgeOf } from './weapons.js';
@@ -28,11 +29,11 @@ const DUST = ['#EDE7DF', '#D8CFC2'];
 
 // A peel worn on its head for ms (it stays put as it moves, and slips off at the end).
 export function peelOn(me, ms = 6000) {
-  const t0 = clockNow(), peel = { kind: 'peel', owner: me };
+  const here = whileHere(me), t0 = clockNow(), peel = { kind: 'peel', owner: me };
   peel.drawFront = now => {
-    if (me.alpha <= 0) return;
     const t = now - t0;
-    if (t > ms + 600) { props.delete(peel); return; }
+    if (t > ms + 600 || !here()) { props.delete(peel); return; }
+    if (me.alpha <= 0) return;
     const top = headTop(me), slip = t > ms ? (t - ms) / 600 : 0, ctx = env.ctx, keep = ctx.globalAlpha;
     ctx.globalAlpha = keep * (1 - slip);
     blit(ON_HEAD, top.x + slip * 4 * me.s, top.y + slip * 8 * me.s, me.s, now, null);
@@ -56,7 +57,7 @@ export function lying(me, ledge, x, y) {
 }
 
 export default {
-  label: 'A banana peel to slip on',
+  label: 'Banana peel',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, duel = !!mite.foe, dir = Math.sign(mite.x - me.x) || me.face || 1;

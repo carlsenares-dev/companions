@@ -23,7 +23,7 @@ function onCorner(me, side, rot, x, y) {
 }
 
 export default {
-  label: 'Totters on its corners',
+  label: 'Corner walk',
   async walk(ledge, toX, g) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

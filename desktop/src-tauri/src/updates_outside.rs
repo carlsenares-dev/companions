@@ -1,4 +1,4 @@
-//! Tests from outside: written from what `updates.rs` and `starts.rs` promise, by somebody who hadn't seen their code.
+//! What `updates.rs` and `starts.rs` promise, tested with a made-up feed, clock and installer.
 
 use crate::starts::*;
 use crate::updates::*;
@@ -178,7 +178,15 @@ impl Outside for World {
         self.state().password
     }
 
-    fn install(&self, update: &Offer, bytes: &[u8], when: When) -> bool {
+    fn saved(&self, _: When) -> bool {
+        true
+    }
+
+    fn finish_panel(&self) -> bool {
+        true
+    }
+
+    fn install(&self, update: &Offer, bytes: &[u8], when: When) -> Installed {
         let mut state = self.state();
         let worked = !state.install_fails && (!state.password || when == When::Tray);
         let at = state.now;
@@ -191,7 +199,7 @@ impl Outside for World {
             password,
             worked,
         });
-        worked
+        if worked { Installed::Done } else { Installed::Failed }
     }
 
     fn show(&self, shown: Shown) {
@@ -221,7 +229,7 @@ fn check_log(events: &[Event], context: &str) {
                 asking = false;
                 match reply {
                     Feed::Offers(offer, _) => latest = Some((*at, offer)),
-                    Feed::Nothing => latest = None,
+                    Feed::Nothing | Feed::Incompatible(_) => latest = None,
                     Feed::Unknown => {}
                 }
             }
@@ -426,6 +434,8 @@ fn quit_only_installs_the_waiting_offer_after_a_bounded_check() {
         (offered(&release(3, 0)), Duration::ZERO, false, false),
         (offered(&release(2, 1)), Duration::ZERO, false, false),
         (Feed::Nothing, Duration::ZERO, false, false),
+        (Feed::Incompatible(Incompatible::System), Duration::ZERO, false, false),
+        (Feed::Incompatible(Incompatible::Computer), Duration::ZERO, false, false),
         (Feed::Unknown, Duration::ZERO, false, false),
         (offered(&a), ASK_AT_QUIT * 2, false, false),
         (offered(&a), Duration::ZERO, true, false),
@@ -556,7 +566,10 @@ fn two_thousand_update_histories() {
                 .iter()
                 .any(|event| matches!(event, Event::Answered(_, Feed::Unknown)))
                 && !step_events.iter().any(|event| {
-                    matches!(event, Event::Answered(_, Feed::Nothing | Feed::Offers(..)))
+                    matches!(
+                        event,
+                        Event::Answered(_, Feed::Nothing | Feed::Incompatible(_) | Feed::Offers(..))
+                    )
                 })
             {
                 no_install(step_events);
@@ -611,7 +624,7 @@ fn quiet_rechecks_after_the_clock_is_set_back() {
 }
 
 #[test]
-fn a_copy_that_cannot_be_replaced_downloads_but_never_installs() {
+fn a_copy_that_cannot_be_replaced_neither_downloads_nor_installs() {
     let world = World::new(offered(&release(2, 0)));
     world.state().replaceable = false;
     let updates = Updates::new(world.clone());
@@ -621,10 +634,128 @@ fn a_copy_that_cannot_be_replaced_downloads_but_never_installs() {
     updates.ask_for_quit();
     updates.install_at_quit();
     let events = world.events();
-    assert!(events
+    assert!(!events
         .iter()
-        .any(|event| matches!(event, Event::Downloaded(_, Some(_)))));
+        .any(|event| matches!(event, Event::Downloading(_))));
     no_install(&events);
+}
+
+#[test]
+fn a_background_look_drops_the_old_download_when_the_newer_release_is_incompatible() {
+    for reason in [Incompatible::System, Incompatible::Computer] {
+        let world = World::new(offered(&release(2, 0)));
+        let updates = Updates::new(world.clone());
+        assert_eq!(updates.look(), Look::Ready);
+        let before = world.events().len();
+        world.state().feed = Feed::Incompatible(reason);
+        assert_eq!(updates.look(), Look::Newest);
+        assert_eq!(updates.waiting(), None);
+        let events = world.events();
+        assert!(matches!(
+            &events[before..],
+            [Event::Asking(_), Event::Answered(_, Feed::Incompatible(_)), Event::Shown(Shown::Nothing)]
+        ), "{events:?}");
+        check_log(&events, "incompatible release");
+        check_tray(&updates, &events, "incompatible release");
+    }
+}
+
+#[test]
+fn a_settings_check_can_cancel_even_a_fresh_download() {
+    for reply in [
+        Feed::Nothing,
+        Feed::Incompatible(Incompatible::System),
+        Feed::Incompatible(Incompatible::Computer),
+        offered(&release(3, 0)),
+        offered(&release(2, 1)),
+    ] {
+        for when in [When::Quit, When::Quiet, When::Tray] {
+            let world = World::new(offered(&release(2, 0)));
+            let updates = Updates::new(world.clone());
+            assert_eq!(updates.look(), Look::Ready);
+            assert!(updates.is_fresh());
+            world.state().feed = reply.clone();
+            updates.check();
+            match when {
+                When::Quit => {
+                    updates.ask_for_quit();
+                    updates.install_at_quit();
+                }
+                When::Quiet => updates.install_quietly(),
+                When::Tray => updates.install_from_tray(),
+                When::Repair => unreachable!(),
+            }
+            no_install(&world.events());
+            assert_eq!(updates.waiting(), None);
+            check_tray(&updates, &world.events(), "withdrawn in settings");
+        }
+    }
+}
+
+#[test]
+fn quit_does_not_race_a_pending_settings_check_or_wait_for_it() {
+    let world = World::new(offered(&release(2, 0)));
+    let updates = Arc::new(Updates::new(world.clone()));
+    assert_eq!(updates.look(), Look::Ready);
+    let (pause, entered, resume) = Pause::new();
+    world.state().feed = Feed::Nothing;
+    world.state().ask_pause = Some(pause);
+    let checking = {
+        let updates = updates.clone();
+        thread::spawn(move || updates.check())
+    };
+    entered.recv_timeout(WATCHDOG).unwrap();
+    updates.ask_for_quit();
+    updates.install_at_quit();
+    resume.send(()).unwrap();
+    assert_eq!(checking.join().unwrap(), Found::Newest);
+    no_install(&world.events());
+}
+
+#[test]
+fn a_late_offer_or_download_cannot_undo_a_withdrawal() {
+    for downloading in [false, true] {
+        let world = World::new(offered(&release(2, 0)));
+        let updates = Arc::new(Updates::new(world.clone()));
+        let (pause, entered, resume) = Pause::new();
+        if downloading {
+            world.state().download_pause = Some(pause);
+        } else {
+            world.state().ask_pause = Some(pause);
+        }
+        let looking = {
+            let updates = updates.clone();
+            thread::spawn(move || updates.look())
+        };
+        entered.recv_timeout(WATCHDOG).unwrap();
+        world.state().feed = Feed::Nothing;
+        assert_eq!(updates.check(), Found::Newest);
+        resume.send(()).unwrap();
+        looking.join().unwrap();
+        updates.install_at_quit();
+        no_install(&world.events());
+        assert_eq!(updates.waiting(), None);
+        check_tray(&updates, &world.events(), "late offer");
+    }
+}
+
+#[test]
+fn a_late_settings_answer_cannot_withdraw_a_newer_offer() {
+    let world = World::new(Feed::Nothing);
+    let updates = Arc::new(Updates::new(world.clone()));
+    let (pause, entered, resume) = Pause::new();
+    world.state().ask_pause = Some(pause);
+    let checking = {
+        let updates = updates.clone();
+        thread::spawn(move || updates.check())
+    };
+    entered.recv_timeout(WATCHDOG).unwrap();
+    world.state().feed = offered(&release(3, 0));
+    assert_eq!(updates.look(), Look::Ready);
+    resume.send(()).unwrap();
+    checking.join().unwrap();
+    assert_eq!(updates.check(), Found::Newer, "the older answer isn't cached");
+    assert_eq!(updates.waiting().as_deref(), Some("3.0.0"));
 }
 
 #[test]

@@ -7,9 +7,12 @@
 // chain is his belt row ("belt"), both in his skin's colors (its "Y" and "K").
 
 import { clockNow } from '../clock.js';
-import { wait, animate, rand, pick, chance } from '../core.js';
-import { setShape, pulse } from '../companion.js';
+import { may, wait, animate, rand, pick, chance, env, lerp, easeInOut } from '../core.js';
+import { setShape, pulse, handPoint } from '../companion.js';
 import { standHere } from '../acts.js';
+import { blendHex, opaque } from '../color.js';
+import { layOver, takeOff } from '../look-over.js';
+import { props } from '../stage.js';
 import { NOTES } from '../props.js';
 import * as fx from '../particles.js';
 import { bodyPoint } from './snooze.js';
@@ -37,7 +40,7 @@ export function clank(me, { notes = 1, links = 3 } = {}) {
   }
   const belt = bodyPoint(me, [me.design.body.art[0].length / 2, (me.view === 'side' && me.design.body.side?.belt) || me.design.body.belt || me.design.body.art.length - 3]);
   for (let i = 0; i < links; i++) {
-    fx.emit({ kind: 'square', x: belt.x + rand(-6, 6) * s, y: belt.y, vx: rand(-7, 7) * s, vy: -rand(4, 9) * s, g: 60 * s,
+    fx.emit({ kind: 'square', x: belt.x + rand(-4, 4) * s, y: belt.y, vx: rand(-7, 7) * s, vy: -rand(4, 9) * s, g: 60 * s,
       life: rand(260, 420), size: rand(0.5, 0.7), color: rust[i % 2], fade: 1 });
   }
 }
@@ -58,9 +61,66 @@ export async function shake(g, ms = 700) {
   } finally { me.rot = 0; Object.assign(p, { armL: 'side', armR: 'side' }); }
 }
 
+// His belt chain hangs between his hands and swings twice each way.
+async function quiet(g) {
+  const me = g.me, p = me.pose, { eyes, armL, armR, armsFront } = p, { target } = me;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const LINKS = 15;
+  let swing = 0;
+  const chain = { kind: 'sprite', owner: me, alpha: 0, drawFront() {
+    const ctx = env.ctx, s = me.s, left = handPoint(me, 'L'), right = handPoint(me, 'R');
+    for (let i = 0; i < LINKS; i++) {
+      const t = i / (LINKS - 1), dip = 4 * t * (1 - t);
+      const x = lerp(left.x, right.x, t) + swing * dip * 1.4 * s;
+      const y = lerp(left.y, right.y, t) + dip * (3 - 0.35 * Math.abs(swing)) * s;
+      ctx.fillStyle = tone(me, i % 2 ? 'Y' : 'K');
+      ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s);
+    }
+  } };
+  const belt = { make(under) {
+    return Object.assign(Object.create(under), { moves: true, color(tag, c, r, now, ink) {
+      const color = under.color(tag, c, r, now, ink);
+      if (tag === '@R' || tag === '@r' || tag === '@X') {
+        return color.slice(0, 7) + Math.round(opaque(color) * (1 - chain.alpha)).toString(16).padStart(2, '0');
+      }
+      if (tag !== '@K' && tag !== '@k') return color;
+      return blendHex(color, under.color(tag === '@K' ? '@B' : '@b', c, r, now, ink), chain.alpha) + color.slice(7);
+    } });
+  } };
+  try {
+    await wait(650, g);
+    p.eyes = 'down';
+    p.armsFront = true;
+    layOver(me, belt);
+    props.add(chain);
+    await animate(1250, g, t => {
+      chain.alpha = easeInOut(t);
+      p.armL = p.armR = -1.25 * chain.alpha;
+    });
+    await animate(6400, g, t => {
+      swing = Math.sin(t * 4 * Math.PI) * Math.sin(t * Math.PI) ** 2;
+      p.armL = -1.25 + 0.27 * swing;
+      p.armR = -1.25 - 0.27 * swing;
+    });
+    p.eyes = 'closed';
+    await animate(1250, g, t => {
+      chain.alpha = 1 - easeInOut(t);
+      p.armL = p.armR = -1.25 * chain.alpha;
+    });
+  } finally {
+    props.delete(chain);
+    takeOff(me, belt);
+    Object.assign(p, { eyes, armL, armR, armsFront });
+    me.target = target;
+  }
+}
+
 export default {
-  label: 'Rattles his chains',
+  label: 'Shakes chains',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose;
     standHere(me);
     setShape(me, 'normal', 'front');

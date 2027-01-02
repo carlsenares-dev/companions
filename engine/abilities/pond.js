@@ -72,7 +72,14 @@ function rimOf(r) {
     st.order = mid + (st.band >= 1000 ? 4 : 0) + hash(st.id, 5, 1) * 3;
   }
   list.sort((a, b) => a.order - b.order).forEach((st, i) => { st.rank = i; });
-  const rim = { cells, stones: list, cy, e, reach };
+  // The water by its cells ([c, r, how deep it looks there]): the far half of it, and the near one.
+  const farWater = [], nearWater = [];
+  for (let c = -r; c <= r; c++) {
+    const top = Math.round(cy - reach(c)), bot = Math.round(cy + reach(c));
+    for (let row = top; row < cy; row++) farWater.push([c, row, row === top ? 1 : 2.4]);
+    for (let row = cy; row <= bot; row++) nearWater.push([c, row, row === cy ? 1.2 : row === bot ? 3 : 2.5]);
+  }
+  const rim = { cells, stones: list, cy, e, reach, farWater: farWater.sort(reading), nearWater: nearWater.sort(reading), still: new Map() };
   rims.set(r, rim);
   return rim;
 }
@@ -87,21 +94,51 @@ function stoneColor(look, q) {
   return st.shade < 0.3 ? dark : mid;
 }
 
-// Cells drawn s screen pixels each, the cell (c, r) at (x + c * s, y + r * s).
+// Cells drawn s screen pixels each, the cell (c, r) at (x + c * s, y + r * s), or `n` of them beside each other.
 function cells(ctx, list, x, y, s) {
   const X = Math.round(x - s / 2), Y = Math.round(y);
-  for (const [c, r, color] of list) { ctx.fillStyle = color; ctx.fillRect(X + c * s, Y + r * s, s, s); }
+  for (const [c, r, color, n = 1] of list) { ctx.fillStyle = color; ctx.fillRect(X + c * s, Y + r * s, n * s, s); }
+}
+const reading = (a, b) => a[1] - b[1] || a[0] - b[0];      // (row by row, each from left to right)
+// Of cells on top of each other only the last one, in reading order.
+function topmost(list) {
+  const seen = new Map();
+  for (const q of list) seen.set(`${q[0]},${q[1]}`, q);
+  return [...seen.values()].sort(reading);
+}
+// The same picture in far fewer pieces: cells in reading order, those of one color beside each other as one.
+function inRuns(list) {
+  const runs = [];
+  for (const [c, r, color] of list) {
+    const last = runs.at(-1);
+    if (last?.[1] === r && last[2] === color && last[0] + last[3] === c) last[3]++;
+    else runs.push([c, r, color, 1]);
+  }
+  return runs;
 }
 
 // A few reeds behind the far rim at either end: stalks, a leaf, a brown head.
-function reeds(prop, rim, [stalk, leaf, head]) {
+function reeds(r, rim, [stalk, leaf, head]) {
   const px = [];
-  for (const [c, tall] of [[-prop.r + 1, 7], [-prop.r + 3, 5], [prop.r - 2, 6]]) {
+  for (const [c, tall] of [[-r + 1, 7], [-r + 3, 5], [r - 2, 6]]) {
     const base = Math.round(rim.cy - rim.reach(c)) - 3;
     for (let k = 0; k < tall; k++) px.push([c, base - k, stalk]);
     px.push([c, base - tall, head], [c, base - tall - 1, head], [c - 1, base - 2, leaf]);
   }
   return px;
+}
+
+// What stands still of a pond that is built, worked out once per size and look: `far`, behind whoever is in it (the far rim, the reeds, the floor
+// under the water there), `floor` under the near water, and the near `wall`.
+function stillOf(rim, r, look) {
+  if (rim.still.has(look)) return rim.still.get(look);
+  const floor = (color, from, to) => Array.from({ length: 2 * r + 1 }, (_, i) => i - r).flatMap(c => { const out = []; for (let row = from(rim.reach(c)); row <= to(rim.reach(c)); row++) out.push([c, row, color]); return out; });
+  const rimIn = layer => rim.cells.filter(q => q.layer === layer).map(q => [q.c, q.row, stoneColor(look, q)]);
+  const still = {
+    far: inRuns(topmost([...rimIn('back'), ...(look.reeds ? reeds(r, rim, look.reeds) : []), ...floor(look.stones[3], k => Math.round(rim.cy - k), () => rim.cy - 1)])),
+    floor: inRuns(topmost(floor(look.stones[2], () => rim.cy, k => Math.round(rim.cy + k)))), wall: inRuns(topmost(rimIn('front'))) };
+  rim.still.set(look, still);
+  return still;
 }
 
 // A yuzu bobbing in the water (3 wide, its top half showing), a leaf on its top.
@@ -114,24 +151,15 @@ const YUZU = [[-1, 0, '#F2B42A'], [0, 0, '#F7C531'], [1, 0, '#E09A1C'], [0, -1, 
 export function pond(me, ledge, x, { r = 13, look = 'spring' } = {}) {
   const g = ledge.geom() || { x1: x, y: me.y }, s = me.s, L = LOOKS[look];
   const prop = { kind: 'pond', owner: me, ledge, dx: x - g.x1, x, y: g.y, s, r, look, built: 0, fill: 0, alpha: 1, nextSteam: 0 };
+  // While it's being built: the stones of a layer that lie there already.
+  const stones = (ctx, rim, layer) => cells(ctx, rim.cells.filter(q => q.layer === layer && q.stone.rank < prop.built * rim.stones.length).map(q => [q.c, q.row, stoneColor(L, q)]), prop.x, prop.y, prop.s);
   // The far rim and the water behind whoever is in it.
   prop.draw = now => {
-    const rim = rimOf(prop.r), shown = prop.built * rim.stones.length, list = [], ctx = env.ctx;
-    for (const q of rim.cells) if (q.layer === 'back' && q.stone.rank < shown) list.push([q.c, q.row, stoneColor(L, q)]);
-    if (L.reeds && prop.built >= 1) list.push(...reeds(prop, rim, L.reeds));
+    const rim = rimOf(prop.r), ctx = env.ctx;
     if (prop.built >= 1) {
-      const water = [], floor = [];
-      for (let c = -prop.r; c <= prop.r; c++) {
-        const k = rim.reach(c), top = Math.round(rim.cy - k);
-        for (let row = top; row < rim.cy; row++) {
-          floor.push([c, row, L.stones[3]]);
-          water.push([c, row, wet(waterOf(prop), c, row, now, row === top ? 1 : 2.4)]);
-        }
-      }
-      list.push(...floor);
-      cells(ctx, list, prop.x, prop.y, prop.s);
-      paintWater(ctx, prop, water);
-    } else cells(ctx, list, prop.x, prop.y, prop.s);
+      cells(ctx, stillOf(rim, prop.r, L).far, prop.x, prop.y, prop.s);
+      paintWater(ctx, prop, rim.farWater, now);
+    } else stones(ctx, rim, 'back');
     if (L.steam && prop.fill > 0.6 && now > prop.nextSteam) {
       prop.nextSteam = now + rand(90, 170);
       steam(prop);
@@ -139,18 +167,10 @@ export function pond(me, ledge, x, { r = 13, look = 'spring' } = {}) {
   };
   // The near half of the water and the near wall, in front of everyone.
   prop.drawFront = now => {
-    const rim = rimOf(prop.r), shown = prop.built * rim.stones.length, ctx = env.ctx;
+    const rim = rimOf(prop.r), ctx = env.ctx;
     if (prop.built >= 1) {
-      const water = [], floor = [];
-      for (let c = -prop.r; c <= prop.r; c++) {
-        const k = rim.reach(c), bot = Math.round(rim.cy + k);
-        for (let row = rim.cy; row <= bot; row++) {
-          floor.push([c, row, L.stones[2]]);
-          water.push([c, row, wet(waterOf(prop), c, row, now, row === rim.cy ? 1.2 : row === bot ? 3 : 2.5)]);
-        }
-      }
-      cells(ctx, floor, prop.x, prop.y, prop.s);
-      paintWater(ctx, prop, water, 0.92);
+      cells(ctx, stillOf(rim, prop.r, L).floor, prop.x, prop.y, prop.s);
+      paintWater(ctx, prop, rim.nearWater, now, 0.92);
       if (L.yuzu && prop.fill >= 1) {                      // a couple of yuzus bobbing at the sides
         for (const [dc, phase] of [[-prop.r + 3, 0], [prop.r - 4, 1.7]]) {
           const bob = Math.sin(now / 520 + phase) > 0.3 ? -1 : 0;
@@ -158,20 +178,19 @@ export function pond(me, ledge, x, { r = 13, look = 'spring' } = {}) {
         }
       }
     }
-    const list = [];
-    for (const q of rim.cells) if (q.layer === 'front' && q.stone.rank < shown) list.push([q.c, q.row, stoneColor(L, q)]);
-    cells(ctx, list, prop.x, prop.y, prop.s);
+    if (prop.built >= 1) cells(ctx, stillOf(rim, prop.r, L).wall, prop.x, prop.y, prop.s);
+    else stones(ctx, rim, 'front');
   };
   props.add(prop);
   return prop;
 }
 
 // The water as full as the pond is (see-through as it comes and goes).
-function paintWater(ctx, prop, water, alpha = 1) {
+function paintWater(ctx, prop, water, now, alpha = 1) {
   if (prop.fill <= 0) return;
   const a = ctx.globalAlpha;
   ctx.globalAlpha = a * alpha * Math.min(1, prop.fill);
-  cells(ctx, water, prop.x, prop.y, prop.s);
+  cells(ctx, inRuns(water.map(([c, row, deep]) => [c, row, wet(waterOf(prop), c, row, now, deep)])), prop.x, prop.y, prop.s);
   ctx.globalAlpha = a;
 }
 
@@ -179,7 +198,7 @@ function paintWater(ctx, prop, water, alpha = 1) {
 function steam(prop) {
   const s = prop.s, rim = rimOf(prop.r), c = rand(-prop.r + 1, prop.r - 1);
   fx.emit({ kind: 'square', x: prop.x + c * s, y: prop.y + (rim.cy - rim.reach(c) * rand(0, 1)) * s, vx: rand(-1.5, 1.5) * s, vy: -rand(5, 9) * s,
-    life: rand(900, 1500), size: rand(0.5, 0.9), color: '#FFFFFF', fade: 0.42, wobble: true, shrink: true });
+    life: rand(900, 1500), size: rand(0.5, 0.9), color: '#FFFFFF', fade: 0.42, wobble: true, shrink: true, redraw: 'drift' });
 }
 
 // Builds it up, a stone at a time with a little dust, then the water wells up and fills it.
@@ -231,7 +250,7 @@ export async function walkOver(g, ledge, x) {
   const me = g.me, q = ledge.geom();
   if (!q) return false;
   const dx = x - q.x1;
-  if (Math.abs(x - me.x) > 1) await travelTo({ ledge, dx, rest: 'stand' }, g, 'walk');
+  if (Math.abs(x - me.x) > 1 && await travelTo({ ledge, dx, rest: 'stand' }, g, 'walk') === 'refused') return false;
   return me.anchor?.ledge === ledge && Math.abs((me.anchor.dx ?? 0) - dx) <= 2;
 }
 

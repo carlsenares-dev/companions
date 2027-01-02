@@ -10,6 +10,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { starlightOf } from './starlight.js';
 import { pointsOf } from './twinkle.js';
+import { painted } from './anybody.js';
 
 // The pictures: stars at [col, row] (its pixels) and the lines between them (indexes).
 const loop = n => Array.from({ length: n }, (_, i) => [i, (i + 1) % n]);
@@ -26,11 +27,11 @@ const LINE = 260;                // ms a line takes to draw itself to the new st
 
 // The picture in the air, drawn behind everyone: `shown` stars so far (the newest one's line `grow`
 // of the way there), each a little twinkling cross, all at `alpha`; `out` stars gone out (from the first).
-export function skyProp(me, pic, at, light) {
+export function skyProp(me, pic, at, light, steady = false) {
   const prop = { kind: 'constellation', owner: me, shown: 0, grow: 0, out: 0, alpha: 1, shimmer: 0 };
   prop.draw = now => {
     const ctx = env.ctx, s = me.s, base = ctx.globalAlpha, o = at();
-    const px = (c, r, color, a) => { ctx.globalAlpha = base * prop.alpha * a; ctx.fillStyle = color; ctx.fillRect(Math.round(o.x + c * s), Math.round(o.y + r * s), s, s); };
+    const px = (c, r, color, a) => { ctx.globalAlpha = base * (steady ? 1 : prop.alpha) * a; ctx.fillStyle = color; ctx.fillRect(Math.round(o.x + c * s), Math.round(o.y + r * s), s, s); };
     const lit = i => i < prop.shown && i >= prop.out;
     // The lines between lit stars, dotted, every other pixel; one to the newest star draws itself there.
     const fresh = prop.shown - 1;
@@ -38,18 +39,19 @@ export function skyProp(me, pic, at, light) {
       if (!lit(a) || !lit(b)) continue;
       const [i, j] = a === fresh ? [b, a] : [a, b], grow = j === fresh ? prop.grow : 1;
       const [c0, r0] = pic.stars[i], [c1, r1] = pic.stars[j], n = Math.max(Math.abs(c1 - c0), Math.abs(r1 - r0));
-      for (let k = 1; k < n * grow; k++) {
-        if (k % 2) continue;
-        px(Math.round(c0 + (c1 - c0) * k / n), Math.round(r0 + (r1 - r0) * k / n), light[3], 0.5 + 0.3 * prop.shimmer);
+      for (let k = 1; k < n * (steady ? 1 : grow); k++) {
+        if (!steady && k % 2) continue;
+        px(Math.round(c0 + (c1 - c0) * k / n), Math.round(r0 + (r1 - r0) * k / n), light[3], steady ? 0.8 * clamp(2 * grow - k / n, 0, 1) : 0.5 + 0.3 * prop.shimmer);
       }
     }
     // The stars: a white-hot middle with four short rays that twinkle, in its deeper light so they
     // show over a light window too.
     pic.stars.forEach(([c, r], i) => {
       if (!lit(i)) return;
-      const tw = Math.sin(now / 180 + hash(i, 7, 3) * 9) > -0.2 || prop.shimmer > 0.5;
-      px(c, r, light[0], 1);
-      if (tw) for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(c + dc, r + dr, light[2], 0.9);
+      const alpha = steady && i === fresh ? prop.grow : 1;
+      const tw = steady || Math.sin(now / 180 + hash(i, 7, 3) * 9) > -0.2 || prop.shimmer > 0.5;
+      px(c, r, light[0], alpha);
+      if (tw) for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(c + dc, r + dr, light[2], 0.9 * alpha);
     });
     ctx.globalAlpha = base;
   };
@@ -58,10 +60,12 @@ export function skyProp(me, pic, at, light) {
 }
 
 export default {
-  label: 'Draws a constellation',
+  label: 'Draws stars',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
-    const names = Object.keys(PICTURES).filter(n => n !== me.lastPicture), name = names[Math.floor(Math.random() * names.length)];
+    // (Somebody painted draws no Bit: it's the one picture that isn't known without its name.)
+    const names = Object.keys(PICTURES).filter(n => n !== me.lastPicture && !(n === 'bit' && painted(me))), name = names[Math.floor(Math.random() * names.length)];
     me.lastPicture = name;
     const pic = PICTURES[name], W = Math.max(...pic.stars.map(q => q[0])) + 1, H = Math.max(...pic.stars.map(q => q[1])) + 1;
     // Above it, on screen.

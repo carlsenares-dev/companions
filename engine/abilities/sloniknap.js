@@ -4,9 +4,9 @@ import { setShape } from '../companion.js';
 import tuck from './tuck.js';
 
 export default {
-  label: 'Naps with its trunk tucked in',
+  label: 'Elephant nap',
   sleep: {
-    zeds: me => ({ x: me.x + 5 * me.s, y: me.y - 12 * me.s }),
+    zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 9 * me.s }),
     async fallAsleep(g) {
       g.me.pose.eyes = 'closed';
       await tuck.sleep.fallAsleep(g);

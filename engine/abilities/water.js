@@ -11,7 +11,7 @@
 // Turned evil, its sea is a dark storm sea.
 
 import { clockNow } from '../clock.js';
-import { env, clamp, lerp, rand, pick, easeOut } from '../core.js';
+import { env, clamp, lerp, rand, pick, easeOut, density, onPixel } from '../core.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { letterColor } from './fire.js';
@@ -136,13 +136,13 @@ const profile = u => (u < 0.14 ? 0.7 + 0.3 * Math.sin((u / 0.14) * Math.PI / 2) 
 // and `len` long; `curl` (0..1) throws its crest forward over its face in a lip of foam, the dark
 // hollow of its face under it. All live (a prop to raise, roll, curl and break). Drawn in front of
 // everyone.
-export function wave(me, x, y, dir, water, { h = 0, len = 24, curl = 0 } = {}) {
+export function wave(me, x, y, dir, water, { h = 0, len = 24, curl = 0, still = false } = {}) {
   const s = me.s;
   const prop = { kind: 'wave', owner: me, alpha: 1, x, y, dir, h, len, curl };
   // The top of its crest on screen.
   prop.crest = () => ({ x: prop.x - prop.dir * prop.len * 0.1 * s, y: prop.y - prop.h * s });
   prop.drawFront = now => {
-    const H = prop.h, L = Math.max(4, Math.round(prop.len)), d = prop.dir, flow = now / 140;
+    const H = prop.h, L = Math.max(4, Math.round(prop.len)), d = prop.dir, flow = still ? 0 : now / 140;
     if (H < 0.5) return;
     // Cells by how far ahead of its face they are (a: 0 is the first cell ahead, -1 the face) and
     // how high (z: 0 the bottom row).
@@ -185,10 +185,10 @@ export function wave(me, x, y, dir, water, { h = 0, len = 24, curl = 0 } = {}) {
 // in one of these looks: 'calm' (light water, rings running out), 'dark' (deep water, a way in for
 // what comes up out of the deep), 'whirl' (a whirlpool: arms of foam spiralling in to a dark eye,
 // turning `spin` times a second). It sits in the ground, in front of what stands behind it.
-export function pool(me, x, y, water, { r = 0, look = 'calm', spin = 0.6 } = {}) {
+export function pool(me, x, y, water, { r = 0, look = 'calm', spin = 0.6, front = false } = {}) {
   const s = me.s, t0 = clockNow();
   const prop = { kind: 'pool', owner: me, alpha: 1, x, y, r, look, spin };
-  prop.draw = now => {
+  prop[front ? 'drawFront' : 'draw'] = now => {
     const R = prop.r;
     if (R < 0.6) return;
     const ry = Math.max(1, R * 0.28), list = [], turn = ((now - t0) / 1000) * prop.spin * Math.PI * 2;
@@ -202,6 +202,8 @@ export function pool(me, x, y, water, { r = 0, look = 'calm', spin = 0.6 } = {})
       } else if (prop.look === 'dark') {
         const ring = Math.sin(e * 10 - (now - t0) / 160);
         k = e > 0.86 ? 1 : e > 0.72 && ring > 0.7 ? 1.6 : lerp(4, 3, e);
+      } else if (prop.look === 'still') {
+        k = e > 0.85 ? 1 : 2;
       } else {
         k = e > 0.85 ? 0.6 : Math.sin(e * 9 - (now - t0) / 200) > 0.75 ? 1 : 2;
       }
@@ -238,8 +240,8 @@ export function stream(me, path, water, { from = 0, to = 0, w = 3, front = false
         if (!seen.has(key) || across < seen.get(key)[3]) seen.set(key, [c, r, colorAt(across, glint), across]);
       }
     }
-    const ctx = env.ctx;
-    for (const [c, r, color] of seen.values()) { ctx.fillStyle = color; ctx.fillRect(c * s - s / 2, r * s - s / 2, s, s); }
+    const ctx = env.ctx, d = density();
+    for (const [c, r, color] of seen.values()) { ctx.fillStyle = color; ctx.fillRect(onPixel(c * s - s / 2, d), onPixel(r * s - s / 2, d), s, s); }
     if (Math.random() < 0.5) {                                       // drops falling off it
       const p = path(lerp(a, b, Math.random()));
       fx.emit({ kind: 'square', x: p.x, y: p.y + half * s, vx: rand(-2, 2) * s, vy: rand(0, 6) * s, g: 70 * s, life: rand(300, 520), size: rand(0.35, 0.6), color: pick([water[1], water[2]]), fade: 1 });

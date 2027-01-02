@@ -14,7 +14,7 @@ import * as fx from '../particles.js';
 
 export const SHAPES = ['crane', 'frog', 'boat', 'fox'];
 // A shape's own folds, from the triangle on. The crane is the design's plain drawing (no form).
-const FOLDS = { crane: ['crane1', 'crane2'], frog: ['frog1', 'frog2'], boat: ['boat1', 'boat2'], fox: ['fox1', 'fox2'] };
+export const FOLDS = { crane: ['crane1', 'crane2'], frog: ['frog1', 'frog2'], boat: ['boat1', 'boat2'], fox: ['fox1', 'fox2'] };
 const HALF = ['half1', 'half2'];                // the open sheet's lower half coming up, to the triangle
 const CORNERS = ['packet1', 'packet'];          // its four corners folded in to the middle
 
@@ -34,7 +34,7 @@ export function bits(me, n = 4, up = 6) {
   const s = me.s, colors = paperOf(me);
   for (let i = 0; i < n; i++) {
     const side = i % 2 ? 1 : -1;
-    fx.emit({ kind: 'square', x: me.x + side * rand(8, 10) * s, y: me.y - me.jump - rand(1, up) * s, vx: side * rand(5, 11) * s, vy: -rand(1, 5) * s, g: 14 * s, life: rand(220, 340), size: rand(0.5, 0.9), color: colors[i % colors.length], shrink: true, fade: 1 });
+    fx.emit({ kind: 'square', x: me.x + side * rand(6.5, 8.5) * s, y: me.y - me.jump - rand(1, up) * s, vx: side * rand(5, 11) * s, vy: -rand(1, 5) * s, g: 14 * s, life: rand(220, 340), size: rand(0.5, 0.9), color: colors[i % colors.length], shrink: true, fade: 1 });
   }
 }
 

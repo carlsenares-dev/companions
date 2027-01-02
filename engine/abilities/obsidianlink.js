@@ -6,7 +6,8 @@ import * as fx from '../particles.js';
 import { brackets, edge, colorsOf, node } from './obsidianparts.js';
 
 export default {
-  label: 'Follows a [[wikilink]]',
+  label: 'Follows link',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, s = me.s, from = { x: me.x, y: me.y };
     let to = spotPoint(me, spot);

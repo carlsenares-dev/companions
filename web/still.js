@@ -10,18 +10,20 @@
 // - The bottom of the window only where nothing passes under it (floor.rest), as the last resort.
 //   With no free spot at all it waits out of sight, and comes back when one is free.
 // - Picked up and let go, it goes straight to the spot nearest to where it was dropped (no fall).
+// - Of two that stand over each other one appears beside the other, where there is room on that same spot.
 //
 // The runtime asks the host where to put companions it would otherwise move (options.place); this
 // answers while Still is on, and the host passes its frames and the page's scrolling on to it.
 import { tick, animate } from '../engine/core.js';
-import { chooseSpot, restless } from '../engine/acts.js';
+import { chooseSpot, placeAside, restless } from '../engine/acts.js';
 import { arrive, baseOf } from '../engine/travel.js';
-import { FLOOR, visibleOn } from '../engine/world.js';
+import { FLOOR, visibleOn, wallOf } from '../engine/world.js';
 import { cast, fits, spotPoint } from '../engine/companion.js';
 
 const SETTLE = 350;           // ms without scrolling before companions that lost their spot come back
 const RETRY = 1000;           // ms between tries while there's no free spot
 const FADE = 120;             // ms of the fade in
+const FAINT = 0.01;           // how much of it shows as that begins: nothing one would see, but it is there (at 0 it is out of sight, and a scene asked for now is refused)
 
 export function createStill({ on, ride = false }) {
   let runtime = null;         // set by attach(); newcomers are placed while the runtime is being made
@@ -31,7 +33,7 @@ export function createStill({ on, ride = false }) {
   // A page spot where it fits, shows and keeps clear of the others (the one nearest to `near`, or one
   // chosen as Moving chooses; never inside a search field); else the floor where nothing passes under
   // it; else null.
-  const spotFor = (me, near = null) => chooseSpot(me, { near, filter: l => l !== FLOOR && !l.pill && (near || !l.wallSide) })
+  const spotFor = (me, near = null) => chooseSpot(me, { near, lean: !!near, filter: l => l !== FLOOR && !l.pill && (near || !l.wallSide) })
     || chooseSpot(me, { near, only: 'floor' });
 
   // Whether it can stay where it is: still on its spot, which shows it, has room and isn't floor
@@ -41,7 +43,7 @@ export function createStill({ on, ride = false }) {
     const a = me.anchor;
     if (!a || me.moving || me.held || me.atHome) return false;
     const base = baseOf(a), pt = spotPoint(me, a);
-    return !['chair', 'bed', 'caret', 'air'].includes(base.kind) && !!pt && fits(me, base) && visibleOn(base, pt.x, pt.y, me.s) && !restless(me);
+    return !['chair', 'bed', 'caret', 'air'].includes(base.kind) && !!pt && fits(me, base) && visibleOn(base, pt.x, pt.y, me.s, undefined, wallOf(a.ledge)) && !restless(me);
   }
 
   // Out of sight until a spot is free (a run of its own that keeps it hidden, so nothing else starts).
@@ -52,16 +54,18 @@ export function createStill({ on, ride = false }) {
     if (runtime) keepHidden(me);
   }
   const keepHidden = me => runtime.commands.run(me, async g => { me.anchor = null; me.alpha = 0; for (;;) await tick(g); }, { snap: false });
-  // At a spot at once, fading in (its run settles it there; the runtime decides what follows).
+  // At a spot at once, fading in (its run settles it there; the runtime decides what follows). Out of a jump the runtime
+  // would let it fall there first (inLeap in runtime/index.js).
   function put(me, spot, fade = true) {
     away.delete(me);
     arrive(me, spot);
+    me.inLeap = null;
     if (!runtime) return;
-    if (fade) me.alpha = 0;
+    if (fade) me.alpha = FAINT;
     runtime.commands.run(me, async g => {
       if (!fade) return;
-      me.alpha = 0;
-      await animate(FADE, g, t => { me.alpha = t; });
+      me.alpha = FAINT;
+      await animate(FADE, g, t => { me.alpha = Math.max(FAINT, t); });
     });
   }
   // Each of `list` at the free spot nearest to where it is (or was); the others count as standing
@@ -91,6 +95,11 @@ export function createStill({ on, ride = false }) {
         if (spot) { away.delete(me); arrive(me, spot); } else hide(me);
         return true;
       }
+      if (why === 'over') {                                  // beside the other one, where there is room on what it is on
+        const spot = placeAside(me);
+        if (spot) put(me, spot);
+        return !!spot;
+      }
       if (why === 'new') { placeAll([me], { near: () => null }); return true; }
       hide(me);                                              // lost: back once the page is quiet
       return true;
@@ -110,7 +119,9 @@ export function createStill({ on, ride = false }) {
     enter() {
       for (const me of cast) me.babies.length = 0;
       const riding = me => ride && (me.riding || [me.anchor, me.dest].some(a => a && baseOf(a).geom()?.riding));
-      placeAll(cast.filter(me => !away.has(me) && !riding(me) && !fine(me)));
+      const stop = cast.filter(me => !away.has(me) && !runtime.inspect.keepsGoing(me) && !riding(me)), stay = stop.filter(fine);
+      for (const me of stay) if (me.jump || me.inLeap) put(me, me.anchor, false);      // (in a jump on its spot: down on it at once)
+      placeAll(stop.filter(me => !stay.includes(me)));
       if (ride) for (const me of cast) if (away.has(me)) keepHidden(me);
     },
     // Still ends: whoever is waiting appears at a spot (on the floor if there is none; Moving lets it

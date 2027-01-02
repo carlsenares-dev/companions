@@ -173,9 +173,11 @@ export async function timber(spot, g, from, plan = treeSpot(g.me, spot, from)) {
 }
 
 export default {
-  label: 'Rides a falling tower up',
+  label: 'Falling tower',
+  size: 'big',
   up: true,
   often: 1.5,
+  needs: { up: LOW + 2, sky: OVER[1] + ABOVE + 9 },           // (as it leans over, the tower is longer than the window is high)
   // Where there's no room for the tower it goes another way (timber).
   goes: (me, spot, from) => !!treeSpot(me, spot, from),
   travel: (spot, g, from) => timber(spot, g, from),

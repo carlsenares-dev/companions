@@ -18,13 +18,23 @@ macro_rules! texts {
 texts! {
     // The tray's menu.
     SETTINGS = "menu.tray.settings";
-    PAUSE = "menu.pause";
-    RESUME = "menu.resume";
+    HIDE = "menu.frame.hide";
+    SHOW = "menu.frame.show";
+    RETRY = "menu.tryAgain";
     START_WITH_WINDOWS = "menu.startWindows";
+    START_UNAVAILABLE = "menu.startUnavailable";
     OPEN_AT_LOGIN = "menu.startMac";
     UPDATE = "menu.tray.update";
+    UPDATE_FAILED = "menu.tray.updateFailed";
     UPDATING = "menu.tray.updating";
     QUIT = "menu.tray.quit";
+    // The modes, as the settings window calls them, too.
+    MODE_AMBIENT = "menu.mode.ambient";
+    MODE_RELAXED = "menu.mode.relaxed";
+    MODE_LIVELY = "menu.mode.lively";
+    MODE_WILD = "menu.mode.wild";
+    MODE_BACK_IN = "menu.mode.backIn";
+    MODE_STAY = "menu.mode.stay";
     // The Mac's messages about moving to Applications.
     MOVE_ASK = "menu.move.ask";
     MOVE_WHY = "menu.move.why";

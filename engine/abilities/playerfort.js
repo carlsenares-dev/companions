@@ -18,52 +18,26 @@ import { env, animate, wait, clamp, lerp, rand, easeInOut, easeOut } from '../co
 import { cast, setShape, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { standHere } from '../acts.js';
-import { FLOOR, restsOnFloor, visibleOn, showsAt } from '../world.js';
 import { props } from '../stage.js';
 import { linePx } from '../pixels.js';
-import { evilLook } from '../skins.js';
 import * as fx from '../particles.js';
 import { HIGH, LONG, drawBlock, blockWork, kindOf, ownColor } from './playerblocks.js';
+import { roomFor, breathing, endColor, sole } from './playerbedparts.js';
 import { walkOver } from './pond.js';
+import { designOf } from './weapons.js';
 
 // All in its pixels, from the middle of the fort's floor.
 const FAR = 8, NEAR = 6;         // the walls' inner sides: while it builds, and when it's in
 const EAVES = 12.5;              // how high the roof lies on them
 const HALF = 15.5, TALL = 27;    // the room it takes: to either side while it builds, and upward
-const STROLL = 60;               // it goes this far at most to where there's room
 const SMALL = 21;                // the smallest one's height
 const HOLD = Math.PI / 2;        // an arm held straight out
 const HAT = 1310;                // ms it keeps the roof on after waking: until its arms go up (acts.js, sleep)
 const DUST = ['#E9E2D8', '#D8CFC2'];
 const WARM = '#FFD27A', COLD = '#7E715F', HEM = '#F6EBD6';
 
-const lookOf = me => (me.evil ? evilLook(me.design, me.look) : me.look);
-
 // ---------- room ----------
-// Where along its surface there's room for something of its own, as near as possible: `left` and
-// `right` of its pixels to either side of it and `tall` high: { ledge, x } (x on screen), or null.
-// Off the ends, off the screen, under something low, on text or on top of anyone else (but `mates`)
-// there isn't.
-export function roomFor(me, left, right, tall, mates = []) {
-  const base = me.anchor && baseOf(me.anchor), q = base?.geom(), s = me.s;
-  if (!q || (base !== FLOOR && base.kind !== 'edge') || q.sit === false) return null;
-  if ((q.room != null && q.room < tall * s) || q.y < tall * s) return null;
-  const lo = Math.max(q.x1, 0) + left * s, hi = Math.min(q.x2, env.W) - right * s;
-  if (hi < lo) return null;
-  const taken = neighbours(me, q.y, mates).map(([a, b]) => [a - right * s, b + left * s]);
-  const good = x => x >= lo && x <= hi && Math.abs(x - me.x) <= STROLL * s && !taken.some(([a, b]) => x > a && x < b)
-    && (base !== FLOOR || restsOnFloor(x - left * s, x + right * s)) && visibleOn(base, x, q.y, s)
-    && [1 - left, 0, right - 1].every(d => showsAt(base, x + d * s, q.y - tall * s + s));
-  const x = [clamp(me.x, lo, hi), lo, hi, ...taken.flat()].filter(good).sort((a, b) => Math.abs(a - me.x) - Math.abs(b - me.x))[0];
-  return x === undefined ? null : { ledge: base, x };
-}
 export const fortSpot = me => roomFor(me, HALF, HALF, TALL);
-// The stretches of its surface where others are, [from, to] on screen: a fort of theirs as wide as it
-// is, a sleeper with something round it (a bed, a box) wider than itself.
-function neighbours(me, y, mates) {
-  const by = cast.filter(o => o !== me && !mates.includes(o) && o.alpha > 0.5 && !o.held && Math.abs(o.y - y) < TALL * me.s);
-  return by.map(o => { const w = (forts.has(o) ? HALF : o.shapes.normal.bw / 2 + (o.sleeping ? 7 : 3)) * o.s; return [o.x - w, o.x + w]; });
-}
 // Someone asleep close by: it looks over whether they've woken up.
 const sleeperBy = me => cast.find(o => o !== me && o.sleeping && Math.abs(o.x - me.x) < 60 * me.s && Math.abs(o.y - me.y) < 12 * me.s);
 
@@ -81,6 +55,10 @@ function fortProp(me, big) {
   const roof = (big ? [0, -1, 1] : [0]).map((d, i) => part(2 + i, () => roofAt(d)));
   const pad = big ? null : part(0, () => ({ x: 0, up: HIGH / 2, rot: 0 }));
   Object.assign(fort, { walls, top: roof, pad });
+  fort.takes = () => {
+    const { x, y } = fort.base, { s } = me, half = (big ? HALF : LONG / 2) * s;
+    return { l: x - half, r: x + half, t: y - (big ? TALL : SMALL) * s, b: y };
+  };
 
   // A wall on edge, tipping over its inner lower edge (tip more than 0) or its outer one.
   function wallAt(d, w) {
@@ -128,7 +106,6 @@ function fortProp(me, big) {
   fort.draw = now => {
     if (me.gen !== fort.gen || now > fort.until) { fort.falls(); return; }
     fort.base = { x: Math.round(me.x), y: Math.round(me.y) };
-    if (fort.dream) dreaming(fort, now);
     if (fort.shut && big) inside(fort);
   };
   fort.drawFront = now => {
@@ -145,7 +122,7 @@ function fortProp(me, big) {
     if (big) lightsOn(fort);
     if (big || fort.shut) feetOut(fort);
   };
-  props.add(fort);
+  props.add(fort, me);
   forts.set(me, fort);
   return fort;
 }
@@ -175,10 +152,8 @@ function dusk(fort) {
   const dark = 0.44 * (1 - glow(fort)), g = fort.gap;
   if (dark > 0.01) painter(fort)(`rgba(30, 20, 62, ${dark})`, -g, 0, 2 * g, fort.rests());
 }
-// Asleep, how much higher the blanket is just now.
-export const breathing = (me, now) => Math.round((1 + Math.sin(now / 950)) * me.s * 0.5) / me.s;
 // Its patchwork blanket from l to r, `high` up to its hem, painted with paint(color, left, low, w, h).
-export function patchwork(me, paint, l, r, high) {
+function patchwork(me, paint, l, r, high) {
   const n = Math.max(2, Math.round((r - l) / 3)), w = (r - l) / n;
   for (const part of ['main', 'bright']) paint(ownColor(me, part), l, 0, r - l, high);   // (all in one color, the bright one is only a veil over it)
   for (let c = 0; c < n; c++) for (let k = 0; k * 2.7 < high; k++) if ((c + k) % 2) paint('rgba(255, 255, 255, 0.26)', l + c * w, k * 2.7, w, Math.min(2.7, high - k * 2.7));
@@ -227,30 +202,20 @@ function pennant(fort, top, now) {
   }
   ctx.restore();
 }
-// Its feet from below: soles in its shoes' own color.
+// Its feet from below.
 function feetOut(fort) {
-  const me = fort.me, s = me.s, look = lookOf(me), legs = (look.design || me.design).body.legs || {}, ctx = env.ctx;
-  const drawings = [legs.art, legs.artR || legs.art], apart = fort.big ? 2.9 : 4.1;
+  const { me, base } = fort, s = me.s, apart = fort.big ? 2.9 : 4.1;
   [-1, 1].forEach((d, i) => {
-    const out = fort.feet[i];
-    if (out <= 0.08) return;
-    const row = drawings[i]?.at(-1), color = look.color(row ? '@' + row[1] : legs.foot ? '@feet' : '@legs', 0, 0, clockNow());
-    ctx.save();
-    const turn = d * (fort.big ? 0.2 : 0.3) + fort.kick[i], size = out * s * (fort.big ? 1 : 0.86);
-    ctx.translate(fort.base.x + d * apart * s, fort.base.y - 2 * Math.abs(Math.sin(turn)) * s); ctx.rotate(turn); ctx.scale(size, size);
-    const box = (c, x, up, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, -up - h, w, h); };
-    box(color, -2, 0, 4, 4.6); box(color, -1.5, 4.6, 3, 0.5);
-    box('rgba(255, 255, 255, 0.3)', -1.5, 4.1, 3, 1); box('rgba(255, 255, 255, 0.16)', -2, 0, 0.7, 4.6);
-    box('rgba(0, 0, 0, 0.3)', -1.2, 0.8, 2.4, 1); box('rgba(0, 0, 0, 0.3)', -1.2, 2.6, 2.4, 0.9);
-    ctx.restore();
+    const out = fort.feet[i], turn = d * (fort.big ? 0.2 : 0.3) + fort.kick[i];
+    if (out > 0.08) sole(me, i, base.x + d * apart * s, base.y - 2 * Math.abs(Math.sin(turn)) * s, turn, out * (fort.big ? 1 : 0.86));
   });
 }
 // Its hands on the cushion it hugs.
 function hands(fort) {
-  const me = fort.me, look = lookOf(me), arms = (look.design || me.design).body.arms, paint = painter(fort);
+  const me = fort.me, { arms } = designOf(me).body, paint = painter(fort);
   if (arms?.style !== 'block') return;
-  [arms.art, arms.artR || arms.art].forEach((rows, i) => {
-    const row = rows?.at(-1), color = look.color(row ? '@' + row[0] : '@hands', 0, 0, clockNow()), x = i ? 2 : -4;
+  ['arm', arms.artR ? 'armR' : 'arm'].forEach((key, i) => {
+    const color = endColor(me, key, 0, '@hands'), x = i ? 2 : -4;
     paint(color, x, HIGH - 2.4, 2, 2.6); paint('rgba(0, 0, 0, 0.16)', x, HIGH - 2.4, 2, 0.6);
   });
 }
@@ -406,21 +371,26 @@ async function nook(g, fort, roofed) {
 }
 
 // ---------- asleep ----------
-// Its feet run, a little.
-function dreaming(fort, now) {
-  const { t0, ms, soft } = fort.dream, t = (now - t0) / ms;
-  if (t >= 1) { fort.dream = null; fort.kick = [0, 0]; return; }
+// Its feet run a little now and then in a dream, the less often the longer it sleeps. `bed`: what they stick
+// out of, with their turn, `kick`. Asked in every frame.
+function dreams(bed, now) {
+  if (!bed.asleep) { bed.asleep = now; bed.next = now + rand(2500, 6000); }
+  if (now >= bed.next) {
+    bed.dream = { t0: now, ms: rand(700, 1300), soft: Math.random() < 0.4 };
+    bed.next = now + rand(8000, 18000) * Math.min(4, 1 + (now - bed.asleep) / 90000);
+  }
+  if (bed.dream) dreaming(bed, now);
+}
+function dreaming(bed, now) {
+  const { t0, ms, soft } = bed.dream, t = (now - t0) / ms;
+  if (t >= 1) { bed.dream = null; bed.kick = [0, 0]; return; }
   const much = Math.sin(t * Math.PI) * (soft ? 0.16 : 0.32), step = (now - t0) / (soft ? 90 : 52);
-  fort.kick = [much * Math.sin(step), much * Math.sin(step + (soft ? 0 : Math.PI))];
+  bed.kick = [much * Math.sin(step), much * Math.sin(step + (soft ? 0 : Math.PI))];
 }
 function sleeping(me, now) {
   const fort = forts.get(me);
   me.pose.breath = false;            // (the blanket breathes)
-  if (!fort) return;
-  if (!fort.asleep) { fort.asleep = now; fort.next = now + rand(2500, 6000); }
-  if (now < fort.next) return;
-  fort.dream = { t0: now, ms: rand(700, 1300), soft: Math.random() < 0.4 };
-  fort.next = now + rand(8000, 18000) * Math.min(4, 1 + (now - fort.asleep) / 90000);
+  if (fort) dreams(fort, now);
 }
 
 // ---------- up again ----------
@@ -461,18 +431,19 @@ async function wakeUp(g) {
   fort.until = clockNow() + HAT;     // (its arms go up for a stretch, and off it goes)
 }
 
-export default {
-  label: 'Sleeps in a cushion fort',
+// (No move of its own: playerbed.js builds it some nights.)
+export const fort = {
   sleep: {
     zeds: me => { const fort = forts.get(me); return fort?.big ? { x: me.x + 12 * me.s, y: me.y - 18 * me.s } : { x: me.x + 6 * me.s, y: me.y - 15 * me.s }; },
-    async fallAsleep(g) {
+    // small: the smallest one, whatever room there is.
+    async fallAsleep(g, { small = false } = {}) {
       const me = g.me;
       forts.delete(me);
       if (!me.anchor) return;
       standHere(me);
       setShape(me, 'normal', 'front');
       await wait(200, g);
-      const spot = fortSpot(me), here = !spot || Math.abs(spot.x - me.x) <= 1, big = !!spot && (here || await walkOver(g, spot.ledge, spot.x));
+      const spot = small ? null : fortSpot(me), here = !spot || Math.abs(spot.x - me.x) <= 1, big = !!spot && (here || await walkOver(g, spot.ledge, spot.x));
       if (!me.anchor) return;
       if (!here) { setShape(me, 'normal', 'front'); await wait(200, g); }
       const fort = fortProp(me, big);

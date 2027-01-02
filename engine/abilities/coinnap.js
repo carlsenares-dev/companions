@@ -7,15 +7,16 @@ import { wait, animate, rand, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import * as fx from '../particles.js';
-import { heapProp, heapGoes, pour, drain, glitter, topOf, HALF } from './coinheap.js';
+import { heapProp, heapGoes, pour, drain, glitter, topOf } from './coinheap.js';
 import { coinPx } from './goldcoin.js';
 import { headTop } from './ontop.js';
 
 const naps = new WeakMap();      // the heap he's asleep on
 
 export default {
-  label: 'Sleeps on a heap of gold',
+  label: 'Gold nap',
   sleep: {
+    cutShort(me) { delete me.nextClink; },
     zeds: me => { const q = headTop(me); return { x: q.x + 5 * me.s, y: q.y }; },
     async fallAsleep(g) {
       const me = g.me, p = me.pose, base = me.anchor && baseOf(me.anchor);
@@ -51,7 +52,7 @@ export default {
       me.nextClink = now + rand(1800, 3600);
       const s = heap.s, side = Math.random() < 0.5 ? -1 : 1;
       fx.emit({ kind: 'sprite', art: coinPx(Math.floor(rand(0, 4))), x: heap.x + side * 3 * s, y: heap.y - topOf(heap) + s, vx: side * rand(10, 16) * s, vy: -2 * s, g: 30 * s,
-        life: (HALF / 13) * 900, scale: s, fade: 0.9 });
+        life: (heap.half / 13) * 900, scale: s, fade: 0.9 });
       glitter(heap, 1);
     },
     async wakeUp(g) {

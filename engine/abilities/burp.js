@@ -1,10 +1,10 @@
-// Burping up paper, like an overfull Recycle Bin: now and then it hiccups, its top opens wide and up
+// Burping up paper, like an overfull waste-paper basket: now and then it hiccups, its top opens wide and up
 // comes a crumpled paper ball. The ball bounces onto the ground beside it, rolls a little, lies
 // there a moment and crumples away. With no room beside it, the ball drops right back in.
 //
 // The crumpled paper (CRUMPLE) and paperBall() are shared by its other paper moves.
 
-import { wait, animate, lerp, rand, isCurrent } from '../core.js';
+import { may, wait, animate, lerp, rand, isCurrent } from '../core.js';
 import { pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
@@ -28,13 +28,14 @@ export function paperBall(me, x, y, art = CRUMPLE) {
 export const mouthOf = me => ({ x: me.x, y: (me.bbox ? me.bbox.t : me.y - 14 * me.s) + 2 * me.s });
 
 export default {
-  label: 'Burps up paper',
+  label: 'Burps paper',
+  size: 'small',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     const geo = me.anchor && baseOf(me.anchor).geom();
     if (!geo) return;
     const room = 14 * s, right = me.x + room < geo.x2, left = me.x - room > geo.x1;
-    const side = right && left ? (Math.random() < 0.5 ? -1 : 1) : right ? 1 : left ? -1 : 0;   // 0: no room, it goes back in
+    const side = !may(g, 'medium') ? 0 : right && left ? (Math.random() < 0.5 ? -1 : 1) : right ? 1 : left ? -1 : 0;   // 0: no room, it goes back in
     // A hiccup...
     p.eyes = 'closed'; pulse(me, 'squash');
     await wait(260, g);

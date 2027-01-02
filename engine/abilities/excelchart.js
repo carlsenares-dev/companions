@@ -1,4 +1,4 @@
-// Office colleagues compare heights; Clippy jumps, so its column briefly wins.
+// Office colleagues compare heights; Clippy jumps, so its column shoots up for a moment.
 import { clockNow } from '../clock.js';
 import { wait, animate } from '../core.js';
 import { setShape } from '../companion.js';
@@ -14,6 +14,10 @@ import { worksheet, excelText, GRID } from './excelparts.js';
 
 const AGAIN=3*60000;
 
+export function column(box, x, base, h, color = '#21A366', shine = '#61CF91') {
+  box(x-3,base-h,7,h,color); box(x-3,base-h,2,h,shine);
+}
+
 async function chart(g, friend=null) {
   const E=g.me, F=friend?.me, p=E.pose;
   standHere(E); setShape(E,'normal','front');
@@ -24,7 +28,7 @@ async function chart(g, friend=null) {
     for(let i=0;i<4;i++)box(2,6+i*5,32,1,GRID);
     for(let i=0;i<members.length;i++) {
       const x=F?8+i*17:18, h=Math.round((heights[i]*0.45+(i?extra:0))*rise), color=i?'#9999CC':'#21A366';
-      box(x-3,25-h,7,h,color); box(x-3,25-h,2,h,i?'#CCCCFF':'#61CF91');
+      column(box,x,25,h,color,i?'#CCCCFF':'#61CF91');
       excelText(ctx,String(heights[i]+Math.round(i?extra*2:0)),(x-3)*u,(19-h)*u,u,color);
       drawCopy(members[i],now,{x:x*u,y:33*u,s:Math.max(1,Math.round(u*0.42)),pose:{sit:false,armL:'side',armR:'side',eyes:'center'},shape:members[i].shapes.normal});
     }
@@ -61,7 +65,8 @@ export async function chartWith(gE,gF) {
 }
 
 export default {
-  label: 'Makes a chart with Clippy', partners:['clippy'],
+  label: 'Makes chart', partners:['clippy'],
+  size: 'medium',
   async idle(g) {
     const me=g.me;
     const due=!me.idle||clockNow()-(me.excelChartAt??-Infinity)>AGAIN*gatherings().wait;

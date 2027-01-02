@@ -1,0 +1,18 @@
+{
+  "near": {"at":0,"of":"31de5107"},
+  "nap": {"at":1,"of":"4ee86a4a"},
+  "recoil": {"at":2,"of":"ea6ffcca"},
+  "cryfall": {"at":3,"of":"5ec82b43"},
+  "silentscream": {"at":4,"of":"463edb6d"},
+  "inthepainting": {"at":5,"of":"954237c8"},
+  "jarscream": {"at":6,"of":"f4f30660"},
+  "earsfree": {"at":7,"of":"7965d50e"},
+  "pointer": {"at":8,"of":"a725698f"},
+  "party.join": {"at":9,"of":"2d88d8bc"},
+  "party.host": {"at":10,"of":"2d88d8bc"},
+  "pests:bug": {"at":11,"of":"3469641e"},
+  "fight.duel": {"at":12,"of":"2d88d8bc"},
+  "text": {"at":13,"of":"bba6b1bd"},
+  "fight.evil": {"at":14,"of":"ab814c58"},
+  "weather": {"at":15,"of":"a725698f"}
+}

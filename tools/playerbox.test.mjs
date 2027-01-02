@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { S, scene, pass, interrupt, kinds } from './lib/playerstage.mjs';
 
-const { startRun, Cancelled } = await import('../engine/core.js'), { spawnPest, pestAppears } = await import('../engine/pests.js');
+const { startRun, Cancelled } = await import('../engine/core.js'), { spawnPest, pestAppears } = await import('../engine/pestkinds.js');
 const { default: box } = await import('../engine/abilities/playerbox.js');
 
 function fight(me, type = 'bug') {

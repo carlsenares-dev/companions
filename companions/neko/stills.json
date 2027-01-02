@@ -1,0 +1,21 @@
+{
+  "near": {"at":0,"of":"92d26ef8"},
+  "nap": {"at":1,"of":"5672cdcd"},
+  "nekoleap": {"at":2,"of":"048dd66d"},
+  "leapdown": {"at":3,"of":"bb1e7c4d"},
+  "nekowash": {"at":4,"of":"9a021f3b"},
+  "nekoscratch": {"at":5,"of":"ecc44189"},
+  "nekoyawn": {"at":6,"of":"673faf8c"},
+  "pointer": {"at":7,"of":"dff1d7e6"},
+  "party.join": {"at":8,"of":"6ec52d4a"},
+  "party.host": {"at":9,"of":"6ec52d4a"},
+  "pests:bug": {"at":10,"of":"ffc00254"},
+  "fight.duel": {"at":11,"of":"6ec52d4a"},
+  "lounge": {"at":12,"of":"68052718"},
+  "text": {"at":13,"of":"783895f6"},
+  "sunglasses": {"at":14,"of":"fb50bc76"},
+  "chair": {"at":15,"of":"c76240ba"},
+  "think": {"at":16,"of":"6ec52d4a"},
+  "fight.evil": {"at":17,"of":"ea2792ee"},
+  "weather": {"at":18,"of":"582482d4"}
+}

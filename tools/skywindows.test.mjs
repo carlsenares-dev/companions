@@ -19,7 +19,7 @@ const { openingOf, skyWindowsFit } = await import('../engine/skywindows.js');
 const fx = await import('../engine/particles.js');
 
 // Flat and wide, tall and narrow, big, tiny, floating without legs, see-through.
-const BODIES = ['clawd', 'skeleton', 'krampus', 'usb', 'ghost', 'slime'];
+const BODIES = ['clawd', 'skeleton', 'koro', 'usb', 'ghost', 'slime'];
 const read = async id => JSON.parse(await readFile(new URL(`../companions/${id}/design.json`, import.meta.url)));
 const designs = Object.fromEntries(await Promise.all(BODIES.map(async id => [id, await read(id)])));
 await loadAbilities(designs);
@@ -154,7 +154,7 @@ test('behind the first and the last sill nothing of it shows below', async () =>
 });
 
 test('cut short at any moment it leaves nothing behind', async () => {
-  for (const id of ['clawd', 'krampus']) for (let stopAt = 40; stopAt < 4600; stopAt += 190) {
+  for (const id of ['clawd', 'koro']) for (let stopAt = 40; stopAt < 4600; stopAt += 190) {
     const { all: [me], ended: [end], left } = await play([{ id, from: 200, to: 1000, how: 'skywindows', stopAt }], SCREENS.usual);
     if (end !== 'cut') { assert.ok(stopAt > 3500); break; }
     clean(me, left);
@@ -192,20 +192,40 @@ test('one set down elsewhere since it was drawn last is as wide as before', asyn
 
 test('too close for two windows it hops', async () => {
   let windows = 0;
-  const { all: [me], left } = await play([{ id: 'krampus', from: 600, to: ['floor', 690], how: 'skywindows' }], SCREENS.usual, { onFrame: (t, [one], open) => { windows += open(one).length; } });
+  const { all: [me], left } = await play([{ id: 'koro', from: 600, to: ['floor', 690], how: 'skywindows' }], SCREENS.usual, { onFrame: (t, [one], open) => { windows += open(one).length; } });
   assert.equal(windows, 0);
   assert.equal(me.x, 690);
   clean(me, left);
 });
 
 test('while someone is at it, another picks another way, unless it has none', async () => {
-  const only = { hook: false, wormhole: false, parachute: false, jetpack: false }, both = { ...only, jetpack: true };
+  // (One that a person made: those have the general ways beside their own.)
+  const id = 'my-robin0000001', only = { todosteps: false, skywindows: true }, both = { ...only, jetpack: true };
+  designs[id] = { ...designs.clawd, id };
   const picks = async (does, seed) => {
     let used = false;
-    await play([{ id: 'clawd', from: 150, to: 1200, how: 'skywindows' }, { id: 'clawd', does, from: 700, to: 950, at: 900, stopAt: 1700 }], SCREENS.usual,
+    await play([{ id: 'clawd', from: 150, to: 1200, how: 'skywindows' }, { id, does, from: 700, to: 950, at: 900, stopAt: 1700 }], SCREENS.usual,
       { seed, onFrame: (t, [, other], open) => { used ||= open(other).length > 0; } });
     return used;
   };
   for (let seed = 1; seed <= 8; seed++) assert.equal(await picks(both, seed), false, `seed ${seed}`);
   assert.equal(await picks(only, 1), true);
+});
+
+test('Foldi has them as a way of its own: it goes by them, and by its other way while somebody else\'s are open', async () => {
+  designs.explorer = await read('explorer');
+  await loadAbilities(designs);
+  const goes = async (seed, others) => {
+    let used = false;
+    const trip = { id: 'explorer', from: 200, to: 1000, at: others ? 900 : 0 };
+    const { all, left } = await play(others ? [trip, { id: 'clawd', from: 700, to: ['floor', 60], how: 'skywindows' }] : [trip], SCREENS.usual,
+      { seed, onFrame: (t, [me], open) => { used ||= open(me).length > 0; } });
+    assert.equal(all[0].x, 1000);
+    clean(all[0], left);
+    return used;
+  };
+  const alone = [], beside = [];
+  for (let seed = 1; seed <= 12; seed++) { alone.push(await goes(seed, false)); beside.push(await goes(seed, true)); }
+  assert.ok(alone.includes(true) && alone.includes(false), 'now and then by either');
+  assert.ok(!beside.includes(true), 'never two rows of windows');
 });

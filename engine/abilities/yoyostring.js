@@ -21,17 +21,22 @@ export const radiusOf = me => (me.shapes.normal.bh / 2) * me.s;
 // `reach` is how much of the way the loop has got (thrown out and wound in with throwLoop and
 // windIn), `sag` how far it hangs down in between, its pixels, `through` points it runs over on its
 // way (a figure made with it).
-export function stringProp(me, hold) {
+export function stringProp(me, hold, { grid = false, thread = () => me.look } = {}) {
   const str = { kind: 'yoyostring', owner: me, hold, reach: 1, sag: 0, through: null, draw(now) {
     const to = str.hold();
     if (!to || str.reach <= 0) return;
     const s = me.s, u = Math.max(1, Math.round(s * 0.8)), ctx = env.ctx, hub = hubOf(me);
-    const [light, dark] = ['@S', '@s'].map(tag => me.look.color(tag, 0, 0, now));
+    const [light, dark] = ['@S', '@s'].map(tag => thread().color(tag, 0, 0, now));
     const end = { x: lerp(hub.x, to.x, str.reach), y: lerp(hub.y, to.y, str.reach) };
-    const dot = (x, y, color, size = u) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x - size / 2), Math.round(y - size / 2), size, size); };
+    const dot = grid ? (x, y, color) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(Math.round(to.x + Math.round((x - to.x) / s) * s), Math.round(to.y + Math.round((y - to.y) / s) * s), s, s);
+    } : (x, y, color, size = u) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x - size / 2), Math.round(y - size / 2), size, size); };
     let k = 0;
     const line = (a, b, sag = 0) => {
-      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (s * 0.9)) + Math.round(sag));
+      const n = grid ? Math.max(1, Math.round(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) / s))
+        : Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (s * 0.9)) + Math.round(sag));
+      if (grid) k = 0;
       for (let i = 0; i <= n; i++, k++) { const t = i / n; dot(lerp(a.x, b.x, t), lerp(a.y, b.y, t) + 4 * sag * s * t * (1 - t), k % 4 < 2 ? light : dark); }
     };
     if (str.through) for (const [a, b] of str.through()) line(a, b);

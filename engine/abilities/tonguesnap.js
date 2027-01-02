@@ -1,5 +1,6 @@
 // A frog's tongue: it lets the pest come into reach, opens its mouth, and its tongue shoots out,
-// sticks to it and reels it in. Gulp. It blinks, and beams.
+// sticks to it and reels it in. Gulp. It blinks, and beams. In a duel the other one doesn't fit in: it's
+// stuck in its mouth, kicking, and spat out again.
 //
 // Its design draws the open mouth as the side look "mouth" (the tongue comes out of its cell
 // "tongue": [col, row]). The tongue takes the design's colors t (at the mouth) and its tip a lighter one.
@@ -13,6 +14,7 @@ import { props } from '../stage.js';
 import { miteTo } from '../acts.js';
 import * as fx from '../particles.js';
 import { plainLook } from './ownlook.js';
+import { grab, has, homeOf, inside, put, sizeOf, throwOut } from './caught.js';
 
 // Where its tongue comes out, on screen.
 const mouthOf = me => pointOf(me, me.design.body.side.tongue || [me.design.body.side.art[0].length - 2, 6]);
@@ -46,8 +48,46 @@ export async function gulp(g) {
   for (let k = 0; k < 2; k++) { pulse(me, 'sideSquash'); await wait(170, g); }
 }
 
+// In a duel: reeled in like that, and then it's stuck in its mouth, half of it, and kicks. Two gulps don't help. Ptoo.
+async function mouthful(g, mite, dir) {
+  const me = g.me, s = me.s, p = me.pose, F = mite.foe, s0 = mite.s, small = Math.max(1, Math.round(s0 * 0.7)), { w, h } = sizeOf(F);
+  let home = null, stuck = null;
+  try {
+    // Where the middle of it is when it's as far in as it goes: a bit before its mouth.
+    const lips = () => { const q = mouthOf(me); return { x: q.x + dir * w * 0.22 * small, y: q.y }; };
+    const middle = () => F.y - (h / 2) * F.s;
+    let from = null;
+    await flick(g, { x: mite.x, y: mite.y - 1.5 * s }, {
+      stuck() { if (grab(mite)) { home = homeOf(mite); from = { x: F.x, y: middle(), dx: F.x - mite.x }; fx.burst(mite.x, mite.y - 2 * s, s, ['#FFFFFF', ...mite.colors], 6, 9, 0, 240); } },
+      reel(k, tip) {
+        if (!has(mite)) return;
+        const to = lips(), z = k > 0.6 ? small : s0;
+        put(mite, { x: k < 1 ? Math.abs(tip.x + from.dx - to.x) < Math.abs(tip.x - to.x) ? to.x : tip.x + from.dx * (1 - k) : to.x, y: lerp(from.y, to.y, k) + (h / 2) * z, s: z, rot: -dir * 0.5 * k });
+      },
+    });
+    if (!has(mite)) { p.eyes = 'wide'; await wait(260, g); return; }
+    p.variant = 'mouth';
+    let far = 0;
+    stuck = inside(me, mite, now => { const q = lips(); return { x: q.x - dir * far * s, y: q.y + Math.round(Math.sin(now / 45)) * 0.5 * s, s: small, rot: -dir * (0.5 + 0.16 * Math.sin(now / 55)), clip: dir > 0 ? { l: mouthOf(me).x - s, t: -1e5, r: 1e5, b: 1e5 } : { l: -1e5, t: -1e5, r: mouthOf(me).x + s, b: 1e5 } }; });
+    for (let k = 0; k < 2; k++) {
+      p.eyes = 'closed';
+      pulse(me, 'sideSquash');
+      await animate(100, g, t => { far = 2 * t; });
+      p.eyes = 'wide';
+      await animate(110, g, t => { far = 2 - 2 * t; });
+    }
+    pulse(me, 'sideSquash');
+    await wait(70, g);
+    const q = lips();
+    props.delete(stuck);
+    fx.burst(q.x, q.y, s, ['#FFFFFF', '#CDEBB8'], 12, 13, 0, 340);
+    await throwOut(g, mite, home, { from: { x: q.x, y: q.y, s: small }, s: s0, ms: 400, high: 5 });
+    mite.down();
+  } finally { if (stuck) props.delete(stuck); }
+}
+
 export default {
-  label: 'Snaps it up with its tongue',
+  label: 'Tongue snap',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
@@ -55,10 +95,11 @@ export default {
     try {
       p.eyes = 'wide';
       await wait(220, g);
-      await miteTo(g, mite, me.x + dir * 19 * s, 550);             // it lets it come into reach
+      await miteTo(g, mite, me.x + dir * 17 * s, 550);             // it lets it come into reach
       p.eyes = 'center';
       pulse(me, 'sideSquash');
       await wait(200, g);
+      if (mite.foe) { await mouthful(g, mite, dir); return; }
       let from = null;
       await flick(g, { x: mite.x, y: mite.y - 1.5 * s }, {
         stuck() { mite.hit = 1; fx.burst(mite.x, mite.y - 2 * s, s, ['#FFFFFF', ...mite.colors], 6, 9, 0, 240); from = { x: mite.x, y: mite.y }; mite.ledge = null; },
@@ -68,14 +109,8 @@ export default {
       props.delete(mite);
       await gulp(g);
       plainLook(me);
-      if (mite.foe) {                                                // too big to keep down: up it comes again
-        Object.assign(p, { variant: 'gape', eyes: 'wide' });
-        fx.burst(me.x, me.y - 6 * s, s, ['#FFFFFF', '#CDEBB8'], 9, 12, 0, 340);
-        await wait(300, g);
-      } else {
-        Object.assign(p, { variant: 'beam', eyes: 'closed' });
-        await wait(480, g);
-      }
+      Object.assign(p, { variant: 'beam', eyes: 'closed' });
+      await wait(480, g);
     } finally {
       Object.assign(p, { variant: null, eyes: 'center' });
       plainLook(me);

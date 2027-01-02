@@ -4,7 +4,7 @@
 import { bobWalk } from './patter.js';
 
 export default {
-  label: 'Struts along',
+  label: 'Proud walk',
   async walk(ledge, toX, g, opts) {
     if (Math.abs(toX - g.me.x) < 0.5) return !!ledge.geom();    // already there
     return bobWalk(ledge, toX, g, opts, 0.5);

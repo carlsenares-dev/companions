@@ -14,11 +14,11 @@ import { turnTo } from './jump.js';
 import { stiffJump, quiver, dip } from './stiffhop.js';
 import { slipProp } from './paperslip.js';
 
-const REACH = 17;                    // from his middle to the end of his hands, his pixels
+const REACH = 14;                    // from his middle to the end of his hands, his pixels
 const PAPER = ['#FFD84A', '#FFF3B8', '#D8322E'];
 
 export default {
-  label: 'Slaps a paper slip on it',
+  label: 'Paper spell',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, base = me.anchor && baseOf(me.anchor);
     let slip = null;
@@ -27,9 +27,9 @@ export default {
       turnTo(me, dir);
       await miteTo(g, mite, me.x + dir * (REACH + 6) * s, 450);
       // One hop closer, arms up...
-      const x0 = me.x, q = base?.geom(), near = mite.foe ? 0 : 5 * s, x1 = q ? clamp(x0 + dir * near, q.x1 + 7 * s, q.x2 - 7 * s) : x0;
+      const x0 = me.x, q = base?.geom(), near = mite.foe ? 0 : 5 * s, x1 = q ? clamp(x0 + dir * near, q.x1 + 6 * s, q.x2 - 6 * s) : x0;
       slip = slipProp(me);
-      const hold = () => { const h = pointOf(me, [15, 10]); slip.x = h.x + dir * 2 * s; slip.y = h.y; };
+      const hold = () => { const h = pointOf(me, [12, 8]); slip.x = h.x + dir * 2 * s; slip.y = h.y; };
       hold();
       await stiffJump(g, { x: x1, y: me.y }, { over: 5, ms: 280, look: t => { dip(me, -0.75 * t); hold(); slip.y -= 6 * s * t; slip.rot = -dir * 0.4 * t; } });
       // ...and slap!

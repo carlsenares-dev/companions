@@ -48,13 +48,13 @@ const aimAt = mite => (mite.foe?.bbox ? { x: (mite.foe.bbox.l + mite.foe.bbox.r)
 
 // From afar: a bolt from its antenna.
 const zap = {
-  label: 'Zaps it from its antenna',
+  label: 'Electric shock',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'normal', 'front');
     p.eyes = dir > 0 ? 'right' : 'left';
     await miteTo(g, mite, me.x + dir * 30 * s, 500);
-    const tip = () => pointOf(me, [me.view === 'side' ? 5 : 6, 0]);
+    const tip = () => pointOf(me, [me.view === 'side' ? 4 : 5, 0]);
     try {
       // Charging up: arms up, sparks crawling up its antenna.
       p.armL = p.armR = 'up';
@@ -78,7 +78,7 @@ const zap = {
 
 // Closer: a magnet pulls it in until it sticks, a shake, and it's flicked off.
 const magnet = {
-  label: 'Pulls it in with a magnet',
+  label: 'Magnet pull',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'normal', 'front');
@@ -126,7 +126,7 @@ const magnet = {
 
 // Closer: a tiny vacuum cleaner sucks it up.
 const vacuum = {
-  label: 'Vacuums it up',
+  label: 'Vacuum cleaner',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'normal', 'front');
@@ -187,7 +187,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Zaps, magnets or vacuums it',
+  label: 'Gadgets',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

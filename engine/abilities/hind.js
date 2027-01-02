@@ -32,7 +32,7 @@ async function tossed(g, mite, dir) {
 }
 
 export default {
-  label: 'Calls her golden-horned hind',
+  label: 'Golden deer',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, light = moonOf(me);

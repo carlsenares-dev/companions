@@ -12,9 +12,9 @@ import { baseOf } from '../travel.js';
 import { killMite } from '../acts.js';
 import { props } from '../stage.js';
 import { waterOf, splash } from './water.js';
-import { apart, together, turnTo, headTo, thingsTo, upAgain, bubble, PEEK } from './lochparts.js';
+import { apart, together, turnTo, headTo, thingsTo, upAgain, bubble, HALF, PEEK } from './lochparts.js';
 
-const REACH = 13;                // how far in front of her middle her water reaches for it
+const REACH = 10;                // how far in front of her middle her water reaches for it
 
 // Too big to keep: out of the water it flies again.
 async function thrown(g, mite, foe, x, y, dir) {
@@ -26,7 +26,7 @@ async function thrown(g, mite, foe, x, y, dir) {
 }
 
 export default {
-  label: 'Pulls pests under water',
+  label: 'Pulls under',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || me.face, foe = mite.foe || null;
     const base = me.anchor?.rest === 'stand' ? baseOf(me.anchor) : null;
@@ -51,7 +51,7 @@ export default {
       await headTo(g, PEEK, 460);
       await humps;
       // On she comes, slowly, then not so slowly.
-      const x0 = me.x, near = (foe ? foe.shape.bw / 2 : 3) + 7;
+      const x0 = me.x, near = (foe ? foe.shape.bw / 2 : 3) + 5;
       const goal = () => mite.x - dir * near * s, ms = clamp(Math.abs(goal() - x0) / (15 * s), 0.35, 1.6) * 1000;
       if (Math.abs(goal() - x0) > 3 * s) await animate(ms, g, t => { me.x = lerp(x0, goal(), t * t); });
       // Her water runs out under it, and it floats.
@@ -59,7 +59,7 @@ export default {
       if (!foe) mite.ledge = null;
       const afloat = clockNow(), bob = () => { mite.x = x + 0.6 * s * Math.sin((clockNow() - afloat) / 330); down(1 + 0.6 * Math.sin((clockNow() - afloat) / 210)); };
       cut();
-      await animate(420, g, t => { loch.fore = lerp(10, reach, easeOut(t)); if (t > 0.4) bob(); });
+      await animate(420, g, t => { loch.fore = lerp(HALF, reach, easeOut(t)); if (t > 0.4) bob(); });
       p.eyes = 'down';
       const x1 = me.x;
       await animate(320, g, t => { me.sink = lerp(me.sink, 1, t); bob(); });
@@ -72,7 +72,7 @@ export default {
       const deep = foe ? foe.shape.bh + foe.shape.leg : 9;
       await animate(foe ? 300 : 220, g, t => { down(1 + deep * t * t); });
       splash(me, x, me.y - 2 * s, waterOf(me), 0.8);
-      const back = me.x, home = t => { me.x = lerp(back, x1, easeInOut(t)); loch.fore = lerp(reach, 10, t); };
+      const back = me.x, home = t => { me.x = lerp(back, x1, easeInOut(t)); loch.fore = lerp(reach, HALF, t); };
       if (foe) {
         const caught = mite.mode === 'held';
         mite.hit = 1;

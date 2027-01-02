@@ -17,6 +17,7 @@ import { bodyPoint } from './snooze.js';
 // carved face dark.
 const LEVELS = {
   full: null,
+  steady: { y: 'Y', E: 'Y', Z: 'Y', x: 'Y', z: 'Y' },
   bright: { Z: 'Y', y: 'Y', E: 'Y', x: 'Y', z: 'y' },                // flaring up: white-hot all through
   low: { Y: 'y', Z: 'y', y: 'z', E: 'z', x: 'z' },                   // burning low
   ember: { Y: 'z', Z: 'z', y: 'r', E: 'r', x: 'r', z: 'r' },         // nearly out: a red glow
@@ -28,7 +29,7 @@ const SMOKE = ['#C9C3BC', '#A8A19A', '#E2DDD7'];
 // as it's drawn (a sputter). It's a prop of its own, so it goes with the move: a move that's cut
 // short leaves its candle burning as always. done() hands the light back.
 export function light(me, level = 'full') {
-  const hold = { kind: 'candle', owner: me, level };
+  const hold = { kind: 'candle', redraw: () => me.sleeping && hold.level === 'out' && 'calm', owner: me, level };
   props.add(hold);
   const swap = () => {
     if (!props.has(hold)) return null;
@@ -65,7 +66,7 @@ export function smoke(me, strength = 1) {
 // flying up out of its top.
 export async function flare(g, ms = 900, power = 1) {
   const me = g.me, s = me.s, [hot, warm] = lightColors(me);
-  const glow = glowProp(me, { power: 0, r: 11, pulse: 0.08, at: () => faceOf(me), colors: [hot, warm] });
+  const glow = glowProp(me, { power: 0, r: 9, pulse: 0.08, at: () => faceOf(me), colors: [hot, warm] });
   for (let k = 0; k < 7; k++) {
     const q = wickOf(me);
     fx.emit({ kind: 'square', x: q.x + rand(-3, 3) * s, y: q.y, vx: rand(-6, 6) * s, vy: -rand(12, 24) * s, g: 18 * s,

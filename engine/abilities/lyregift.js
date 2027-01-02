@@ -10,7 +10,7 @@
 // is Hermes's own item ("lyre" in his design); the playing is kithara.js's.
 
 import { clockNow } from '../clock.js';
-import { wait } from '../core.js';
+import { during, wait } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere, lookAround } from '../acts.js';
@@ -42,18 +42,18 @@ export async function lyreForCattle(gA, gH) {
     await say(gH, 'Who, me?', 1000);
     // His peace offering: the tortoise-shell lyre, held out.
     Object.assign(H.pose, { armL: 'side', armR: 'reach', grip: 'lyre' });
-    fx.star(H.x + Math.sign(A.x - H.x) * 6 * s, H.y - 10 * s, 420);
+    fx.star(H.x + Math.sign(A.x - H.x) * 6 * s, H.y - 7 * s, 420);
     await wait(800, gH);
     H.pose.grip = null; H.pose.armR = 'side';
     // Apollo plays it, delighted.
-    await playLyre(gA, itemPx(H, 'lyre'), { phrases: 1, look: H.look });
+    await during(gA, 'kithara', () => playLyre(gA, itemPx(H, 'lyre'), { phrases: 1, look: H.look }));
     look(A, H);
     await say(gA, 'Keep the cattle!', 1200);
     // Hermes hops for joy.
     H.pose.eyes = 'closed';
     pulse(H, 'squash'); await wait(120, gH);
     pulse(H, 'tall');
-    fx.heart((A.x + H.x) / 2, Math.min(A.y, H.y) - 22 * s, s);
+    fx.heart((A.x + H.x) / 2, Math.min(A.y, H.y) - 17 * s, s);
     await wait(600, gH);
   } finally {
     Object.assign(H.pose, { grip: null, armL: 'side', armR: 'side', eyes: 'center' });
@@ -62,7 +62,8 @@ export async function lyreForCattle(gA, gH) {
 }
 
 export default {
-  label: 'Gets the first lyre from Hermes',
+  label: 'Gets lyre',
+  size: [null, 'medium'],
   // Who he does this with (Show me brings Hermes on screen when he isn't: runtime/showme.js).
   partners: ['hermes'],
   async idle(g) {

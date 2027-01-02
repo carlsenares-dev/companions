@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Board</title>
+<!-- A board: columns side by side with cards in them, some with a picture. -->
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,sans-serif;color:#23262e;background:#3a7d6b;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{height:52px;background:#2c6153;color:#fff;display:flex;align-items:center;padding:0 18px;gap:14px}header b{font-size:18px;flex:1}header button{height:32px;border:0;border-radius:4px;background:#4d8f7d;color:#fff;padding:0 14px;font:inherit}
+.lists{flex:1;display:flex;gap:14px;padding:18px;align-items:flex-start;overflow:auto;margin:0;list-style:none}
+.list{width:272px;flex:none;background:#eceff2;border-radius:12px;padding:10px 8px}.list h2{font-size:14px;margin:0 6px 10px}.list ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.card{background:#fff;border-radius:8px;box-shadow:0 1px 2px #0004;overflow:hidden}.card a{display:block;padding:9px 12px;color:inherit;text-decoration:none}.card img{display:block}.card .of{display:flex;gap:8px;padding:0 12px 9px;color:#777;font-size:12px}
+.more{border:0;background:none;height:34px;width:100%;text-align:left;padding:0 8px;font:inherit;color:#666;margin-top:6px}
+.add{width:272px;flex:none;height:44px;border:0;border-radius:12px;background:#5b9a88;color:#fff;font:inherit;text-align:left;padding:0 14px}
+</style>
+<header><b>The yard</b><button>Filter</button><button>Share</button></header><ul class="lists" id="lists"></ul>
+<script>
+const card=([t,n,of])=>`<li class="card">${n?`<img data-picture="${n}" alt="" width="256" height="110">`:''}<a href="#${encodeURIComponent(t)}">${t}</a>${of?`<div class="of"><span>${of}</span><span>2 notes</span></div>`:''}</li>`;
+lists.innerHTML=[['To do',[['Order the seeds',0,'March'],['Mend the fence behind the shed before the goats find the hole'],['Ask for the ladder',6]]],['Doing',[['Paint the bench',3,'April'],['Compost']]],['Waiting',[['The new hose'],['Letter to the neighbours',0,'May'],['Water butt'],['Bird box',8]]],['Done',[['Rake the leaves'],['Sharpen the saw',0,'January']]]]
+ .map(([n,c])=>`<li class="list"><h2>${n}</h2><ol>${c.map(card).join('')}</ol><button class="more">Add a card</button></li>`).join('')+'<li><button class="add">Add a list</button></li>';
+</script><script src="pictures.js"></script></html>

@@ -1,28 +1,46 @@
-// The part of a companion's page that changes it, for one a person made: its name, where its eyes are, how wide
-// its arms, another file, and Delete. Everything is kept at once.
-import { t } from './strings.js';
+// The part of a companion's page that changes it, for one a person made: its name, how wide its arms, another file, Save
+// as a file, and Delete. One that was drawn has no skin: only its name and the last two. In the place of Save as a file one that was
+// made from an app's icon says that it can't be. Everything is kept at once. (Its eyes are chosen beside its colors: made-eyes.js.)
+import { gap, sentences, t } from './strings.js';
 import { h, card, icon, note, seg } from './dom.js';
-import { eyesPicker, faceOf } from './eyes.js';
-import { yesOrNo } from './made-page.js';
 
-// ctx: { state (made.js), made, change(id, what), pickEyes(id, eyes, { typed }), useFile(id, bytes, confirmed),
-//   chooseOther(id), remove(id, byKey), redraw(), hold(on), focus(key) }.
-export function madeCard(ctx, me) {
-  const { state } = ctx, { id } = me.design, { source, notes, locked } = ctx.made.get(id);
-  const words = locked ? t('made.no.newer') : state.notes.get(id), asked = state.asked?.id === id ? state.asked : null;
-  return card({ icon: 'change', title: t('made.change') },
-    words ? note(words) : null,
+// ctx: { state (made.js), made, offersFile(id) whether it can be saved as a file, goesWithout(id) whether something of it isn't in its file, as it isn't finished, change(id, what),
+//   useFile(id, bytes, confirmed, on), chooseOther(id), saveFile(id), remove(id, byKey), draftBack(id), redraw(), hold(on),
+//   focus(key) }.
+export function madeCard(ctx, me, idPrefix = '') {
+  const file = idPrefix + 'made-file';
+  const { state } = ctx, { id } = me.design, { source, locked, unreadable } = ctx.made.get(id, { picture: true }), isSkin = me.design.plan === 'player';
+  const asked = state.asked?.id === id ? state.asked : null, canSave = ctx.offersFile(id), isFromIcon = !!ctx.made.canSave && !!ctx.made.isFromIcon?.(id);
+  return card({ icon: 'change', title: t('looks.made') },
+    [locked ? t('made.no.newer') : unreadable, state.notes.get(id)].filter(Boolean).map(words => note(words)),
+    state.halfBack.has(id) ? note(state.halfBack.get(id), h('button', { type: 'button', class: 'btn', 'data-focus': 'made:draftBack', onclick: () => ctx.draftBack(id) }, icon('undo'), t('tryAgain'))) : null,
     locked ? null : [
       row(t('made.name'), nameField(ctx, me)),
-      source ? row(t('made.arms'), seg({ options: [['auto', t('made.armsAuto')], ['wide', t('made.armsWide')], ['slim', t('made.armsSlim')]], value: source.arms,
+      isSkin && source && !unreadable ? row(t('made.arms'), seg({ options: [['auto', t('made.armsAuto')], ['wide', t('made.armsWide')], ['slim', t('made.armsSlim')]], value: source.arms,
         label: t('made.arms'), focus: 'made:arms', onPick: v => ctx.change(id, { arms: v }) })) : null,
-      source ? eyes(ctx, me, source, notes) : null,
-      asked ? note([h('b', {}, t('made.ask')), ' ', t('made.askWhy')],
-        ...yesOrNo(() => ctx.useFile(id, asked.bytes, true), () => { state.asked = null; ctx.redraw(); ctx.focus('made:other'); })) : null],
+      asked ? note([h('b', {}, t('made.ask')), gap(t('made.ask')), t('made.askWhy')],
+        ...yesOrNo(() => ctx.useFile(id, asked.bytes, true, asked.on), () => { state.asked = null; ctx.redraw(); ctx.focus('made:other'); })) : null],
     h('div', { class: 'made-foot' },
-      locked ? null : h('button', { type: 'button', class: 'btn', 'data-focus': 'made:other', onclick: () => ctx.chooseOther(id) }, icon('file'), t('made.otherFile')),
-      h('button', { type: 'button', class: 'btn quiet', 'data-focus': 'made:delete', onclick: e => ctx.remove(id, e.detail === 0) }, t('made.delete'))));
+      locked || !isSkin ? null : h('button', { type: 'button', class: 'btn', 'data-focus': 'made:other', onclick: () => ctx.chooseOther(id) }, icon('file'), t('made.otherFile')),
+      h('div', { class: 'made-does' },
+        isFromIcon ? h('p', { class: 'hint' }, t('made.saveIcon')) : null,
+        canSave ? h('button', { type: 'button', class: 'btn', 'data-focus': 'made:save', 'aria-describedby': file, onclick: () => ctx.saveFile(id) }, t('made.saveFile')) : null,
+        h('button', { type: 'button', class: 'btn quiet', 'data-focus': 'made:delete', onclick: e => ctx.remove(id, e.detail === 0) }, t('made.delete')))),
+    canSave ? h('p', { class: 'hint of-file', id: file }, sentences(t('made.saveHolds'), ctx.goesWithout(id) && t('made.saveWithout'))) : null);
 }
+
+// Whatever it shows, for a page that makes it anew only when something in it is another (ui/menu/tree.js: part): two lists with the same
+// in them are the same card. The field with the name is brought up to date here, and is the same element in the next card.
+export function cardFacts(ctx, me) {
+  const { state, made } = ctx, { id } = me.design, { source, locked, unreadable } = made.get(id, { picture: true });
+  return [!!locked, unreadable, state.notes.get(id), state.halfBack.get(id), locked ? null : nameField(ctx, me), !!source, source?.arms,
+    state.asked?.id === id ? state.asked : null, ctx.offersFile(id), !!made.isFromIcon?.(id), ctx.goesWithout(id)];
+}
+
+const yesOrNo = (yes, no) => [
+  h('button', { type: 'button', class: 'btn primary', 'data-focus': 'made:yes', onclick: yes }, t('made.yes')),
+  h('button', { type: 'button', class: 'btn', 'data-focus': 'made:no', onclick: no }, t('made.notOne')),
+];
 
 const row = (label, ...body) => h('div', { class: 'look-row' }, h('div', { class: 'look-label' }, h('span', {}, label)), h('div', { class: 'look-body' }, ...body));
 
@@ -42,15 +60,20 @@ function nameField(ctx, me) {
         else if (e.key === 'Escape' && mine.typed) { e.stopPropagation(); mine.typed = false; field.value = mine.last(); }
       } });
     const mine = { id, field, name, typed: false, refused: false, sent: null, last: () => mine.sent?.name ?? mine.name,
+      // Resolves to whether the newest one is kept then.
       async keep() {
-        if (!mine.typed) return;
+        if (mine.typed && field.value !== mine.last()) {
+          const sent = mine.sent = { name: field.value };
+          sent.kept = ctx.change(id, { name: sent.name }).then(({ refused }) => {
+            if (mine.sent !== sent) return mine.sent?.kept ?? !mine.refused;   // another one was sent since, and that one's answer counts
+            mine.sent = null;
+            if (!refused) ctx.redraw();
+            else if (!mine.typed) mine.typed = mine.refused = true;  // (not when something else was typed since)
+            return !refused;
+          });
+        }
         mine.typed = false;
-        if (field.value === mine.last()) return;
-        const sent = mine.sent = { name: field.value }, { refused } = await ctx.change(id, { name: sent.name });
-        if (mine.sent !== sent) return;      // another one was sent since, and that one's answer counts
-        mine.sent = null;
-        if (!refused) ctx.redraw();
-        else if (!mine.typed) mine.typed = mine.refused = true;      // (not when something else was typed since)
+        return mine.sent?.kept ?? true;
       } };
     state.name = mine;
     field.value = name;
@@ -59,22 +82,4 @@ function nameField(ctx, me) {
   mine.name = name;
   if (!mine.typed && !mine.sent && mine.field.value !== name) mine.field.value = name;
   return mine.field;
-}
-
-// Its eyes: closed unless they weren't found for sure, or the person opened it.
-function eyes(ctx, me, source, notes) {
-  const { state } = ctx, { id } = me.design;
-  if (!state.eyesOpen.has(id) && notes) state.eyesOpen.set(id, notes.eyes === 'unsure');
-  const open = !!state.eyesOpen.get(id), draft = state.draft?.id === id ? state.draft.box : null, chosen = draft ?? source.eyes;
-  const box = typeof chosen === 'object' ? chosen : chosen === 'none' ? null : notes?.patch ?? null;
-  const choice = (value, text) => h('button', { type: 'button', class: 'btn', 'aria-pressed': String(chosen === value), 'data-focus': `made:eyes:${value}`, onclick: () => ctx.pickEyes(id, value) }, text);
-  return h('div', { class: 'eyes' },
-    h('button', { type: 'button', class: 'link eyes-open', 'aria-expanded': String(open), 'data-focus': 'made:eyes', onclick: () => { state.eyesOpen.set(id, !open); ctx.redraw(); } },
-      icon('down'), h('span', {}, t('made.eyes'))),
-    open ? h('div', { class: 'eyes-in' },
-      eyesPicker({ face: faceOf(me.design), box, hold: ctx.hold, pick: (at, how) => ctx.pickEyes(id, at, how) }),
-      h('div', { class: 'eyes-side' },
-        h('p', {}, notes?.eyes === 'unsure' ? t('made.eyesUnsure') : t('made.eyesHint')),
-        h('p', { class: 'hint', id: 'made-eyes-keys' }, t('made.eyesKeys')),
-        h('div', { class: 'eyes-does' }, choice('auto', t('made.findEyes')), choice('none', t('made.noEyes'))))) : null);
 }

@@ -4,7 +4,8 @@
 // node --test tools/made-orders.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './live-runtime.mjs';                                  // (what the engine needs of a page while it loads)
+import { pretendRuntime } from './lib/pretend-runtime.mjs';   // (first: it brings what the engine needs of a page while it loads)
+import { readFile } from 'node:fs/promises';
 import { newMadeId, readMade, writeMade } from '../engine/made-file.js';
 import { createMade } from '../maker/companions.js';
 import { encodePng, openSkin } from '../maker/skin/index.js';
@@ -16,17 +17,6 @@ import { TEST_SKINS } from './skin/test-skins.mjs';
 const png = await encodePng(TEST_SKINS.keeper.draw()), { design, source } = await openSkin(png);
 const file = (id, name) => writeMade({ design: { ...design, id, name }, source });
 
-// refuses: the names of designs it can't show.
-function pretendRuntime() {
-  const all = Object.create(null), companions = new Set(), refuses = new Set();
-  const show = (id, design) => { if (refuses.has(design.name)) throw new Error(`${design.name} can't be shown`); all[id] = { design }; return true; };
-  return {
-    inspect: { all }, refuses, on: () => () => {}, getOptions: () => ({ companions: [...companions] }), getPreference: (key, otherwise) => otherwise,
-    addDesign: async design => show(design.id, design), replaceDesign: async (id, design) => show(id, design),
-    removeDesign(id) { if (!all[id]) throw new Error(`no ${id}`); delete all[id]; companions.delete(id); },
-    setOnScreen(id, on) { if (on && !all[id]) throw new Error(`no ${id}`); if (on) companions.add(id); else companions.delete(id); },
-  };
-}
 const nameIn = (runtime, id) => runtime.inspect.all[id]?.design.name ?? null;
 
 // Every order of these; the same thing twice in the list counts once per place.
@@ -86,6 +76,19 @@ test('a list without it says that it is gone, whether what was before comes late
   }
 });
 
+test('one file that can\'t be read never keeps the others from coming, and is named', async () => {
+  const names = ['Kim', 'Ada', 'Lou', 'Max'], ids = names.map(() => newMadeId()), good = names.map((name, i) => file(ids[i], name));
+  // In the drawing beside a design: a place that is no number, and more parts than can be counted at once.
+  const drawing = JSON.parse(await readFile(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8')), hung = (id, parts) => JSON.stringify({ ...drawing, design: { ...drawing.design, id }, source: { ...drawing.source, front: { ...drawing.source.front, hanging: { how: 'added', parts } } } });
+  const odd = [[newMadeId(), [{ at: [0, { toString: 0, valueOf: 0 }], art: ['K'] }]], [newMadeId(), Array(125000).fill(0)]], runtime = pretendRuntime(), nonsense = newMadeId();
+  const list = [[ids[0], good[0]], [nonsense, '{'], [ids[1], good[1]], [odd[0][0], hung(...odd[0])], [ids[2], good[2]], [odd[1][0], hung(...odd[1])], [ids[3], good[3]]].map(([id, text], i) => ({ id, rev: i + 1, text }));
+  const made = bindMade(runtime, { subscribe: () => () => {}, list: async () => ({ rev: 9, files: list }) });
+  await made.ready;
+  assert.deepEqual(ids.map(id => nameIn(runtime, id)), names);
+  assert.deepEqual(made.problems().map(({ id, problem }) => [id, problem]), [[nonsense, 'damaged']]);
+  for (const [id] of odd) assert.deepEqual([nameIn(runtime, id), made.kept(id).locked], [drawing.design.name, true], 'its companion comes, and its file stays as it is');
+});
+
 // ---------- a page that changes them ----------
 // A page on this host. heard: 'now' tells it each change at once, before the answer; 'later' keeps what it's told in
 // `told` until tell(). before[name](): what happens (and is waited for) when a request of this page is on its way, just
@@ -126,9 +129,10 @@ test('one page adds, changes, deletes, undoes: the same whenever each change is 
     is('Kim'); await told(0); is('Kim');
     assert.deepEqual(await made.change(id, { name: 'Ada' }), { id });
     is('Ada'); await told(1); is('Ada');
-    assert.deepEqual(await made.remove(id), { id });
+    const gone = await made.remove(id);
+    assert.deepEqual(gone, { id, rev: 3 });
     is(null); await told(2); is(null);
-    assert.deepEqual(await made.restore(id), { id, onScreen: true });
+    assert.deepEqual(await made.restore(id, gone.rev), { id, onScreen: true });
     is('Ada'); await told(3); is('Ada');
     assert.deepEqual([all.length, readMade(await textIn(kept, id)).design.name], [4, 'Ada']);
     n++;
@@ -167,31 +171,50 @@ both('both change something else about it: both changes are kept', async ({ a, b
   await end('Ada', 'slim');
 });
 both('deleted by one while the other changes it: it stays deleted, until it is brought back', async ({ a, b, id, end }) => {
-  a.meanwhile('save', async () => assert.deepEqual(await b.made.remove(id), { id }));
+  let gone;
+  a.meanwhile('save', async () => { gone = await b.made.remove(id); assert.equal(gone.id, id); });
   refused(await a.made.change(id, { name: 'Ada' }), 'gone');
   await end(null);
-  assert.deepEqual(await b.made.restore(id), { id, onScreen: false });
+  assert.deepEqual(await b.made.restore(id, gone.rev), { id, onScreen: false });
   await end('Kim');
 });
 both('deleted and brought back by one while the other changes it: the change is made on what is back', async ({ a, b, id, end }) => {
-  a.meanwhile('save', async () => { await b.made.remove(id); await b.made.restore(id); });
+  a.meanwhile('save', async () => b.made.restore(id, (await b.made.remove(id)).rev));
   assert.deepEqual(await a.made.change(id, { name: 'Ada' }), { id });
   await end('Ada');
 });
 both('deleted by both: once, and either Undo finds it', async ({ a, b, id, end }) => {
-  a.meanwhile('remove', () => b.made.remove(id));
-  assert.deepEqual(await quietly(() => a.made.remove(id)), { id });
+  let first;
+  a.meanwhile('remove', async () => { first = await b.made.remove(id); });
+  const second = await quietly(() => a.made.remove(id));
+  assert.deepEqual([first.id, second], [id, first], 'both know the one deletion');
   await end(null);
-  assert.deepEqual(await a.made.restore(id), { id, onScreen: true });
-  assert.equal((await b.made.restore(id)).id, id);
+  assert.deepEqual(await a.made.restore(id, second.rev), { id, onScreen: true });
+  assert.equal((await b.made.restore(id, first.rev)).id, id);
   await end('Kim');
 });
-both('an Undo brings back what was deleted, not what this page knew of it', async ({ a, b, id, end }) => {
+both('changed by one while the other deletes it: it stays, and the next delete and its Undo are about what is kept now', async ({ a, b, id, end }) => {
   a.meanwhile('remove', () => b.made.change(id, { name: 'Ada' }));
-  assert.deepEqual(await a.made.remove(id), { id });
-  await end(null);
-  assert.deepEqual(await a.made.restore(id), { id, onScreen: true });
+  refused(await quietly(() => a.made.remove(id)), 'not-deleted');
   await end('Ada');
+  const gone = await a.made.remove(id);
+  assert.equal(gone.id, id);
+  await end(null);
+  assert.deepEqual(await a.made.restore(id, gone.rev), { id, onScreen: true });
+  await end('Ada');
+});
+both('deleted, brought back and deleted again: an Undo is for its own deletion only', async ({ a, b, id, end }) => {
+  const first = await a.made.remove(id);
+  await b.files.settled(id);
+  await b.files.restore(id, first.rev);
+  await b.files.settled(id);
+  const second = await b.made.remove(id);
+  assert.ok(second.rev > first.rev);
+  await end(null);
+  refused(await quietly(() => a.made.restore(id, first.rev)), 'gone');
+  await end(null);
+  assert.equal((await b.made.restore(id, second.rev)).id, id);
+  await end('Kim');
 });
 both('one that can not be shown is taken back, unless somebody has changed or deleted it since', async ({ a, b, id, end }) => {
   a.runtime.refuses.add('Broken');

@@ -19,7 +19,8 @@ const SWAY = 3;                  // how far it swings out to the sides as it spi
 const LOW = 12;                  // a drop smaller than this (its pixels) it just floats down
 
 export default {
-  label: 'Twirls down like a sycamore seed',
+  label: 'Spins down',
+  size: 'medium',
   down: true,
   async travel(spot, g) {
     const me = g.me, p = me.pose;

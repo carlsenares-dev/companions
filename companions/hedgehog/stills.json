@@ -1,0 +1,21 @@
+{
+  "near": {"at":0,"of":"914264d3"},
+  "nap": {"at":1,"of":"2924b830"},
+  "curlroll": {"at":2,"of":"4de46f2f"},
+  "leafroll": {"at":3,"of":"dabdb709"},
+  "snuffle": {"at":4,"of":"c552b2b4"},
+  "spinecarry": {"at":5,"of":"6f02bafb"},
+  "sharesnack": {"at":6,"of":"c822b8cf"},
+  "pointer": {"at":7,"of":"4c5757f3"},
+  "party.join": {"at":8,"of":"8af459b8"},
+  "party.host": {"at":9,"of":"8af459b8"},
+  "pests:bug": {"at":10,"of":"0e5ab90e"},
+  "fight.duel": {"at":11,"of":"8af459b8"},
+  "lounge": {"at":12,"of":"e7dae97d"},
+  "text": {"at":13,"of":"5c2ee0c5"},
+  "sunglasses": {"at":14,"of":"60831ebc"},
+  "chair": {"at":15,"of":"993e2070"},
+  "think": {"at":16,"of":"8af459b8"},
+  "fight.evil": {"at":17,"of":"07f00668"},
+  "weather": {"at":18,"of":"4c5757f3"}
+}

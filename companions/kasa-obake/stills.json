@@ -1,0 +1,18 @@
+{
+  "near": {"at":0,"of":"e67549cc"},
+  "nap": {"at":1,"of":"1f9cb4b2"},
+  "umbrelladrift": {"at":2,"of":"a2cf5f92"},
+  "gustride": {"at":3,"of":"136f71e2"},
+  "licksurprise": {"at":4,"of":"7572fe3e"},
+  "umbrellaspin": {"at":5,"of":"fb277fe4"},
+  "rainshower": {"at":6,"of":"d2019c9c"},
+  "finedrizzle": {"at":7,"of":"86253b70"},
+  "pointer": {"at":8,"of":"bf385398"},
+  "party.join": {"at":9,"of":"8d80c019"},
+  "party.host": {"at":10,"of":"8d80c019"},
+  "pests:bug": {"at":11,"of":"1cf59420"},
+  "fight.duel": {"at":12,"of":"8d80c019"},
+  "text": {"at":13,"of":"e1c62e72"},
+  "fight.evil": {"at":14,"of":"359ef090"},
+  "weather": {"at":15,"of":"bf385398"}
+}

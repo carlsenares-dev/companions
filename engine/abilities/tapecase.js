@@ -8,13 +8,13 @@ import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import { runReels, note, flipOver } from './tapereels.js';
 
-const W = 24, H = 20;            // the case, its pixels
+const W = 18, H = 14;            // the case, its pixels
 const GLASS = 'rgba(196, 224, 238, 0.26)', RIM = 'rgba(158, 190, 208, 0.85)', SHINE = 'rgba(255, 255, 255, 0.6)', BACK = 'rgba(120, 140, 165, 0.3)';
 
 // The case at (x, y), the middle of its foot: `up` 0..1 how far it has come up, `lid` from -1 (open
 // flat to the left) over 0 (edge-on) to 1 (shut).
 function caseProp(me) {
-  const box = { kind: 'tapecase', owner: me, x: me.x, y: me.y, up: 0, lid: -1 };
+  const box = { kind: 'tapecase', redraw: 'still', owner: me, x: me.x, y: me.y, up: 0, lid: -1 };
   const rect = (c, r, w, h, color) => { const s = me.s; env.ctx.fillStyle = color; env.ctx.fillRect(Math.round(box.x) + c * s, Math.round(box.y) + r * s, w * s, h * s); };
   const pane = (c, w, h, fill) => {
     rect(c, -h, w, h, fill);
@@ -33,7 +33,7 @@ function caseProp(me) {
     const left = box.lid < 0 ? L - w : L;
     pane(left, w, h, GLASS);
     // A streak of light across it.
-    if (w > 8 && h > 14) for (let k = 0; k < 6; k++) { rect(left + 3 + k, -h + 8 - k, 1, 1, SHINE); if (w > 12) rect(left + 6 + k, -h + 8 - k, 1, 1, SHINE); }
+    if (w > 8 && h > 10) for (let k = 0; k < 6; k++) { rect(left + 3 + k, -h + 8 - k, 1, 1, SHINE); if (w > 12) rect(left + 6 + k, -h + 8 - k, 1, 1, SHINE); }
   };
   props.add(box);
   return box;
@@ -41,9 +41,9 @@ function caseProp(me) {
 const caseOf = me => { for (const p of props) if (p.owner === me && p.kind === 'tapecase') return p; return null; };
 
 export default {
-  label: 'Sleeps in its case',
+  label: 'Case nap',
   sleep: {
-    zeds: me => ({ x: me.x + 8 * me.s, y: me.y - (H + 3) * me.s }),
+    zeds: me => ({ x: me.x + 6 * me.s, y: me.y - (H + 3) * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose, s = me.s, reels = runReels(g, 8);
       try {

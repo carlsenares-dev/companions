@@ -1,0 +1,22 @@
+{
+  "near": {"at":0,"of":"6c2e819d"},
+  "nap": {"at":1,"of":"30f39ae0"},
+  "quantumtunnel": {"at":2,"of":"fdadbe9d"},
+  "splitfall": {"at":3,"of":"bc98ace6"},
+  "superposition": {"at":4,"of":"378dc05e"},
+  "entangle": {"at":5,"of":"fd214635"},
+  "pointer": {"at":6,"of":"a9b00bcd"},
+  "party.join": {"at":7,"of":"bc2a92a0"},
+  "party.host": {"at":8,"of":"bc2a92a0"},
+  "attack.qubitfight.tunnel": {"at":9,"of":"b3338240"},
+  "attack.qubitfight.superpose": {"at":10,"of":"1b113ce8"},
+  "fight.duel": {"at":11,"of":"d1c5151a"},
+  "lounge": {"at":12,"of":"26ba63d5"},
+  "text": {"at":13,"of":"3af9cda3"},
+  "sunglasses": {"at":14,"of":"f21186c2"},
+  "chair": {"at":15,"of":"c6d48c1b"},
+  "think": {"at":16,"of":"bc2a92a0"},
+  "pests:bug": {"at":17,"of":"3e3397e7"},
+  "fight.evil": {"at":18,"of":"deda5bfd"},
+  "weather": {"at":19,"of":"48218658"}
+}

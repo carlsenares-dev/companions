@@ -4,7 +4,7 @@
 // with its eyes shut; sometimes an old boot (tossed over its shoulder), a gold coin that glitters, or
 // a lost pixel that blinks, thanks it and hops off.
 
-import { env, wait, animate, clamp, lerp, rand, chance, pick, weighted, easeInOut, easeOut } from '../core.js';
+import { may, env, wait, animate, clamp, lerp, rand, chance, pick, weighted, easeInOut, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { standHere } from '../acts.js';
@@ -58,7 +58,8 @@ async function sniffTo(g, x) {
 const snout = me => ({ x: me.x + me.face * (me.shape.bw / 2 + 1) * me.s, y: me.y });
 
 export default {
-  label: 'Sniffs out truffles',
+  label: 'Finds truffles',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -75,7 +76,7 @@ export default {
       // There! Its tail shoots out straight.
       p.variant = 'tailout'; p.eyes = 'wide';
       pulse(me, 'sideSquash');
-      fx.star(me.x - dir * 13 * s, me.y - 12 * s, 420);
+      fx.star(me.x - dir * (me.shape.bw / 2 + 2) * s, me.y - 9 * s, 420);
       await wait(650, g);
       // It digs.
       p.eyes = dir > 0 ? 'right' : 'left';
@@ -89,7 +90,8 @@ export default {
       }
       me.bob = 0;
       // Up it comes, out of the earth, and lies in front of it.
-      const find = weighted(FINDS, f => f.w);
+      let find = weighted(FINDS, f => f.w);
+      if (find.id !== 'truffle' && !may(g, 'medium')) find = FINDS[0];
       thing = { kind: 'find', owner: me, alpha: 1, lift: 0, dx: 0, rot: 0, drawFront(now) {
         const h = spot(), ctx = env.ctx, X = Math.round(h.x + thing.dx * s), Y = Math.round(h.y - (heap ? Math.round(heap.n) - 1 : 0) * s - thing.lift * s);
         ctx.save();
@@ -135,7 +137,7 @@ const REACT = {
       for (let i = 0; i < 2; i++) fx.emit({ kind: 'square', x: m.x, y: m.y, vx: dir * rand(-2, 6) * s, vy: -rand(2, 6) * s, g: 50 * s, life: 340, size: 0.45, color: pick(['#4A342C', '#A88A70']), fade: 1 });
       await wait(230, g);
     }
-    fx.heart(me.x + dir * 5 * s, me.y - 16 * s, s);
+    fx.heart(me.x + dir * 5 * s, me.y - 13 * s, s);
     await animate(700, g, t => wag(p, t, 5));
   },
   // An old boot. A sniff, and over its shoulder with it.
@@ -150,7 +152,7 @@ const REACT = {
       p.nod = Math.max(0, 0.6 - 3 * t);
       thing.dx = lerp(0, -dir * 30, t); thing.lift = 4 * 20 * t * (1 - t); thing.rot = -dir * t * 9; thing.alpha = Math.min(1, (1 - t) * 4);
     });
-    fx.burst(me.x - dir * 18 * s, me.y, s, DUST, 5, 5, 0, 300);
+    fx.burst(me.x - dir * 19 * s, me.y, s, DUST, 5, 5, 0, 300);
     await wait(300, g);
   },
   // A gold coin: it can't eat it, but look at it glitter.
@@ -169,7 +171,7 @@ const REACT = {
     p.eyes = 'wide';
     await wait(400, g);
     for (let k = 0; k < 2; k++) await animate(220, g, t => { thing.lift = 4 * 3 * t * (1 - t); });
-    fx.heart(me.x + dir * 12 * s, me.y - 9 * s, s);
+    fx.heart(me.x + dir * 11 * s, me.y - 9 * s, s);
     p.eyes = dir > 0 ? 'right' : 'left';
     for (let k = 0; k < 4; k++) await animate(260, g, t => { wag(p, t, 1); thing.dx = dir * 5 * (k + t); thing.lift = 4 * 4 * t * (1 - t); if (k === 3) thing.alpha = 1 - t; });
   },

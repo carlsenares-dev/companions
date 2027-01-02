@@ -43,6 +43,7 @@ if (lines.some(([, content]) => content === 'BROKEN')) process.exit(2);
 fs.mkdirSync(out, { recursive: true });
 for (const f of fs.readdirSync(out)) if (!lines.some(([name]) => name === f)) fs.rmSync(path.join(out, f));
 for (const [name, content] of lines) { const f = path.join(out, name); if (!fs.existsSync(f) || plain(fs.readFileSync(f, 'utf8')) !== plain(content)) fs.writeFileSync(f, content); }
+fs.writeFileSync(path.join(out, 'README.md'), lines.map(([name]) => name).join());
 `);
   git('init', '-q', '-b', 'main');
   const commit = pictures => { fs.writeFileSync(path.join(dir, 'pictures.txt'), pictures.join('\n') + '\n'); git('add', '-A'); git('commit', '-q', '-m', 'x'); };
@@ -56,8 +57,13 @@ for (const [name, content] of lines) { const f = path.join(out, name); if (!fs.e
   const changed = run('HEAD^1', out);
   assert.equal(changed.status, 0, changed.text);
   assert.match(changed.text, /3 pictures differ/);
-  assert.deepEqual(seen(path.join(out, 'before')).sort(), ['gone.png', 'other.png']);
-  assert.deepEqual(seen(path.join(out, 'after')).sort(), ['new.png', 'other.png']);
+  assert.deepEqual(seen(path.join(out, 'before')).sort(), ['README.md', 'gone.png', 'other.png']);
+  assert.deepEqual(seen(path.join(out, 'after')).sort(), ['README.md', 'new.png', 'other.png']);
+  assert.match(changed.text, /`gallery\/README\.md`, changes too/);
+  assert.equal(fs.readFileSync(path.join(out, 'after/README.md'), 'utf8'), 'same.png,noise.png,other.png,new.png');
+  commit(['same.png 1', 'noise.png 2~y', 'other.png 34', 'new.png 5']);
+  assert.doesNotMatch(run('HEAD^1', out).text, /README/);
+  assert.deepEqual(seen(path.join(out, 'after')), ['other.png'], 'the list only when it changes');
   const nothing = run('', out);
   assert.equal(nothing.status, 0, nothing.text);
   assert.match(nothing.text, /### Gallery: NOT COMPARED[^]*::warning title=Gallery not compared::there is no commit before/);

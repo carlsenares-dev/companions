@@ -7,7 +7,7 @@
 // raid() is the raid itself, with both run tokens (the raccoon's first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, lerp, rand, chance, easeInOut, easeOut } from '../core.js';
+import { may, env, wait, animate, lerp, rand, chance, easeInOut, easeOut } from '../core.js';
 import { setShape } from '../companion.js';
 import { hooks, standHere, lookAround } from '../acts.js';
 import { gatherings } from '../activity.js';
@@ -17,13 +17,15 @@ import { blit } from '../pixels.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { friendNow } from './bitride.js';
-import { comeBeside } from './gatherflowers.js';
+import { holding } from './footing.js';
+import { canMeet, comeBeside } from './gatherflowers.js';
 import { roomBeside } from './roombeside.js';
 import { mouthOf, paperBall, CRUMPLE, PAPER_BITS } from './burp.js';
 import { APPLE } from './snack.js';
 import { peelOn } from './bananapeel.js';
 import { canProp, rimOf, clatter, rattle, lidOff, lidOn } from './trashcan.js';
 import { turnTo } from './jump.js';
+import { roomierSide, nowhereToPut, tight } from './endsof.js';
 
 const AGAIN = 3 * 60000;         // a raid on Binny at most once in this long (ms), at normal activity
 const BONE = [[-2, -1, '#E9E4D8'], [-1, -1, '#E9E4D8'], [0, -1, '#E9E4D8'], [1, -1, '#E9E4D8'], [-1, -2, '#E9E4D8'], [0, -2, '#E9E4D8'],
@@ -46,7 +48,7 @@ function toss(me, from, ground, side, kind) {
 }
 
 // The raid on a bin: `bin` has top() (where it goes in), open(on) and rock(t), its ground and
-// whether it's a friend.
+// the friend that it is, if it's one.
 async function rummage(g, bin) {
   const me = g.me, p = me.pose, s = me.s, mess = [];
   // A look round: nobody watching?
@@ -56,6 +58,7 @@ async function rummage(g, bin) {
   setShape(me, 'normal', 'front');
   bin.open(true);
   me.anchor = null; me.moving = true;
+  if (bin.friend) holding(me, bin.friend);
   await hopTo(() => bin.top(), g);
   p.eyes = 'down';
   await animate(380, g, t => { const q = bin.top(); me.x = q.x; me.y = q.y; me.sink = easeInOut(t); });
@@ -72,7 +75,7 @@ async function rummage(g, bin) {
   // Up it pops, a banana peel on its head.
   Object.assign(me, { alpha: 1, sink: 1 });
   const peel = peelOn(me, 7000);
-  peel.owner = null;                                  // (it keeps wearing it after the raid)
+  Object.assign(peel, { owner: null, me });           // (it keeps wearing it after the raid)
   await animate(300, g, t => { const q = bin.top(); me.x = q.x; me.y = q.y; me.sink = 1 - 0.6 * easeOut(t); });
   p.eyes = 'closed';
   fx.heart(me.x, me.y - 12 * s, s);
@@ -101,6 +104,7 @@ export async function raid(gR, gB) {
   turnTo(R, -side);
   try {
     const bin = {
+      friend: B,
       top: () => mouthOf(B),
       ground: () => B.y,
       open: on => { B.pose.variant = on ? 'open' : null; B.pose.eyes = on ? 'wide' : 'center'; },
@@ -149,16 +153,83 @@ async function ownCan(g) {
   }
 }
 
+const roomForPair = (me, binny) => canMeet(me, binny, Math.ceil((me.shapes.normal.bw + binny.shapes.normal.bw) / 2) + 3, false);
+
+// It eases the lid aside, turns one apple core from paw to paw, takes a bite and shuts the can.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  if (!me.anchor) return;
+  if (nowhereToPut(me) || tight(me, 12)) return lookAround(g);
+  const dir = roomierSide(me), near = dir > 0 ? 'armR' : 'armL', far = dir > 0 ? 'armL' : 'armR';
+  const apple = APPLE[3].map(([c, r, color]) => [c, r, r === -2 || r === -3 ? '#CC914B' : color]);
+  const core = paperBall(me, 0, 0, apple);
+  core.drawFront = core.draw;
+  delete core.draw;
+  core.alpha = 0;
+  props.add(core);
+  const can = canProp(me, null, me.x, { small: true });
+  can.alpha = 0;
+  const lid = k => { can.lid.dx = dir * Math.round(3 * k); can.lid.dy = -Math.round(3 * k); };
+  const hold = (x, up) => {
+    core.x = me.x + dir * Math.round(x) * me.s;
+    core.y = me.y - Math.round(up) * me.s;
+  };
+  const look = d => { p.eyes = d * dir > 0 ? 'right' : 'left'; };
+  const move = (ms, fn) => animate(ms, g, t => {
+    can.x = me.x + dir * 8 * me.s;
+    can.y = me.y;
+    fn(easeInOut(t));
+  });
+  try {
+    setShape(me, 'normal', 'front');
+    p.armsFront = true;
+    look(1);
+    await move(900, k => { can.alpha = k; });
+    await move(1300, k => { lid(k); p[near] = 2.4 * k; });
+    p.eyes = 'down';
+    await move(900, k => { p[near] = 2.4 - 1.2 * k; });
+    hold(6, 0);
+    core.alpha = 1;
+    await move(1500, k => { hold(6, 5 * k); p[near] = 1.2 + 1.7 * k; });
+    look(1);
+    await move(1400, k => { hold(6 - 3 * k, 5 - 3 * Math.min(1, k * 1.6)); p[near] = 2.9 + 1.6 * k; });
+    await move(850, () => hold(3, 2));
+    await move(2000, k => {
+      hold(3 - 6 * k, 2);
+      p[far] = -1.5 * k;
+      if (k < 0.3 || k > 0.7) look(k < 0.3 ? 1 : -1);
+      else p.eyes = 'down';
+    });
+    await move(850, () => hold(-3, 2));
+    p.eyes = 'down';
+    await move(1100, k => hold(-3 + 3 * k, 2 - k));
+    Object.assign(p, { eyes: 'closed', variant: 'munch' });
+    await move(900, k => { hold(0, 1); core.alpha = 1 - k; });
+    p.variant = null;
+    look(1);
+    await move(1500, k => { lid(1 - k); p[near] = (4.5 - 2 * Math.PI) * (1 - k); p[far] = -1.5 * (1 - k); });
+    await move(900, k => { can.alpha = 1 - k; });
+  } finally {
+    props.delete(core);
+    props.delete(can);
+    Object.assign(p, { armL: 'side', armR: 'side', armsFront: false, variant: null, eyes: 'center' });
+  }
+}
+
 export default {
-  label: 'Raids the bin',
+  roomForPair,
+  label: 'Robs Binny',
+  size: ['small', 'big'],
   partners: ['recycle-bin'],
   async idle(g) {
+    if (!may(g, 'big')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;
     const due = !me.idle || clockNow() - (me.raidedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const binny = due && (await friendNow(g, 'recycle-bin'));
-    if (binny && hooks.playWith?.(me, [binny], ([gR, gB]) => raid(gR, gB))) { me.raidedAt = clockNow(); return; }   // together from here
+    if (binny && roomForPair(me, binny) && hooks.playWith?.(me, [binny], ([gR, gB]) => raid(gR, gB))) { me.raidedAt = clockNow(); return; }   // together from here
     if (!due && chance(0.5)) { await lookAround(g); return; }
     await ownCan(g);
   },

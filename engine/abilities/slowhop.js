@@ -11,7 +11,7 @@ const SLOW = 2.6;                    // how much slower than an ordinary hop
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
 export default {
-  label: 'Hops in slow motion',
+  label: 'Slow hop',
   async hop(target, g, toScale = g.me.s) {
     const me = g.me, p = me.pose;
     let end = target();

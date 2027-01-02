@@ -9,7 +9,7 @@ import { wingsOf, foldUp, feather, REST } from './pegasusflight.js';
 
 const FOLDED = -1.6;             // the wing's turn folded down along his back (the "fold" look's)
 const LOW = 0.75;                // how low his head hangs asleep (pose.nod)
-const NOSE = [17, 10];           // his muzzle in his side view
+const NOSE = [13, 7];            // his muzzle in his side view
 
 // His wings turning from raised (REST) to folded along his back, or back up.
 async function wings(g, from, to, ms) {
@@ -26,7 +26,7 @@ async function wings(g, from, to, ms) {
 }
 
 export default {
-  label: 'Dozes standing up',
+  label: 'Standing nap',
   sleep: {
     // His z's rise from his muzzle, down low.
     zeds: me => { const at = pointOf(me, NOSE); return { x: at.x + me.face * me.s, y: at.y + 3 * me.s }; },

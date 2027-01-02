@@ -4,39 +4,47 @@
 // faint copy, the one that's always on time. The copy moves smoothly, so it's plain to see that only
 // Lag is behind, not the screen. Not an ability itself.
 
+import { noBlink } from './temporary.js';
 import { clockNow } from '../clock.js';
 import { env, wait, still } from '../core.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { popIn } from './badge.js';
 import { drawCopy } from './superposition.js';
+import { knowsLetters } from './fire.js';
+import { ownLookOf } from './anybody.js';
 
 export const FAINT = 0.34;       // how see-through the copy that's on time is
 
 // ---------- the loading ring ----------
 // Eight dots in a circle, [col, row] of a 2 x 2 dot each on an 8 x 8 grid, clockwise from the top.
 const DOTS = [[3, 0], [5, 1], [6, 3], [5, 5], [3, 6], [1, 5], [0, 3], [1, 1]];
-const TURN = 95;                 // ms from one dot to the next
+export const TURN = 95;          // ms from one dot to the next
 // The dot it's at, the ones behind it and the rest: its eye's color down to its light squares', so
 // some of them show on any background.
 const RING = ['@K', '@K', '@4', '@3', '@2', '@1', '@1', '@1'];
+const GREYS = ['#33373D', '#33373D', '#5C636D', '#838B96', '#ABB2BC', '#CDD2D9', '#CDD2D9', '#CDD2D9'];   // the same for one without those letters
 
-// The ring over its head (`k`: its size, 0..1; `pace`: how fast it turns, 1 as usual).
+// The ring over its head (`k`: its size, 0..1; `pace`: how fast it turns, 1 as usual; or `by(now)`: how many dots it goes on by
+// until then). at(now): the dot it's at.
 export function ringProp(me) {
   let turned = 0, last = clockNow();
+  const upTo = now => turned + (ring.by ? ring.by(now) - ring.by(last) : (now - last) * ring.pace / TURN);
   const ring = { kind: 'loadingRing', owner: me, k: 0, pace: 1, drawFront(now) {
-    turned += (now - last) * ring.pace / TURN; last = now;
+    turned = upTo(now); last = now;
     if (ring.k <= 0 || !me.bbox) return;
-    const ctx = env.ctx, u = Math.max(1, Math.round(me.s * 0.7)), at = Math.floor(turned) % 8;
+    const ctx = env.ctx, known = knowsLetters(me.design), u = Math.max(1, Math.round(me.s * 0.7)), at = ring.at(now);
     ctx.save();
     ctx.translate(Math.round((me.bbox.l + me.bbox.r) / 2), Math.round(me.bbox.t - 5.5 * u));
     ctx.scale(ring.k, ring.k);
     DOTS.forEach(([c, r], i) => {
-      ctx.fillStyle = me.look.color(RING[(at - i + 8) % 8], 0, 0, now);
+      const k = (at - i + 8) % 8;
+      ctx.fillStyle = known ? me.look.color(RING[k], 0, 0, now) : GREYS[k];
       ctx.fillRect((c - 4) * u, (r - 4) * u, 2 * u, 2 * u);
     });
     ctx.restore();
   } };
+  ring.at = now => Math.floor(upTo(now)) % 8;
   props.add(ring);
   return ring;
 }
@@ -44,10 +52,10 @@ export function ringProp(me) {
 // ---------- stuck, and going again ----------
 // It gets stuck where it is, at once: coarse squares, no blinking, the ring over its head. Returns
 // the ring for unstick().
-export function stick(me) {
-  const ring = ringProp(me), t0 = clockNow();
-  me.pose.variant = 'low';
-  me.nextBlink = clockNow() + 4000;
+export function stick(g) {
+  const me = g.me, ring = ringProp(me), t0 = clockNow();
+  me.pose.variant = ownLookOf(me, 'low');
+  noBlink(g, 4000);
   Object.defineProperty(ring, 'k', { configurable: true, get: () => popIn(Math.min(1, (clockNow() - t0) / 200)) });
   return ring;
 }
@@ -57,7 +65,7 @@ export async function unstick(g, ring, ms = 70) {
   const me = g.me;
   if (ring) props.delete(ring);
   still(g);
-  me.pose.variant = 'half';
+  me.pose.variant = ownLookOf(me, 'half');
   await wait(ms, g);
   me.pose.variant = null;
 }
@@ -69,10 +77,10 @@ export function upToDate(me) {
 }
 
 // ---------- the copy that's on time ----------
-// Drawn behind everyone while the prop is on stage: read(now) says where it is and how it looks,
+// Drawn while the prop is on stage: read(now) says where it is and how it looks,
 // { x, y, s, alpha, view, face, shape, pose } (its own by default), or null for nothing.
-export function onTime(me, read) {
-  const prop = { kind: 'onTime', owner: me, draw(now) {
+export function onTime(me, read, front = false) {
+  const prop = { kind: 'onTime', owner: me, [front ? 'drawFront' : 'draw'](now) {
     const c = read(now);
     if (!c) return;
     const { view = me.view, face = me.face, alpha = FAINT, pose = {}, ...rest } = c;

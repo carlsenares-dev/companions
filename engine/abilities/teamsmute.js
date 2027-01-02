@@ -8,7 +8,8 @@ import * as fx from '../particles.js';
 import { mark, MIC, MUTED, above } from './teamsui.js';
 
 export default {
-  label: 'Remembers to unmute',
+  label: 'Mute button',
+  size: 'small',
   range: 'far',
   async idle(g) {
     const me = g.me;

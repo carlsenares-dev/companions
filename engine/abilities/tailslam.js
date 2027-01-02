@@ -6,15 +6,16 @@
 // its tail lies (TIP of its pixels behind its middle).
 
 import { wait, animate, easeOut } from '../core.js';
+import { flurry } from './knockback.js';
 import { setShape, pulse } from '../companion.js';
 import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
 
-const TIP = 8;                   // where the tip of her tail lands, her pixels behind her middle
+const TIP = 6;                   // where the tip of her tail lands, her pixels behind her middle
 const DUST = ['#E9E2D8', '#D8CFC2', '#C9BEB0'];
 
 export default {
-  label: 'Lashes out with its tail',
+  label: 'Tail slam',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     // Her back to it, it behind her where her tail will come down.
@@ -23,6 +24,7 @@ export default {
     const coming = miteTo(g, mite, me.x + dir * TIP * s, 480);
     coming.catch(() => {});
     try {
+      flurry(g, mite, 340);
       for (let k = 0; k < 2; k++) {
         const last = k === 1;
         // Up goes her tail...

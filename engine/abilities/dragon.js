@@ -79,7 +79,7 @@ export default {
   label: 'The dragon of Ares',
   range: 'far',
   async attack(g, mite) {
-    const me = g.me, s = me.s, fire = fireOf(me), away = Math.sign(mite.x - me.x) || 1;
+    const me = g.me, s = me.s, fire = fireOf(me), away = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe;
     const ground = () => groundOf(mite);
     const target = () => ({ x: mite.x, y: Math.min(ground(), mite.y - 1.5 * s) });
     // Where it comes up: beyond the pest on its surface (and there it stays), facing back at it.
@@ -112,20 +112,21 @@ export default {
       const h0 = hole();
       for (let k = 0; k < 10; k++) fx.emit({ kind: 'square', x: h0.x + rand(-5, 5) * s, y: h0.y - rand(0, 1) * s, vx: rand(-3, 3) * s, vy: -rand(4, 12) * s, g: 40 * s,
         life: rand(300, 500), size: rand(0.5, 0.9), color: pick(RUBBLE), fade: 1 });
-      await wait(320, g);
+      await wait(duel ? 60 : 320, g);
       // ...and it bursts up out of the earth.
       slam(me, h0.x, h0.y, 1.1);
       fx.burst(h0.x, h0.y - 2 * s, s, RUBBLE, 16, 16, 60, 600);
       head = pose(0, -8);
       const t0 = clockNow(), swaying = () => { sway = Math.sin((clockNow() - t0) / 380) * 0.9; };
-      await animate(700, g, t => { swaying(); head = lerp2(pose(0, -8), pose(1, 26), easeOut(t)); });
+      await animate(duel ? 420 : 700, g, t => { swaying(); head = lerp2(pose(0, -8), pose(1, 26), easeOut(t)); });
       // It sways, rears back with a hiss...
-      await animate(420, g, t => { swaying(); head = lerp2(pose(1, 26), pose(5, 31), easeInOut(t)); });
+      if (duel) look = 'open';
+      await animate(duel ? 220 : 420, g, t => { swaying(); head = lerp2(pose(1, 26), pose(5, 31), easeInOut(t)); });
       look = 'open';
-      await wait(160, g);
+      await wait(duel ? 60 : 160, g);
       // ...and breathes a stream of fire down onto the pest.
       let lit = false;
-      await animate(950, g, t => {
+      await animate(duel ? 700 : 950, g, t => {
         swaying();
         head = lerp2(pose(5, 31), pose(-3, 24), easeOut(Math.min(1, t * 3)));
         const m = mouth(), q = target(), dx = q.x - m.x, dy = q.y - m.y, len = Math.hypot(dx, dy) || 1;
@@ -137,16 +138,16 @@ export default {
         }
         if (reach >= 1 && !lit) {
           lit = true;
-          pillar(me, q.x, ground(), fire, { w: 2, h: 12, ms: 900 });
-          burning(me, q.x, ground(), fire, { wide: 4, tall: 4, life: 1800 });
+          pillar(me, q.x, ground(), fire, { w: 2, h: 12, ms: duel ? 600 : 900 });
+          burning(me, q.x, ground(), fire, { wide: 4, tall: 4, life: duel ? 900 : 1800 });
           mite.hit = 1;
         }
         if (lit && t > 0.6 && mite.alive) killMite(mite);
       });
       // A hiss, and down it goes, back into the earth.
       look = 'shut';
-      await wait(260, g);
-      await animate(620, g, t => { swaying(); head = lerp2(pose(-3, 24), pose(0, -10), t * t); });
+      await wait(duel ? 60 : 260, g);
+      await animate(duel ? 420 : 620, g, t => { swaying(); head = lerp2(pose(-3, 24), pose(0, -10), t * t); });
       const h1 = hole();
       fx.burst(h1.x, h1.y - s, s, RUBBLE, 10, 10, 50, 500);
     } finally { props.delete(dragon); }

@@ -29,7 +29,8 @@ async function snuffleTo(g, to) {
 }
 
 export default {
-  label: 'Snuffles about',
+  label: 'Sniffs around',
+  size: 'small',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, base = me.anchor && baseOf(me.anchor), q = base?.geom();
     if (!q) return;

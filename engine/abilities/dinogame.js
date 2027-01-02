@@ -18,9 +18,10 @@
 // what every companion has. game() and together() are the game alone and with a friend (both run
 // tokens, Dino's first), for the gallery to show.
 
+import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
-import { tick, wait, animate, rand, chance, isCurrent } from '../core.js';
-import { cast, setShape, fits } from '../companion.js';
+import { may, tick, wait, animate, rand, chance, isCurrent } from '../core.js';
+import { cast, setShape, fits, groundLift } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
 import { hooks, standHere } from '../acts.js';
@@ -35,15 +36,16 @@ import { groundPx, cactusPx, cactusSize, pteroPx, cloudPx, textPx, scoreText, RE
 import { free } from './company.js';
 
 const AGAIN = 4 * 60000;       // with a friend, at most one game in this long (ms), at normal activity
-const BACK = 16, AHEAD = 84;   // the game's ground, behind its middle and ahead of it (its pixels)
-const FRIEND = 30;             // the friend's place, behind its middle
+const BACK = 12, AHEAD = 64;   // the game's ground, behind its middle and ahead of it (its pixels)
+const FRIEND = 26;             // the friend's place, behind its middle
 const APART = ['chrome', 'android'];   // Google's own marks stay out of its game
-const SPEED = 40;              // how fast the game rolls by (its pixels per second)
-const STEP = 3;                // its pixels per frame of its legs
-const JUMP = 760, HIGH = 30;   // its jump over a cactus: ms in the air, and how high (its pixels)
-const LEAP_AT = 14;            // it jumps as a cactus's middle gets this close
-const BIRD = 20;               // how high the pterodactyl's belly flies: over it ducking, into its head standing
-const FRONT = 9;               // its front, from its middle
+const SPEED = 32;              // how fast the game rolls by (its pixels per second)
+const STEP = 2.4;              // its pixels per frame of its legs
+const JUMP = 760, HIGH = 22;   // its jump over a cactus: ms in the air, and how high (its pixels)
+const LEAP_AT = 11;            // it jumps as a cactus's middle gets this close
+const BIRD = 13;               // how high the pterodactyl's belly flies: over it ducking, into its head standing
+const WING = 7;                  // the pterodactyl's ends, from its middle
+const FRONT = 6;               // its front, from its middle
 const POINTS = 9;              // the score per second
 const KEY = { K: '#4A4540', W: '#FFFDF8', S: '#CFC6BA' };   // the friend's space bar
 
@@ -91,7 +93,7 @@ function scene(me, base, dir) {
   sc.draw = now => {
     const left = sc.x - (dir > 0 ? BACK : AHEAD - 1) * s;
     blit(groundPx(BACK + AHEAD, sc.roll * dir), left, sc.y, s, now, me.look);
-    blit(inside(cloudPx(), dir * sc.cloud), sc.x + dir * sc.cloud * s, sc.y - 30 * s, s, now, me.look);
+    blit(inside(cloudPx(), dir * sc.cloud), sc.x + dir * sc.cloud * s, sc.y - 27 * s, s, now, me.look);
     for (const o of sc.things) {
       if (o.gone) continue;
       const ox = Math.round(dir * o.at);
@@ -161,7 +163,7 @@ async function play(g, { ledge, dir }, { friend = null, mode = 'cheer', crash = 
     sc = scene(me, ledge, dir);
     await animate(300, g, t => { sc.alpha = t; });
     const hi = me.hiScore || 0;
-    texts.push(caption(me, sc, dir * (AHEAD - 24), 42, now => {
+    texts.push(caption(me, sc, dir * (AHEAD - 24), 36, now => {
       if (now < flashTo && Math.floor(now / 125) % 2) return [];
       return textPx((hi ? `HI ${scoreText(hi)}  ` : '') + scoreText(score));
     }));
@@ -184,27 +186,27 @@ async function play(g, { ledge, dir }, { friend = null, mode = 'cheer', crash = 
       if (!ledge.geom()) return;                           // its surface went away
       sc.roll += SPEED * dt;
       sc.cloud -= SPEED * 0.2 * dt;
-      if (sc.cloud < -BACK - 8) sc.cloud = AHEAD + 8;
+      if (sc.cloud < -BACK - 6) sc.cloud = AHEAD + 6;
       const before = score;
       score += POINTS * dt;
       if (Math.floor(score / 100) > Math.floor(before / 100)) flashTo = now + 1000;   // every hundred, as in the game
       stride += SPEED * dt / STEP;
       while (queue.length && now - t0 >= queue[0].t) {
         const o = queue.shift();
-        sc.things.push({ ...o, at: AHEAD - 6, rise: 0, w: o.type === 'ptero' || o.type === 'prize' ? 8 : cactusSize(o.type).w, last: !queue.length });
+        sc.things.push({ ...o, at: AHEAD - 6, rise: 0, w: o.type === 'ptero' || o.type === 'prize' ? 6 : cactusSize(o.type).w, last: !queue.length });
       }
       for (const o of sc.things) {
         if (o.gone) continue;
         o.at -= SPEED * (o.type === 'ptero' ? 1.15 : 1) * dt;
         o.rise = Math.min(1, o.rise + dt * 4);
-        if (o.type === 'prize' && o.at <= 6) {             // it runs into the prize: a burst in its colors, and a heart
+        if (o.type === 'prize' && o.at <= 5) {             // it runs into the prize: a burst in its colors, and a heart
           o.gone = true;
           const colors = [...new Set(sc.prize.map(([, , tag]) => me.look.color(tag, 0, 0, now))), '#FFFFFF'];
-          fx.burst(sc.x + dir * 8 * s, sc.y - 6 * s, s, colors, 18, 12, 30, 700);
-          fx.heart(sc.x + dir * 6 * s, sc.y - 24 * s, s);
+          fx.burst(sc.x + dir * 6 * s, sc.y - 5 * s, s, colors, 18, 12, 30, 700);
+          fx.heart(sc.x + dir * 4 * s, sc.y - 17 * s, s);
         } else if (o.type === 'ptero') {                   // under the pterodactyl
-          if (!ducking && o.at - 10 <= FRONT + 4 && o.at + 10 > -FRONT) { ducking = true; shift += showLook(me, 'duck', { keepBack: true }); }
-          if (ducking && o.at + 10 < -FRONT - 3) { ducking = false; shift += showLook(me, null, { keepBack: true }); }
+          if (!ducking && o.at - WING <= FRONT + 4 && o.at + WING > -FRONT) { ducking = true; shift += showLook(me, 'duck', { keepBack: true }); }
+          if (ducking && o.at + WING < -FRONT - 3) { ducking = false; shift += showLook(me, null, { keepBack: true }); }
         } else if (o.type !== 'prize' && !o.jumped) {     // over a cactus, or into the last one
           if (o.last && crash) { if (o.at - o.w / 2 <= FRONT - 2) crashed = true; }
           else if (o.at <= LEAP_AT && jumpAt === null) {
@@ -257,8 +259,8 @@ async function gameOver(g, sc, texts, { gC, key }) {
   p.variant = 'dead'; me.jump = 0;
   const mid = dir * (AHEAD - BACK) / 2 + dir * 6;
   await wait(250, g);
-  texts.push(caption(me, sc, mid, 32, () => textPx('GAME OVER', { gap: 2 })));
-  const button = caption(me, sc, mid, 24, () => RESTART);
+  texts.push(caption(me, sc, mid, 29, () => textPx('GAME OVER', { gap: 2 })));
+  const button = caption(me, sc, mid, 21, () => RESTART);
   texts.push(button);
   await wait(1400, g);
   if (gC && isCurrent(gC)) {
@@ -278,18 +280,47 @@ async function gameOver(g, sc, texts, { gC, key }) {
   await wait(250, g);
 }
 
+// Two low hops, then it leans forward to see where the cactus went.
+async function lowHops(g) {
+  const me = g.me, p = me.pose;
+  const { target, rot, rotAround, jump } = me, { eyes } = p;
+  setShape(me, 'side', 'side');
+  try {
+    await wait(600, g);
+    for (const height of [3, 5]) {
+      await animate(1500, g, t => { me.jump = height * me.s * Math.sin(Math.PI * t) ** 2; });
+      me.jump = 0;
+      await wait(900, g);
+    }
+    me.rotAround = 'center';
+    p.eyes = 'down';
+    await animate(3000, g, t => {
+      me.rot = me.face * 0.24 * Math.sin(Math.PI * t);
+      me.jump = groundLift(me, me.rot) * me.s;
+    });
+    me.target = target;
+    await wait(400, g);
+  } finally {
+    Object.assign(me, { target, rot, rotAround, jump });
+    p.eyes = eyes;
+  }
+}
+
 export default {
-  label: 'Plays the dino game',
+  label: 'Dino game',
+  size: 'small',
+  needs: { floor: Math.ceil((AHEAD + 10) / 0.6) },
   async idle(g) {
     const me = g.me;
     standHere(me);
+    if (!may(g, 'big')) return lowHops(g);
     const base = me.anchor && baseOf(me.anchor);
     // With a friend about now and then (asked to, by Show me, it always tries): the nearest one.
     const due = !me.idle || clockNow() - (me.dinoGameAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friends = !due || g.together || !base || !trackFor(me, base, true) ? []
       : cast.filter(o => free(me, o) && !APART.includes(o.design.id) && fits(o, base))
         .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
-    if (friends.some(o => hooks.playWith?.(me, [o], ([gD, gC]) => together(gD, gC)))) {
+    if (friends.some(o => roomToPlay(me, o, trackFor(me, base, true)) && hooks.playWith?.(me, [o], ([gD, gC]) => together(gD, gC)))) {
       me.dinoGameAt = clockNow();
       return;                                              // the game takes over from here
     }
@@ -300,8 +331,13 @@ export default {
 // A game on its own (crash: it misses the last cactus); with no room for one, a jump on the spot.
 export async function game(g, { crash = chance(1 / 3) } = {}) {
   const me = g.me, track = trackFor(me, me.anchor && baseOf(me.anchor));
-  if (!track) { await spriteJump(g, { x: me.x, y: me.y }, { over: 16 }); return; }
+  if (!track) { await spriteJump(g, { x: me.x, y: me.y }, { over: 12 }); return; }
   await play(g, track, { crash });
+}
+
+function roomToPlay(D, C, track) {
+  const s = D.s, spot = D.x - track.dir * FRIEND * s;
+  return canMakeRoom([D, C, { x: spot, y: D.y }, { x: D.x + track.dir * AHEAD / 2 * s, y: D.y }, { x: D.x + track.dir * AHEAD * s, y: D.y }], 14 * s);
 }
 
 // The game with a friend: it comes and stands behind Dino, and they play (mode: the friend
@@ -312,7 +348,7 @@ export async function together(gD, gC, { mode = chance(0.6) ? 'press' : 'cheer',
   const base = D.anchor && baseOf(D.anchor), track = trackFor(D, base, true);
   if (!track || !fits(C, base)) return;
   const spot = D.x - track.dir * FRIEND * s;
-  hooks.makeRoom?.([D, C, { x: spot, y: D.y }, { x: D.x + track.dir * AHEAD / 2 * s, y: D.y }, { x: D.x + track.dir * AHEAD * s, y: D.y }], 14 * s);
+  if (hooks.makeRoom?.([D, C, { x: spot, y: D.y }, { x: D.x + track.dir * AHEAD / 2 * s, y: D.y }, { x: D.x + track.dir * AHEAD * s, y: D.y }], 14 * s) === false) return;
   D.pose.eyes = 'center';
   await travelTo(at(base, spot), gC);
   if (!C.anchor || baseOf(C.anchor).id !== base.id) return;    // it couldn't get there

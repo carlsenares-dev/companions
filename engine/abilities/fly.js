@@ -12,6 +12,7 @@ const WAVE = 30;    // one rise or dip every this many of its pixels along the w
 
 export default {
   label: 'Flies',
+  size: 'medium',
   async travel(spot, g) {
     const me = g.me, s = me.s;
     let end = spotPoint(me, spot);

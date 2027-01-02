@@ -4,7 +4,7 @@
 //!
 //! The events come from notifications AppKit and Foundation deliver on the main thread's run
 //! loop (`observers`): NSWorkspace's sleep, wake, screens asleep or awake and the session given
-//! to another user or back (fast user switching, reported as locked and unlocked), and the
+//! to another user or back (fast user switching), and the
 //! distributed `com.apple.screenIsLocked` / `com.apple.screenIsUnlocked`. The power is read
 //! right away, every `POWER_POLL` and when the low power mode changes
 //! (`NSProcessInfoPowerStateDidChangeNotification`); a change of the power source shows within
@@ -20,8 +20,8 @@ use objc2_app_kit::{
     NSWorkspaceScreensDidWakeNotification, NSWorkspaceSessionDidBecomeActiveNotification,
     NSWorkspaceSessionDidResignActiveNotification, NSWorkspaceWillSleepNotification,
 };
-use objc2_core_foundation::{CFRetained, CFString, CFType};
-use objc2_core_graphics::{CGEventSource, CGEventSourceStateID, CGEventType};
+use objc2_core_foundation::{CFBoolean, CFDictionary, CFRetained, CFString, CFType};
+use objc2_core_graphics::{CGEventSource, CGEventSourceStateID, CGEventType, CGSessionCopyCurrentDictionary};
 use objc2_foundation::{
     NSDistributedNotificationCenter, NSNotificationCenter, NSProcessInfo, NSProcessInfoPowerStateDidChangeNotification,
     NSString,
@@ -36,15 +36,31 @@ const POWER_POLL: Duration = Duration::from_secs(2);
 /// `kCGAnyInputEventType`: keys, buttons, moves and scrolls alike.
 const ANY_INPUT: CGEventType = CGEventType(u32::MAX);
 
+/// The combined session state counts synthetic input too (a mouse and keyboard shared from
+/// another computer); the HID state would see only this Mac's own devices.
+const SESSION: CGEventSourceStateID = CGEventSourceStateID::CombinedSessionState;
+
+/// Time since the last event of any of these kinds.
+fn since(kinds: &[CGEventType]) -> u64 {
+    let ms = |&kind| {
+        let seconds = CGEventSource::seconds_since_last_event_type(SESSION, kind);
+        if seconds.is_finite() && seconds > 0.0 { (seconds * 1000.0) as u64 } else { 0 }
+    };
+    kinds.iter().map(ms).min().unwrap_or(0)
+}
+
 pub fn idle_ms() -> u64 {
-    // The combined session state counts synthetic input too (a mouse and keyboard shared from
-    // another computer); the HID state would see only this Mac's own devices.
-    let seconds = CGEventSource::seconds_since_last_event_type(CGEventSourceStateID::CombinedSessionState, ANY_INPUT);
-    if seconds.is_finite() && seconds > 0.0 {
-        (seconds * 1000.0) as u64
-    } else {
-        0
-    }
+    since(&[ANY_INPUT])
+}
+
+pub fn typed_ms() -> Option<u64> {
+    Some(since(&[CGEventType::KeyDown, CGEventType::FlagsChanged, CGEventType::ScrollWheel]))
+}
+
+pub fn presses() -> Option<(u32, u64)> {
+    let kinds = [CGEventType::LeftMouseDown, CGEventType::RightMouseDown, CGEventType::OtherMouseDown];
+    let count = kinds.iter().fold(0u32, |sum, &kind| sum.wrapping_add(CGEventSource::counter_for_event_type(SESSION, kind)));
+    Some((count, since(&kinds)))
 }
 
 #[link(name = "IOKit", kind = "framework")]
@@ -129,8 +145,8 @@ fn observe(tx: &Sender<Msg>) -> Observers {
             (NSWorkspaceDidWakeNotification, || Msg::Event(SessionEvent::Resumed)),
             (NSWorkspaceScreensDidSleepNotification, || Msg::Event(SessionEvent::DisplayOff)),
             (NSWorkspaceScreensDidWakeNotification, || Msg::Event(SessionEvent::DisplayOn)),
-            (NSWorkspaceSessionDidResignActiveNotification, || Msg::Event(SessionEvent::Locked)),
-            (NSWorkspaceSessionDidBecomeActiveNotification, || Msg::Event(SessionEvent::Unlocked)),
+            (NSWorkspaceSessionDidResignActiveNotification, || Msg::Event(SessionEvent::Inactive)),
+            (NSWorkspaceSessionDidBecomeActiveNotification, || Msg::Event(SessionEvent::Active)),
         ]
     };
     for (name, msg) in events {
@@ -150,14 +166,29 @@ fn observe(tx: &Sender<Msg>) -> Observers {
     observers
 }
 
+/// The lock flag isn't always supplied. Its absence never counts as an unlock.
+fn reconcile(tell: &mut dyn FnMut(SessionEvent)) {
+    let Some(session) = CGSessionCopyCurrentDictionary() else { return };
+    // SAFETY: the session dictionary has string keys and CF object values.
+    let session: &CFDictionary<CFString, CFType> = unsafe { session.cast_unchecked() };
+    let flag = |key: &'static str| session.get(&CFString::from_static_str(key))?.downcast_ref::<CFBoolean>().map(|b| b.as_bool());
+    super::super::session_status(flag("kCGSSessionOnConsoleKey"), flag("CGSSessionScreenIsLocked"), tell);
+}
+
 fn session_thread(mut on_event: Box<dyn FnMut(SessionEvent) + Send>, rx: Receiver<Msg>) {
+    reconcile(&mut on_event);
     let mut reported = PowerReport::default();
     loop {
         if let Some(event) = reported.update(power()) {
             on_event(event);
         }
         match rx.recv_timeout(POWER_POLL) {
-            Ok(Msg::Event(event)) => on_event(event),
+            Ok(Msg::Event(event)) => {
+                if matches!(event, SessionEvent::Resumed | SessionEvent::Active) {
+                    reconcile(&mut on_event);
+                }
+                on_event(event);
+            }
             Ok(Msg::Power) | Err(RecvTimeoutError::Timeout) => {}
             Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected) => return,
         }
@@ -183,6 +214,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn returning_to_the_console_does_not_infer_an_unlock() {
+        let mut events = Vec::new();
+        super::super::super::session_status(Some(true), None, |event| events.push(event));
+        assert_eq!(events, [SessionEvent::Active]);
+    }
+
+    #[test]
     fn power_sources() {
         assert!(on_battery(Some("Battery Power")));
         assert!(on_battery(Some("UPS Power")));
@@ -204,7 +242,10 @@ mod tests {
     #[test]
     fn idle_time_and_power_answer() {
         // The real values depend on the machine; they only have to come back (no prompt, no hang).
-        let _ = idle_ms();
+        let any = idle_ms();
+        let (_, pressed) = presses().unwrap();
+        // (Read after it, and a kind by itself is never newer than any input.)
+        assert!(typed_ms().unwrap() + 50 >= any && pressed + 50 >= any);
         let _ = power();
     }
 }

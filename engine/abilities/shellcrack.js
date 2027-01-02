@@ -4,7 +4,8 @@
 // away and climbs out and shakes itself dry, and the pond drains away. With no room for a pond it
 // does it all lying on its back where it is.
 
-import { wait, animate, rand, lerp } from '../core.js';
+import { may, easeInOut, wait, animate, rand, lerp } from '../core.js';
+import { standHere } from '../acts.js';
 import { setShape, snapShape } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
@@ -19,9 +20,61 @@ const R = 14;                         // its pond's size (its pixels either side
 // Its chest, lying on its back: where the clam goes ("paws" of its float look).
 const chest = me => cellPoint(me, me.design.body.side?.variants?.float?.paws || [7, 4]);
 
+// On its back it knocks three times, lifts the open clam to its mouth and gets up again.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  if (!me.anchor) return;
+  const { target, face } = me, { legs, variant, eyes, sit } = p;
+  let clam, stone;
+  try {
+    await floatIn(g, null, face);
+    p.variant = 'floatup';
+    clam = thing(me, 'clam', 0);
+    stone = thing(me);
+    clam.alpha = stone.alpha = 0;
+    clam.held = stone.held = false;
+    clam.lift = 1;
+    const knock = k => {
+      const q = chest(me), rise = Math.round(2 * k);
+      Object.assign(clam, q);
+      stone.x = q.x + face * (1 + rise) * me.s;
+      stone.y = q.y - (4 + rise) * me.s;
+    };
+    await animate(900, g, t => { knock(0); clam.alpha = t; stone.alpha = t * t; });
+    for (let k = 0; k < 3; k++) {
+      await animate(1700, g, t => knock(Math.sin(Math.PI * t) ** 2));
+      if (k < 2) await animate(300, g, () => knock(0));
+    }
+    await animate(800, g, t => { knock(0); stone.alpha = 1 - t; clam.open = t; });
+    props.delete(stone);
+    await animate(900, g, () => knock(0));
+    const eat = k => {
+      const q = chest(me);
+      clam.x = q.x + face * Math.round(5 * k) * me.s;
+      clam.y = q.y - Math.round(2 * Math.sin(Math.PI * k)) * me.s;
+    };
+    await animate(1400, g, t => eat(easeInOut(t)));
+    p.eyes = 'closed';
+    await animate(900, g, t => { eat(1); clam.alpha = 1 - t; });
+    await wait(850, g);
+    p.eyes = 'center';
+    await floatOut(g, null);
+    setShape(me, 'normal', 'front');
+    await wait(650, g);
+  } finally {
+    props.delete(clam);
+    props.delete(stone);
+    me.target = target;
+    Object.assign(p, { legs, variant, eyes, sit });
+  }
+}
+
 export default {
-  label: 'Cracks a shell on its belly',
+  label: 'Opens shell',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     if (me.anchor?.rest !== 'stand') return;
     const face = me.view === 'side' ? me.face : Math.random() < 0.5 ? 1 : -1;

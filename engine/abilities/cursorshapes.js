@@ -47,20 +47,29 @@ export function clickRing(x, y, s, { double = false } = {}) {
 // moment ago, fading. leave(me) adds one where it is now; they go by themselves.
 const LIFE = 260;                // ms an afterimage lasts
 const trails = new WeakMap();
+export function clearTrail(me) {
+  props.delete(trails.get(me));
+  trails.delete(me);
+}
 export function leaveTrail(me) {
   let t = trails.get(me);
   if (!t || !props.has(t)) {
     t = { kind: 'pointerTrail', owner: me, ghosts: [], draw(now) {
       const ctx = env.ctx;
       t.ghosts = t.ghosts.filter(q => now - q.t < LIFE);
+      if (!t.ghosts.length) {
+        props.delete(t);
+        if (trails.get(me) === t) trails.delete(me);
+        return;
+      }
       for (const q of t.ghosts) {
         ctx.globalAlpha = 0.4 * (1 - (now - q.t) / LIFE);
-        blit(q.px, q.x, q.y, q.s, now, me.look);
+        blit(q.px, q.x, q.y, q.s, now, q.look);
       }
       ctx.globalAlpha = 1;
     } };
     trails.set(me, t);
     props.add(t);
   }
-  if (me.rig) t.ghosts.push({ px: me.rig.px, x: me.x, y: me.y - me.jump + me.bob, s: me.s, t: clockNow() });
+  if (me.rig) t.ghosts.push({ px: me.rig.px, look: me.look, x: me.x, y: me.y - me.jump + me.bob, s: me.s, t: clockNow() });
 }

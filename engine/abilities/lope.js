@@ -11,7 +11,7 @@ import { slideAlong } from './slide.js';
 const SLIDE_FROM = 36;           // a walk at least this long (its pixels) is a slide instead
 
 export default {
-  label: 'Lopes along',
+  label: 'Jogs',
   async walk(ledge, toX, g, opts) {
     const me = g.me;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();      // already there

@@ -17,29 +17,28 @@ const FALLS = [-8, 6, -3, 9, 0];      // where each comes down, its pixels from 
 const GRAZE = 2;                      // the one that grazes it
 
 export default {
-  label: 'Looses a volley that rains down',
+  label: 'Arrow rain',
   range: 'far',
   async attack(g, mite) {
-    const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, light = moonOf(me);
+    const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, light = moonOf(me), duel = !!mite.foe;
     const live = new Set(), keep = a => { live.add(a); return a; };
     try {
       await takeBow(g, dir);
       // High, at the sky over the pest.
       const sky = () => ({ x: lerp(me.x, mite.x, 0.4), y: Math.min(me.y, mite.y) - 80 * s });
       p.eyes = 'up';
-      await swing(g, aimAt(me, sky()), 320);
+      await swing(g, aimAt(me, sky()), duel ? 180 : 320);
       const ups = [];
       for (let k = 0; k < FALLS.length; k++) {
-        await drawBow(g, k ? 170 : 320);
+        await drawBow(g, duel ? (k ? 40 : 180) : k ? 170 : 320);
         const a = keep(await loose(g)), high = { x: sky().x + (k - 2) * 5 * s, y: sky().y };
         const up = fly(g, a, () => high, { speed: 320 }).then(() => { props.delete(a); live.delete(a); });
         up.catch(() => {});
         ups.push(up);
-        await wait(90, g);
+        await wait(duel ? 30 : 90, g);
       }
-      await Promise.all(ups);
-      await wait(260, g);
-      // Down they come, one after another.
+      if (!duel) { await Promise.all(ups); await wait(260, g); }
+      // Down they come, one after another. (In a duel the first is down before the last is all the way up.)
       p.eyes = dir > 0 ? 'right' : 'left';
       const at = markOf(mite), ground = groundOf(mite), top = Math.max(-6 * s, at.y - 110 * s), falls = [];
       for (let k = 0; k < FALLS.length; k++) {
@@ -49,15 +48,15 @@ export default {
         const fall = fly(g, a, to, { speed: 300 }).then(() => {
           if (k === GRAZE && mite.alive) { mite.hit = 1; wait(160, g).then(() => { mite.hit = 0; }, () => {}); }
           if (last && mite.alive) { mite.hit = 1; flare(me, a.x, a.y, light, { n: 10, speed: 10, arm: 2 }); killMite(mite); }
-          lodge(me, a, mite, { life: 1500 + (FALLS.length - k) * 120 });
+          lodge(me, a, mite, { life: (duel ? 600 : 1500) + (FALLS.length - k) * 120 });
           live.delete(a);
         });
         fall.catch(() => {});
         falls.push(fall);
-        await wait(clamp(150 - k * 10, 90, 150), g);
+        await wait(duel ? 70 : clamp(150 - k * 10, 90, 150), g);
       }
       await Promise.all(falls);
-      await wait(380, g);
+      await wait(duel ? 160 : 380, g);
       await lower(g);
     } finally {
       for (const a of live) props.delete(a);

@@ -1,0 +1,33 @@
+{
+  "plan": "free",
+  "by": 1,
+  "kind": "floats",
+  "height": 2,
+  "colors": {"P": "#C9A2F2", "p": "#A87BDD", "L": "#E6D2FF", "K": "#2B1B45", "W": "#FFFFFF", "t": "#D9BCF7"},
+  "front": {
+    "art": [
+      "....PPPPP....",
+      "..PPLLPPPPP..",
+      ".PPLPPPPPPPP.",
+      ".PLPPPPPPPPP.",
+      "PPPPPPPPPPPPP",
+      "PPPWKPPPWKPPP",
+      "PPPKKPPPKKPPP",
+      "PPPKKPPPKKPPP",
+      "PPPPPPPPPPPPP",
+      "pPpPpPpPpPpPp",
+      ".t...tt...t..",
+      ".t...tt...t..",
+      ".t...tt...t..",
+      ".t...tt...t..",
+      ".....tt...t..",
+      ".....tt......"
+    ],
+    "eyes": {"how": "painted", "boxes": [[3, 5, 4, 7], [8, 5, 9, 7]]},
+    "legs": {"how": "none"},
+    "arms": {"how": "none"},
+    "hanging": {"how": "painted", "boxes": [[1, 10, 1, 13], [5, 10, 6, 15], [10, 10, 10, 14]]}
+  },
+  "side": {"from": "front"},
+  "picks": {"walk": "none", "travel": ["fly"]}
+}

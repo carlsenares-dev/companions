@@ -6,7 +6,7 @@
 // takes a little walk first and doesn't like how it went, or where there's no room for one, turns
 // itself over to see what's on the other side.
 
-import { wait, animate, clamp, easeInOut, rand } from '../core.js';
+import { may, wait, animate, clamp, easeInOut, rand } from '../core.js';
 import { clockNow } from '../clock.js';
 import { spotPoint, setShape, pulse } from '../companion.js';
 import { travelTo, arrive, baseOf, fallDown } from '../travel.js';
@@ -25,7 +25,7 @@ function wayProp(me, trip) {
     const s = me.s, pts = [];
     for (const { t, x, y, jump } of trip.steps) {
       if (t < way.from * total || t > way.to * total) continue;
-      const q = [x, y - jump - 4 * s], last = pts.at(-1);
+      const q = [x, y - jump - 3 * s], last = pts.at(-1);
       if (!last || Math.hypot(q[0] - last[0], q[1] - last[1]) > 1.5 * s) pts.push(q);
     }
     if (pts.length > 1) drawTape(me, pts, now);
@@ -38,7 +38,7 @@ function wayProp(me, trip) {
 async function littleWalk(g) {
   const me = g.me, base = baseOf(me.anchor), q = base.geom();
   if (!q) return false;
-  const lo = q.x1 + 11 * me.s, hi = (base === FLOOR ? castleLeft() : q.x2) - 11 * me.s, dir = hi - me.x > me.x - lo ? 1 : -1;
+  const half = me.shapes.normal.bw / 2 * me.s, lo = q.x1 + half, hi = (base === FLOOR ? castleLeft() : q.x2) - half, dir = hi - me.x > me.x - lo ? 1 : -1;
   if (Math.max(hi - me.x, me.x - lo) < 8 * me.s) return false;
   await travelTo({ ledge: base, dx: clamp(me.x + dir * rand(15, 19) * me.s, lo, Math.max(lo, hi)) - q.x1, rest: 'stand' }, g, 'walk');
   // Hm. No.
@@ -97,16 +97,15 @@ export async function rewindTrip(g, trip) {
 }
 
 export default {
-  label: 'Rewinds its last trip',
+  label: 'Rewinds',
+  size: 'small',
   async idle(g) {
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;
     let trip = lastTrip(me);
-    if (!trip) {
-      if (!await littleWalk(g)) { await flipOver(g); await wait(300, g); return; }
-      trip = lastTrip(me);
-    }
+    if (!may(g, 'big') || (!trip && !await littleWalk(g))) { await flipOver(g); await wait(300, g); return; }
+    trip ??= lastTrip(me);
     if (trip) await rewindTrip(g, trip);
   },
 };

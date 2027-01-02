@@ -8,6 +8,15 @@
 //   await b.close();
 //   await say(g, 'Hello!', 2000);   // shows it for 2 s
 //   await say(g, '{name}?', 1100, { vars: { name } });   // {name} filled in, in every language
+//   await speak(g, 'A long one...', { letters: 26 });   // wider than most: up to so many letters on a line
+//   await speak(g, 'Throw it!', { hint: true, clear: () => ({ l, t, r, b }) });   // one that has to be read
+//   const b = await speak(g, 'Mind the gap.', { hint: true, button: 'Got it' });   // one that stays until it's clicked
+//
+// Most bubbles are there to look at. A `hint` tells the person something: its letters are at least twice
+// as large as the smallest on every screen, and it covers neither the speaker nor what it is about (`clear`).
+// A hint with a `button` has it under its text and lies over every window. It only looks like one: whoever shows it takes the
+// clicks (`bubble.area()`: its box on the screen as it was drawn last, or null; `bubble.isDown`: it looks pressed), as
+// desktop/app/notice.js does.
 //
 // A bubble is a prop owned by the speaker, so it goes away when its action is interrupted. It
 // sits above the speaker's head, or beside it when there's no room above, and stays on screen.
@@ -20,7 +29,8 @@
 // spoken('...'). Write the words out in the call: a text put together in code (`${name}?`) can't
 // be translated, so it takes {name} and vars instead.
 
-import { env, clamp, wait, animate, still } from './core.js';
+import { env, clamp, wait, animate, still, readable } from './core.js';
+import { drawButton, hintAt, stayAt, withButton } from './hint.js';
 import { props } from './stage.js';
 import { drawText, textWidth, reach, canWrite } from './pixelfont.js';
 import { tr, fill, language, SPOKEN } from './i18n.js';
@@ -28,7 +38,7 @@ import { tr, fill, language, SPOKEN } from './i18n.js';
 const INK = '#1E1E24', EDGE = '#3A3A44', FILL = '#FFFFE1', BULLET = '#2F6FD6';
 const LINE = 7;                     // font pixels from one line to the next
 const PAD = 3;                      // from the edge to the text
-const MAX = 15;                     // letters on a line, at most
+const MAX = 15;                     // letters on a line, at most (`letters`: another number)
 const BULLET_W = 5;                 // a choice's bullet and the space after it
 const TAIL = 3;                     // how far the tail reaches out of the box
 
@@ -47,12 +57,12 @@ export function spoken(text, vars) {
 // list to pick from, a table by companion), so tools/strings.mjs finds them. Returns them as they are.
 export const saying = text => text;
 
-// Splits text into lines of at most MAX letters, at spaces (not at no-break ones: « Oui ! »).
-function wrap(text) {
+// Splits text into lines of at most `most` letters, at spaces (not at no-break ones: « Oui ! »).
+function wrap(text, most = MAX) {
   const lines = [];
   let line = '';
   for (const word of text.toUpperCase().split(/[^\S  ]+/).filter(Boolean)) {
-    if (line && (line + ' ' + word).length > MAX) { lines.push(line); line = word; } else line = line ? line + ' ' + word : word;
+    if (line && (line + ' ' + word).length > most) { lines.push(line); line = word; } else line = line ? line + ' ' + word : word;
   }
   if (line) lines.push(line);
   return lines;
@@ -73,23 +83,36 @@ function layout(lines) {
 // The bubble for `me` saying `text`, with `options` (choices, each on its own line with a
 // bullet), both in the language in use. It's a prop, drawn in front of everyone: add it to props
 // to show it. `alpha` fades it.
-export function bubbleOf(me, text, { options = [], vars } = {}) {
-  const lines = [...wrap(spoken(text, vars)).map(t => ({ t, bullet: false })), ...options.map(o => ({ t: spoken(o, vars).toUpperCase(), bullet: true }))];
-  const box = layout(lines);
-  return { kind: 'speech', owner: me, alpha: 0, drawFront: () => drawBubble(me, lines, box) };
+export function bubbleOf(me, text, { options = [], vars, letters, hint = false, clear = () => null, button = null } = {}) {
+  const lines = [...wrap(spoken(text, vars), letters).map(t => ({ t, bullet: false })), ...options.map(o => ({ t: spoken(o, vars).toUpperCase(), bullet: true }))];
+  const box = button ? withButton(layout(lines), spoken(button, vars).toUpperCase()) : layout(lines);
+  let last = null;                                       // (where a hint is, it stays as long as it can)
+  const drawHint = () => {
+    const least = Math.ceil(2 * (env.unit || 1)), size = { tail: TAIL + 1, u: Math.max(least, bubbleScale()) };
+    last = button ? stayAt(me.bbox, box, { last, least, ...size }) : hintAt(me.bbox, clear(), box, { last: last?.way, ...size });
+    return drawBubble(me, lines, box, last);
+  };
+  const bubble = { kind: 'speech', owner: me, alpha: 0, drawFront: () => (hint && me.bbox ? drawHint() : drawBubble(me, lines, box)) };
+  if (import.meta.companionsEmbed || !button) return bubble;
+  let drawn = null;
+  const { drawFront } = bubble;
+  // (`me`: nobody whom a window could hide it with. `redraw`: nothing of it moves by itself.)
+  return Object.assign(bubble, { me: null, redraw: 'still', isDown: false, area: () => drawn && { x: drawn.x, y: drawn.y, width: box.w * drawn.u, height: box.h * drawn.u },
+    drawFront() { drawn = drawFront() ?? null; if (drawn) drawButton(box.button, drawn, bubble.isDown); } });
 }
 
 // Drawn in font pixels of u screen pixels (sized to the screen's companions, so it stays readable
-// over a small one sitting on text): a pale yellow box with rounded corners and a thin dark edge,
-// and a tail that points at the speaker's head.
-function drawBubble(me, lines, { w, h, top, pitch }, { ctx = env.ctx, u = Math.max(1, Math.floor(env.S * 0.45)), width = env.W, height = env.H } = {}) {
+// over a small one sitting on text, and never smaller than at size 3): a pale yellow box with
+// rounded corners and a thin dark edge, and a tail that points at the speaker's head. (`at`: where its corner is, for a hint.)
+const bubbleScale = () => Math.max(1, Math.floor(readable() * 0.45));
+function drawBubble(me, lines, { w, h, top, pitch }, { ctx = env.ctx, u = bubbleScale(), width = env.W, height = env.H, x: atX, y: atY, way = null } = {}) {
   const b = me.bbox;
   if (!b || me.alpha <= 0) return;
   const W = w * u, H = h * u, reach = (TAIL + 1) * u, headX = (b.l + b.r) / 2;
   // Above its head if it fits, else beside it (on the side with more room), level with its head.
-  const above = b.t - H - reach >= 2, right = width - b.r > b.l;
-  const x = Math.round(clamp(above ? headX - W / 2 : right ? b.r + reach : b.l - reach - W, 2, Math.max(2, width - W - 2)));
-  const y = Math.round(clamp(above ? b.t - H - reach : b.t, 2, Math.max(2, height - H - 2)));
+  const above = way ? way !== 'other' && way !== 'beyond' : b.t - H - reach >= 2, right = width - b.r > b.l;
+  const x = atX ?? Math.round(clamp(above ? headX - W / 2 : right ? b.r + reach : b.l - reach - W, 2, Math.max(2, width - W - 2)));
+  const y = atY ?? Math.round(clamp(above ? b.t - H - reach : b.t, 2, Math.max(2, height - H - 2)));
   const rect = (c, r, cw, ch, color) => { ctx.fillStyle = color; ctx.fillRect(x + c * u, y + r * u, cw * u, ch * u); };
   // The box: the edge with its corners cut and rounded inside, and the fill. Nothing is drawn twice,
   // so it fades in and out evenly.
@@ -120,6 +143,7 @@ function drawBubble(me, lines, { w, h, top, pitch }, { ctx = env.ctx, u = Math.m
     if (line.bullet) { rect(c0 + 1, r0 + 1, 1, 3, BULLET); rect(c0, r0 + 2, 3, 1, BULLET); c0 += BULLET_W; }
     drawText(ctx, line.t, x + c0 * u, y + r0 * u, u, INK);
   });
+  return { x, y, u };
 }
 
 // The same bubble on a canvas of its own, its tail down near the middle, for a host's clickable

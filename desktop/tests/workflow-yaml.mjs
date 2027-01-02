@@ -1,6 +1,6 @@
 // Reads the YAML a workflow of ours is written in, so that tests can ask what a job may do instead of
 // searching its text: maps and lists by their indentation, `key: |` blocks, "quoted" and 'quoted'
-// words, [short, lists] and {}. Anything else (anchors, tags, folded blocks) is an error, never
+// words, [short, lists] and { short: maps }. Anything else (anchors, tags, folded blocks) is an error, never
 // a guess. (Node has no YAML reader, and a package only for this isn't worth it.)
 
 /** The text as objects, arrays and strings; true, false and whole numbers as themselves. */
@@ -16,6 +16,8 @@ export function readYaml(text) {
     if (quoted) return quoted[1]?.replaceAll("''", "'") ?? quoted[2];
     const plain = word.replace(/\s+#.*$/, '').trim();
     if (plain === '{}') return {};
+    const short = /^\{ ([\w-]+: [^{}[\]'"]+) \}$/.exec(plain);
+    if (short) return Object.fromEntries(short[1].split(/,\s*/).map((one) => { const [key, value] = one.split(/:\s+/); return [key, scalar(value ?? '', line)]; }));
     const list = /^\[(.*)\]$/.exec(plain);
     if (list) return list[1].trim() ? list[1].split(/,\s*/).map((one) => scalar(one.trim(), line)) : [];
     if (/^['"&*!>|{[%@`]/.test(plain) || /:\s/.test(plain)) fail(line, 'more YAML than this reads');

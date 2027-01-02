@@ -52,8 +52,8 @@ export async function flipLeap(g, target, { toScale = g.me.s, over = null, flips
   // Ta-da!
   setShape(me, 'normal', 'front');
   Object.assign(p, { armL: 'up', armR: 'up', eyes: 'closed' });
-  fx.star(me.x - 8 * me.s, me.y - 13 * me.s, 420);
-  fx.star(me.x + 8 * me.s, me.y - 15 * me.s, 480);
+  fx.star(me.x - 7 * me.s, me.y - 11 * me.s, 420);
+  fx.star(me.x + 7 * me.s, me.y - 13 * me.s, 480);
   await wait(420, g);
   Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' });
   return true;
@@ -67,7 +67,7 @@ export async function leapTo(spot, g, from) {
   let end = spotPoint(me, spot);
   if (!end) return;
   const q = from?.geom(), on = q && Math.abs(q.y - me.y) < 2 * s;
-  if (!on) { await flipLeap(g, () => spotPoint(me, spot) || end, { toScale: spotScale(me, spot), grounded: false }); return; }
+  if (!on) { await flipLeap(g, () => spotPoint(me, spot) || end, { toScale: spotScale(me, spot), grounded: false, over: end.y > me.y ? 0 : null }); return; }   // (with nothing to push off from, straight down)
   const margin = 4 * s, lo = q.x1 + margin, hi = q.x2 - margin;
   const under = end.y > q.y && end.x > q.x1 - 6 * s && end.x < q.x2 + 6 * s;   // right under it: off the nearer end
   const off = under ? (me.x - q.x1 < q.x2 - me.x ? lo : hi) : clamp(end.x, lo, hi);
@@ -82,7 +82,8 @@ export async function leapTo(spot, g, from) {
 }
 
 export default {
-  label: 'Somersaults down',
+  label: 'Flips down',
+  size: 'medium',
   down: true,
   travel: leapTo,
 };

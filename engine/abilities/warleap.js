@@ -14,6 +14,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { startle } from './warcry.js';
 import { fireOf, burning } from './fire.js';
+import { highJump } from './highjump.js';
 
 const DUST = ['#EDE7DF', '#D8CFC2', '#C4B9AA'];
 const RUBBLE = ['#8C7B6B', '#6E5F51', '#A89584'];
@@ -21,7 +22,7 @@ const CRACK = '#3E3229';
 
 // Cracks in the surface at (x, y): jagged lines out both ways, `power` times as long, each with a
 // branch down into it, fading after a while.
-function cracks(me, x, y, power) {
+function cracks(me, x, y, power, aboveFloor) {
   const s = me.s, t0 = clockNow(), cells = [];
   for (const side of [-1, 1]) {
     let r = 0;
@@ -33,7 +34,7 @@ function cracks(me, x, y, power) {
     }
   }
   const life = 1800 * Math.sqrt(power), thick = Math.max(1, Math.round(s * (power > 1.5 ? 0.8 : 0.5)));
-  const prop = { kind: 'cracks', owner: me, alpha: 1, draw(now) {
+  const prop = { kind: 'cracks', owner: me, aboveFloor, alpha: 1, draw(now) {
     const k = clamp((now - t0) / life, 0, 1), ctx = env.ctx;
     ctx.globalAlpha = (1 - k * k) * 0.8;
     ctx.fillStyle = CRACK;
@@ -46,9 +47,9 @@ function cracks(me, x, y, power) {
 
 // A flat ring of dust spreading out from (x, y), `reach` of its pixels wide, after `delay` ms: a
 // white edge with dust inside it, so it shows on light and dark alike.
-function shockwave(me, x, y, reach, delay = 0) {
+function shockwave(me, x, y, reach, delay, aboveFloor) {
   const s = me.s, t0 = clockNow() + delay;
-  const prop = { kind: 'shockwave', owner: me, alpha: 1, draw(now) {
+  const prop = { kind: 'shockwave', owner: me, aboveFloor, alpha: 1, draw(now) {
     const t = (now - t0) / (420 + reach * 5), ctx = env.ctx;
     if (t < 0) return;
     if (t >= 1) { props.delete(prop); return; }
@@ -70,21 +71,21 @@ function shockwave(me, x, y, reach, delay = 0) {
 // A heavy blow on the ground at (x, y), `power` times as hard as its landing: a ring of dust,
 // cracks, dust and rubble flying both ways (and sparks of its fire with `sparks`), and everyone
 // near jumps.
-export function slam(me, x, y, power = 1, sparks = false) {
-  const s = me.s;
-  shockwave(me, x, y, 22 * power);
-  if (power > 1.2) shockwave(me, x, y, 30 * power, 140);
-  cracks(me, x, y, power);
+export function slam(me, x, y, power = 1, sparks = false, aboveFloor = false) {
+  const s = me.s, effect = aboveFloor ? { aboveFloor, owner: me } : {};
+  shockwave(me, x, y, 22 * power, 0, aboveFloor);
+  if (power > 1.2) shockwave(me, x, y, 30 * power, 140, aboveFloor);
+  cracks(me, x, y, power, aboveFloor);
   for (const side of [-1, 1]) for (let k = 0; k < Math.round(8 * power); k++) {
     fx.emit({ kind: 'square', x: x + side * rand(2, 6) * s, y: y - rand(0, 1) * s, vx: side * rand(12, 30) * power * s, vy: -rand(4, 14) * s, g: 50 * s,
-      life: rand(380, 620), size: rand(0.6, 1.2), color: pick(DUST), shrink: true, fade: 0.85 });
+      life: rand(380, 620), size: rand(0.6, 1.2), color: pick(DUST), shrink: true, fade: 0.85, ...effect });
   }
   for (let k = 0; k < Math.round(6 * power); k++) fx.emit({ kind: 'square', x: x + rand(-4, 4) * s, y: y - s, vx: rand(-8, 8) * power * s, vy: -rand(12, 22) * s, g: 70 * s,
-    life: rand(450, 650), size: rand(0.5, 0.8), color: pick(RUBBLE), fade: 1 });
+    life: rand(450, 650), size: rand(0.5, 0.8), color: pick(RUBBLE), fade: 1, ...effect });
   if (sparks) {
     const fire = fireOf(me);
     for (let k = 0; k < Math.round(14 * power); k++) fx.emit({ kind: 'square', x: x + rand(-2, 2) * s, y: y - s, vx: rand(-26, 26) * s, vy: -rand(10, 30) * s, g: 60 * s,
-      life: rand(300, 560), size: rand(0.35, 0.7), color: pick(fire.slice(0, 3)), shrink: true, fade: 1 });
+      life: rand(300, 560), size: rand(0.35, 0.7), color: pick(fire.slice(0, 3)), shrink: true, fade: 1, ...effect });
     // A hard one sends a wave of fire racing along the ground both ways.
     if (power >= 1.5) for (let k = 1; k <= 4; k++) for (const side of [-1, 1]) {
       burning(me, x + side * k * 4 * s, y, fire, { wide: 1, tall: 4.5 - k * 0.6, life: 700 + k * 90, delay: k * 55 });
@@ -96,8 +97,27 @@ export function slam(me, x, y, power = 1, sparks = false) {
 // Time through a leap, slowed at the top so it hangs there a moment.
 export const hang = t => { const v = 2 * t - 1; return 0.5 + 0.5 * Math.sign(v) * Math.abs(v) ** 1.8; };
 
+// His quiet way up: the same crouch and jump without the blow. The spear goes back, then up as he takes off in a puff of
+// sparks, the cape streams, and he lands like anybody else.
+function springUp(spot, g) {
+  const me = g.me, p = me.pose;
+  return highJump(g, spot, {
+    crouching(t) { p.armR = lerp(0, -0.35, easeOut(t)); },
+    off() { fx.burst(me.x, me.y - me.s, me.s, fireOf(me).slice(0, 3), 9, 9, 18, 380); },
+    flying(t, rise) {
+      p.legs = 'walk'; p.stride = 1.2;
+      p.tail = 0.5 + 0.9 * Math.abs(rise);
+      p.armR = lerp(0.4, 2.5, clamp(t * 3, 0, 1)) - 1.9 * clamp(t * 2.5 - 1.5, 0, 1);
+    },
+  }).finally(() => Object.assign(p, { armR: 'side', tail: 0, stride: 0 }));
+}
+
 export default {
-  label: 'Mighty leap',
+  label: 'Mighty jump',
+  size: 'big',
+  calm: springUp,
+  // (It leaps out of the way of a big attack, or comes down: getaway.js.)
+  leaves(me, x, y, lands) { shockwave(me, x, y, lands ? 9 : 13, 0); fx.burst(x, y - me.s, me.s, fireOf(me).slice(0, 3), lands ? 6 : 14, 16, 40, 380); },
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

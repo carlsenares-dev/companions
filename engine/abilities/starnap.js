@@ -4,6 +4,7 @@
 // (and it rises and sinks with it), and now and then a speck of sparkle drifts up off it. Waking,
 // it shines up bright for a moment.
 
+import { napTint, endDrawing } from './temporary.js';
 import { animate, rand, pick, wait, clamp } from '../core.js';
 import { aboveHead, pulse, setShape } from '../companion.js';
 import { travelTo } from '../travel.js';
@@ -22,9 +23,11 @@ const SINK = 1;                  // how much lower it floats asleep, its pixels 
 
 const halos = new WeakMap();
 
+
 export default {
-  label: 'Sleeps in a corner, glowing softly',
+  label: 'Glowing nap',
   sleep: {
+    cutShort(me) { endDrawing(me); delete me.nextSpeck; },
     async fallAsleep(g) {
       const me = g.me, corner = cornerOf(me);
       if (corner) await travelTo(corner, g);
@@ -37,7 +40,7 @@ export default {
       halo.on = clockNow();
       halos.set(me, halo);
       const lit = glowing(me, 0.18);
-      me.tint = c => (props.has(halo) ? lit(c) : c);
+      napTint(me, c => (props.has(halo) ? lit(c) : c));
       await wait(200, g);
     },
     // The halo swells and fades as it breathes, and a speck of sparkle drifts up now and then.
@@ -66,7 +69,7 @@ export default {
       fx.star(me.x, middle(me).y - 9 * me.s, 500);
       await animate(500, g, t => { halo.power = 1.6 * (1 - t); });
       props.delete(halo);
-      me.tint = null;
+      endDrawing(me);
     },
   },
 };

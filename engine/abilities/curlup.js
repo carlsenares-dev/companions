@@ -1,6 +1,6 @@
 // Curling up to sleep, like a cat or a fox: it turns side-on and curls up into a ball (its
 // design's "curl" side view: a drawing of its own, on the ground). Like a cat on its owner's bed,
-// it may first pull out a bed and curl up on top of the blanket ("Sleeps in a bed" in its
+// it may first pull out a bed and curl up on top of the blanket ("Sleeps in bed" in its
 // settings; a design that shouldn't starts with it off: "does": { "bed": false }). Waking, it
 // uncurls, hops off and folds the bed away.
 
@@ -32,13 +32,13 @@ async function onBed(g) {
   const me = g.me, s = env.S;
   const at = await toFloorWithRoom(g, 2 * BED.halfWidth);
   if (!at) return false;
-  await unfold(g, 'bed', { kind: 'bed', owner: me, x: at.x, y: floorY(), s, reveal: 0, dir: at.dir, breathIn: false }, 14);
+  await unfold(g, 'bed', { kind: 'bed', redraw: 'still', owner: me, x: at.x, y: floorY(), s, reveal: 0, dir: at.dir, breathIn: false }, 14);
   await travelTo({ ledge: furnitureLedge(me, 'bed', ON_BLANKET), dx: 0, rest: 'stand' }, g, 'hop');
   return true;
 }
 
 export default {
-  label: 'Curls up to sleep',
+  label: 'Curls up',
   bed: true,
   sleep: {
     zeds: me => ({ x: me.x + me.face * 3 * me.s, y: me.y - (me.shape.bh + 1) * me.s }),

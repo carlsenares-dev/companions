@@ -9,7 +9,7 @@
 // tokens (the snail's first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { rand, chance, pick, wait, animate, easeOut } from '../core.js';
+import { may, rand, chance, pick, wait, animate, easeOut, easeInOut } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -18,17 +18,18 @@ import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
 import * as fx from '../particles.js';
-import { cloud } from './lightning.js';
+import { cloud } from './cloud.js';
 import { fireOf, burning } from './fire.js';
 import { mouthOf } from './firebreath.js';
 import { turnTo } from './jump.js';
 import { beside, free } from './company.js';
 import { tremble } from './snailshell.js';
+import { fitted, painted } from './anybody.js';
 
 const RAIN_CLOUD = ['#F4F7FB', '#DCE3EE', '#C3CDDD', '#A9B5C9'];
 const DROPS = ['#BFE2FA', '#E3F3FF', '#FFFFFF'];
 const STEAM = ['#FFFFFF', '#F2F4F7', '#E6EAF0'];
-const HIGH = 24;                     // how high over its surface the cloud's underside is, its pixels
+const HIGH = 20, OVER = 4;           // how high the cloud's underside is over its surface (its pixels), and at least over its head (close over it, for somebody painted)
 const FIRE = 9;                      // the room between them for the campfire, its pixels
 const AGAIN = 3 * 60000;             // the dragon comes at most once in this long (ms), at normal activity
 // The campfire's twigs, crossed, their middle bottom on (0, 0).
@@ -36,8 +37,9 @@ const TWIGS = sprite(['d...d', '.dDd.', 'DdDdD'].join('\n'), { d: '#8A5A36', D: 
 
 // The cloud over it, growing in and drizzling down to its surface.
 async function gather(g, ground) {
-  const me = g.me, s = me.s;
-  const c = cloud(me, { x: me.x, y: ground - HIGH * s, w: 18, h: 6, colors: RAIN_CLOUD, grow: 0, ground: () => ground });
+  const me = g.me, s = me.s, { bw, bh, leg } = me.shapes.normal, tall = bh + leg;
+  const high = painted(me) ? tall + OVER : Math.max(HIGH, tall + OVER), w = Math.max(18, bw);
+  const c = cloud(me, { x: me.x, y: ground - high * s, w, h: Math.round(w / 3), colors: RAIN_CLOUD, grow: 0, ground: () => ground });
   me.pose.eyes = 'up';
   await animate(800, g, t => { c.grow = easeOut(t); });
   await animate(500, g, t => { c.rain = t; });
@@ -48,7 +50,7 @@ async function gather(g, ground) {
 function patter(me) {
   const s = me.s, b = me.bbox;
   if (!b || Math.random() > 0.3) return;
-  const x = me.x - (me.face || 1) * rand(1, 7) * s, y = b.t + 3 * s;
+  const x = me.x - (me.face || 1) * rand(1, fitted(6, me.shape.bw, 13, 18)) * s, y = b.t + 3 * s;
   fx.emit({ kind: 'square', x, y, vx: rand(-6, 6) * s, vy: -rand(4, 8) * s, g: 60 * s, life: 260, size: rand(0.3, 0.5), color: pick(DROPS), fade: 1 });
   if (Math.random() < 0.15) fx.star(x, y + rand(1, 5) * s, 380);
 }
@@ -146,9 +148,43 @@ export async function rainyDay(gS, gD) {
   }
 }
 
+const SMALL_CLOUD = ['#E6ECF6', '#CDD7E7', '#B0BED4', '#93A4C0'];   // so close and so small it needs more of a color
+const FALLING = [-0.28, 0.16, -0.06, 0.3, -0.18, 0.06];             // where they fall, one after the other, shares of the cloud
+
+// A little cloud drizzles over it while it shuts its eyes and sways.
+async function quiet(g) {
+  const me = g.me, p = me.pose, { rot, rotAround, steady, target } = me, { eyes, variant, pace } = p;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  let sky = null, fall = 0;
+  try {
+    p.eyes = 'up';
+    p.pace = 0;
+    me.steady = true;
+    await wait(650, g);
+    sky = cloud(me, { w: 13, h: 6, colors: SMALL_CLOUD, churn: 0.4, at: () => ({ x: me.x, y: (me.bbox?.t ?? me.y - (me.shape.bh + me.shape.leg) * me.s) - 4 * me.s }),
+      drizzle: () => FALLING.map((at, i) => ({ at, k: fall - 0.8 * i })) });
+    sky.alpha = 0;
+    await animate(1200, g, t => { sky.alpha = easeInOut(t); });
+    Object.assign(p, { variant: 'bliss', eyes: 'closed' });
+    me.rotAround = 'feet';
+    await animate(5600, g, t => {
+      fall = (0.8 * (FALLING.length - 1) + 1) * t;
+      me.rot = rot + 0.035 * Math.sin(t * 4 * Math.PI) * Math.sin(t * Math.PI);
+    });
+    await animate(1450, g, t => { sky.alpha = 1 - easeInOut(t); });
+  } finally {
+    if (sky) props.delete(sky);
+    Object.assign(p, { eyes, variant, pace });
+    Object.assign(me, { rot, rotAround, steady, target });
+  }
+}
+
 export default {
-  label: 'Loves the rain',
+  label: 'Loves rain',
+  size: ['small', 'medium'],
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     // Nugget comes to keep it warm now and then (less often, or never, as the screen's pace for
     // getting together says); asked to (the preview's test button), whenever it's about.
@@ -165,7 +201,7 @@ export default {
       await clearUp(g, sky);
       // All shiny: it glistens, and a happy wiggle.
       me.pose.eyes = 'center';
-      if (me.bbox) for (let k = 0; k < 3; k++) fx.star(me.x + rand(-7, 7) * me.s, me.bbox.t + rand(3, 9) * me.s, 450);
+      if (me.bbox) for (let k = 0; k < 3; k++) fx.star(me.x + rand(-1, 1) * fitted(6, me.shape.bw, 13, 18) * me.s, me.bbox.t + rand(3, 9) * fitted(1, me.shape.bh, 13, 23) * me.s, 450);
       pulse(me, 'stretch');
       await wait(400, g);
     } finally {

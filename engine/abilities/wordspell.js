@@ -8,13 +8,13 @@ import { drawIcon, drawPill, unitOf } from './badge.js';
 import * as fx from '../particles.js';
 
 export default {
-  label: 'Checks its spelling',
+  label: 'Spell check',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, side = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'normal', 'front');
     me.pose.eyes = side > 0 ? 'right' : 'left';
-    await miteTo(g, mite, me.x + side * 23 * s, 500);
+    await miteTo(g, mite, me.x + side * 20 * s, 500);
     const foe = mite.foe, half = foe ? foe.shapes.normal.bw / 2 + 2 : 5;
     const x = mite.x + (foe ? side * Math.max(0, foe.shape.bw / 2 - 2) * foe.s : 0);
     const y = mite.y + (foe ? Math.max(0, (foe.shape.bh + foe.shape.leg) / 2 - 2) * foe.s : 0);

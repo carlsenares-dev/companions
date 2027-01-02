@@ -5,7 +5,8 @@
 // keeps that face (a form, shapeshift.js's way) until it carves the next one, and shows it off.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, rand, pick } from '../core.js';
+import { env, wait, animate, rand, pick, may, easeInOut } from '../core.js';
+import { blendHex } from '../color.js';
 import { setShape, handPoint } from '../companion.js';
 import { standHere, happyHop } from '../acts.js';
 import { props } from '../stage.js';
@@ -37,9 +38,47 @@ function knifeProp(me) {
   return k;
 }
 
+// The candle dims with its eyes shut, then comes up on a new face.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  const { eyes, form, swap } = p, tint = me.tint;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const candle = light(me, 'steady');
+  let done = false;
+  const burn = level => {
+    const now = clockNow(), [hot] = lightColors(me), dark = me.look.color('@k', 0, 0, now);
+    const flame = blendHex(dark, hot, level);
+    me.tint = c => {
+      const color = c === hot ? flame : c;
+      return tint ? tint(color) : color;
+    };
+  };
+  try {
+    await animate(2400, g, t => { burn(1 - easeInOut(t)); });
+    p.eyes = 'closed';
+    await wait(950, g);
+    p.form = pick(FACES.filter(f => f !== (form || null)));
+    await wait(750, g);
+    p.eyes = eyes;
+    await animate(2450, g, t => { burn(easeInOut(t)); });
+    await wait(2300, g);
+    done = true;
+  } finally {
+    candle.done();
+    p.swap = swap;
+    p.eyes = eyes;
+    if (!done) p.form = form;
+    me.tint = tint;
+  }
+}
+
 export default {
-  label: 'Carves itself a new face',
+  label: 'New face',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     setShape(me, 'normal', 'front');
@@ -86,7 +125,7 @@ export default {
       candle.level = 'full';
       // Showing it off: a twinkle, and a happy hop (a spooky face: a giggle at itself).
       const [hot] = lightColors(me);
-      for (let k = 0; k < 3; k++) fx.emit({ kind: 'square', x: me.x + rand(-8, 8) * s, y: me.y - rand(6, 14) * s, vy: -rand(4, 9) * s, life: 600, size: 0.6, color: hot, fade: 0.9 });
+      for (let k = 0; k < 3; k++) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - rand(5, 12) * s, vy: -rand(4, 9) * s, life: 600, size: 0.6, color: hot, fade: 0.9 });
       if (p.form === 'spooky') await giggle(g, 900);
       else await happyHop(g, p.form === 'heart' ? 2 : 1);
     } finally {

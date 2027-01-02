@@ -11,7 +11,8 @@ import * as fx from '../particles.js';
 import { headsOf, barkLines, mouthOf } from './heads.js';
 
 export default {
-  label: 'Three heads, three minds',
+  label: 'Three minds',
+  size: 'small',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, face = me.view === 'side' ? me.face : chance(0.5) ? 1 : -1;
     if (me.anchor?.rest !== 'stand') return;

@@ -55,7 +55,8 @@ export function batsProp(me) {
 const grips = me => [() => handPoint(me, 'L'), () => handPoint(me, 'R'), () => bodyPoint(me, me.design.body.stem || [7, 0])];
 
 export default {
-  label: 'Carried off by bats',
+  label: 'Flies with bats',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s;
     let end = spotPoint(me, spot);

@@ -9,6 +9,8 @@
 // It needs a trident (or a spear) it carries upright (weapons.js); the water takes its outfit's
 // colors (water.js); the blow itself is Ares's slam (warleap.js).
 
+import { bystander } from '../records.js';
+import { recipient, standingBy } from './recipient.js';
 import { clockNow } from '../clock.js';
 import { env, wait, animate, lerp, clamp, rand, pick, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse, cast } from '../companion.js';
@@ -26,10 +28,16 @@ const CRACK = '#3E3229';
 // Everyone on screen who's standing about (not on the move, held, asleep or at home) shakes for
 // ms, `power` of their pixels up and down, harder at first. Returns a promise for when it's over.
 export function shakeEveryone(me, g, ms, power = 1) {
-  const shaken = cast.filter(o => o !== me && o.alpha >= 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing);
+  const shaken = cast.filter(o => standingBy(me, o, o.alpha >= 0.5) && bystander(o, 'pose'))
+    .map(o => ({ o, here: recipient(o), before: o.bob, last: o.bob }));
   return animate(ms, g, t => {
-    for (const o of shaken) o.bob = Math.round(Math.sin(t * ms / 28 + o.x) * power * (1 - t) * o.s);
-  }).finally(() => { for (const o of shaken) o.bob = 0; });
+    for (const q of shaken) {
+      const o = q.o;
+      if (!q.here() || o.bob !== q.last || q.done) continue;
+      if (!bystander(o, 'pose')) { o.bob = q.before; q.done = true; continue; }
+      o.bob = q.last = Math.round(Math.sin(t * ms / 28 + o.x) * power * (1 - t) * o.s);
+    }
+  }).finally(() => { for (const { o, here, last, before, done } of shaken) if (!done && here() && o.bob === last) o.bob = before; });
 }
 
 // A crack in the ground at y, racing from x0 to x1 over `run` ms: a jagged dark line with sea water
@@ -56,7 +64,7 @@ function crackRun(me, x0, x1, y, water, run) {
 }
 
 export default {
-  label: 'Shakes the earth',
+  label: 'Earthquake',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, water = waterOf(me), dir = Math.sign(mite.x - me.x) || 1;

@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Tables</title>
+<!-- The same table with a line under every row and with every other row gray; as "plain" with no line but the one under its head, bare and in a box. -->
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,sans-serif;color:#222;background:#fff;padding:24px 48px}
+h1{font-size:22px}.two{display:flex;gap:56px}section{flex:1;min-width:0}h2{font-size:15px;margin:22px 0 10px}
+table{border-collapse:collapse;width:100%}th{text-align:left;font-weight:600;height:38px;border-bottom:1px solid #999}td{height:38px}
+.lines td{border-bottom:1px solid #ddd}.gray tr:nth-child(even) td{background:#ececec}.boxed{border:1px solid #888}
+.bare{display:none}.plain .bare{display:block}.plain .ruled{display:none}
+.pages{margin-top:26px;display:flex;gap:8px}.pages button{width:38px;height:32px;border:1px solid #aaa;background:#fff;border-radius:4px}.pages button.wide{width:110px}
+</style>
+<h1>Trains today</h1><div class="two"><section class="ruled" aria-label="With lines"><h2>North</h2><table class="lines"></table></section><section class="bare" aria-label="Without lines"><h2>South</h2><table class="plain"></table></section><section class="ruled" aria-label="Gray rows"><h2>East</h2><table class="gray"></table></section><section class="bare" aria-label="In a box"><h2>West</h2><table class="boxed"></table></section></div>
+<div class="pages" role="group" aria-label="Pages"><button>1</button><button>2</button><button>3</button><button class="wide">All of them</button></div>
+<script>for(const t of document.querySelectorAll('table'))t.innerHTML='<thead><tr><th>Time<th>To<th>Platform</thead><tbody>'+[['9:05','Birch Hill',1],['9:20','Mill End',4],['9:35','Stone Quay',2],['9:50','Fern Valley',1],['10:05','Birch Hill',3],['10:20','Lake Road',2]].map(r=>`<tr><td>${r.join('<td>')}`).join('')+'</tbody>';</script></html>

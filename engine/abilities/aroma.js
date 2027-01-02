@@ -7,15 +7,19 @@
 // Waking and calling others is something together, so it's paced for the screen (gatherings).
 // sniffed() is the visit itself, with both run tokens (Mocha's first), for the gallery.
 
+import { modeOf } from '../modes.js';
+import { bystander } from '../records.js';
 import { clockNow } from '../clock.js';
-import { env, wait, animate, tick, clamp, lerp, rand } from '../core.js';
+import { env, may, wait, animate, tick, stoppable, clamp, lerp, rand, easeInOut } from '../core.js';
 import { cast, setShape } from '../companion.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { travelTo } from '../travel.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
+import { blendHex } from '../color.js';
 import * as fx from '../particles.js';
 import { bezier } from './water.js';
+import { recipient } from './recipient.js';
 import { free, beside, sameSurface } from './company.js';
 import { brim, brew, puffs, steamInks } from './mugparts.js';
 
@@ -27,11 +31,22 @@ const TWINE = 2;                     // how far the strands swing either way, it
 const noseOf = o => ({ x: o.x + (o.view === 'side' ? o.face * o.shape.bw * 0.3 * o.s : 0), y: o.bbox ? lerp(o.bbox.t, o.bbox.b, 0.5) : o.y - o.shape.bh * o.s / 2 });
 
 // Two strands of scent along path(t) (screen points, live), shown from `from` to `to` (0..1, live).
-function scentProp(me, path, length) {
+function scentProp(me, path, length, low = false) {
   const scent = { kind: 'scent', owner: me, from: 0, to: 0, alpha: 1, drawFront(now) {
     const a = clamp(scent.from, 0, 1), b = clamp(scent.to, 0, 1);
     if (b - a < 0.005) return;
     const ctx = env.ctx, base = ctx.globalAlpha, s = me.s, n = Math.ceil(length() / s * 1.6), seen = new Set(), inks = [brew(me)[0], steamInks(me)[0]];
+    if (low) {
+      ctx.fillStyle = blendHex(inks[0], '#835847', 0.7);
+      for (let i = Math.ceil(a * n); i <= b * n; i++) {
+        const q = path(i / n), c = Math.round((q.x - me.x) / s), r = Math.round((q.y - me.y) / s);
+        const key = c * 100003 + r;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        ctx.fillRect(Math.round(me.x) + c * s, Math.round(me.y) + r * s, s, s);
+      }
+      return;
+    }
     for (let i = Math.floor(a * n); i <= b * n; i++) {
       const t = i / n, p = path(t), q = path(Math.min(1, t + 0.01)), o = path(Math.max(0, t - 0.01)), len = Math.hypot(q.x - o.x, q.y - o.y) || 1;
       const thin = Math.min(1, (t - a) * n / 8 + 0.15, (b - t) * n / 8 + 0.15);
@@ -71,13 +86,17 @@ function sniffs(me, o) {
 
 // The scent finds a sleeper, and it wakes.
 export async function wakes(g, o) {
+  if (!bystander(o, 'wake')) return;
+  const here = recipient(o);
+  if (!here() || !o.sleeping) return;
+  g = stoppable(g, () => !here() || !bystander(o, 'wake'));
   const me = g.me, p = me.pose;
   p.eyes = o.x > me.x ? 'right' : 'left';
   const scent = scentTo(me, o);
   try {
     await animate(scent.ms, g, t => { scent.to = t; });
     for (let k = 0; k < 3 && o.sleeping; k++) { sniffs(me, o); await wait(420, g); }
-    if (o.sleeping && o.alpha > 0) o.wakeRequest = true;
+    if (o.sleeping && o.alpha > 0 && bystander(o, 'wake')) o.wakeRequest ||= modeOf(o) ? 'noise' : true;
     await animate(500, g, t => { scent.from = t; });
     for (const t0 = clockNow(); o.sleeping && clockNow() - t0 < 3000;) await tick(g);
     if (!o.sleeping && o.alpha > 0) {
@@ -121,8 +140,8 @@ export async function sniffed(g, gO) {
 // Alone: it rises in a lazy S over the mug, and Mocha breathes it in.
 async function forItself(g) {
   const me = g.me, p = me.pose, s = me.s;
-  const path = t => { const a = brim(me); return { x: a.x + Math.sin(t * Math.PI * 1.6) * 8 * t * s, y: a.y - 24 * t * s }; };
-  const scent = scentProp(me, path, () => 34 * s);
+  const path = t => { const a = brim(me); return { x: a.x + Math.sin(t * Math.PI * 1.6) * 7 * t * s, y: a.y - 20 * t * s }; };
+  const scent = scentProp(me, path, () => 28 * s);
   try {
     p.eyes = 'up';
     await animate(1500, g, t => { scent.to = t; });
@@ -133,16 +152,45 @@ async function forItself(g) {
   } finally { props.delete(scent); p.eyes = 'center'; }
 }
 
+// A low curl of scent rises while Mocha savors it with its eyes closed.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  const { eyes, pace } = p;
+  if (!me.anchor) return;
+  const path = t => {
+    const a = brim(me), s = me.s;
+    return { x: a.x + 3 * s * Math.sin(t * Math.PI * 1.7), y: a.y - (1 + 8 * t) * s };
+  };
+  const curl = scentProp(me, path, () => 16 * me.s, true);
+  curl.alpha = 0;
+  try {
+    setShape(me, 'normal', 'front');
+    p.eyes = 'up'; p.pace = 0;
+    await animate(2350, g, t => { curl.to = easeInOut(t); curl.alpha = Math.min(1, t * 1.7); });
+    p.eyes = 'closed';
+    await wait(2350, g);
+    await animate(2200, g, t => { curl.from = easeInOut(t); curl.alpha = 1 - t; });
+  } finally {
+    props.delete(curl);
+    Object.assign(p, { eyes, pace });
+  }
+}
+
 export default {
-  label: 'Its smell wakes sleepers and draws friends',
+  label: 'Coffee smell',
+  size: ['small', 'big'],
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     if (!me.anchor) return;
+    const due = !me.idle || clockNow() - (me.aromaAt ?? -Infinity) > AGAIN * gatherings().wait;
+    const near = (a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y);
+    const asleep = due && cast.filter(o => o !== me && o.sleeping && o.alpha > 0.5 && !o.atHome && bystander(o, 'wake')).sort(near)[0];
     standHere(me);
     setShape(me, 'normal', 'front');
-    const near = (a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y);
-    if (!me.idle || clockNow() - (me.aromaAt ?? -Infinity) > AGAIN * gatherings().wait) {
-      const asleep = cast.filter(o => o !== me && o.sleeping && o.alpha > 0.5 && !o.atHome).sort(near)[0];
+    if (due) {
+      if (asleep && !may(g, 'big', [asleep])) return quiet(g);
       if (asleep) { me.aromaAt = clockNow(); await wakes(g, asleep); return; }
       const friend = cast.filter(o => free(me, o)).sort(near)[0];
       if (friend && hooks.playWith?.(me, [friend], ([a, b]) => sniffed(a, b))) { me.aromaAt = clockNow(); return; }

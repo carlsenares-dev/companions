@@ -7,7 +7,8 @@
 
 import { clockNow } from '../clock.js';
 import { tick, wait, animate, chance, lerp } from '../core.js';
-import { target, calm, working, distanceTo, eyesOn } from '../pointer.js';
+import { target, eyesOn } from '../pointer-moves.js';
+import { calm, working, distanceTo } from '../pointer.js';
 import { props } from '../stage.js';
 import { squish, turn, wobble } from './bounce.js';
 import { snapInto, copiesProp, OTHER } from './superposition.js';
@@ -60,6 +61,6 @@ async function play(g, { shown }) {
 }
 
 export default {
-  label: "Holds still while it's watched",
-  pointer: { again: [60, 150], play },
+  label: "Holds still",
+  pointer: { size: 'medium', again: [60, 150], play },
 };

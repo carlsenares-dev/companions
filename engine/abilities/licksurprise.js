@@ -10,7 +10,8 @@
 // companion has. lickAndBoo is the prank itself, with both run tokens (its own first), for the
 // gallery. A design needs the "boo" look and the side look "mouth" (longtongue.js).
 
-import { clockNow, later } from '../clock.js';
+import { laterIn } from './recipient.js';
+import { clockNow } from '../clock.js';
 import { animate, chance, easeInOut, lerp, rand, wait } from '../core.js';
 import { cast, setShape, spotPoint } from '../companion.js';
 import { travelTo } from '../travel.js';
@@ -67,7 +68,7 @@ export async function lickAndBoo(gK, gF) {
   ]);
   // A moment to get its breath back, and they both laugh.
   F.pose.eyes = 'closed';
-  for (let k = 0; k < 2; k++) later(() => fx.heart((K.x + F.x) / 2 + rand(-3, 3) * F.s, Math.min(K.y, F.y) - 17 * F.s, F.s), k * 240);
+  for (let k = 0; k < 2; k++) laterIn(gK, () => fx.heart((K.x + F.x) / 2 + rand(-3, 3) * F.s, Math.min(K.y, F.y) - 17 * F.s, F.s), k * 240, gF);
   await Promise.all([happyHop(gF, 1), happyHop(gK, 1)]);
   F.pose.eyes = 'center';
   // And off it hops, back to where it was.
@@ -96,7 +97,8 @@ async function tryOut(g) {
 }
 
 export default {
-  label: 'Licks and says boo',
+  label: 'Surprise lick',
+  size: 'medium',
   async idle(g) {
     // A friend only now and then (less often, or never, as the screen's pace for getting together
     // says); asked to (Show me), whenever there's one.

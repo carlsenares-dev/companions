@@ -13,7 +13,7 @@
 import { clockNow } from '../clock.js';
 import { env, rand, chance, tick, wait } from '../core.js';
 import { cast, setShape, pulse, spotPoint, fits } from '../companion.js';
-import { travelTo, hopTo, arrive, fallDown, baseOf } from '../travel.js';
+import { travelTo, hopStop, hopTo, arrive, fallDown, baseOf } from '../travel.js';
 import { planRoute, FLOOR, castleLeft } from '../world.js';
 import { hooks, standHere, chooseSpot, lookAround } from '../acts.js';
 import { walkStyle } from '../catalog.js';
@@ -23,6 +23,7 @@ import * as fx from '../particles.js';
 import { turnTo } from './jump.js';
 import { headTop, topAt } from './ontop.js';
 import { beside, free } from './company.js';
+import { holding } from './footing.js';
 
 const AGAIN = 2 * 60000;             // a ride at most once in this long (ms), at normal activity
 const FAR = 45;                      // a ride is for somewhere at least this far, its pixels
@@ -33,7 +34,7 @@ const FAR = 45;                      // a ride is for somewhere at least this fa
 export const SNAIL = {
   ask: g => say(g, '?', 900),
   seated() {},
-  glee: S => fx.star(S.x + rand(-6, 6) * S.s, S.y - rand(10, 15) * S.s, 420),
+  glee: S => fx.star(S.x + rand(-5, 5) * S.s, S.y - rand(8, 12) * S.s, 420),
   async giveUp(g) {
     await lookAround(g);
     await say(g, '?', 800);
@@ -51,6 +52,12 @@ const lifts = (me, o) => free(me, o) && !['none', 'roll'].includes(walkStyle(o.d
 // reminder.js.)
 export const seat = host => (host.design.body.kind === 'art' ? headTop(host) : topAt(host, 0) || { x: host.x, y: host.bbox?.t ?? host.y });
 
+// Where its feet go for it to sit there. One that always hovers over the ground settles down on it (Camelia).
+function perch(S, H) {
+  const q = seat(H), hovers = S.design.body.legs?.style === 'none' ? S.shape.leg : 0;
+  return { x: q.x, y: q.y + hovers * S.s };
+}
+
 // Somewhere far for the friend to carry it: along its surface or on one the friend can walk and
 // hop to from there, with room for the friend. With the route there.
 function destination(me, host) {
@@ -58,7 +65,7 @@ function destination(me, host) {
   for (let k = 0; k < 8; k++) {
     const spot = chooseSpot(me, { reachable: true, filter: l => fits(host, l.base || l) });
     if (!spot) return null;
-    const to = baseOf(spot), pt = spotPoint(me, spot), route = pt && planRoute(from, to, env.S);
+    const to = baseOf(spot), pt = spotPoint(me, spot), route = pt && planRoute(from, to, env.S, 5, hopStop(host));
     if (route && Math.hypot(pt.x - me.x, pt.y - me.y) > FAR * me.s) return { spot: { ...spot, rest: 'stand' }, route };
   }
   return null;
@@ -80,7 +87,7 @@ export async function ride(gS, gH, spot, route = null, way = SNAIL) {
   standHere(S); standHere(H);
   const base = S.anchor && baseOf(S.anchor);
   if (!base?.geom()) return;
-  route ??= planRoute(base, baseOf(spot), env.S);
+  route ??= planRoute(base, baseOf(spot), env.S, 5, hopStop(H));
   if (!route) return;
   // "A lift?"
   const side = Math.sign(H.x - S.x) || 1;
@@ -95,7 +102,8 @@ export async function ride(gS, gH, spot, route = null, way = SNAIL) {
   await wait(250, gH);
   // Up it hops onto the friend's head. (Riding, it's on its way, but to nowhere of its own.)
   S.anchor = null; S.moving = true; S.dest = null;
-  await hopTo(() => seat(H), gS);
+  holding(S, H);
+  await hopTo(() => perch(S, H), gS);
   way.seated(S, true);
   let done = false, ok = true;
   const there = travelTo(spot, gH, { route }).catch(() => { ok = false; }).finally(() => { done = true; });
@@ -103,7 +111,7 @@ export async function ride(gS, gH, spot, route = null, way = SNAIL) {
   let lastX = H.x, nextGlee = clockNow() + 600;
   while (!done) {
     await tick(gS);
-    const top = seat(H);
+    const top = perch(S, H);
     S.x = top.x; S.y = top.y; S.alpha = H.alpha;
     const dx = H.x - lastX;
     lastX = H.x;
@@ -142,6 +150,7 @@ export async function hitchhike(g, way = SNAIL) {
 }
 
 export default {
-  label: 'Hitches a ride on a friend\'s head',
+  label: 'Rides on friend',
+  size: [null, 'medium'],
   idle: g => hitchhike(g),
 };

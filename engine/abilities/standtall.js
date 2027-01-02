@@ -11,8 +11,9 @@
 // hooks.playWith (runtime/index.js); meetFriend() is the meeting, with both run tokens (its own first),
 // for the gallery.
 
-import { clockNow, later } from '../clock.js';
-import { env, wait, animate, chance, rand, pick, lerp, clamp, easeOut, easeInOut } from '../core.js';
+import { laterIn } from './recipient.js';
+import { clockNow } from '../clock.js';
+import { may, during, env, wait, animate, chance, rand, pick, lerp, clamp, easeOut, easeInOut } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
@@ -25,6 +26,7 @@ import { say, saying } from '../speech.js';
 import * as fx from '../particles.js';
 import { drawTurned } from './weapons.js';
 import { free, sameSurface, beside } from './company.js';
+import { roomierSide } from './endsof.js';
 
 const AGAIN = 3 * 60000;         // a friend is threatened at most once in this long (ms), at normal activity
 const NEAR = 160;                // how far off a friend can startle it (its pixels)
@@ -35,13 +37,13 @@ const LOVED = [saying('Aww!'), saying('Hi!')];
 // ---------- up on its hind legs ----------
 // Its arms as they reach up, claws and all, longer than they look when it's down on all fours: drawn from
 // the shoulder up, in its own colors.
-const ARM = ['c.c', 'kkk', 'kPk', 'KKK', 'KKK', 'KKK', 'KKK', 'KKK', 'KKK']
+const ARM = ['c.c', 'kPk', 'KKK', 'KKK', 'KKK', 'KKK', 'KKK']
   .flatMap((row, r, all) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 1, r - all.length + 1, '@' + ch]])));
 
 function armsProp(me) {
   const arms = { kind: 'armsUp', owner: me, l: 1.2, r: 1.2, drawFront(now) {
     if (me.alpha <= 0) return;
-    const s = me.s, half = me.shape.bw / 2, up = me.shape.leg + me.shape.bh - Math.round(13 * me.shape.bh / me.design.body.variants.tall.art.length);
+    const s = me.s, half = me.shape.bw / 2, up = me.shape.leg + me.shape.bh - Math.round(11 * me.shape.bh / me.design.body.variants.tall.art.length);
     const cos = Math.cos(me.rot), sin = Math.sin(me.rot);
     for (const [side, a] of [[-1, arms.l], [1, arms.r]]) {
       const x = side * (half - 2) * s, y = -up * s;                       // the shoulder, turned with it around its feet
@@ -59,7 +61,7 @@ export async function upTall(g, { fright = true } = {}) {
   p.eyes = 'wide';
   setShape(me, 'normal', 'front');
   if (fright) {
-    fx.emit({ kind: 'sprite', art: BANG, x: me.x, y: (me.bbox ? me.bbox.t : me.y - 18 * s) - 3 * s, vy: -3 * s, life: 650, scale: Math.max(1, Math.round(s * 0.8)) });
+    fx.emit({ kind: 'sprite', art: BANG, x: me.x, y: (me.bbox ? me.bbox.t : me.y - 15 * s) - 3 * s, vy: -3 * s, life: 650, scale: Math.max(1, Math.round(s * 0.8)) });
     pulse(me, 'stretch');
     await animate(240, g, t => { me.jump = 4 * 3 * s * t * (1 - t); });
     me.jump = 0;
@@ -116,7 +118,15 @@ RRRRRRR
 `, { R: '#E0532F', O: '#F59A3C', s: '#9A3A22' }, -3, -6);
 
 // A maple leaf fluttering down to `to()` (a point read as it's drawn) over ms, and lying there until it's told to go.
-function leafProp(me, to, ms) {
+function leafProp(me, to, ms, near = false) {
+  if (near) {
+    const leaf = { kind: 'mapleLeaf', owner: me, alpha: 0, drawFront(now) {
+      const at = to();
+      blit(LEAF, at.x, at.y, me.s, now, null);
+    } };
+    props.add(leaf);
+    return leaf;
+  }
   const t0 = clockNow(), from = rand(-10, 10), s = Math.max(1, Math.round(me.s * 0.6));
   const leaf = { kind: 'mapleLeaf', owner: me, alpha: 1, turn: 0.4, drawFront(now) {
     const t = Math.min(1, (now - t0) / ms), at = to(), swing = Math.sin(t * Math.PI * 5) * (1 - t * 0.6);
@@ -131,7 +141,7 @@ function leafProp(me, to, ms) {
 }
 
 async function aLeaf(g) {
-  const me = g.me, p = me.pose, s = me.s, dir = chance(0.5) ? 1 : -1, x = me.x + dir * 15 * s, y = me.y;
+  const me = g.me, p = me.pose, s = me.s, dir = chance(0.5) ? 1 : -1, x = me.x + dir * 13 * s, y = me.y;
   const leaf = leafProp(me, () => ({ x, y }), 1500);
   p.eyes = 'up';
   await wait(700, g);
@@ -144,7 +154,7 @@ async function aLeaf(g) {
     say(g, pick(FAN), 1300).catch(() => {});
     await hold(g, arms, 1700);
     // The leaf lies there. And another one comes down, right onto its head.
-    const head = () => { const b = me.bbox || { t: me.y - 20 * s }; return { x: me.x + s, y: b.t + 4 * s }; };
+    const head = () => { const b = me.bbox || { t: me.y - 16 * s }; return { x: me.x + s, y: b.t + 3 * s }; };
     const second = leafProp(me, head, 1300);
     second.turn = 0.12;
     await hold(g, arms, 1300, 0.03);
@@ -204,15 +214,15 @@ export async function meetFriend(g, gF) {
     const topples = F.design.id === 'panda' && ability('topple')?.idle;
     if (topples) {
       // Domino sways, tips over and lies there. It does that. But she doesn't know that.
-      const falls = topples(gF);
-      falls.catch(() => {});                                     // awaited below; cut short, it just stops
+      const falls = during(gF, 'topple', () => topples(gF));
+      falls?.catch(() => {});                                    // awaited below; cut short, it just stops
       await hold(g, arms, 2600);
       Object.assign(p, { variant: 'tall', eyes: 'wide' });
       await wait(900, g);
       await downAgain(g, arms, 500);
       arms = null;
       say(g, 'It worked!', 1500).catch(() => {});
-      for (let k = 0; k < 3; k++) later(() => fx.star(me.x + rand(-8, 8) * me.s, me.y - rand(14, 22) * me.s, 480), k * 200);
+      for (let k = 0; k < 3; k++) laterIn(g, () => fx.star(me.x + rand(-7, 7) * me.s, me.y - rand(12, 19) * me.s, 480), k * 200);
       await happyHop(g, 3);
       await falls;
     } else {
@@ -243,8 +253,46 @@ export async function meetFriend(g, gF) {
   } finally { onAllFours(me, arms); q.eyes = 'center'; }
 }
 
+// One leaf settles by her toes. She stretches up, paws high, and slowly comes down again.
+async function quiet(g) {
+  const me = g.me, p = me.pose, dir = roomierSide(me);
+  let high = 13, across = 0, arms = null;
+  const leaf = leafProp(me, () => ({ x: me.x + dir * (8 + across) * me.s, y: me.y - (1 + high) * me.s }), 0, true);
+  const reach = k => {
+    me.target.bh = me.shapes.normal.bh + Math.round(3 * k);
+    arms.l = arms.r = lerp(1.2, UP, k);
+  };
+  try {
+    p.eyes = 'up';
+    await animate(2900, g, t => {
+      leaf.alpha = Math.min(1, t * 3);
+      high = Math.round(13 * (1 - easeInOut(t)));
+      across = Math.round(2 * Math.sin(Math.PI * t));
+      if (t > 0.3) p.eyes = dir > 0 ? 'right' : 'left';
+    });
+    Object.assign(p, { variant: 'tall', armL: 'none', armR: 'none', eyes: 'center' });
+    arms = armsProp(me);
+    arms.alpha = 0;
+    await animate(850, g, t => { arms.alpha = t; arms.l = arms.r = 1 + 0.2 * t; });
+    await animate(2000, g, t => reach(easeInOut(t)));
+    await wait(1500, g);
+    p.eyes = 'down';
+    await wait(1500, g);
+    await animate(2000, g, t => reach(1 - easeInOut(t)));
+    await animate(850, g, t => { arms.alpha = 1 - t; arms.l = arms.r = 1.2 - 0.2 * t; });
+    onAllFours(me, arms);
+    arms = null;
+    await animate(900, g, t => { leaf.alpha = 1 - t; });
+  } finally {
+    props.delete(leaf);
+    onAllFours(me, arms);
+    me.shape = { ...me.shapes.normal };
+  }
+}
+
 export default {
-  label: 'Stands up tall to look dangerous',
+  label: 'Stands tall',
+  size: ['small', 'medium'],
   partners: ['panda'],
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - (me.scaredAt ?? -Infinity) > AGAIN * gatherings().wait;
@@ -252,10 +300,12 @@ export default {
     if (!me.anchor) return;
     const dist = o => Math.abs(o.x - me.x) - (o.design.id === 'panda' ? 1e4 : 0);          // Domino before anyone
     const friend = due && cast.filter(o => free(me, o) && sameSurface(me, o) && Math.abs(o.x - me.x) < NEAR * me.s).sort((a, b) => dist(a) - dist(b))[0];
-    if (friend && hooks.playWith?.(me, [friend], ([gG, gF]) => meetFriend(gG, gF))) { me.scaredAt = clockNow(); return; }   // together from here
+    if (friend && may(g, 'medium', [friend]) && hooks.playWith?.(me, [friend], ([gG, gF]) => meetFriend(gG, gF))) { me.scaredAt = clockNow(); return; }   // together from here
     setShape(me, 'normal', 'front');
     await wait(200, g);
-    await (chance(0.55) ? aLeaf : itsTail)(g);
+    if (chance(0.55) && may(g, 'big')) await aLeaf(g);
+    else if (may(g, 'medium')) await itsTail(g);
+    else return quiet(g);
     await wait(200, g);
   },
 };

@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>News</title>
+<!-- A news page: sections across the page, one big story, small ones in columns with a line between, a band in another color. -->
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 Georgia,serif;color:#1b1b1b;background:#fff}a{color:inherit;text-decoration:none}
+.name{text-align:center;padding:18px;font-size:34px;border-bottom:1px solid #1b1b1b}.parts{position:sticky;top:0;background:#fff;height:44px;display:flex;gap:30px;justify-content:center;align-items:center;border-bottom:1px solid #ccc;font:14px system-ui,sans-serif;z-index:2}
+main{width:1120px;margin:0 auto;padding-top:24px}.first{display:flex;gap:32px;padding-bottom:24px;border-bottom:1px solid #ccc}.first img{display:block}.first h1{font-size:36px;line-height:1.15;margin:0 0 12px}
+.three{display:flex;margin:24px 0}.three article{flex:1;padding:0 24px;border-left:1px solid #ccc}.three article:first-child{padding-left:0;border:0}.three h2{font-size:20px;line-height:1.25;margin:10px 0 6px}.three p{margin:0;color:#555}
+.band{background:#efe9dc;padding:22px 0}.band div{width:1120px;margin:0 auto;display:flex;gap:24px}.band article{flex:1;background:#fff;padding:14px 18px}.band h3{margin:0 0 6px;font-size:17px}
+.last{border-top:3px solid #1b1b1b;padding-top:12px}.last a{display:block;padding:12px 0;border-bottom:1px solid #ddd}
+</style>
+<div class="name">The Yard Gazette</div><nav class="parts" aria-label="Parts"><a href="#1">Garden</a><a href="#2">Weather</a><a href="#3">Cakes</a><a href="#4">Tools</a><a href="#5">Letters</a></nav>
+<main><article class="first"><a href="#a"><img data-picture="1" alt="A tree" width="620" height="350"></a><div><h1><a href="#a">The old apple tree bears fruit once more</a></h1><p>Nobody had counted on it. After three dry years the neighbours filled four crates on one single morning, and there is more to come.</p></div></article>
+<div class="three"><article><a href="#b"><img data-picture="5" alt="Rain" width="325" height="180"><h2>Rain from Thursday on, says the frog</h2></a><p>It has been right before.</p></article><article><a href="#c"><h2>Who took the green ladder?</h2></a><p>It stood by the shed until Sunday. A trace of paint leads to the pond, and there it ends.</p></article><article><a href="#d"><img data-picture="7" alt="Cake" width="325" height="180"><h2>Plum cake without plums</h2></a><p>A recipe for February.</p></article></div></main>
+<div class="band"><div><article><h3>The seed swap</h3>Bring what you have too much of.</article><article><h3>A bench for the corner</h3>Four legs, one wish.</article><article><h3>Bees</h3>They moved in on their own.</article></div></div>
+<main><section class="last" aria-label="More"><a href="#e">The pond is deeper than we thought</a><a href="#f">Three ways to sharpen a spade</a><a href="#g">A letter from the goats</a><a href="#h">What the hose said</a></section></main>
+<script src="pictures.js"></script></html>

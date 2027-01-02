@@ -10,6 +10,7 @@ import { env, rand, pick, wait, animate } from '../core.js';
 import { setShape } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
+import { Recent } from '../recent.js';
 import * as fx from '../particles.js';
 import { chooseSpot } from '../acts.js';
 import { travelTo } from '../travel.js';
@@ -21,15 +22,15 @@ const HIGHER = 40;               // how much higher a spot must be to fly up to 
 const AROUND = 260;              // ...and how far to either side it looks for one
 
 // A round patch of pixels of radius r (to the nearest half pixel) around (0, 0), in one color.
-const discs = new Map();
+const discs = new Recent(64);
 function disc(r, color) {
-  const key = `${Math.round(r * 2)}${color}`;
-  if (!discs.has(key)) {
-    const px = [], h = Math.round(r * 2) / 2, R = Math.ceil(h);
-    for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) if (Math.hypot(x, y) <= h + 0.3) px.push([x, y, color]);
-    discs.set(key, px);
-  }
-  return discs.get(key);
+  const halfSteps = Math.round(r * 2), key = `${halfSteps}${color}`;
+  const kept = discs.get(key);
+  if (kept) return kept;
+  const px = [], h = halfSteps / 2, R = Math.ceil(h);
+  for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) if (Math.hypot(x, y) <= h + 0.3) px.push([x, y, color]);
+  discs.set(key, px);
+  return px;
 }
 
 // A halo, drawn behind everyone: rings of soft light round (x, y), its colors from the middle out,
@@ -48,7 +49,8 @@ export function haloProp(me, colors, x, y, size = 17) {
 }
 
 export default {
-  label: 'Perches up high, glowing',
+  label: 'Glows up high',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, fire = fireOf(me);
     if (me.anchor?.rest === 'lean') return;

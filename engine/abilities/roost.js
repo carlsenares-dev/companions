@@ -33,13 +33,12 @@ export async function flyDown(g, to = null) {
 }
 
 export default {
-  label: 'Sleeps hanging upside down',
+  label: 'Hanging nap',
   hangs: true,                                  // (the gallery gives it something to hang from)
   sleep: {
     async fallAsleep(g) {
       const me = g.me, spot = roostNear(me);
-      if (spot) await flyUp(g, spot);
-      else await shift(g, null);
+      if (!spot || await flyUp(g, spot) === 'refused') await shift(g, null);
       me.pose.variant = 'wrap';
       pulse(me, 'squash');
       await wait(300, g);

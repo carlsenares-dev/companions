@@ -15,8 +15,8 @@ import { arcHeight } from './bounce.js';
 import { showLook } from './runner.js';
 import { DUST } from './runnergame.js';
 
-const NEAR = 24;                 // how close the pest comes before it jumps (its pixels)
-const PAST = 15;                 // how far behind the pest it lands
+const NEAR = 20;                 // how close the pest comes before it jumps (its pixels)
+const PAST = 12;                 // how far behind the pest it lands
 
 // Along its surface to x in an arc `over` its pixels above the higher end, from height h0 to h1.
 async function leap(g, x, h0, h1, over, ms) {
@@ -29,7 +29,7 @@ async function leap(g, x, h0, h1, over, ms) {
 }
 
 export default {
-  label: 'Stomps on it',
+  label: 'Stomp',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     const base = me.anchor && baseOf(me.anchor), geo = base?.geom();
@@ -45,13 +45,13 @@ export default {
       await leap(g, on.x, 0, on.h, 12, 520);
       // Both feet on it.
       fx.burst(me.x, me.y - on.h, s, ['#FFFFFF', ...DUST], 12, 10, 0, 340);
-      fx.star(me.x + dir * 4 * s, me.y - on.h - 2 * s, 360);
+      fx.star(me.x + dir * 3 * s, me.y - on.h - 2 * s, 360);
       mite.hit = 1;
       await wait(130, g);
       mite.hit = 0;
       if (!mite.foe) killMite(mite);
       // Off it again.
-      const far = on.x + dir * PAST * s, lo = geo && geo.x1 + 10 * s, hi = geo && geo.x2 - 10 * s;
+      const far = on.x + dir * PAST * s, lo = geo && geo.x1 + 7 * s, hi = geo && geo.x2 - 7 * s;
       const x = !geo ? far : far < lo || far > hi ? clamp(on.x - dir * PAST * s, lo, hi) : far;
       await leap(g, x, on.h, 0, 10, 560);
       fx.burst(me.x, me.y, s, DUST, 6, 5, 0, 320);

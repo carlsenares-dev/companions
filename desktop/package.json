@@ -3,14 +3,15 @@
   "private": true,
   "version": "0.1.0",
   "description": "The Companions desktop app (Tauri v2).",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "stage": "node scripts/stage.mjs",
     "dev": "tauri dev",
     "build": "tauri build",
     "set-version": "node scripts/version.mjs",
-    "test": "node scripts/stage.mjs && node --test tests/*.test.mjs && cargo test --manifest-path src-tauri/Cargo.toml"
+    "test": "node scripts/stage.mjs && node --test tests/*.test.mjs && cargo test --manifest-path src-tauri/Cargo.toml",
+    "test:build": "node scripts/stage.mjs && node --test tests/stage.test.mjs tests/version.test.mjs tests/release-*.test.mjs && cargo test --manifest-path src-tauri/Cargo.toml"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.4"

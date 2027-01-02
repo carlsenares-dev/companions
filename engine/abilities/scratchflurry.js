@@ -21,10 +21,10 @@ function scratch(x, y, s, dir) {
 }
 
 export default {
-  label: 'A scratch flurry',
+  label: 'Claw scratch',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, duel = !!mite.foe, dir = Math.sign(mite.x - me.x) || me.face || 1;
-    await miteTo(g, mite, me.x + dir * 12 * s, 700);
+    await miteTo(g, mite, me.x + dir * 11 * s, 700);
     if (!mite.alive) return;
     turnTo(me, dir);
     p.eyes = dir > 0 ? 'right' : 'left';

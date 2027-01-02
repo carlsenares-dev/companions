@@ -8,6 +8,7 @@
 // weapons.js); the fire is its outfit's (fire.js).
 
 import { wait, animate, lerp, clamp, rand, pick, easeOut, easeInOut } from '../core.js';
+import { flurry } from './knockback.js';
 import { setShape, pulse } from '../companion.js';
 import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
@@ -17,10 +18,10 @@ import { slam } from './warleap.js';
 
 const RAISED = 3.45, STRUCK = 1.25;   // the arm's turn out from hanging (radians, forward): raised high and back, and down in front
 const UP = -0.35;                     // the bident at the top: pointing up, leaning back over its head
-const LAND = 15;                      // how far ahead of its middle the prongs come down, its pixels
+const LAND = 12;                      // how far ahead of its middle the prongs come down, its pixels
 
 export default {
-  label: 'Strikes with its bident',
+  label: 'Bident strike',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, fire = fireOf(me);
     const weapon = weaponOf(me), reach = reachOf(itemPx(me, weapon));
@@ -78,6 +79,7 @@ export default {
       fx.star(q.x, q.y - 3 * s, 420);
       slam(me, q.x, base, 0.55, true);
       pulse(me, 'sideSquash');
+      flurry(g, mite, 100, 0.5);
       mite.hit = 1;
       // Pinned: its fire runs down the shaft into the pest.
       await animate(420, g, t => {

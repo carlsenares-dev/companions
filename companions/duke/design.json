@@ -2,6 +2,7 @@
   "id": "duke",
   "name": "Duke",
   "group": "Mascots",
+  "kind": "little helper",
   "about": "Duke, Java's little helper: a pointed black body, a white face and a big shiny red nose. He waves Hello, World!, juggles, shares a coffee with Tux and surfs between windows; the garbage collector sweeps pests away.",
   "body": {
     "kind": "art",
@@ -57,7 +58,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "patter", "pace": 1.15,
-    "travel": ["dukesurf"], "attack": "dukegc", "sleep": "dukenap",
+    "travel": ["dukesurf", "airsurf"], "attack": "dukegc", "sleep": "dukenap",
     "idle": ["dukehello", "dukejuggle", "dukecoffee"]
   },
   "evil": { "colors": { "B": "#321E33", "h": "#65405E", "W": "#DFD4E7", "R": "#C80035", "r": "#780D36", "H": "#FF6083" } },
@@ -67,7 +68,7 @@
     "rainbow": { "colors": { "W": "#FFFDFB", "w": "#DCDAE6", "R": "#EF233B", "r": "#B81532", "H": "#FFAAA9" } },
     "sparkle": { "colors": { "W": "#FCFAFF", "w": "#DCD5EB", "R": "#EB3154", "r": "#AC2447", "H": "#FFC2CE" } },
     "classic": {
-      "label": "Classic artwork",
+      "label": "Classic",
       "colors": { "B": "#111111", "h": "#111111", "b": "#111111", "W": "#FFFFFF", "w": "#EEEEEE", "R": "#EC1522", "r": "#CA101D", "H": "#FF6C70", "arms": "#111111", "hands": "#111111" }
     },
     "duchess": {

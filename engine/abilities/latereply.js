@@ -9,8 +9,9 @@
 // The friend needs the host's hooks.playWith (runtime/index.js), and only what every companion has
 // (walking, a hop, its eyes). lateHello is the meeting with both run tokens (Lag's first).
 
+import { whileHere } from './recipient.js';
 import { clockNow, later } from '../clock.js';
-import { wait, rand, chance, isCurrent } from '../core.js';
+import { effect, wait, rand, chance, isCurrent } from '../core.js';
 import { cast, setShape } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -31,11 +32,12 @@ const TO_YOU = [saying('Hi!'), saying('Can you hear me?'), saying('Hello?')];
 // The answer, half a minute late, wherever it is by then and whatever it's doing, unless it's asleep
 // or away. It's only a bubble over its head: nothing it does is interrupted.
 function answerLater(me) {
+  const here = whileHere(me);
   const text = ANSWERS[Math.floor(rand(0, ANSWERS.length))], SHOWN = 2200, due = clockNow() + rand(...LATE);
   (function soon() {
-    if (!cast.includes(me)) return;                      // (gone from the screen: so is what it had to say)
+    if (!here()) return;                      // (gone from the screen: so is what it had to say)
     if (clockNow() < due) { later(soon, Math.min(500, due - clockNow() + 1)); return; }
-    if (me.alpha < 0.5 || me.sleeping || me.atHome || me.held) return;
+    if (me.alpha < 0.5 || me.sleeping || me.atHome || me.held || !effect(me, 'lateReply')) return;
     const t0 = clockNow(), bubble = bubbleOf(me, text);
     Object.defineProperty(bubble, 'alpha', { get: () => { const t = clockNow() - t0; return Math.max(0, Math.min(1, t / 140, (SHOWN - t) / 160)); } });
     props.add(bubble);
@@ -64,11 +66,11 @@ export async function lateHello([gL, gF]) {
   let ring = null;
   try {
     // Over the friend comes, unless they're next to it already.
-    if (!sameSurface(me, F) || Math.abs(F.x - me.x) > 34 * me.s) await travelTo(beside(me, Math.sign(F.x - me.x) || 1), gF);
+    if (!sameSurface(me, F) || Math.abs(F.x - me.x) > 30 * me.s) await travelTo(beside(me, Math.sign(F.x - me.x) || 1), gF);
     if (!me.anchor || !F.anchor) return;
     toward(F, me.x); toward(me, F.x);
     await wait(250, gF);
-    ring = stick(me);
+    ring = stick(gL);
     await Promise.all([say(gF, 'Hi!', 900), happyHop(gF, 1)]);
     toward(F, me.x);
     await wait(700, gF);
@@ -124,7 +126,8 @@ async function outOfSync(g) {
 }
 
 export default {
-  label: 'Answers too late',
+  label: 'Late answer',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

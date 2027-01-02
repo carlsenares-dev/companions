@@ -21,40 +21,36 @@ import { smoke } from './souls.js';
 // iron (K, k, j) with a crest of shadow (X, x) and eye slits glowing with its fire (F).
 const HELM = {
   front: [
-    '.....xXx.....',
-    '....xXXXx....',
-    '...xXXXXXx...',
-    '..KKKKKKKKK..',
-    '.KkjjkKkjjkK.',
-    '.KkKKKKKKKkK.',
-    'KKKKKKKKKKKKK',
-    'KkKKKKKKKKKkK',
-    'KkKFFKKKFFKkK',
-    'KKKKKKkKKKKKK',
-    '.KKKKKkKKKKK.',
-    '.KK.KKkKK.KK.',
+    '....xXx....',
+    '...xXXXx...',
+    '.KKKKKKKKK.',
+    'KkjjkKkjjkK',
+    'KkKKKKKKKkK',
+    'KkFFKKKFFkK',
+    'KKFFKKKFFKK',
+    'KKKKKkKKKKK',
+    'KKKKKkKKKKK',
+    '.KK.KkK.KK.',
   ],
   side: [
-    '.....xXx.....',
-    '....xXXXx....',
-    '...xXXXXXx...',
-    '...KKKKKKKKK.',
-    '..KkjjkKkjjkK',
-    '..KkKKKKKKKKK',
-    '.KKKKKKKKKKKK',
-    '.KkKKKKKKKKKK',
-    '.KkKKKKKKKFFK',
-    '.KKKKKKKKKKKK',
-    '..KKKKKKKKKK.',
-    '...KK.KKKKK..',
+    '.....xXx...',
+    '....xXXXx..',
+    '..KKKKKKKK.',
+    '.KkjjkKkjjK',
+    '.KkKKKKKKKK',
+    '.KKKKKKFFKK',
+    '.KkKKKKFFKK',
+    '.KKKKKKKKKK',
+    '..KKKKKKKK.',
+    '..KKK.KKKK.',
   ],
 };
 const IRON = { K: '#121118', k: '#2C2B38', j: '#4A4958', X: '#1E1A2C', x: '#3A3350' };
-const BEHIND = 13;               // how far past the pest it steps out, its pixels
+const BEHIND = 11;               // how far past the pest it steps out, its pixels
 const BACK = -0.55, SWUNG = 1.7;  // the sweep: its arm's turn out from hanging (radians), back and through
 
 export default {
-  label: 'The Helm of Darkness',
+  label: 'Dark helmet',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, fire = fireOf(me), weapon = weaponOf(me), reach = reachOf(itemPx(me, weapon));
     const dir = Math.sign(mite.x - me.x) || 1;
@@ -65,7 +61,7 @@ export default {
     const helm = { kind: 'helm', owner: me, alpha: 1, on: 0, eyesOnly: false, drawFront(now) {
       const ctx = env.ctx, a = ctx.globalAlpha;
       if (helm.eyesOnly) {                                  // invisible: only its eyes, burning in the air
-        for (const [c, r] of eyes) blit([[0, 0, fire[1]], [1, 0, fire[0]]], pointOf(me, [c, r]).x - s / 2, pointOf(me, [c, r]).y - s / 2, s, now, null);
+        for (const [c, r] of eyes) blit([[0, 0, fire[0]], [1, 0, fire[1]], [0, 1, fire[1]], [1, 1, fire[1]]], pointOf(me, [c, r]).x - s / 2, pointOf(me, [c, r]).y - s / 2, s, now, null);
         return;
       }
       if (helm.on <= 0) return;
@@ -84,9 +80,9 @@ export default {
     try {
       // Shadow swirls up round its head and sets into the helm.
       p.eyes = 'up';
-      const head = () => pointOf(me, [6, 4]);
+      const head = () => pointOf(me, [5, 3]);
       await animate(700, g, t => {
-        const c = head(), a = t * 14 + rand(0, 1), r = (1 - t) * 12 * s;
+        const c = head(), a = t * 14 + rand(0, 1), r = (1 - t) * 10 * s;
         fx.emit({ kind: 'square', x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r * 0.6, vx: -Math.cos(a) * 12 * s, vy: -Math.sin(a) * 6 * s, life: 260,
           size: rand(0.6, 1), color: pick(['#120E1C', '#231D33', '#3A3350']), shrink: true, fade: 0.9 });
         helm.on = clamp((t - 0.35) / 0.6, 0, 1);
@@ -99,12 +95,12 @@ export default {
       // It fades into smoke, until only its eyes are left; then those blink out too.
       await animate(520, g, t => {
         me.alpha = 1 - t;
-        if (Math.random() < 0.6) smoke(me, me.x, me.y - rand(2, 18) * s, 1, 6);
+        if (Math.random() < 0.6) smoke(me, me.x, me.y - rand(2, 14) * s, 1, 5);
       });
       me.alpha = 0; helm.eyesOnly = true;
       await wait(420, g);
       helm.eyesOnly = false; helm.on = 0;
-      fx.burst(pointOf(me, [6, 8]).x, pointOf(me, [6, 8]).y, s, [fire[1], fire[0]], 6, 5, 0, 260);
+      fx.burst(pointOf(me, [5, 6]).x, pointOf(me, [5, 6]).y, s, [fire[1], fire[0]], 6, 5, 0, 260);
       // A shimmer slips along the ground to behind the pest.
       const to = () => onSurfaceOf(mite, mite.x + dir * BEHIND * s, 7 * s);
       await shove(g, to, clamp(Math.abs(to() - me.x) / (90 * s), 0.3, 0.8) * 1000, easeInOut, () => {
@@ -118,8 +114,8 @@ export default {
       me.view = 'side'; me.face = back;
       p.grip = weapon;
       holdAt(me, BACK, Math.PI + 0.45);
-      smoke(me, me.x, me.y - 10 * s, 14, 7);
-      fx.burst(me.x, me.y - 10 * s, s, ['#120E1C', '#231D33', fire[2], fire[1]], 14, 12, 0, 420);
+      smoke(me, me.x, me.y - 7 * s, 14, 6);
+      fx.burst(me.x, me.y - 7 * s, s, ['#120E1C', '#231D33', fire[2], fire[1]], 14, 12, 0, 420);
       helm.on = 1;
       await animate(200, g, t => { me.alpha = t; });
       me.alpha = 1;
@@ -142,7 +138,7 @@ export default {
       me.rot = 0;
       // The helm goes back to smoke.
       await wait(200, g);
-      smoke(me, head().x, head().y, 12, 6);
+      smoke(me, head().x, head().y, 12, 5);
       props.delete(helm);
       await animate(300, g, t => holdAt(me, lerp(SWUNG, 0, easeInOut(t)), lerp(Math.PI / 2 + 0.35, carryAngle(me), easeInOut(t))));
     } finally {

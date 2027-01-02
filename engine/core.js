@@ -1,6 +1,8 @@
 // Shared helpers, the drawing surface and the action clock.
 
-import { clockNow, frame } from './clock.js';
+import { cut, puppetOf } from './records.js';
+export { during, admit, effect, why, doing, may, refusal } from './records.js';
+import { clockNow, frame, cancelFrame } from './clock.js';
 export { clockNow, frame } from './clock.js';
 
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -27,29 +29,95 @@ export function weighted(items, weightOf) {
 
 // One place for the canvas and the person's size choice, so every module reads the same values.
 // S is screen pixels per crab pixel. unit is canvas pixels per size step (the host's pixelScale,
-// runtime/README.md): S is the person's size times unit, rounded to whole pixels.
-export const env = { ctx: null, W: 0, H: 0, S: 5, MIN_S: 3, MAX_S: 8, unit: 1 };
+// runtime/README.md): S is the person's size times unit, rounded to whole pixels. dpr is how many pixels the
+// canvas has for a point of the page, as its world says; null when it doesn't, or without a runtime.
+export const env = { ctx: null, W: 0, H: 0, S: 5, MIN_S: 2, MAX_S: 8, READ_S: 3, unit: 1, dpr: null };
+// The same for whoever makes a picture first and then puts it on the canvas, or keeps to whole pixels there: the canvas's own,
+// which a host can give fewer than the screen has, else the screen's.
+export const density = () => env.dpr ?? ((globalThis.window ?? globalThis).devicePixelRatio || 1);
+// Where the edge of a square goes that is drawn half a square off: on a whole pixel of the canvas, else it is soft and a row of
+// them shows its seams. (Where a point has no whole number of pixels, as in a page that is zoomed, it stays where it is.)
+export const onPixel = (v, d = density()) => (Number.isInteger(d) ? Math.round(v * d) / d : v);
+// The scale for words that stand on their own and are there to be read (a speech bubble, a sign, a note, a number that
+// pops up): `s`, but on a screen set smaller than READ_S at least that size's, so that they can still be read. What is
+// written on a thing keeps the thing's scale. Words that stand `d` pixels of `s` over something begin a few rows of
+// `readable(s) - s` higher, so that they still end over it. (A host that draws its pictures as small as they have to be
+// sets READ_S to 0: the gallery, the editor's films.)
+export const readable = (s = env.S) => { const least = Math.round(env.READ_S * env.unit); return env.S < least ? Math.max(s, least) : s; };
 
 // Each companion runs one action at a time. A run token g = { me, n } belongs to one run of
-// one companion; starting a new run bumps me.gen, and the old run stops at its next frame by
-// throwing Cancelled. Companions never interrupt each other.
+// one companion. Wake its waits when replaced, even if the clock is paused. Only those waits
+// end early: drawing, timers and everybody else's actions still wait for a frame.
 export class Cancelled extends Error {}
-export function startRun(me) { me.gen = (me.gen || 0) + 1; return { me, n: me.gen }; }
+const runs = new WeakMap();
+export function startRun(me) {
+  if (!import.meta.companionsEmbed) me.around?.end();          // (an animation with things in it: scenes.js)
+  cut(me);
+  const old = runs.get(me);
+  me.gen = (me.gen || 0) + 1;
+  if (old) {
+    old.cancelled = true;
+    for (const wake of old.waiting) wake();
+  }
+  const g = { me, n: me.gen, began: me.gen, waiting: new Set() };
+  runs.set(me, g);
+  return g;
+}
 export const isCurrent = g => g.n === g.me.gen;
+// Whether a person has put its companion somewhere since this run began, or it was off the screen: from there nothing moves it any
+// more, however much it did in between. Whoever gives somebody back a place, or takes it down from one, asks this as it does.
+// (The run's own number: a part of it that has been stopped has none.)
+export const putSince = g => g.me.placedIn >= g.began;
 // Stops a run here if its companion has something else to do by now, before anything of it is changed:
 // a script for two (runtime/index.js: runGroup) may have waited for the other one until now, and its
 // next wait for this one would only notice once the companion has lost its spot or has a bubble up.
 export function still(g) { if (!isCurrent(g)) throw new Cancelled(); }
-const nextFrame = () => new Promise(r => frame(r));
+// A shared token waits on all those whose departure ends its part (asOne, ledBy).
+export const nextFrame = g => new Promise(resolve => {
+  const needs = g.needs || [g];
+  if (needs.some(run => run.cancelled)) { resolve(); return; }
+  const done = () => {
+    for (const run of needs) run.waiting?.delete(wake);
+    resolve();
+  };
+  const wake = () => { cancelFrame(id); done(); };
+  const id = frame(done);
+  for (const run of needs) run.waiting?.add(wake);
+});
+// A companion made for a moment (a hatchling, a summoned creature) waits on its maker's run.
+export const puppetRun = (g, me, fight = false) => {
+  puppetOf(me, g);
+  return {
+    me, needs: g.needs || [g], get n() { return isCurrent(g) ? me.gen : -1; },
+    duel: fight && g.duel, get tempo() { return fight ? g.tempo : undefined; },
+  };
+}
 // (waits and ranAt: how many of its waits are open, and when the last one ended. In a script for several
 // they tell whose part threw: whosePart in runtime/index.js.)
 export async function tick(g) {
   const { me } = g;
   me.waits = (me.waits || 0) + 1;
-  await nextFrame();
+  await nextFrame(g);
   me.waits--; me.ranAt = clockNow();
   if (g.n !== me.gen) throw new Cancelled();
 }
+
+// A run token for a part of a move that stop() can cut short: g's own (its companion, its tempo),
+// but once stop() says so its next frame throws Cancelled, as if a new run had begun. The move
+// catches that and goes on with g (chase in pointer-moves.js does: it stops where it is).
+export const stoppable = (g, stop) => Object.create(g, { n: { get: () => (stop() ? NaN : g.n) } });
+// A script for a few who do something with each other, over for all of them as soon as one is taken away
+// (picked up, sent off the screen, its place gone): every token given to it stops, even between frames, so
+// the script cleans up before the one that left starts on something new, and nothing it does to a friend
+// comes too late.
+const linked = (g, needs) => Object.assign(stoppable(g, () => !needs.every(isCurrent)), { needs });
+export const asOne = script => tokens => script(tokens.map(g => linked(g, tokens)));
+// The same, but it goes on without a friend that leaves (its own waits end, the script looks at isCurrent before
+// it touches it): only when the first one leaves, whose thing it is, it's over for all.
+export const ledBy = script => ([g, ...friends]) => script([g, ...friends.map(f => linked(f, [g, f]))]);
+
+// ...and one for a part that goes quicker than the rest: `pace` of its time (0.5: twice as quick; a function is read live).
+export const paced = (g, pace) => Object.create(g, { tempo: { get: () => (g.tempo ?? 1) * (typeof pace === 'function' ? pace() : pace) } });
 
 // Whose fault an error is, where several do something together (the runtime takes that one off the
 // screen: runtime/index.js). theirs(fn) is fn for one companion of several, noting on whatever it

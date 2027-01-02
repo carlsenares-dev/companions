@@ -3,19 +3,22 @@
 // colors reaches out from each and joins between them; from then on, whenever one hops the other
 // hops at the very same moment, five times over, with pauses of all sorts between, and the whole
 // thread flashes at once each time. Once they spin opposite ways: one looks left just as the other
-// looks right. Then the thread lets go in a twinkle and each gives a happy wobble. Alone, it looks
-// about for Bit.
+// looks right. Then the thread lets go in a twinkle and each gives a happy wobble. Alone, it shows
+// the trick in small: two little lights come out of it, one to each side, and whenever one changes
+// its color, the other takes the opposite one at the very same moment.
 //
 // Playing together needs the host's hooks.playWith (runtime/index.js), and only what every
 // companion has (where it is, its own hop on the spot, its eyes), so it works however Bit gets about.
 // entangled() is the meeting itself, with both run tokens (Qubit's first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, rand, clamp, lerp } from '../core.js';
-import { pulse } from '../companion.js';
-import { hooks, standHere, lookAround, happyHop } from '../acts.js';
+import { may, env, wait, animate, rand, clamp, lerp, easeInOut } from '../core.js';
+import { pulse, setShape } from '../companion.js';
+import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
+import { blit } from '../pixels.js';
+import { blendHex } from '../color.js';
 import * as fx from '../particles.js';
 import { friendNow } from './bitride.js';
 import { stateColor } from './superposition.js';
@@ -89,8 +92,55 @@ export async function entangled(gQ, gB) {
   }
 }
 
+// The trick in small, for one alone.
+const LIGHT = [[0, -1], [-1, 0], [0, 0], [1, 0], [0, 1]];
+async function smallPair(g) {
+  const me = g.me, p = me.pose, { eyes } = p, state = [stateColor(me, 0), stateColor(me, 1)];
+  // out: how far they have come (0..1). one: which color the left one has, `was` before; k: how far the change is. link: the dots between them.
+  const pair = { kind: 'smallPair', owner: me, out: 0, one: 0, k: 1, link: 0, draw(now) { pair.out < 0.45 && lights(now); }, drawFront(now) { pair.out >= 0.45 && lights(now); } };
+  const lights = now => {
+    const s = me.s, ctx = env.ctx, base = ctx.globalAlpha, wide = me.shapes.normal.bw / 2 + 2.5, high = 7;
+    const at = side => [Math.round(side * wide * pair.out), -Math.round(high + 1.4 * Math.sin(Math.PI * pair.out) + (Math.sin(now / 800 + side) > 0 ? 1 : 0) * pair.out)];
+    if (pair.link > 0) for (let i = 1; i < 8; i++) {
+      const c = Math.round(lerp(-wide, wide, i / 8)), up = Math.round(high + 10 * Math.sin(Math.PI * i / 8));
+      ctx.globalAlpha = base * pair.link * (i % 2 ? 0.75 : 0.45);
+      blit([[c, -up, state[i % 2]]], me.x - s / 2, me.y, s, now, null);
+    }
+    for (const side of [-1, 1]) {
+      const to = side < 0 ? pair.one : 1 - pair.one, color = blendHex(state[1 - to], state[to], pair.k), [c, r] = at(side);
+      const light = Math.sin(Math.PI * pair.k) * 0.6;
+      ctx.globalAlpha = base * Math.min(1, pair.out * 3);
+      blit(LIGHT.map(([x, y]) => [c + x, r + y, x || y ? blendHex(color, '#FFFFFF', light) : '#FFFFFF']), me.x - s / 2, me.y, s, now, null);
+    }
+    ctx.globalAlpha = base;
+  };
+  const change = async side => {
+    p.eyes = side < 0 ? 'left' : 'right';
+    await wait(700, g);
+    pair.one = 1 - pair.one; pair.k = 0;
+    await animate(650, g, t => { pair.k = t; pair.link = Math.sin(Math.PI * t); });
+    pair.link = 0;
+    await wait(600, g);
+  };
+  setShape(me, 'normal', 'front');
+  props.add(pair);
+  try {
+    p.eyes = 'down';
+    await animate(1500, g, t => { pair.out = easeInOut(t); });
+    for (const side of [-1, 1, -1]) await change(side);
+    p.eyes = 'closed';
+    await wait(500, g);
+    await animate(1500, g, t => { pair.out = 1 - easeInOut(t); });
+    await wait(400, g);
+  } finally {
+    props.delete(pair);
+    p.eyes = eyes;
+  }
+}
+
 export default {
-  label: 'Gets entangled with Bit',
+  label: 'Linked to Bit',
+  size: ['small', 'big'],
   // Who it does this with (Show me brings Bit on screen when it isn't: runtime/showme.js).
   partners: ['bit'],
   async idle(g) {
@@ -101,8 +151,7 @@ export default {
     // asked to (a Show me), whenever Bit is free.
     const due = !me.idle || clockNow() - (me.entangledAt ?? -Infinity) > AGAIN * gatherings().wait;
     const bit = due ? await friendNow(g, 'bit') : null;
-    if (bit && hooks.playWith?.(me, [bit], ([gQ, gB]) => entangled(gQ, gB))) { me.entangledAt = clockNow(); return; }   // together from here
-    // Not around: a look about for it.
-    await lookAround(g);
+    if (bit && may(g, 'big', [bit]) && hooks.playWith?.(me, [bit], ([gQ, gB]) => entangled(gQ, gB))) { me.entangledAt = clockNow(); return; }   // together from here
+    await smallPair(g);
   },
 };

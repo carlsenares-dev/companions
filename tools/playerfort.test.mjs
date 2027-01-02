@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { S, scene, pass, time, later, interrupt, kinds } from './lib/playerstage.mjs';
 
 const { startRun, Cancelled } = await import('../engine/core.js'), { props } = await import('../engine/stage.js');
-const { default: fort, fortSpot } = await import('../engine/abilities/playerfort.js');
+const { fort, fortSpot } = await import('../engine/abilities/playerfort.js');
 
 const at = me => { const spot = fortSpot(me); return spot && spot.x / S; };
 
@@ -64,6 +64,25 @@ test('other blocks chosen while it sleeps: the fort stays as it is, also when it
     await pass(3500);
   } finally { env.ctx = ctx; }
   assert.ok(!colors.has('#FFDC7E'));
+});
+
+test('its feet and hands have the colors at the ends of its legs and arms, with what a person painted there', async () => {
+  const { lookFor } = await import('../engine/skins.js'), { env } = await import('../engine/core.js'), { ctx } = env;
+  const LEGS = [['BBBB', 'AAAA', 'EFEE'], ['BBBB', 'AAAA', 'GHGG']], ARMS = { art: ['BB', 'BB', 'BB', 'CC', 'IC'], artR: ['BB', 'BB', 'BB', 'CC', 'JC'] }, own = Object.fromEntries([...'EFGHIJ'].map((ch, i) => [ch, `#0000${i + 1}0`]));
+  // The colors of the fort itself, from the first cushion to its sleep (a small one: there it hugs a cushion).
+  const seen = async (legs, ink) => {
+    const [me] = scene({ x1: 88, x2: 112 }), { body } = me.design, colors = new Set(), recorder = new Proxy({ globalAlpha: 1 }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { if (k === 'fillStyle') colors.add(v); t[k] = v; return true; } });
+    me.design = { ...me.design, body: { ...body, palette: { ...body.palette, ...own }, arms: { ...body.arms, ...ARMS }, legs: { ...body.legs, art: legs } }, skins: { 'my-000000000001': { label: 'Mine', ...(ink && { ink }) } } };
+    me.look = lookFor(me.design, 'my-000000000001');
+    fort.sleep.fallAsleep(startRun(me)).catch(e => { if (!(e instanceof Cancelled)) throw e; });
+    await pass(14000, () => { env.ctx = recorder; for (const p of props) if (p.kind === 'cushionfort') p.drawFront(time()); env.ctx = ctx; });
+    await interrupt(me);
+    return Object.keys(own).filter(ch => colors.has(own[ch])).join('') + (colors.has('#FF00FF') ? ' and no color' : '') + (colors.has('#ff5fa2') ? ' and paint' : '');
+  };
+  assert.equal(await seen(LEGS), 'FHIJ', 'a drawing for each leg');
+  assert.equal(await seen(LEGS[0]), 'FIJ', 'one for both');
+  const ink = { colors: { a: '#ff5fa2' }, plain: {}, drawings: { 'leg.1': ['....', '....', 'aaaa'], arm: ['..', '..', '..', '..', 'aa'] } };
+  assert.equal(await seen(LEGS, ink), 'FJ and paint');
 });
 
 test('a fort that fell down is not in anyone\'s way', async () => {

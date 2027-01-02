@@ -15,6 +15,7 @@ export const HAND = art(['.Y.Y.Y.', '.Y.Y.YY', '.YYYYYY', 'SYYYYYY', 'SYYYYYy', 
 export const THUMB = art(['...YY..', '...YY..', '..SYY..', '.YYYYYY', 'YYYYYYY', 'YYYYYYy', '.YYYYyy']);
 export const CLAP = art(['...Y.Y.', '..YYYYY', '.SYYYYy', 'SYYYYy.', 'SYYYy..', '.YYY...', '..y....']);
 export const HEART = heartPx(2, ['#FFE1EB', '#EB6487', '#BC3F67']);
+export const LAUGH = art(['..YYYYY..', '.SYYYYYY.', 'YYMYYYMYY', 'YMYYYYYMY', 'YYYYYYYYy', 'YMMMMMMMy', '.YMRRRMy.', '.yYMMMyy.', '..yyyyy..']);
 export const topOf = o => o.bbox?.t ?? o.y - (o.shape.bh + o.shape.leg) * o.s;
 export const above = (o, up = 5) => ({ x: o.x, y: topOf(o) - up * o.s });
 
@@ -39,7 +40,7 @@ const STATUS = {
   away: { color: '#DCAA37', cells: [[0, -1], [0, 0], [1, 0]] },
 };
 export function status(me, state) {
-  const dot = { kind: 'teams-status', owner: me, state, drawFront(now) {
+  const dot = { kind: 'teams-status', redraw: 'still', owner: me, state, drawFront(now) {
     const [w, h] = [me.design.body.art[0].length, me.design.body.art.length];
     const at = pointOf(me, [w - 1, h - 2]), u = Math.max(1, Math.round(me.s * 0.7));
     const { color, cells } = STATUS[dot.state], pixels = [];

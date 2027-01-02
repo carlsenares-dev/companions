@@ -1,0 +1,20 @@
+{
+  "near": {"at":0,"of":"c8012ede"},
+  "nap": {"at":1,"of":"3503729a"},
+  "foldplane": {"at":2,"of":"9e250606"},
+  "postage": {"at":3,"of":"7ce85d69"},
+  "planespiral": {"at":4,"of":"8aadb053"},
+  "letters": {"at":5,"of":"5e623664"},
+  "unsend": {"at":6,"of":"f2ada533"},
+  "attachment": {"at":7,"of":"0d231b73"},
+  "postpile": {"at":8,"of":"2a4f276c"},
+  "oldletter": {"at":9,"of":"19c5f62d"},
+  "pointer": {"at":10,"of":"bf8b9add"},
+  "party.join": {"at":11,"of":"0f3ae68c"},
+  "party.host": {"at":12,"of":"0f3ae68c"},
+  "pests:bug": {"at":13,"of":"84eb22b4"},
+  "fight.duel": {"at":14,"of":"0f3ae68c"},
+  "text": {"at":15,"of":"f205155f"},
+  "fight.evil": {"at":16,"of":"d78c5c05"},
+  "weather": {"at":17,"of":"bf8b9add"}
+}

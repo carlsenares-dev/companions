@@ -6,6 +6,7 @@
 // It needs his switches among his items ("items": { "rute" } in design.json, see weapons.js).
 
 import { wait, animate, lerp, rand, easeOut } from '../core.js';
+import { flurry } from './knockback.js';
 import { clockNow } from '../clock.js';
 import { setShape } from '../companion.js';
 import * as fx from '../particles.js';
@@ -16,7 +17,7 @@ import { clank } from './chainrattle.js';
 const RAISED = 3.3;              // his arm up over his head, a little back (radians out from hanging, forward)
 const WOUND = 3.6;               // ... drawn back for the swat
 const DOWN = 0.95;               // ... and swung down in front of him
-const HIT = 12;                  // where the swat comes down, in front of his middle (his pixels)
+const HIT = 9;                   // where the swat comes down, in front of his middle (his pixels)
 const STREAK = ['#FFFFFF', '#F4F1EA', '#E0DCD4'];
 
 // His arm turned `out`, the switches pointing on along it.
@@ -30,7 +31,7 @@ function twigs(me, x, y, dir) {
 }
 
 export default {
-  label: 'Swats with his switches',
+  label: 'Stick hit',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, reach = reachOf(itemPx(me, 'rute'));
     setShape(me, 'side', 'side', dir);
@@ -41,6 +42,7 @@ export default {
       // Up go the switches, and the pest comes on.
       await animate(320, g, t => swing(me, lerp(0.3, RAISED, easeOut(t))));
       await miteTo(g, mite, me.x + dir * HIT * s, 650);
+      flurry(g, mite, 280);
       for (let k = 0; k < 2 && mite.alive; k++) {
         // Drawn back... and down with a swish.
         await animate(150, g, t => swing(me, lerp(RAISED, WOUND, t)));

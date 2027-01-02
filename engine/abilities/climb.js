@@ -27,7 +27,7 @@ import { setShape, spotPoint } from '../companion.js';
 import { linePx } from '../pixels.js';
 import * as fx from '../particles.js';
 import { surfaceBelow, windowList, visibleOn, showsAt, discoverLedges, floorY, FLOOR } from '../world.js';
-import { travelTo, walkOn, baseOf, fallDown, upInstead } from '../travel.js';
+import { travelTo, walkOn, baseOf, fallDown, groundFor, upInstead } from '../travel.js';
 
 const SILK = '#E2E2E2';
 const SPEED = 14;                  // companion pixels a second, a little faster than walking
@@ -81,7 +81,7 @@ async function turnTo(g, face) {
 // The window a surface belongs to, as a box { l, t, r, b }. A surface of no window (a block like
 // the gallery's) stands on the floor. Null for one whose owner isn't a window (a desktop icon).
 export function boxOf(ledge) {
-  if (ledge.ownerId != null) return windowList().find(w => w.id === ledge.ownerId) || null;
+  if (ledge.ownerId != null) return windowList().find(w => w.id === ledge.ownerId && w.walkable !== false) || null;
   const q = ledge.geom();
   return q && { l: q.x1, r: q.x2, t: q.y, b: floorY() };
 }
@@ -103,7 +103,7 @@ export function wallUp(me, from, target) {
   const near = me.x <= box.l ? 1 : me.x >= box.r ? -1 : me.x - box.l < box.r - me.x ? 1 : -1;
   for (const face of [near, -near]) {
     const x = face > 0 ? box.l : box.r, foot = x - face * half, over = x + face * half;
-    if (foot < cg.x1 || foot > cg.x2 || !visibleOn(from, foot, cg.y, s)) continue;
+    if (foot < cg.x1 || foot > cg.x2 || !visibleOn(from, foot, cg.y, s, undefined, { side: face > 0 ? 'R' : 'L', x })) continue;
     let shows = showsAt(target, x + face, box.t + 1);
     for (let y = Math.min(box.b, cg.y) - 1; shows && y > box.t; y -= 4) shows = showsAt(target, x + face, y);
     const top = shows && topOf(target, box, over);
@@ -174,9 +174,9 @@ async function letDown({ face }, spot, g, from, how = {}) {
   if (!anchor) return null;
   const hang = anchor.x + face * (bh / 2 + 1) * s;
   const drift = tg && tg.y > anchor.y ? clamp(hang, tg.x1 + 6 * s, tg.x2 - 6 * s) : hang;
-  let below = surfaceBelow(drift, anchor.y + 2);
+  let below = groundFor(me, drift, anchor.y + 2);
   const x = below.ledge.id === baseOf(spot).id ? drift : hang;
-  if (x !== drift) below = surfaceBelow(hang, anchor.y + 2);
+  if (x !== drift) below = groundFor(me, hang, anchor.y + 2);
   // The thread runs from the edge to its back end; it goes down as the thread pays out. It holds
   // only while the edge stays put.
   const held = () => { const a = edge(); return a && Math.abs(a.x - anchor.x) < 1 && Math.abs(a.y - anchor.y) < 1 ? anchor : null; };
@@ -201,6 +201,7 @@ async function letDown({ face }, spot, g, from, how = {}) {
 
 export default {
   label: 'Climbs walls',
+  size: 'big',
   // Up a wall straight onto the spot's surface, or down (or across) a thread.
   goes(me, spot, from) {
     const end = spotPoint(me, spot), start = from?.geom() ? from : surfaceBelow(me.x, me.y - 1).ledge, target = baseOf(spot);
@@ -216,7 +217,7 @@ export default {
       // Up a wall; down (or across) a thread. With neither (or after a few tries), another way.
       const up = end.y < me.y - 6 * me.s, tries = me.climbs <= 3;
       const wall = tries && up && wallUp(me, start, target), edge = tries && !up && edgeDown(me, start, end);
-      if (!wall && !edge) { await (how.otherwise || upInstead)(spot, g, start); return; }
+      if ((!wall && !edge) || (how.otherwise && how.quiet?.())) { await (how.otherwise || upInstead)(spot, g, start); return; }
       const on = wall ? ((await climbUp(wall, g, start, how)) ? wall.top : null) : await letDown(edge, spot, g, start, how);
       upright(me);
       const q = on?.geom();

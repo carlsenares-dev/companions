@@ -1,20 +1,25 @@
-// Painting a friend, Paint's way: now and then it goes over to another companion that's standing
+// Painting a friend, a painter's way: now and then it goes over to another companion that's standing
 // around, takes the brush off its palette, dips it, and paints the friend in a new skin (often
 // rainbow, sparkle or gold) with big brush strokes from the top down, the wet paint running in
 // drips. It steps back to admire its work. The paint stays on for a while and then fades away
 // pixel by pixel, back to the friend's own skin. With nobody around, it gives itself a new coat.
 //
 // The coat (coat()) is only how the friend is drawn: its own skin and its saved settings stay
-// exactly as they are (the coat keeps its skin's key and label), and changing its skin in the
-// meantime simply washes the paint off. The held brush (brushProp()) is shared with Paint's other
+// exactly as they are (the coat keeps its skin's key and label), and choosing another skin in the
+// meantime simply washes the paint off (look-over.js: it's a layer over the skin). The held brush (brushProp()) is shared with Painty's other
 // moves; while it's in its hand, its drawing's own brush is hidden (its "nobrush" look).
 
+import { modeOf } from '../modes.js';
+import { bystander } from '../records.js';
 import { clockNow, later } from '../clock.js';
-import { env, wait, animate, rand, clamp, hash, lerp, weighted, isCurrent } from '../core.js';
+import { may, env, wait, animate, rand, clamp, hash, lerp, weighted, isCurrent, stoppable } from '../core.js';
+import { recipient, standingBy } from './recipient.js';
+import { sameSurface } from './company.js';
 import { cast } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { SKINS, lookFor, skinsFor } from '../skins.js';
+import { layOver, liesOn, takeOff } from '../look-over.js';
 import * as fx from '../particles.js';
 
 // ---------- the coat ----------
@@ -26,11 +31,32 @@ const FADE = 2600;                // ms the paint takes to fade away
 // Returns the coat's state: set its `progress` (0..1) to paint it on from the top down.
 // An optional paintLook supplies a move's own paint without modifying a cached shared look.
 export function coat(me, key, holdMs, paintLook = null) {
-  const own = me.look.coat?.own || me.look;             // a fresh coat replaces an old one, it doesn't stack
-  const paint = paintLook || lookFor(me.design, key);
+  if (me.look.coat) takeOff(me, me.look.coat);          // a fresh coat replaces an old one, it doesn't stack
   const top = Math.min(-2, me.rig ? me.rig.top : -(me.shape.bh + me.shape.leg)), height = -top;
-  const state = { own, paint, progress: 0, fadeFrom: clockNow() + holdMs, until: clockNow() + holdMs + FADE };
+  // (own and paint: the look it's painted over, and the one it's painted in, as they are now.)
+  const state = { own: null, paint: null, progress: 0, fadeFrom: clockNow() + holdMs, until: clockNow() + holdMs + FADE,
+    make: (own, design) => coated(state, own, paintLook || lookFor(design, key), top, height) };
+  layOver(me, state);
+  // Once it has faded off completely, it's its own look again.
+  later(() => takeOff(me, state), holdMs + FADE + 100);
+  return state;
+}
+// Only a finished coat stays for its timed fade. A fresh coat may already be in its place.
+export async function spread(ms, g, me, state, draw) {
+  try {
+    await animate(ms, g, t => {
+      if (state) state.progress = t;
+      draw?.(t);
+    });
+  } finally {
+    if (state && state.progress < 1) takeOff(me, state);
+  }
+}
+
+// `own` with the coat on.
+function coated(state, own, paint, top, height) {
   const look = Object.create(own);                      // its own skin's key, label, eyes and gear
+  Object.assign(state, { own, paint });
   look.coat = state;
   // Painted where the wet edge has reached (each column a little different, some running ahead in
   // drips), unless it has faded off there already. Rows count from its top (0) to the ground (1);
@@ -42,16 +68,14 @@ export function coat(me, key, holdMs, paintLook = null) {
     const fade = (now - state.fadeFrom) / FADE;
     return fade <= 0 || 0.75 * hash(c + 50, r + 50, 11) + 0.25 * clamp(f, 0, 1) > fade;
   };
-  look.color = (tag, c, r, now) => (painted(c, r, now) ? paint : own).color(tag, c, r, now);
+  // (What only its own skin has, a hat it draws on, keeps its color where the paint has none for it.)
+  look.color = (tag, c, r, now, ink) => (painted(c, r, now) && (paint.has?.(tag) ?? true) ? paint : own).color(tag, c, r, now, ink);
   // Its skin's sparkles and shines come with the paint, while most of it is on.
   Object.defineProperty(look, 'fx', { get: () => {
     const fade = (clockNow() - state.fadeFrom) / FADE;
     return state.progress > 0.6 && fade < 0.5 ? paint.fx : own.fx;
   } });
-  me.look = look;
-  // Once it has faded off completely, it's its own look again.
-  later(() => { if (me.look === look) me.look = own; }, holdMs + FADE + 100);
-  return state;
+  return look;
 }
 
 // A shared skin to paint it in: not the one it wears, nor one its design leaves out. Rainbow, sparkle and gold most of all.
@@ -62,10 +86,12 @@ function pickSkin(me) {
 }
 
 // ---------- the brush ----------
-const WOOD = '#8B4A16', WOOD_DARK = '#6A3510', METAL = '#D8DCE2', METAL_DARK = '#A9B0BA', HAIR = '#E3BE8A', HAIR_DARK = '#C99A5E';
+// Its colors, as on Painty's own drawing.
+export const BRUSH_INK = { handle: '#7A4A9E', handleDark: '#5E3580', metal: '#D8DCE2', metalDark: '#A9B0BA', hair: '#E3BE8A', hairDark: '#C99A5E' };
 // Upright from the grip at (0, 0), 2 pixels wide: handle, ferrule, bristles and the paint on the tip.
-const BRUSH = [[1, WOOD, WOOD_DARK], [0, WOOD, WOOD_DARK], [-1, WOOD, WOOD_DARK], [-2, WOOD, WOOD_DARK],
-  [-3, METAL, METAL_DARK], [-4, HAIR, HAIR_DARK], [-5, HAIR, HAIR_DARK]];
+const { handle, handleDark, metal, metalDark, hair, hairDark } = BRUSH_INK;
+const BRUSH = [[1, handle, handleDark], [0, handle, handleDark], [-1, handle, handleDark], [-2, handle, handleDark],
+  [-3, metal, metalDark], [-4, hair, hairDark], [-5, hair, hairDark]];
 
 // Where its hand is on screen (arm 'L' or 'R'), from its last drawing.
 export function handOf(me, arm) {
@@ -146,10 +172,9 @@ function besideOf(me, o) {
 // The nearest companion it can go and paint, and where it'll stand: one that's standing around
 // (not moving, carried, asleep, home or dancing), isn't freshly painted, and has room beside it.
 function friendToPaint(me) {
-  const free = cast.filter(o => o !== me && o.alpha > 0.5 && o.anchor?.rest && o.anchor.rest !== 'lean' && !o.moving && !o.held
-    && !o.sleeping && !o.atHome && !o.dancing && !o.look.coat && baseOf(o.anchor).geom());
+  const free = cast.filter(o => standingBy(me, o) && bystander(o, 'pose') && o.anchor.rest && o.anchor.rest !== 'lean' && !o.look.coat && baseOf(o.anchor).geom());
   free.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
-  for (const o of free) { const at = besideOf(me, o); if (at) return { o, at }; }
+  for (const o of free) { const at = besideOf(me, o); if (at) return { o, at, here: recipient(o) }; }
   return null;
 }
 
@@ -159,9 +184,8 @@ function friendToPaint(me) {
 async function strokes(g, brush, o, state, toward) {
   const me = g.me, p = me.pose, key = 'arm' + brush.arm;
   let nextDrip = 0;
-  await animate(PAINTING, g, t => {
+  await spread(PAINTING, g, o, state, t => {
     const now = clockNow(), k = (t * PAINTING) / STROKE, b = o.bbox;
-    state.progress = t;
     p[key] = Math.floor(k) % 2 ? 'hold' : 'reach';
     brush.angle = toward * (o === me ? 0.35 + 0.3 * Math.sin(k * Math.PI) : 0.9 + 0.45 * Math.sin(k * Math.PI));
     if (!b) return;
@@ -178,7 +202,6 @@ async function strokes(g, brush, o, state, toward) {
       fx.emit({ kind: 'square', x, y, vx: 0, vy: 2 * s, g: 40 * s, life: rand(500, 800), size: 0.55, color: color(Math.round(x / s)), fade: 0.9 });
     }
   });
-  state.progress = 1;
 }
 
 // It looks this way and that: whoever it came for has gone.
@@ -188,20 +211,23 @@ async function shrug(g) {
 }
 
 export default {
-  label: 'Paints a friend',
+  label: 'Paints friends',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, p = me.pose, now = clockNow();
     if (me.idle && now < (me.paintAgain || 0)) return;    // it painted not long ago (asked to, a Show me, it paints again)
     me.paintAgain = now + rand(...AGAIN);
     // Over to a friend, or, with nobody around, a new coat for itself.
-    const friend = friendToPaint(me);
+    const candidate = friendToPaint(me);
+    const friend = candidate && may(g, 'medium', [candidate.o]) && candidate;
     let o = me, toward = -1;
+    const ready = () => !friend || (friend.here() && sameSurface(me, o) && standingBy(me, o) && bystander(o, 'pose') && o.anchor.rest !== 'lean'
+      && Math.abs(o.x - me.x) <= ((o.shape.bw + me.shape.bw) / 2 + 8) * me.s && Math.abs(o.y - me.y) <= 4 * me.s);
     if (friend) {
       o = friend.o;
       await travelTo(friend.at.spot, g);
       toward = -friend.at.side;                              // it stands on that side of the friend
-      const near = ((o.shape.bw + me.shape.bw) / 2 + 8) * me.s;
-      if (o.moving || o.held || o.alpha < 0.5 || Math.abs(o.x - me.x) > near || Math.abs(o.y - me.y) > 4 * me.s) { await shrug(g); return; }
+      if (!ready() || o.look.coat) { await shrug(g); return; }
     }
     const key = pickSkin(o);
     if (!key) return;
@@ -210,8 +236,11 @@ export default {
     const brush = await takeBrush(g, o !== me && toward < 0 ? 'L' : 'R');
     try {
       await dip(g, brush, lookFor(o.design, key));
+      if (!ready() || (friend && o.look.coat)) { await brush.put(); await shrug(g); return; }
+      // (A friend that walks on meanwhile gets the rest of its coat all the same: only one that is taken away keeps none of it.)
       const state = coat(o, key, rand(14000, 22000));
-      await strokes(g, brush, o, state, toward);
+      if (friend && modeOf(o)) state.remove = () => takeOff(o, state);
+      await strokes(stoppable(g, () => (friend && !friend.here()) || !liesOn(o, state)), brush, o, state, toward);
       // Done: brush up, a sparkle or two on the fresh paint, and a good look at it.
       brush.angle = 0;
       p['arm' + brush.arm] = 'up';

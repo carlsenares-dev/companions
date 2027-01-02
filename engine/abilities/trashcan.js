@@ -30,14 +30,19 @@ const BODY = sprite([
 // The dark inside, seen over the rim when the lid is off.
 const INSIDE = sprite('.kkkkkkkkkkk.', METAL, -6, -9);
 // The lid, its middle bottom at (0, 0): the handle, a low dome and its rim.
-const LID = sprite(['......H......', '..LLLLLLLLL..', '.lLLLLLLLLLl.', 'lllllllllllll'].join('\n'), METAL, -6, -4);
+export const LID = sprite(['......H......', '..LLLLLLLLL..', '.lLLLLLLLLLl.', 'lllllllllllll'].join('\n'), METAL, -6, -4);
 export const CAN_H = 8;                          // its body's height, in its maker's pixels
 export const CLANG = ['#FFFFFF', '#E3E8EE', '#B5BDC6'];
+
+// The little can leaves out three columns on either side of the handle and three rows of ridges.
+const narrow = px => px.filter(([c]) => !c || Math.abs(c) > 3).map(([c, r, color]) => [c - 3 * Math.sign(c), r, color]);
+const SMALL = narrow(BODY).filter(([, r]) => r === -8 || r >= -4).map(([c, r, color]) => [c, r === -8 ? -5 : r, color]);
+const RIM = narrow(INSIDE).map(([c, r, color]) => [c, r + 3, color]), CAP = narrow(LID);
 
 // The can on `ledge` with its middle at screen x, its maker's size. lid: where its lid is, in can
 // pixels from where it sits shut ({ dx, dy, angle }), or null when it's on someone's head; tip: how
 // far the can is tipped (radians, about its bottom); alpha.
-export function canProp(me, ledge, x, { s = me.s } = {}) {
+export function canProp(me, ledge, x, { s = me.s, small = false } = {}) {
   const q = ledge?.geom();
   const can = { kind: 'trashcan', owner: me, ledge: q ? ledge : null, dx: q ? x - q.x1 : 0, x, y: q ? q.y : me.y, s,
     lid: { dx: 0, dy: 0, angle: 0 }, tip: 0, alpha: 1 };
@@ -54,16 +59,16 @@ export function canProp(me, ledge, x, { s = me.s } = {}) {
   // Behind whoever is in it: the dark inside, while the lid is off.
   can.draw = now => turned(ctx => {
     const shut = can.lid && Math.abs(can.lid.dx) < 1 && Math.abs(can.lid.dy) < 1;
-    if (!shut) blit(INSIDE, 0, 0, can.s, now, null, null, ctx);
+    if (!shut) blit(small ? RIM : INSIDE, 0, 0, can.s, now, null, null, ctx);
   });
   // In front: the body, and its lid wherever it is.
   can.drawFront = now => turned(ctx => {
-    blit(BODY, 0, 0, can.s, now, null, null, ctx);
+    blit(small ? SMALL : BODY, 0, 0, can.s, now, null, null, ctx);
     if (!can.lid) return;
     ctx.save();
-    ctx.translate(can.lid.dx * can.s, (can.lid.dy - CAN_H) * can.s);
+    ctx.translate(can.lid.dx * can.s, (can.lid.dy - (small ? 5 : CAN_H)) * can.s);
     if (can.lid.angle) ctx.rotate(can.lid.angle);
-    blit(LID, 0, 0, can.s, now, null, null, ctx);
+    blit(small ? CAP : LID, 0, 0, can.s, now, null, null, ctx);
     ctx.restore();
   });
   props.add(can);
@@ -108,7 +113,8 @@ function canX(ledge, x, s) {
 }
 
 export default {
-  label: 'Goes by trash can',
+  label: 'Trash can',
+  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s0 = me.s;
     let end = spotPoint(me, spot);

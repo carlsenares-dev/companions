@@ -44,33 +44,33 @@ export function panel(me, mode = 'todo') {
     rows: [0, 1, 2], selected: 0, icon: 0, stamp: false, x: null, y: null, drawFront() {
       const ctx = env.ctx, u = Math.max(1, Math.round(me.s * 0.5));
       const x = typeof p.x === 'function' ? p.x() : p.x ?? me.x;
-      const y = typeof p.y === 'function' ? p.y() : p.y ?? (me.bbox?.t ?? me.y - 17 * me.s) - 2 * me.s;
-      const w = 24, h = Math.max(2, Math.round(22 * p.open)), L = Math.round(x - w / 2 * u), T = Math.round(y - h * u);
+      const y = typeof p.y === 'function' ? p.y() : p.y ?? (me.bbox?.t ?? me.y - 14 * me.s) - 2 * me.s;
+      const w = 20, h = Math.max(2, Math.round(22 * p.open)), L = Math.round(x - w / 2 * u), T = Math.round(y - h * u);
       ctx.save(); ctx.globalAlpha *= p.alpha;
       box(ctx, L + u, T + u, (w - 1) * u, h * u, '#CCD0CD');
       box(ctx, L, T, w * u, h * u, PAPER);
       if (p.open < 0.95) { ctx.restore(); return; }
       if (p.mode === 'slash') {
-        box(ctx, L + 2 * u, T + u, 20 * u, 5 * u, '#EDEEEA');
+        box(ctx, L + 2 * u, T + u, 16 * u, 5 * u, '#EDEEEA');
         for (let r = 0; r < 3; r++) box(ctx, L + (5 - r) * u, T + (2 + r) * u, u, u, INK);
       } else {
         pageIcon(ctx, L + 2 * u, T + u, u, p.icon);
-        box(ctx, L + 10 * u, T + 2 * u, 10 * u, 2 * u, INK);
+        box(ctx, L + 10 * u, T + 2 * u, 7 * u, 2 * u, INK);
       }
       for (let i = 0; i < 3; i++) {
         const r = 7 + 5 * p.rows[i];
         if (p.mode === 'blocks') {
           handle(ctx, L + u, T + r * u, u * 0.6, p.selected === i ? BLUE : GREY);
-          box(ctx, L + 5 * u, T + r * u, (p.selected === i ? 18 : 17) * u, 3 * u, COLORS[i]);
-          box(ctx, L + 7 * u, T + (r + 1) * u, (10 - i * 2) * u, u, PAPER);
+          box(ctx, L + 5 * u, T + r * u, (p.selected === i ? 14 : 13) * u, 3 * u, COLORS[i]);
+          box(ctx, L + 7 * u, T + (r + 1) * u, (8 - i * 2) * u, u, PAPER);
         } else {
-          if (p.mode === 'slash' && p.selected === i) box(ctx, L + u, T + (r - 1) * u, 22 * u, 5 * u, '#E3EFF7');
+          if (p.mode === 'slash' && p.selected === i) box(ctx, L + u, T + (r - 1) * u, 18 * u, 5 * u, '#E3EFF7');
           if (p.mode === 'todo' || p.mode === 'share') checkbox(ctx, L + 2 * u, T + r * u, u * 0.8, p.checks[i]);
           else pageIcon(ctx, L + 2 * u, T + r * u, u * 0.8, i);
-          box(ctx, L + 9 * u, T + (r + 1) * u, (11 - i * 2) * u, u, p.checks[i] >= 1 ? GREY : INK);
+          box(ctx, L + 9 * u, T + (r + 1) * u, (9 - i * 2) * u, u, p.checks[i] >= 1 ? GREY : INK);
         }
       }
-      if (p.stamp) pageIcon(ctx, L + 17 * u, T + 15 * u, u, 1);
+      if (p.stamp) pageIcon(ctx, L + 14 * u, T + 15 * u, u, 1);
       ctx.restore();
     } };
   props.add(p);

@@ -9,7 +9,8 @@ import { say } from '../speech.js';
 import { charge, runDown, showCharge, LOW } from './robotparts.js';
 
 export default {
-  label: 'Goes to charge when its battery runs low',
+  label: 'Low battery',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     showCharge(me);

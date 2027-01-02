@@ -15,7 +15,7 @@ import { flurries, FLAKES } from './snowfall.js';
 import { designOf } from './weapons.js';
 
 const DRIFT = ['#FFFFFF', '#E8F0FA', '#CFDFF1', '#F6FAFF', '#BCD1EA'];
-const HEAP = 5;                  // how high the drift gets in front of it, its pixels
+const HEAP = 4;                  // how high the drift gets in front of it, its pixels
 const GROW = 8000;               // ms for the drift to heap up
 const CAP = [2500, 7000];        // ms until the cap of snow on top is one row deep, and two
 const CAP_COLORS = ['#FFFFFF', '#EEF4FC'];
@@ -30,7 +30,7 @@ function tops(me) {
 // The cap of snow on top of it: `depth` rows on each column's highest pixel (the second row only
 // where the top is flat, so it's rounded at the edges).
 function capProp(me) {
-  const top = tops(me), k = { kind: 'snowcap', owner: me, depth: 0 };
+  const top = tops(me), k = { kind: 'snowcap', redraw: 'still', owner: me, depth: 0 };
   k.drawFront = () => {
     const s = me.s, ctx = env.ctx;
     if (!k.depth || me.alpha <= 0) return;
@@ -49,9 +49,9 @@ function capProp(me) {
 }
 
 export default {
-  label: 'Sleeps as the snow settles on it',
+  label: 'Snow nap',
   sleep: {
-    zeds: me => ({ x: me.x + 5 * me.s, y: (me.bbox ? me.bbox.t : me.y - 23 * me.s) - 3 * me.s }),
+    zeds: me => ({ x: me.x + 5 * me.s, y: (me.bbox ? me.bbox.t : me.y - 16 * me.s) - 3 * me.s }),
     async fallAsleep(g) {
       const me = g.me, s = me.s, base = me.anchor && baseOf(me.anchor);
       setShape(me, 'normal', 'front');
@@ -82,7 +82,7 @@ export default {
         await wait(350, g);
         // A shake, and off flies the snow.
         if (nap.cap.depth) {
-          const top = me.bbox ? me.bbox.t : me.y - 23 * s;
+          const top = me.bbox ? me.bbox.t : me.y - 16 * s;
           for (let i = 0; i < 12; i++) fx.emit({ kind: 'square', x: me.x + rand(-7, 7) * s, y: top + rand(0, 8) * s, vx: rand(-14, 14) * s, vy: -rand(6, 14) * s,
             g: 60 * s, life: rand(350, 600), size: rand(0.45, 0.8), color: FLAKES[i % FLAKES.length], fade: 1 });
         }

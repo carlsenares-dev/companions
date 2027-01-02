@@ -7,6 +7,7 @@
 // weapons.js): its weapon (weaponOf).
 
 import { wait, animate, lerp, clamp, easeOut, easeInOut } from '../core.js';
+import { flurry } from './knockback.js';
 import { setShape } from '../companion.js';
 import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
@@ -17,7 +18,7 @@ const LEVEL = Math.PI / 2 + 0.22;                 // the spear at the ready: poi
 const STREAK = ['#FFFFFF', '#F4F1EA', '#E0DCD4'];
 
 export default {
-  label: 'Thrusts its spear',
+  label: 'Spear thrust',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const weapon = weaponOf(me), reach = reachOf(itemPx(me, weapon));
@@ -35,6 +36,7 @@ export default {
       const a0 = carryAngle(me);
       await animate(260, g, t => hold(lerp(0, READY, easeOut(t)), lerp(a0, LEVEL, easeOut(t))));
       await miteTo(g, mite, me.x + dir * (reach + 3) * s, 650);
+      flurry(g, mite, 360);
       for (let k = 0; k < 2 && mite.alive; k++) {
         // Drawn back, leaning into the back foot...
         const angle = aim();

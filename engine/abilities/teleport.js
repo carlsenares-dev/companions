@@ -38,6 +38,7 @@ function trail(me, from, to) {
 
 export default {
   label: 'Teleports',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, from = { x: me.x, y: me.y }, end = spotPoint(me, spot);
     if (!end) return;

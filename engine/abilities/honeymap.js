@@ -31,7 +31,8 @@ const CELL = [[13, 2], [14, 2], [12, 3], [13, 3], [14, 3], [15, 3], [13, 4], [14
 const W = MAP[0].length, H = MAP.length;
 
 export default {
-  label: 'Reads her honey map',
+  label: 'Reads map',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

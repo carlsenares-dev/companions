@@ -8,19 +8,20 @@
 // Friends need the host's hooks.playWith (runtime/index.js), and only what every companion has.
 
 import { clockNow } from '../clock.js';
-import { tick, wait, animate, chance, isCurrent, pick } from '../core.js';
+import { tick, wait, animate, chance, isCurrent, still, pick } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
-import { target, calm, working } from '../pointer.js';
+import { target } from '../pointer-moves.js';
+import { calm, working } from '../pointer.js';
 import { say, saying } from '../speech.js';
 import * as fx from '../particles.js';
 import { free, beside, sameSurface } from './company.js';
 import { apart, together, headTo, thingTo, thingsTo, bubble, plop, HUMPS, PEEK, GONE, UP } from './lochparts.js';
 
 const AGAIN = 3 * 60000;         // friends come to look at most once in this long (ms), at normal activity
-const NEAR = 34;                 // a pointer this close (her pixels) is looking at her
+const NEAR = 28;                 // a pointer this close (her pixels) is looking at her
 const HOLD = 16000;              // ms she stays a log for a pointer that stays, at most
 
 // What there is to see instead of her, and what the friend says to it, first and the second time.
@@ -38,9 +39,9 @@ async function hide(g, loch, item) {
   const humps = thingsTo(g, loch, 0, { ms: 170, gap: 40 });
   humps.catch(() => {});
   await headTo(g, GONE, 230);
-  plop(me, 4, 0.8);
+  plop(me, 3, 0.8);
   await humps;
-  const thing = { item, at: -2, up: 0, bobs: true };
+  const thing = { item, at: -1, up: 0, bobs: true };
   loch.things = [thing];
   await thingTo(g, loch, thing, 1, 320);
   return thing;
@@ -49,7 +50,7 @@ async function hide(g, loch, item) {
 // Two eyes beside it: left, right. Has it gone?
 async function peek(g, looks = ['left', 'right'], ms = 420) {
   const p = g.me.pose;
-  bubble(g.me, 4, 2);
+  bubble(g.me, 3, 2);
   p.eyes = looks[0];
   await headTo(g, PEEK, 260);
   for (const e of looks) { p.eyes = e; await wait(ms, g); }
@@ -61,7 +62,7 @@ async function grin(g, loch, thing, ms = 900) {
   const down = thingTo(g, loch, thing, 0, 240);
   down.catch(() => {});
   p.eyes = 'closed';
-  plop(me, 4);
+  plop(me, 3);
   await headTo(g, UP, 300);
   await down;
   loch.things = HUMPS().map(h => ({ ...h, up: 0 }));
@@ -93,7 +94,7 @@ async function alone(g) {
 export async function nothingThere([g, gF]) {
   const me = g.me, F = gF.me, p = me.pose, order = [...GUISES].sort(() => Math.random() - 0.5);
   // The friend's part of it; should it be called away meanwhile, she goes on without it.
-  const friend = async play => { if (isCurrent(gF)) { try { await play(gF); } catch (e) { if (isCurrent(gF)) throw e; } } };
+  const friend = async play => { if (isCurrent(gF)) { try { await play(gF); } catch (e) { still(g); if (isCurrent(gF)) throw e; } } };
   const toward = () => (me.x < F.x ? 'left' : 'right'), away = () => (me.x < F.x ? 'right' : 'left');
   standHere(me);
   if (!me.anchor) return;
@@ -147,7 +148,7 @@ async function play(g, { shown }) {
   if (!target(me, shown)) return;
   setShape(me, 'normal', 'front');
   const loch = apart(me), thing = await hide(g, loch, pick(GUISES).item).catch(e => { together(me, loch); throw e; });
-  const watching = () => { const q = target(me, shown); return !!q && Math.hypot(q.x - me.x, q.y - (me.y - 8 * s)) < NEAR * s; };
+  const watching = () => { const q = target(me, shown); return !!q && Math.hypot(q.x - me.x, q.y - (me.y - 7 * s)) < NEAR * s; };
   const busy = () => !shown && (working() || !calm());
   try {
     const t0 = clockNow(), most = shown ? 5200 : HOLD;
@@ -165,8 +166,9 @@ async function play(g, { shown }) {
 }
 
 export default {
-  label: 'Is only a log when someone looks',
-  pointer: { again: [50, 130], play },
+  label: 'Plays log',
+  size: ['small', 'medium'],
+  pointer: { size: 'small', again: [50, 130], play },
   async idle(g) {
     const me = g.me;
     standHere(me);

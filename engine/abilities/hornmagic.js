@@ -16,8 +16,8 @@ import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import * as fx from '../particles.js';
 import { free } from './company.js';
-import { comeBeside } from './gatherflowers.js';
-import { coat } from './paintover.js';
+import { canMeet, comeBeside } from './gatherflowers.js';
+import { coat, spread } from './paintover.js';
 import { meadow, canBloom } from './blossoms.js';
 import { headPoint } from './headglow.js';
 import { shove } from './weapons.js';
@@ -66,13 +66,11 @@ export async function touch(gU, gF) {
     pulse(F, 'stretch');
     const paint = coat(F, 'sparkle', SPARKLE);
     const b = () => F.bbox || { l: F.x - 6 * s, r: F.x + 6 * s, t: F.y - 14 * s, b: F.y };
-    await animate(800, gF, t => {
-      paint.progress = t;
+    await spread(800, gF, F, paint, t => {
       const q = b();
       if (Math.random() < 0.6) fx.emit({ kind: 'square', x: rand(q.l, q.r), y: lerp(q.t, q.b, t), vx: rand(-4, 4) * s, vy: -rand(2, 6) * s,
         life: rand(300, 500), size: rand(0.35, 0.6), color: pick([...GLINT, ...maneOf(U)]), shrink: true, fade: 0.9 });
     });
-    paint.progress = 1;
     // The friend hops for joy, hearts all round; the unicorn steps back, pleased.
     p.nod = 0;
     F.pose.eyes = 'closed';
@@ -109,7 +107,7 @@ async function bloom(g) {
     await animate(300, g, t => { p.nod = 0.9 - 0.25 * t; });
     p.eyes = 'closed';
     await wait(700, g);
-    fx.heart(me.x + dir * 6 * s, me.y - 20 * s, s);
+    fx.heart(me.x + dir * 4 * s, me.y - 17 * s, s);
     await animate(300, g, t => { p.nod = 0.65 * (1 - t); });
     await wait(300, g);
   } finally {
@@ -120,14 +118,16 @@ async function bloom(g) {
 }
 
 export default {
-  label: 'Horn magic: makes a friend sparkle',
+  label: 'Horn magic',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, now = clockNow();
     if (!me.anchor) return;
     // Not too often (or never, as the screen's pace for getting together says); asked to, always.
     const due = !me.idle || now - (me.sparkledAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friends = due ? cast.filter(o => free(me, o)) : [];
-    if (friends.length && hooks.playWith?.(me, [pick(friends)], ([gU, gF]) => touch(gU, gF))) { me.sparkledAt = now; return; }   // together from here
+    const friend = friends.length && pick(friends);
+    if (friend && canMeet(me, friend, Math.ceil((me.shapes.side.bw + friend.shapes.normal.bw) / 2) + 2) && hooks.playWith?.(me, [friend], ([gU, gF]) => touch(gU, gF))) { me.sparkledAt = now; return; }   // together from here
     await bloom(g);
   },
 };

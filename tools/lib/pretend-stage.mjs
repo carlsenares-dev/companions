@@ -10,7 +10,7 @@ globalThis.window ??= { devicePixelRatio: 1 };
 
 const { env, startRun, Cancelled, clamp } = await import('../../engine/core.js');
 const { useClock } = await import('../../engine/clock.js');
-const { makeCompanion, drawCompanion, morph, snapShape, spotPoint, spotScale, cast, resetPose, applyRest } = await import('../../engine/companion.js');
+const { makeCompanion, drawWhole, morph, snapShape, spotPoint, spotScale, cast, resetPose, applyRest } = await import('../../engine/companion.js');
 const { initWorld, refreshWorld, discoverLedges, FLOOR, surfaceBelow } = await import('../../engine/world.js');
 const { arrive, fallDown } = await import('../../engine/travel.js');
 const { props, clearProps, drawStage, drawStageFront } = await import('../../engine/stage.js');
@@ -23,17 +23,22 @@ export { env, props, cast, fx, hooks, ability, loadAbilities, FLOOR, spotPoint, 
 
 let began = 0;                  // (each stage begins an hour after the last: what waits its turn is due again)
 
-// windows: [{ id, x1, x2, rise, foot }] in companion pixels at scale s (rise: how high its top is above the floor).
-export function makeStage({ seed = 'a', s = 4, w = 300, h = 160, windows = [], fps = 60 }) {
-  let t = (began += 3600000), frames = [], timers = [], id = 0;
+// windows: [{ id, x1, x2, rise, foot, sit }] in companion pixels at scale s (rise: how high its top is above the floor;
+// sit false: only for standing, like a website's line of text; more: what else its surface says, in screen pixels: { room }).
+// ceiling: where the screen begins, in screen pixels.
+// rest: the stretches of the floor nothing passes under, [[x1, x2], ...] in companion pixels (a page's; else all of it).
+// canvas: what it is drawn on, where that isn't only measured (LoggedCanvas in logged-canvas.mjs).
+// start: the clock's time it begins at, for two stages with the same time (or later than all before).
+export function makeStage({ seed = 'a', s = 4, w = 300, h = 160, windows = [], rest = null, ceiling, fps = 60, start: at, canvas = new BoundsCanvas() }) {
+  let t = at ?? (began += 3600000), frames = [], timers = [], id = 0;
   const realRandom = Math.random;
   Math.random = randomFrom(seedOf(String(seed)));
   useClock({ now: () => t, frame: cb => { frames.push(cb); }, later: (cb, ms = 0) => { timers.push({ cb, at: t + ms, id: ++id }); return id; } });
-  Object.assign(env, { ctx: new BoundsCanvas().getContext('2d'), S: s, W: w * s, H: h * s, MIN_S: 1, MAX_S: 8, unit: 1 });
+  Object.assign(env, { ctx: canvas.getContext('2d'), S: s, W: w * s, H: h * s, MIN_S: 1, MAX_S: 8, unit: 1 });
   props.clear(); fx.clear(); cast.length = 0;
   const wins = windows.map(q => ({ foot: 0, ...q })), floor = () => env.H - 6 * s, errors = [];
-  initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H }, floor: { y: floor(), x1: 0, x2: env.W },
-    surfaces: wins.map(q => ({ id: q.id, ownerId: 'win:' + q.id, kind: q.kind || 'edge', x1: q.x1 * s, x2: q.x2 * s, y: floor() - q.rise * s })),
+  initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H }, ceiling, floor: { y: floor(), x1: 0, x2: env.W, ...(rest && { rest: rest.map(q => q.map(x => x * s)) }) },
+    surfaces: wins.map(q => ({ id: q.id, ownerId: 'win:' + q.id, kind: q.kind || 'edge', x1: q.x1 * s, x2: q.x2 * s, y: floor() - q.rise * s, ...(q.sit === false && { sit: false }), ...q.more })),
     occluders: wins.map((q, i) => ({ id: 'win:' + q.id, l: q.x1 * s, r: q.x2 * s, t: floor() - q.rise * s, b: floor() - q.foot * s, z: i + 1 })) }) });
   const ledge = name => (name === 'floor' ? FLOOR : discoverLedges().find(l => l.id === name));
 
@@ -85,7 +90,7 @@ export function makeStage({ seed = 'a', s = 4, w = 300, h = 160, windows = [], f
     letGo(me) { me.held = false; resetPose(me); me.pose.stride = 0; start([me], g => fallDown(g), { snap: false }); },
     leave(me) { me.gen++; clearProps(me); cast.splice(cast.indexOf(me), 1); },
     // ms of it, frame by frame; each() is asked every frame, and true ends it (me.busy: a run is going on).
-    async play(ms, each) {
+    async play(ms, each, painted) {
       for (const end = t + ms; t < end;) {
         t += 1000 / fps;
         for (;;) {
@@ -105,7 +110,9 @@ export function makeStage({ seed = 'a', s = 4, w = 300, h = 160, windows = [], f
           morph(me, t); skinEffects(me, t);
         }
         env.ctx.reset();
-        drawStage(t); for (const me of cast) drawCompanion(me, t); drawStageFront(t); fx.draw(t);
+        drawStage(t); for (const me of cast) drawWhole(me, t); drawStageFront(t);
+        painted?.(env.ctx.bounds);   // bodies and props, before the particles
+        fx.draw(t);
         if (env.ctx.stack.length) throw new Error('A drawing left the canvas saved');
         if (await each?.()) return true;
       }

@@ -10,12 +10,13 @@
 // The design draws the ringing as two looks, "ringL" and "ringR" (the hammer striking one bell,
 // then the other), shown in turn; without them it still shakes.
 
+import { modeOf } from '../modes.js';
 import { clockNow } from '../clock.js';
-import { wait, animate, rand, chance, clamp, lerp, easeOut } from '../core.js';
-import { cast, pointOf, applyRest, setShape } from '../companion.js';
+import { open, close, bystander } from '../records.js';
+import { admit, during, wait, animate, rand, chance, clamp, lerp, easeOut } from '../core.js';
+import { cast, pointOf, setShape, sitsToSleep } from '../companion.js';
 import { BANG } from '../props.js';
 import { props } from '../stage.js';
-import { FLOOR } from '../world.js';
 import { baseOf } from '../travel.js';
 import * as fx from '../particles.js';
 import { miteTo, killMite } from '../acts.js';
@@ -73,8 +74,8 @@ export async function ring(g) {
   const me = g.me, s = me.s, p = me.pose;
   me.nextRing = clockNow() + RING_AGAIN;
   for (const o of cast) {
-    if (o === me || !o.sleeping || o.alpha <= 0) continue;
-    o.wakeRequest = true;
+    if (o === me || !o.sleeping || o.alpha <= 0 || !bystander(o, 'wake')) continue;
+    o.wakeRequest ||= modeOf(o) ? 'noise' : true;
     fx.emit({ kind: 'sprite', art: BANG, x: o.x, y: (o.bbox ? o.bbox.t : o.y - 14 * o.s) - 4 * o.s, vy: -3 * o.s, life: 800, scale: Math.max(1, Math.round(o.s * 0.8)) });
   }
   p.eyes = 'wide';
@@ -96,8 +97,11 @@ export async function ring(g) {
   p.armR = 'side'; p.eyes = 'center';
 }
 
+const alarms = new WeakMap();
+
 export default {
-  label: 'Rings its alarm',
+  label: 'Rings alarm',
+  size: 'big',
   range: 'far',
   async idle(g) {
     const me = g.me;
@@ -112,8 +116,9 @@ export default {
     // It winds down like a wind-up toy running out: a few wobbles, slower and smaller, then still.
     async fallAsleep(g) {
       const me = g.me;
-      if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
+      sitsToSleep(me);
       me.alarmDue = false;
+      alarms.delete(me);
       me.pose.eyes = 'closed';
       me.rotAround = 'feet';
       try {
@@ -129,13 +134,25 @@ export default {
         const [, at] = bells(me)[second % 2];
         fx.emit({ kind: 'square', x: at.x, y: at.y - 2 * me.s, vy: -3 * me.s, life: 300, size: 0.5, color: '#C9CED6', fade: 0.7 });
       }
-      if (!me.alarmDue && due(me) && new Date(Date.now()).getMinutes() < 2) { me.alarmDue = true; me.wakeRequest = true; }
+      if (!me.alarmDue && due(me) && new Date(Date.now()).getMinutes() < 2) {
+        const alarm = admit(me, { id: 'alarm', turn: true });
+        if (alarm) {
+          // Two clocks can hear the same hour before either wakes.
+          const record = alarm.size && open([{ me, n: me.gen }], alarm);
+          alarms.set(me, { alarm, record });
+          me.alarmDue = true; me.wakeRequest = true;
+        }
+      }
     },
     zeds: me => ({ x: me.x + 5 * me.s, y: (me.bbox ? me.bbox.t : me.y - 14 * me.s) + 2 * me.s }),
     async wakeUp(g) {
       if (!g.me.alarmDue) return;
+      const { alarm, record } = alarms.get(g.me) ?? {};
+      alarms.delete(g.me);
       g.me.alarmDue = false;
-      await ring(g);
+      if (record) {
+        try { await ring(g); } finally { close(record, g); }
+      } else if (alarm) await during(g, alarm, ring);
     },
   },
   // Rung at: the pest comes closer, the alarm goes off right at it, and rings of sound pound

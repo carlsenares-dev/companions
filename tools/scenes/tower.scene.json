@@ -1,0 +1,167 @@
+{
+  "format": "companion-scene",
+  "version": 1,
+  "for": "ares",
+  "scene": {
+    "id": "my-000000000001",
+    "name": "Tower climb",
+    "as": "idle",
+    "times": 1,
+    "rows": [
+      {
+        "is": "thing",
+        "name": "Base block",
+        "colors": {
+          "a": "#263d63",
+          "b": "#5c8ac6"
+        },
+        "pictures": [
+          {
+            "art": [
+              "aaaaaaaaaa",
+              "abbbbbbbba",
+              "abbbbbbbba",
+              "abbbbbbbba",
+              "abbbbbbbba",
+              "abbbbbbbba",
+              "aaaaaaaaaa"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "ms": 80,
+            "pic": 0
+          }
+        ],
+        "places": {
+          "stand": [
+            5,
+            0
+          ]
+        }
+      },
+      {
+        "is": "thing",
+        "name": "Middle block",
+        "colors": {
+          "a": "#263d63",
+          "b": "#5c8ac6"
+        },
+        "pictures": [
+          {
+            "art": [
+              "aaaaaaaaaa",
+              "abbbbbbbba",
+              "abbbbbbbba",
+              "abbbbbbbba",
+              "abbbbbbbba",
+              "abbbbbbbba",
+              "aaaaaaaaaa"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "ms": 380,
+            "gone": true
+          },
+          {
+            "ms": 80,
+            "pic": 0,
+            "at": [
+              0,
+              7
+            ]
+          }
+        ],
+        "places": {
+          "stand": [
+            5,
+            0
+          ]
+        }
+      },
+      {
+        "is": "thing",
+        "name": "Top block",
+        "colors": {
+          "a": "#263d63",
+          "b": "#5c8ac6"
+        },
+        "pictures": [
+          {
+            "art": [
+              "aaaaaaaaaa",
+              "abbbbbbbba",
+              "abbbbbbbba",
+              "abbbbbbbba",
+              "abbbbbbbba",
+              "abbbbbbbba",
+              "aaaaaaaaaa"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "ms": 630,
+            "gone": true
+          },
+          {
+            "ms": 80,
+            "pic": 0,
+            "at": [
+              0,
+              14
+            ]
+          }
+        ],
+        "places": {
+          "stand": [
+            5,
+            0
+          ]
+        }
+      },
+      {
+        "is": "self",
+        "steps": [
+          {
+            "ms": 380,
+            "at": [
+              -8,
+              0
+            ],
+            "side": true,
+            "glide": "soft"
+          },
+          {
+            "ms": 250,
+            "at": [
+              0,
+              7
+            ],
+            "side": true,
+            "glide": "soft"
+          },
+          {
+            "ms": 250,
+            "at": [
+              0,
+              14
+            ],
+            "side": true,
+            "glide": "soft"
+          },
+          {
+            "ms": 600,
+            "at": [
+              0,
+              21
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -9,6 +9,7 @@ import { become, asArrow } from './cursorshapes.js';
 
 export default {
   label: 'Waves',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, at = pointerAt();
     fx.puff(me.x, me.y - 9 * s, s);

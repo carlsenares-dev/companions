@@ -29,11 +29,12 @@ export function mugProp(me, at) {
   return cup;
 }
 
-export function boardProp(me) {
+export function boardProp(me, offset = null) {
   const board = { kind: 'dukeSurfboard', owner: me, alpha: 1, drawFront(now) {
     const ctx = env.ctx;
     ctx.save();
     ctx.translate(Math.round(me.x), Math.round(me.y - me.jump + me.bob));
+    if (offset) ctx.translate(offset.x * me.s, offset.y * me.s);
     ctx.rotate(me.rot);
     blit(BOARD, 0, 0, me.s, now, null);
     ctx.restore();

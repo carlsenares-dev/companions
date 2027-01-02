@@ -22,7 +22,7 @@ function swish(me, x, y, dir, big = false) {
 }
 
 export default {
-  label: 'Pounces and bats it about',
+  label: 'Paw attack',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     await crouch(g, dir);

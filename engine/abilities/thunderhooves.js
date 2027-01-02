@@ -17,8 +17,8 @@ import { lightningOf, bolt, flash, zap, scorch, crackle } from './lightning.js';
 import { wingsOf, foldUp, wingColors, REST, UP, DOWN } from './pegasusflight.js';
 
 const REAR = 0.42;               // how far he rears up (radians)
-const HIND = 6;                  // his hind hooves, this many of his pixels behind his middle
-const FORE = [14, 19];           // his near fore hoof in his side view (below the drawing: his legs)
+const HIND = 5;                  // his hind hooves, this many of his pixels behind his middle
+const FORE = [11, 13];           // his near fore hoof in his side view (below the drawing: his legs)
 const SPEED = 85;                // how fast the gust sweeps across, his pixels per second
 const BLOWN = 16;                // how far the gust blows the pest, his pixels
 const AIR = ['#FFFFFF', '#EEF3FA', '#DCE6F2'];
@@ -59,7 +59,7 @@ async function hoofbolt(g, mite) {
     p.legs = 'stand';
     charge.stop(); charge = null;
     pulse(me, 'sideSquash');
-    const hoof = { x: me.x + dir * 6 * s, y: me.y };
+    const hoof = { x: me.x + dir * 5 * s, y: me.y };
     flash(me, hoof.x, hoof.y - s, 6, 220, colors);
     zap(me, hoof.x, hoof.y - s, 6, 12, colors);
     const target = () => ({ x: mite.x, y: Math.min(ground(), mite.y - s) });
@@ -87,7 +87,7 @@ function gust(me, dir, x) {
   const s = me.s, x0 = me.x + dir * 4 * s, dist = Math.max(10 * s, Math.abs(x - x0) + 6 * s), feathers = wingColors(me);
   for (let n = 0; n < 20; n++) {
     const v = rand(0.8, 1.2) * SPEED * s, air = n % 5 !== 0;
-    fx.emit({ kind: 'square', x: x0 + dir * rand(0, 4) * s, y: me.y - rand(2, 16) * s, vx: dir * v, vy: rand(-4, 3) * s,
+    fx.emit({ kind: 'square', x: x0 + dir * rand(0, 4) * s, y: me.y - rand(2, 12) * s, vx: dir * v, vy: rand(-4, 3) * s,
       life: (dist / v) * 1000 * rand(0.9, 1.2), size: air ? rand(0.3, 0.5) : rand(0.5, 0.8), color: air ? pick(AIR) : pick(feathers), shrink: !air, fade: air ? 0.6 : 0.9 });
   }
 }
@@ -149,13 +149,13 @@ const move = (label, fn) => ({ label, async attack(g, mite) {
 } });
 const AFAR = 64;
 export const MOVES = [
-  { id: 'hoofbolt', move: move('Lightning from his hooves', hoofbolt), near: 1, far: 2.5, duel: 2, reach: AFAR },
-  { id: 'wingbuffet', move: move('A buffet of his wings', wingbuffet), near: 2, far: 1, duel: 1.5 },
+  { id: 'hoofbolt', move: move('Lightning kick', hoofbolt), near: 1, far: 2.5, duel: 2, reach: AFAR },
+  { id: 'wingbuffet', move: move('Wing slap', wingbuffet), near: 2, far: 1, duel: 1.5 },
 ];
 const FAR = 24;
 
 export default {
-  label: 'Lightning from his hooves, a buffet of his wings',
+  label: 'Storm attacks',
   range: 'far',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

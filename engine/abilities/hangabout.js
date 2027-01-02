@@ -35,7 +35,8 @@ async function upThere(g, sway, curl) {
 }
 
 export default {
-  label: 'Hangs under things for a while',
+  label: 'Hangs down',
+  size: 'big',
   hangs: true,                                  // (the gallery gives it something to hang from)
   async idle(g) {
     const me = g.me;

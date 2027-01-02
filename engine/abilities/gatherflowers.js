@@ -12,6 +12,8 @@
 // companion has (where it is, walking, a pose, its hands): it works whatever Hades carries.
 // comeBeside() is for her other meetings too (Cerberus: bellyrub.js).
 
+import { doing, canMakeRoom } from '../records.js';
+import { modeOf } from '../modes.js';
 import { clockNow } from '../clock.js';
 import { wait, animate, lerp, rand, pick, chance, easeOut, easeInOut } from '../core.js';
 import { cast, setShape, pulse, fits, handPoint, pointOf } from '../companion.js';
@@ -25,12 +27,28 @@ import { FRUIT } from './pomegranate.js';
 import { ring, petals, petalsOf, flowerPx, blitRaw } from './blossoms.js';
 import { sameSurface } from './company.js';
 
-const GAP = 17;                  // between her and Hades, side by side (her pixels)
+const GAP = 14;                  // between her and Hades, side by side (her pixels)
 const AGAIN = 120000;            // on her own, at most one visit in this long (ms)
 
 // Free to meet: on screen, standing somewhere, not busy, asleep or away.
 export const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing && o.idle !== false && !!baseOf(o.anchor).geom();
 const at = (ledge, x) => { const q = ledge.geom(); return q && { ledge, dx: x - q.x1, rest: 'stand' }; };
+
+// The same side and footprint before either run is taken over.
+export function canMeet(me, friend, gap, either = true) {
+  return !modeOf(me) || !!roomBeside(me, friend, gap) || (either && !!roomBeside(friend, me, gap, 0, me));
+}
+
+export function roomBeside(M, S, gap, prefer = 0, sender = M) {
+  const s = S.s;
+  const base = S.anchor && baseOf(S.anchor), q = base?.geom();
+  if (!q || !fits(M, base)) return null;
+  const from = prefer || Math.sign(M.x - S.x) || 1, room = k => S.x + k * gap * s > q.x1 + 8 * s && S.x + k * gap * s < q.x2 - 8 * s;
+  const side = [from, -from].find(room);
+  if (!side) return null;
+  const players = [sender, sender === M ? S : M, { x: S.x + side * gap * s, y: S.y }];
+  return canMakeRoom(players, 14 * s) ? { base, side, players } : null;
+}
 
 // `mover` (gM) comes over to stand `gap` of its pixels beside `stay` (gS) on its surface, on the side
 // it comes from if there's room (or `prefer`), and both face the front. Returns which side of
@@ -38,12 +56,10 @@ const at = (ledge, x) => { const q = ledge.geom(); return q && { ledge, dx: x - 
 export async function comeBeside(gM, gS, gap, prefer = 0) {
   const M = gM.me, S = gS.me, s = S.s;
   standHere(M); standHere(S);
-  const base = S.anchor && baseOf(S.anchor), q = base?.geom();
-  if (!q || !fits(M, base)) return 0;
-  const from = prefer || Math.sign(M.x - S.x) || 1, room = k => S.x + k * gap * s > q.x1 + 8 * s && S.x + k * gap * s < q.x2 - 8 * s;
-  const side = [from, -from].find(room);
-  if (!side) return 0;
-  hooks.makeRoom?.([M, S, { x: S.x + side * gap * s, y: S.y }], 14 * s);
+  const place = roomBeside(M, S, gap, prefer, doing(M)?.asker === S ? S : M);
+  if (!place) return 0;
+  const { base, side } = place;
+  if (hooks.makeRoom?.(place.players, 14 * s) === false) return 0;
   S.pose.eyes = side > 0 ? 'right' : 'left';
   await travelTo(at(base, S.x + side * gap * s), gM);
   if (!sameSurface(M, S) || baseOf(S.anchor).id !== base.id) return 0;   // (either may have lost its place meanwhile)
@@ -55,7 +71,7 @@ export async function comeBeside(gM, gS, gap, prefer = 0) {
 // ---------- alone: gathering flowers ----------
 async function gather(g) {
   const me = g.me, s = me.s, p = me.pose, ledge = me.anchor ? baseOf(me.anchor) : null;
-  const blooms = ring(me, me.x, me.y, { ledge, n: 6, w: 12, grow: 380, stagger: 300 });
+  const blooms = ring(me, me.x, me.y, { ledge, n: 6, w: 10, grow: 380, stagger: 300 });
   let carried = null;
   try {
     p.eyes = 'down';
@@ -75,7 +91,7 @@ async function gather(g) {
       for (const m of [blooms.back, blooms.front]) { const k = m.flowers.indexOf(f); if (k >= 0) m.flowers.splice(k, 1); }
       fx.burst(fx0, me.y - s, s, ['#8C7B6B', f.colors.V], 4, 5, 30, 240);
       setShape(me, 'normal', 'front');
-      const from = handPoint(me, side > 0 ? 'R' : 'L'), crown = () => pointOf(me, [6 + side * 3, 2]);
+      const from = handPoint(me, side > 0 ? 'R' : 'L'), crown = () => pointOf(me, [5 + side * 3, 1]);
       carried = { kind: 'posy', owner: me, alpha: 1, x: from.x, y: from.y, drawFront(now) { blitRaw(flowerPx(f.kind, f.colors), carried.x - s / 2, carried.y, s, now); } };
       props.add(carried);
       await animate(380, g, t => {
@@ -141,14 +157,14 @@ export async function visit(gP, gH) {
     const a = handPoint(P, near.P);
     await animate(320, gP, t => { const b = handPoint(H, near.H); fruit.x = lerp(a.x, b.x, t); fruit.y = lerp(a.y, b.y, t) - Math.sin(Math.PI * t) * 2 * s; });
     pp[armOf(near.P)] = 'side'; pp.grip = null;
-    fx.heart((P.x + H.x) / 2, Math.min(P.bbox?.t ?? P.y - 22 * s, H.bbox?.t ?? H.y - 22 * s), s);
+    fx.heart((P.x + H.x) / 2, Math.min(P.bbox?.t ?? P.y - 17 * s, H.bbox?.t ?? H.y - 17 * s), s);
     await animate(500, gP, () => { const b = handPoint(H, near.H); fruit.x = b.x; fruit.y = b.y; });
     // She raises her arms, and flowers spring up all around him.
     await shove(gP, P.x + side * 3 * s, 240, easeOut);
     pp.armL = pp.armR = 'up';
     pp.eyes = side > 0 ? 'left' : 'right';
     pulse(P, 'stretch');
-    blooms = ring(P, H.x, H.y, { ledge, n: 10, w: 14, grow: 380, stagger: 520 });
+    blooms = ring(P, H.x, H.y, { ledge, n: 10, w: 12, grow: 380, stagger: 520 });
     petals(P, H.x, H.y - 4 * s, { n: 10, vy: -10, spread: 12 });
     await wait(400, gP);
     // He looks about at them, and closes his eyes, contented.
@@ -160,7 +176,7 @@ export async function visit(gP, gH) {
     pp.armL = pp.armR = 'side';
     pulse(H, 'stretch');
     hp.eyes = 'closed';
-    fx.heart(H.x, H.bbox?.t ?? H.y - 22 * s, s);
+    fx.heart(H.x, H.bbox?.t ?? H.y - 17 * s, s);
     await animate(900, gP, () => { const b = handPoint(H, near.H); fruit.x = b.x; fruit.y = b.y; });
     // He tucks the pomegranate away; she waves and goes on her way.
     fruit.shown = false;
@@ -182,13 +198,14 @@ export async function visit(gP, gH) {
 }
 
 export default {
-  label: 'Gathers flowers, or visits Hades',
+  label: 'Picks flowers',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, hades = cast.find(o => o.design.id === 'hades' && free(me, o));
     if (!me.anchor || me.anchor.rest === 'lean') return;
     // (On her own, not too often; asked to, any time.)
     const due = !me.idle || clockNow() - (me.visitedAt ?? -Infinity) > AGAIN;
-    if (hades && due && hooks.playWith?.(me, [hades], ([gP, gH]) => visit(gP, gH))) { me.visitedAt = clockNow(); return; }   // together from here
+    if (hades && due && (!modeOf(me) || roomBeside(me, hades, GAP, -1)) && hooks.playWith?.(me, [hades], ([gP, gH]) => visit(gP, gH))) { me.visitedAt = clockNow(); return; }   // together from here
     standHere(me);
     await gather(g);
   },

@@ -5,7 +5,7 @@
 // (where a heap would cover the words) he comes down on his golden steps instead. It's his way
 // down from anywhere.
 
-import { wait, animate, lerp, clamp, easeOut } from '../core.js';
+import { may, wait, animate, lerp, clamp, easeOut } from '../core.js';
 import { setShape, pulse, spotPoint, spotScale } from '../companion.js';
 import { hopTo, baseOf } from '../travel.js';
 import { props } from '../stage.js';
@@ -16,14 +16,15 @@ const LOW = 14;                  // a drop smaller than this (his pixels) he jus
 const FALL = 150;                // how fast he falls, at the end (his pixels per second)
 
 export default {
-  label: 'Lands on a heap of gold',
+  label: 'Gold landing',
+  size: 'medium',
   down: true,
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);
     if (!end) return;
     const s0 = me.s, s1 = spotScale(me, spot);
-    if (end.y - me.y < LOW * s0) { await hopTo(() => spotPoint(me, spot), g, s1); return; }
+    if (end.y - me.y < LOW * s0 || !may(g, 'big')) { await hopTo(() => spotPoint(me, spot), g, s1); return; }
     if (!heapGoes(baseOf(spot))) { await goldsteps.travel(spot, g); return; }
     const dir = Math.sign(end.x - me.x) || me.face || 1;
     const heap = heapProp(me, baseOf(spot), end.x, s1);

@@ -7,9 +7,9 @@
 // Delivering takes the friend's time too, so it needs the host's hooks.playWith (see runtime/index.js);
 // without it, it gets mail itself.
 
-import { later } from "../clock.js";
-import { tick, wait, animate, lerp, clamp, chance } from '../core.js';
-import { cast, setShape, pulse } from '../companion.js';
+import { laterIn, standingBy } from './recipient.js';
+import { may, tick, wait, animate, lerp, clamp, chance, easeInOut } from '../core.js';
+import { cast, setShape, pulse, pointOf } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { standHere, happyHop } from '../acts.js';
 import { hooks } from '../hooks.js';
@@ -46,10 +46,11 @@ WWWWWWW
 };
 
 // The letter, drawn in front of everyone at (x, y) in the look it has, `k` its pixel size.
-function letterProp(me, x, y) {
+export function letterProp(me, x, y, scale = null, drawing = letter => LETTER[letter.look]) {
   const letter = { kind: 'letter', owner: me, x, y, look: 'sealed', face: 1, alpha: 1, drawFront(now) {
-    const k = Math.max(1, Math.round(me.s * 0.6)), art = LETTER[letter.look];
-    blit(letter.face < 0 ? mirror(art) : art, letter.x - k / 2, letter.y - k / 2, k, now, null);
+    const k = scale === null ? Math.max(1, Math.round(me.s * 0.6)) : scale * me.s, art = drawing(letter);
+    const q = letter.at ? letter.at() : letter;
+    blit(letter.face < 0 ? mirror(art) : art, q.x - k / 2, q.y - k / 2, k, now, null);
   } };
   props.add(letter);
   return letter;
@@ -70,7 +71,7 @@ function keepAt(g, place) {
 }
 
 // Free to get a letter: on screen, standing somewhere, not busy, asleep or away.
-const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing && o.idle !== false && baseOf(o.anchor).geom();
+const free = (me, o) => standingBy(me, o) && o.idle !== false && baseOf(o.anchor).geom();
 
 // The friend reads it: hearts and a happy hop, or big news.
 async function read(gB, letter) {
@@ -80,7 +81,7 @@ async function read(gB, letter) {
   p.eyes = 'down';
   await wait(1000, gB);
   if (chance(0.75)) {
-    for (let k = 0; k < 3; k++) later(() => fx.heart(B.x + (k - 1) * 4 * s, topOf(B) - 2 * s, s), k * 180);
+    for (let k = 0; k < 3; k++) laterIn(gB, () => fx.heart(B.x + (k - 1) * 4 * s, topOf(B) - 2 * s, s), k * 180);
     p.eyes = 'closed';
     await happyHop(gB, 2);
   } else {
@@ -167,7 +168,7 @@ async function getMail(g) {
     letter.look = 'open';
     const stop = keepAt(g, () => { const h = handOf(me, 'R'); letter.x = h.x + 2 * s; letter.y = h.y - 3 * s; });
     await wait(1100, g);
-    for (let k = 0; k < 3; k++) later(() => fx.heart(me.x + (k - 1) * 4 * s, topOf(me) - 2 * s, s), k * 180);
+    for (let k = 0; k < 3; k++) laterIn(g, () => fx.heart(me.x + (k - 1) * 4 * s, topOf(me) - 2 * s, s), k * 180);
     p.eyes = 'closed';
     await happyHop(g, 1);
     // A reply: folded into a tiny paper plane and thrown, off it flies.
@@ -190,13 +191,49 @@ async function getMail(g) {
   }
 }
 
+// It draws a letter out of its flap, reads it, and slips it back inside.
+async function quiet(g) {
+  const me = g.me, p = me.pose, { variant, eyes } = p, { target } = me;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  let out = 0, letter = null;
+  try {
+    await wait(650, g);
+    p.variant = 'open';
+    p.eyes = 'up';
+    await wait(700, g);
+    letter = letterProp(me, me.x, me.y, 0.7);
+    letter.look = 'open';
+    letter.alpha = 0;
+    letter.at = () => {
+      const q = pointOf(me, [6.5, 3]);
+      return { x: q.x, y: lerp(q.y, topOf(me) - 4.5 * me.s, out) };
+    };
+    await animate(1700, g, t => { letter.alpha = out = easeInOut(t); });
+    for (const look of ['left', 'right', 'up', 'left', 'right']) {
+      p.eyes = look;
+      await wait(680, g);
+    }
+    await animate(1700, g, t => { letter.alpha = out = 1 - easeInOut(t); });
+    p.variant = variant;
+    p.eyes = 'closed';
+    await wait(650, g);
+  } finally {
+    if (letter) props.delete(letter);
+    Object.assign(p, { variant, eyes });
+    me.target = target;
+  }
+}
+
 export default {
-  label: 'Delivers letters',
+  label: 'Brings letters',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     if (!me.anchor || me.anchor.rest === 'lean') return;
     const friends = cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
-    if (friends.length && hooks.playWith?.(me, [friends[0]], deliver)) return;   // the delivery takes over from here
+    if (friends.length && may(g, 'medium', [friends[0]]) && hooks.playWith?.(me, [friends[0]], deliver)) return;   // the delivery takes over from here
+    if (!may(g, 'big')) return quiet(g);
     standHere(me);
     await getMail(g);
   },

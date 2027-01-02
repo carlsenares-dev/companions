@@ -1,7 +1,7 @@
 //! What the controls inside windows are for the shared rules (`role`, `parts`: the rules
 //! themselves are in `spots.rs`, `window_spots`); how a browser's own controls are read without
 //! ever stepping into its page; and which windows show web content (`Web`), so they aren't read
-//! at all unless the user switched their page on (`page.rs` reads it then).
+//! at all but for their page, while that is on (`page.rs` reads it).
 
 use std::time::{Duration, Instant};
 
@@ -11,12 +11,12 @@ use ::windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, 
 use ::windows::Win32::UI::Accessibility::*;
 use ::windows::Win32::UI::WindowsAndMessaging::{EnumChildWindows, GetClassNameW};
 
-use super::super::spots::{Part, Role};
+use super::super::spots::{Covered, Part, Role, ONE_LINE};
 use super::uia::{el_of, El, Uia};
 
 /// Chromium's top-level windows: Chrome and Edge, apps made with Electron (`Chrome_WidgetWin_1`)
 /// and with CEF (`Chrome_WidgetWin_0`). Their own controls are read only through `walk_browser`;
-/// their page only when switched on (`page.rs`).
+/// their page only while it is on (`page.rs`).
 pub(super) fn chromium(class: &str) -> bool {
     class.starts_with("Chrome_WidgetWin_")
 }
@@ -24,8 +24,8 @@ pub(super) fn chromium(class: &str) -> bool {
 /// What a window shows of the web, told apart without reading anything in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Web {
-    /// Chromium's (Chrome, Edge, Electron, CEF, WebView2): its page is read only when the user
-    /// switched it on, and only while its window is in front (`page.rs`).
+    /// Chromium's (Chrome, Edge, Electron, CEF, WebView2): its page is read only while it is
+    /// on (`SpotRules::page_on`) and its window is in front (`page.rs`).
     Chromium,
     /// Gecko's (Firefox, Thunderbird) or the old MSHTML engine's: never read. Gecko draws even
     /// their toolbars, so any read would turn on its accessibility for the whole program.
@@ -36,7 +36,7 @@ pub(super) enum Web {
 /// (`Chrome_WidgetWin_0`, `Chrome_RenderWidgetHostHWND`), CEF's, Gecko's (Firefox and Thunderbird:
 /// `MozillaWindowClass` and the other `Mozilla*` classes) and the old MSHTML engine's
 /// (`Internet Explorer_Server`). Chromium's top-level windows are read through `walk_browser`
-/// (`chromium`), their page only when switched on.
+/// (`chromium`), their page only while it is on.
 pub(super) fn web_class(class: &str) -> Option<Web> {
     if class.starts_with("Mozilla") || class == "Internet Explorer_Server" {
         Some(Web::Sealed)
@@ -170,13 +170,13 @@ pub(super) fn role(kind: i32) -> Role {
         UIA_RadioButtonControlTypeId,
         UIA_HyperlinkControlTypeId,
         UIA_MenuItemControlTypeId,
-        UIA_SliderControlTypeId,
         UIA_SpinnerControlTypeId,
         UIA_TabItemControlTypeId,
         UIA_HeaderItemControlTypeId,
-        UIA_ProgressBarControlTypeId,
     ]) {
         Role::Control
+    } else if is(&[UIA_SliderControlTypeId, UIA_ProgressBarControlTypeId]) {
+        Role::Track
     } else if is(&[UIA_ListItemControlTypeId, UIA_TreeItemControlTypeId, UIA_DataItemControlTypeId]) {
         Role::Item
     } else if is(&[UIA_ImageControlTypeId]) {
@@ -201,8 +201,10 @@ pub(super) fn role(kind: i32) -> Role {
         Role::Container
     } else if is(&[UIA_ToolBarControlTypeId, UIA_AppBarControlTypeId, UIA_StatusBarControlTypeId, UIA_HeaderControlTypeId]) {
         Role::Bar
+    } else if is(&[UIA_SeparatorControlTypeId]) {
+        Role::Line
     } else {
-        // The title bar, menus, scroll bars and their thumbs, separators, tooltips.
+        // The title bar, menus, scroll bars and their thumbs, tooltips.
         Role::Other
     }
 }
@@ -214,12 +216,34 @@ pub(super) fn descend(kind: i32) -> bool {
     matches!(role(kind), Role::Container | Role::Bar | Role::Item | Role::Document)
 }
 
-/// A window's elements as the shared rules see them (`spots::window_spots`). One whose inside
-/// wasn't read (a page's read is capped) is `Role::Other`: kept free, never a top.
-pub(super) fn parts(els: &[El]) -> Vec<Part> {
+/// Of these a page's read takes in what is right in them, though not deeper: whether a link or a button is drawn as a box
+/// shows by the room around its words.
+pub(super) const TAKES_IN: [UIA_CONTROLTYPE_ID; 3] = [UIA_HyperlinkControlTypeId, UIA_ButtonControlTypeId, UIA_SplitButtonControlTypeId];
+
+pub(super) fn takes_in(kind: i32) -> bool {
+    TAKES_IN.iter().any(|t| t.0 == kind)
+}
+
+/// What an element with such an inside is: one whose inside wasn't read (a page's read is capped) is `Role::Other`, kept
+/// free, never a top. A page's text box that holds its words in parts of their own is only that line of words when it is
+/// lower than `one_line`: the box around it (a chat's) the page doesn't tell of.
+fn role_of(kind: i32, unread: bool, worded: bool, height: i32, one_line: i32) -> Role {
+    if unread {
+        Role::Other
+    } else if worded && height < one_line {
+        Role::Label
+    } else {
+        role(kind)
+    }
+}
+
+/// A window's or a page's elements as the shared rules see them (`spots::window_spots`), on a screen with so many pixels
+/// to a unit.
+pub(super) fn parts(els: &[El], unit: f64) -> Vec<Part> {
+    let one_line = (ONE_LINE as f64 * unit).round() as i32;
     els.iter()
         .map(|e| Part {
-            role: if e.unread { Role::Other } else { role(e.kind) },
+            role: role_of(e.kind, e.unread, e.worded, e.rect.height(), one_line),
             rect: e.rect,
             parent: e.parent,
             hidden: e.offscreen,
@@ -227,8 +251,26 @@ pub(super) fn parts(els: &[El]) -> Vec<Part> {
             search: e.searchy,
             text: e.has_text,
             id: e.id,
+            page: false,
+            clipped: clipped(els, e),
+            covered: Covered::default(),
         })
         .collect()
+}
+
+/// What shows only as much of what it holds as fits into it.
+const SCROLLS: [UIA_CONTROLTYPE_ID; 4] = [UIA_ListControlTypeId, UIA_TreeControlTypeId, UIA_DataGridControlTypeId, UIA_DocumentControlTypeId];
+
+/// Whether an element's top and its bottom are cut off: they lie outside something that scrolls (`SCROLLS`), which shows a part of it.
+fn clipped(els: &[El], e: &El) -> [bool; 2] {
+    let (mut cut, mut at) = ([false; 2], e.parent);
+    while let Some(holder) = at.map(|k| &els[k]) {
+        if SCROLLS.iter().any(|t| t.0 == holder.kind) && holder.rect.intersect(&e.rect).is_some() {
+            cut = [cut[0] || e.rect.top < holder.rect.top, cut[1] || e.rect.bottom > holder.rect.bottom];
+        }
+        at = holder.parent;
+    }
+    cut
 }
 
 #[cfg(test)]
@@ -246,7 +288,8 @@ mod tests {
             (UIA_CheckBoxControlTypeId, Control),
             (UIA_HyperlinkControlTypeId, Control),
             (UIA_TabItemControlTypeId, Control),
-            (UIA_ProgressBarControlTypeId, Control),
+            (UIA_ProgressBarControlTypeId, Track),
+            (UIA_SliderControlTypeId, Track),
             (UIA_ListItemControlTypeId, Item),
             (UIA_TreeItemControlTypeId, Item),
             (UIA_DataItemControlTypeId, Item),
@@ -274,6 +317,64 @@ mod tests {
     }
 
     #[test]
+    fn a_row_scrolled_half_out_of_its_list_has_no_line_where_it_is_cut() {
+        use super::super::super::spots::{window_spots, Find, Measure};
+        use super::super::super::Rect;
+        use ::windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+
+        // (Any element does: only what is told of it here counts.)
+        let element = unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            Uia::new().expect("UI Automation").automation.GetRootElement().expect("the desktop")
+        };
+        let el = |kind: UIA_CONTROLTYPE_ID, rect, parent, id| El {
+            kind: kind.0,
+            rect,
+            parent,
+            offscreen: false,
+            password: false,
+            has_text: false,
+            searchy: false,
+            class: String::new(),
+            web: None,
+            unread: false,
+            worded: false,
+            id,
+            element: element.clone(),
+        };
+        let window = Rect::new(0, 0, 1000, 800);
+        // A picture in the first row and one in the last, both rows cut; the row between them whole.
+        let els = [
+            el(UIA_WindowControlTypeId, window, None, 1),
+            el(UIA_ListControlTypeId, Rect::new(100, 200, 900, 700), Some(0), 2),
+            el(UIA_ListItemControlTypeId, Rect::new(100, 100, 900, 300), Some(1), 3),
+            el(UIA_ImageControlTypeId, Rect::new(120, 150, 420, 280), Some(2), 4),
+            el(UIA_ListItemControlTypeId, Rect::new(100, 300, 900, 500), Some(1), 5),
+            el(UIA_ListItemControlTypeId, Rect::new(100, 500, 900, 750), Some(1), 6),
+            el(UIA_ImageControlTypeId, Rect::new(120, 720, 420, 740), Some(5), 7),
+        ];
+        let parts = parts(&els, 1.0);
+        let cut: Vec<_> = parts.iter().map(|p| p.clipped).collect();
+        // (The last picture lies wholly outside the list, so nothing of it is cut.)
+        assert_eq!(cut, [[false; 2], [false; 2], [true, false], [true, false], [false; 2], [false, true], [false; 2]]);
+        let measure = Measure { unit: 1.0, size: 5.0 };
+        let spots = window_spots(&parts, &window, measure, ("a.exe", "A"), Find { fields: true, edges: true, by_hand: true });
+        assert!(spots.iter().all(|s| s.y != 100 && s.y != 150), "{spots:?}");
+        let whole: Vec<Part> = parts.into_iter().map(|p| Part { clipped: [false; 2], ..p }).collect();
+        let spots = window_spots(&whole, &window, measure, ("a.exe", "A"), Find { fields: true, edges: true, by_hand: true });
+        assert!(spots.iter().any(|s| s.y == 100 || s.y == 150), "uncut, there would be a place: {spots:?}");
+    }
+
+    #[test]
+    fn a_pages_text_box_as_low_as_a_line_is_only_its_words() {
+        let edit = UIA_EditControlTypeId.0;
+        assert_eq!(role_of(edit, false, true, 31, ONE_LINE), Role::Label, "a chat's box, a line high");
+        assert_eq!(role_of(edit, false, true, 32, ONE_LINE), Role::Field, "with room around its words");
+        assert_eq!(role_of(edit, false, false, 21, ONE_LINE), Role::Field, "a plain field");
+        assert_eq!(role_of(edit, true, true, 24, ONE_LINE), Role::Other, "not read");
+    }
+
+    #[test]
     fn web_content_is_told_by_class_names() {
         // Top-level windows read only through the browser walk: Chrome, Edge, Electron, CEF.
         for class in ["Chrome_WidgetWin_1", "Chrome_WidgetWin_0", "Chrome_WidgetWin_2"] {
@@ -283,7 +384,7 @@ mod tests {
             assert!(!chromium(class), "{class}");
         }
         // Windows showing web content, at the top or inside: Chromium's (WebView2, Chrome, CEF)
-        // can have their page switched on; Gecko's (Firefox, Thunderbird) and old MSHTML views'
+        // have a switch for their page; Gecko's (Firefox, Thunderbird) and old MSHTML views'
         // are never read.
         for class in ["Chrome_WidgetWin_0", "Chrome_WidgetWin_1", "Chrome_RenderWidgetHostHWND", "CefBrowserWindow"] {
             assert_eq!(web_class(class), Some(Web::Chromium), "{class}");

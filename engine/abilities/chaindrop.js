@@ -17,7 +17,8 @@ const G = 320;                   // gravity, in his pixels per second squared (a
 const UP = 22;                   // the little hop off, his pixels per second upward
 
 export default {
-  label: 'Drops down with a clatter',
+  label: 'Chain drop',
+  size: 'medium',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

@@ -17,10 +17,10 @@ const FLY = 260;                 // ms a bark takes to reach the pest
 const SOUND = ['#FFFFFF', '#FFD98A', '#F2A33C'];
 
 // A bark on its way: arcs growing as they go, from the mouth to the pest.
-function barkProp(me, mite, dir, big) {
+function barkProp(me, mite, dir, big, fly) {
   const from = pointOf(me, me.design.body.side.mouths[0]), t0 = clockNow();
   const b = { kind: 'bark', owner: me, drawFront(now) {
-    const t = (now - t0) / FLY, s = me.s, ctx = env.ctx, a = ctx.globalAlpha;
+    const t = (now - t0) / fly, s = me.s, ctx = env.ctx, a = ctx.globalAlpha;
     if (t > 1.35) { props.delete(b); return; }
     for (let i = 0; i < 3; i++) {
       const k = clamp(t - i * 0.14, 0, 1);
@@ -42,17 +42,17 @@ function barkProp(me, mite, dir, big) {
 async function woof(g, mite, dir, big) {
   const me = g.me, p = me.pose, s = me.s;
   p.variant = 'bark';
-  barkProp(me, mite, dir, big);
+  barkProp(me, mite, dir, big, FLY * (g.tempo ?? 1));
   await animate(big ? 300 : 200, g, t => { me.jump = (big ? 4 : 1.6) * s * Math.sin(Math.PI * t); me.rot = -dir * (big ? 0.12 : 0.06) * Math.sin(Math.PI * t); });
   me.jump = 0; me.rot = 0; p.variant = null;
   if (!big) await wait(Math.max(0, FLY - 200), g);
 }
 
 export default {
-  label: 'Barks it away',
+  label: 'Loud bark',
   range: 'far',
   async attack(g, mite) {
-    const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
+    const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe;
     standHere(me);
     try {
       // Grrr.
@@ -61,25 +61,27 @@ export default {
       me.rot = 0; p.tail = 0;
       onFeet(me, dir);
       await wait(120, g);
-      for (let k = 0; k < 2 && mite.alive; k++) {
+      for (let k = 0; k < 2 && mite.alive && !mite.missed; k++) {
         await woof(g, mite, dir, false);
         // Back it goes, a step.
         mite.hit = 1;
         const q = mite.ledge?.geom();
         if (q && !mite.foe) await miteTo(g, mite, clamp(mite.x + dir * 4 * s, q.x1 + 3 * s, q.x2 - 3 * s), 170);
-        else await wait(170, g);
+        else await wait(duel ? 60 : 170, g);
         mite.hit = 0;
-        await wait(140, g);
+        await wait(duel ? 40 : 140, g);
       }
-      // The big one.
-      const words = say(g, 'WOOF!', 700);
+      // The big one. (In a duel it wags while the other is still in the air. If that one got out of the way of a bark, this comes at once
+      // and does no more.)
+      const words = say(g, 'WOOF!', duel ? 560 : 700);
       words.catch(() => {});
       await woof(g, mite, dir, true);
-      if (mite.alive) await knockFlying(g, mite, dir, { far: 24, high: 14 });
-      await words;
-      await animate(700, g, t => { p.tail = 0.5 * Math.sin(t * 40); });
+      const flight = mite.alive && !mite.missed && knockFlying(g, mite, dir, { far: 24, high: 14, ...(duel && { ms: 640, turns: 1 }) });
+      if (!duel) { await flight; await words; }
+      if (!mite.missed) await animate(duel ? 580 : 700, g, t => { p.tail = 0.5 * Math.sin(t * 40); });
+      if (duel) { await flight; await words; }
     } finally { me.rot = 0; me.jump = 0; p.tail = 0; p.variant = null; }
     setShape(me, 'normal', 'front');
-    await wait(200, g);
+    await wait(duel ? 60 : 200, g);
   },
 };

@@ -11,6 +11,8 @@
 // It needs a "neck" in its design's side view (its head goes down to the ground), "mouth" there, and
 // the side look "snap" (its mouth open).
 
+import { modeOf } from '../modes.js';
+import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
 import { wait, animate, lerp, rand, chance, clamp, easeOut, easeInOut } from '../core.js';
 import { cast, setShape } from '../companion.js';
@@ -27,9 +29,9 @@ import { cellPoint } from './heads.js';
 import { headTop } from './ontop.js';
 
 const AGAIN = 3 * 60000;         // a friend helps at most once in this long (ms), at normal activity
-const MARGIN = 13;               // it keeps this far from its surface's ends (its pixels)
-const RUN = 15;                  // how far the berry rolls off each time
-const STAGE = 46;                // the way to a friend: how far off the friend stands
+const MARGIN = 9;                // it keeps this far from its surface's ends (its pixels)
+const RUN = 11;                  // how far the berry rolls off each time
+const STAGE = 36;                // the way to a friend: how far off the friend stands
 const RED = '#DB2B36', DARK = '#A3162A', SHINE = '#FFB3A6', STALK = '#5C8A35';
 const CRUMBS = [RED, DARK, '#FF7F78', STALK];
 
@@ -76,7 +78,7 @@ async function dropIn(g, berry) {
 const face = (me, dir) => { setShape(me, 'side', 'side', dir); me.pose.eyes = dir > 0 ? 'right' : 'left'; };
 const nod = (g, to, ms, ease = easeInOut) => { const p = g.me.pose, from = p.nod; return animate(ms, g, t => { p.nod = lerp(from, to, ease(t)); }); };
 // How far in front of its middle its mouth comes down to the ground (its pixels).
-const REACH = 12;
+const REACH = 7;
 
 // The ends it may walk to on its surface, on screen.
 function ends(me) {
@@ -168,7 +170,7 @@ async function onItsHead(g, berry, dir) {
   berry.air = () => q;
   const up = animate(720, g, t => {
     const to = headTop(me);
-    q.x = lerp(from.x, to.x, t); q.y = lerp(from.y, to.y, t) - 4 * 13 * s * t * (1 - t);
+    q.x = lerp(from.x, to.x, t); q.y = lerp(from.y, to.y, t) - 4 * 10 * s * t * (1 - t);
     berry.rolled = spin - dir * 14 * t;
   });
   up.catch(() => {});
@@ -195,12 +197,12 @@ async function onItsHead(g, berry, dir) {
   const top = headTop(me), base = baseOf(me.anchor).geom(), at = { ...top };
   berry.air = () => at;
   if (!base) return;
-  const land = me.x - dir * 9 * s;
+  const land = me.x - dir * 7 * s;
   await animate(420, g, t => { at.x = lerp(top.x, land, t); at.y = lerp(top.y, base.y, t * t) - 4 * 3 * s * t * (1 - t); berry.rolled = -dir * 8 * t; });
   berry.dx = land - base.x1; berry.air = null;
   p.variant = null;
   p.eyes = dir > 0 ? 'left' : 'right';
-  await animate(900, g, t => { berry.dx = land - base.x1 - dir * 16 * s * t; berry.rolled = -dir * (8 + 16 * t); berry.alpha = 1; });
+  await animate(900, g, t => { berry.dx = land - base.x1 - dir * 14 * s * t; berry.rolled = -dir * (8 + 14 * t); berry.alpha = 1; });
   await wait(200, g);
   p.eyes = 'closed';                                       // a sigh
   setShape(me, 'squash');
@@ -220,16 +222,23 @@ async function sneak(g, berry, dir) {
 
 // ---------- with a friend ----------
 // The whole scene, with both run tokens. (Exported for the gallery's strip of it.)
-export async function stopped([g, f]) {
-  const me = g.me, friend = f.me, p = me.pose, s = me.s;
-  standHere(me); standHere(friend);
+function stageSide(me, friend) {
+  const s = me.s;
   const way = me.anchor && ends(me);
-  if (!way) return;
+  if (!way) return null;
   // The friend stands in its way, on the side it's on if there's room there.
   const side = Math.sign(friend.x - me.x) || 1, fits = d => (d > 0 ? way.hi - me.x : me.x - way.lo) >= STAGE * s;
   const dir = fits(side) ? side : fits(-side) ? -side : 0;
-  if (!dir) return alone(g);
-  hooks.makeRoom?.([me, friend, { x: me.x + dir * STAGE * s, y: me.y }], 12 * s);
+  return dir && canMakeRoom([me, friend, { x: me.x + dir * STAGE * s, y: me.y }], 12 * s) ? { way, dir } : null;
+}
+
+export async function stopped([g, f]) {
+  const me = g.me, friend = f.me, p = me.pose, s = me.s;
+  standHere(me); standHere(friend);
+  const stage = stageSide(me, friend);
+  if (!stage) return alone(g);
+  const { way, dir } = stage;
+  if (hooks.makeRoom?.([me, friend, { x: me.x + dir * STAGE * s, y: me.y }], 12 * s) === false) return;
   p.eyes = dir > 0 ? 'right' : 'left';
   await travelTo({ ledge: way.base, dx: me.x + dir * STAGE * s - way.base.geom().x1, rest: 'stand' }, f);
   if (!sameSurface(me, friend)) return alone(g);           // (it couldn't get there)
@@ -277,7 +286,8 @@ export async function stopped([g, f]) {
 }
 
 export default {
-  label: 'Chases a berry that rolls away',
+  label: 'Chases berry',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     if (!me.design.body.side?.neck) return;
@@ -287,7 +297,7 @@ export default {
     // says); asked to, whenever there is one.
     const due = !me.idle || clockNow() - (me.berryAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friend = due && chance(me.idle ? 0.5 : 1) ? cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] : null;
-    if (friend && hooks.playWith?.(me, [friend], stopped)) { me.berryAt = clockNow(); return; }   // together from here
+    if (friend && (!modeOf(me) || stageSide(me, friend)) && hooks.playWith?.(me, [friend], stopped)) { me.berryAt = clockNow(); return; }   // together from here
     await alone(g);
   },
 };

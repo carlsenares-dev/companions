@@ -43,7 +43,7 @@ export async function shootLove(g, to, { lift = 4, speed = 240, aim = 360, fn = 
 }
 
 export default {
-  label: 'Shoots his love arrow',
+  label: 'Love arrow',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose;

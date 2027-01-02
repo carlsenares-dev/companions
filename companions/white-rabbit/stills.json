@@ -1,0 +1,18 @@
+{
+  "near": {"at":0,"of":"514e3c50"},
+  "nap": {"at":1,"of":"cb4ef6fa"},
+  "downwell": {"at":2,"of":"8e0cdf87"},
+  "wellfall": {"at":3,"of":"7209c0b5"},
+  "bylate": {"at":4,"of":"eb27761e"},
+  "fallin": {"at":5,"of":"538a58d5"},
+  "herald": {"at":6,"of":"363e5f8d"},
+  "teasip": {"at":7,"of":"285e68a7"},
+  "pointer": {"at":8,"of":"91e37040"},
+  "party.join": {"at":9,"of":"8256a106"},
+  "party.host": {"at":10,"of":"8256a106"},
+  "pests:bug": {"at":11,"of":"33721037"},
+  "fight.duel": {"at":12,"of":"8256a106"},
+  "text": {"at":13,"of":"00999802"},
+  "fight.evil": {"at":14,"of":"c3ff1ea2"},
+  "weather": {"at":15,"of":"91e37040"}
+}

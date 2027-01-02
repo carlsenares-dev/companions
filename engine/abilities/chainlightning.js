@@ -37,7 +37,7 @@ export default {
       live.push(crackle(me, () => boltTip(me, 0.6), { r: 4, every: 55, colors, sparks: 0.7 }));
       await animate(560, g, t => {
         holdAt(me, OUT + 0.05 * Math.sin(t * 30) * t, aim());
-        if (Math.random() < 0.5 * t) zap(me, me.x + rand(-7, 7) * s, me.y - rand(4, 20) * s, 1, 6, colors);   // the air around it crackles
+        if (Math.random() < 0.5 * t) zap(me, me.x + rand(-6, 6) * s, me.y - rand(3, 14) * s, 1, 6, colors);   // the air around it crackles
       });
       // Lightning leaps from the tip to the pest, and holds.
       bolt(me, () => boltTip(me), target, { grow: 70, hold: 760, fade: 200, forks: 1, width: 2, jag: 2.5, step: 4, flicker: 45, colors, tempo });

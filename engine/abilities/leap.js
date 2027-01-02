@@ -73,7 +73,8 @@ async function leap(target, g, { toScale = g.me.s, big = false } = {}) {
 }
 
 export default {
-  label: 'Leaps',
+  label: 'Long jump',
+  size: 'medium',
   hop: (target, g, toScale) => leap(target, g, { toScale }),
   async travel(spot, g) {
     const me = g.me;

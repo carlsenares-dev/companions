@@ -5,19 +5,24 @@
 // comes down and settles onto the stack with a clunk.
 //
 // A pest gets shipped off too: the container comes down over it, rattles while it tries to
-// get out, and flies off with it inside.
+// get out, and flies off with it inside. In a duel it's a container as big as the other one, who looks
+// out through a slot in it, its legs kicking below; it lifts off, and out of the bottom it falls (shipOther).
 //
 // The top container is the design's "cargo": [col, row], the top left of a 2 x 2 block in its
 // drawing in palette letters O (its top row) and o, and its look "shipped" is the drawing without
 // it. The container keeps those colors, so it follows the skin.
 
-import { wait, animate, lerp, clamp, rand, easeOut, easeInOut } from '../core.js';
+import { bystander } from '../records.js';
+import { may, wait, animate, lerp, clamp, rand, easeOut, easeInOut } from '../core.js';
+import { recipient, glance, standingBy } from './recipient.js';
 import { cast, pointOf, setShape } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
-import { PARTY_COLORS } from '../props.js';
+import { PARTY_COLORS } from '../game-art.js';
 import * as fx from '../particles.js';
+import { eyeRows, grab, peeking, put, sizeOf, throwOut } from './caught.js';
+import { groundOf } from './weapons.js';
 
 const FULL = [9, 5];             // a container's size once it unfolds, in its pixels
 const DUST = ['#E9E2D8', '#D8CFC2'];
@@ -77,14 +82,10 @@ async function shipAway(g, box, full = FULL) {
   fx.star(box.x, box.y - 3 * s, 600);
 }
 
-// Others it can deliver to: on screen and standing around (not on the move, carried, asleep, at
-// home or dancing).
-const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing;
-
 // A delivery: down beside the friend (on its side toward the whale, if there's room between them),
 // a thump, the doors open and out comes a burst of confetti and a heart. The friend looks at it.
-async function deliver(g, box, friend) {
-  if (!free(g.me, friend)) return shipAway(g, box);          // it went off meanwhile
+async function deliver(g, box, friend, here) {
+  if (!here() || !standingBy(g.me, friend) || !bystander(friend, 'look')) return shipAway(g, box);          // it went off meanwhile
   const me = g.me, s = me.s, base = baseOf(friend.anchor), q = base.geom();
   if (!q) return shipAway(g, box);
   const half = (friend.shape.bw / 2 + 7) * s, clear = (me.shape.bw / 2 + 7) * s;
@@ -95,26 +96,27 @@ async function deliver(g, box, friend) {
   const dist = Math.hypot(to().x - box.x, to().y - box.y);
   await fly(g, box, to, clamp(dist / (70 * s), 0.7, 1.8) * 1000, clamp(dist / (4 * s), 8, 24));
   fx.burst(box.x, box.y, s, DUST, 10, 8, 20, 360);
-  const looked = free(me, friend);
-  if (looked) friend.pose.eyes = box.x > friend.x ? 'right' : 'left';
-  await wait(550, g);
-  box.open = friend.x > box.x ? 1 : -1;                         // its doors open toward the friend
-  const door = box.x + box.open * 3 * s;
-  fx.burst(door, box.y - 3 * s, s, PARTY_COLORS, 16, 10, 30, 750);
-  fx.heart(door, box.y - 6 * s, s);
-  for (let k = 0; k < 3; k++) fx.star(box.x + rand(-5, 6) * s, box.y - rand(5, 10) * s, 500 + k * 120);
-  await wait(900, g);
-  await animate(380, g, t => { box.alpha = 1 - t; });
-  fx.puff(box.x, box.y - 2 * s, s);
-  if (looked && free(me, friend) && friend.pose.eyes !== 'center') friend.pose.eyes = 'center';
+  // (Whoever walked on meanwhile doesn't look at it. It opens all the same, and fades.)
+  const restore = here() && standingBy(me, friend) && baseOf(friend.anchor).id === base.id ? glance(friend, box.x > friend.x ? 'right' : 'left') : null;
+  try {
+    await wait(550, g);
+    box.open = friend.x > box.x ? 1 : -1;                         // its doors open toward the friend
+    const door = box.x + box.open * 3 * s;
+    fx.burst(door, box.y - 3 * s, s, PARTY_COLORS, 16, 10, 30, 750);
+    fx.heart(door, box.y - 6 * s, s);
+    for (let k = 0; k < 3; k++) fx.star(box.x + rand(-5, 6) * s, box.y - rand(5, 10) * s, 500 + k * 120);
+    await wait(900, g);
+    await animate(380, g, t => { box.alpha = 1 - t; });
+    fx.puff(box.x, box.y - 2 * s, s);
+  } finally { restore?.(); }
 }
 
 // A fresh container comes down out of the sky onto the stack, with a clunk.
-async function load(g) {
+async function load(g, { looks = true } = {}) {
   const me = g.me, s = me.s, p = me.pose, box = { ...onStack(me), w: 2, h: 2, open: 0, alpha: 1 };
   const prop = crateProp(me, box);
   try {
-    p.eyes = 'up';
+    if (looks) p.eyes = 'up';
     await animate(520, g, t => { const at = onStack(me); box.x = at.x; box.y = at.y - 22 * s * (1 - t * t); box.alpha = Math.min(1, t * 4); });
   } finally { props.delete(prop); }
   p.variant = null;
@@ -124,31 +126,83 @@ async function load(g) {
 }
 
 // Lifts the top container off its back: its look without it, and the container on its own.
-async function liftOff(g) {
+async function liftOff(g, ms = 380) {
   const me = g.me, s = me.s, box = { ...onStack(me), w: 2, h: 2, open: 0, alpha: 1 };
   me.pose.variant = 'shipped';
   const prop = crateProp(me, box), y0 = box.y;
-  await animate(380, g, t => { box.x = onStack(me).x; box.y = y0 - 4 * s * easeOut(t); });
+  await animate(ms, g, t => { box.x = onStack(me).x; box.y = y0 - 4 * s * easeOut(t); });
   return { box, prop };
+}
+
+// In a duel: down over the other, whose legs stick out below and who looks out through a slot. It rattles, and lifts off
+// with it, higher and higher, until its bottom gives way. The container goes on without it.
+async function shipOther(g, mite) {
+  const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, F = mite.foe, k = F.s, { w, h } = sizeOf(F), legs = Math.max(1, Math.min(2, F.shape.leg || 1));
+  if (dir !== me.face) { setShape(me, 'normal', 'front', dir); await wait(160, g); }
+  let lift, eyes, full;
+  try {
+    lift = await liftOff(g, 180);
+    const { box } = lift, W = w + 4, H = h - legs + 2, over = up => ({ x: mite.foe.x, y: groundOf(mite) - (legs + up) * k });
+    p.eyes = dir > 0 ? 'right' : 'left';
+    await fly(g, box, () => over(h + 2), 400, 5, [W * k / s, H * k / s]);
+    // (From here on it's as big as the other one, in that one's pixels, with its slot.)
+    props.delete(lift.prop);
+    full = { kind: 'container', owner: me, get alpha() { return box.alpha; }, drawFront(now) {
+      const [from, to] = eyeRows(F), row = r => r - legs;
+      blit([...crate(W, H, 0), ...(box.slot ? Array.from({ length: (to - from + 3) * (W - 2) }, (_, i) => [1 - Math.floor(W / 2) + i % (W - 2), row(from) + 2 * legs - 1 + Math.floor(i / (W - 2)), '#1E2A30']) : [])], box.x, box.y, k, now, me.look);
+    } };
+    props.add(full);
+    const y0 = box.y;
+    await animate(110, g, t => { const to = over(0); box.x = to.x; box.y = lerp(y0, to.y, t * t); });
+    fx.burst(box.x, box.y, k, DUST, 12, 9, 20, 380);
+    if (!grab(mite)) { await animate(260, g, t => { box.alpha = 1 - t; }); return; }
+    box.slot = true;
+    eyes = peeking(me, mite);
+    const x = box.x, ground = groundOf(mite), at = (dx, up) => { box.x = x + dx * k; box.y = ground - (legs + up) * k; put(mite, { x: box.x, y: ground - up * k }); };
+    // It rattles: somebody is trying to get out.
+    for (let n = 0; n < 2; n++) { await animate(150, g, t => at(Math.round(Math.sin(t * Math.PI * 2) * 1.4), 0)); fx.burst(box.x, box.y, k, mite.colors.slice(0, 3), 4, 6, 10, 260); }
+    // Up it goes, and a fresh one comes down onto the stack.
+    p.eyes = 'up';
+    const fresh = load(g, { looks: false });
+    fresh.catch(() => {});
+    await animate(480, g, t => at(Math.sin(t * 9) * 1.2 * t, 16 * easeOut(t)));
+    // Out it falls.
+    props.delete(eyes); box.slot = false;
+    fx.burst(box.x, box.y, k, DUST, 8, 8, 10, 280);
+    const y1 = box.y, off = animate(420, g, t => { box.y = y1 - 20 * k * t * t; box.alpha = Math.min(1, 2 * (1 - t)); });
+    off.catch(() => {});
+    await throwOut(g, mite, () => ({ x, y: groundOf(mite) }), { ms: 300, high: 0, turns: 0 });
+    mite.down();
+    await off;
+    fx.star(box.x, box.y - 3 * k, 500);
+    await fresh;
+  } finally {
+    for (const prop of [lift?.prop, full, eyes]) if (prop) props.delete(prop);
+    p.eyes = 'center';
+    if (p.variant === 'shipped') p.variant = null;
+  }
 }
 
 const canShip = me => !!me.design.body.cargo && !!me.design.body.variants?.shipped;
 
 export default {
-  label: 'Ships a container',
+  label: 'Sends container',
+  size: 'big',
   range: 'far',
   async idle(g) {
     const me = g.me, p = me.pose;
     if (!me.anchor || !canShip(me)) return;
     // The nearest friend standing around, if any.
-    const friend = cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+    const friend = cast.filter(o => standingBy(me, o) && bystander(o, 'look')).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))
+      .find(o => may(g, 'big', [o]));
+    const here = friend && recipient(friend);
     p.eyes = 'up';
     await wait(300, g);
     let lift;
     try {
       lift = await liftOff(g);
       p.eyes = 'center';
-      if (friend) await deliver(g, lift.box, friend); else await shipAway(g, lift.box);
+      if (friend) await deliver(g, lift.box, friend, here); else await shipAway(g, lift.box);
       props.delete(lift.prop);
       await wait(500, g);
       await load(g);
@@ -162,6 +216,7 @@ export default {
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     if (!canShip(me)) return;
+    if (mite.foe) return shipOther(g, mite);
     if (dir !== me.face) { setShape(me, 'normal', 'front', dir); await wait(320, g); }
     let lift;
     try {

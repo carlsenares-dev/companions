@@ -52,7 +52,8 @@ export async function dash(g, ledge, toX, { speed = FAST } = {}) {
 }
 
 export default {
-  label: 'Gets the zoomies',
+  label: 'Runs wild',
+  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s = me.s, end = spotPoint(me, spot);
     if (!end) return;

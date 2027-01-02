@@ -10,8 +10,9 @@
 // it is, walking, a smooth turn of its drawing). fallInARow() is the game itself, with every run token
 // (the panda's first), for the gallery.
 
+import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
-import { env, wait, animate, chance, clamp, rand, easeOut, easeInOut, isCurrent } from '../core.js';
+import { env, wait, animate, chance, clamp, rand, easeOut, easeInOut, isCurrent, still } from '../core.js';
 import { cast, setShape, pulse, fits } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -114,7 +115,7 @@ export async function fallInARow([g, ...others]) {
   const q = base.geom(), hi = (base === FLOOR ? castleLeft() : q.x2) - 6 * s;
   const dir = me.x + room <= hi ? 1 : me.x - room >= q.x1 + 6 * s ? -1 : 0;
   if (!dir) return;
-  hooks.makeRoom?.([me, ...others.map(gg => gg.me)]);
+  if (hooks.makeRoom?.([me, ...others.map(gg => gg.me)]) === false) return;
   me.pose.eyes = dir > 0 ? 'right' : 'left';
   let at = half(me);
   const seats = others.map(gg => { const x = me.x + dir * (at + half(gg.me) + 2 * s) - q.x1; at += 2 * half(gg.me) + 2 * s; return x; });
@@ -123,11 +124,11 @@ export async function fallInARow([g, ...others]) {
     await travelTo({ ledge: base, dx: seats[i], rest: 'stand' }, gg);
     gg.me.pose.eyes = dir > 0 ? 'left' : 'right';
   }));
-  const row = others.filter(gg => isCurrent(gg) && sameSurface(me, gg.me));
+  still(g);
   // A wink at you, a sway, and it goes.
   me.pose.eyes = 'center'; await wait(200, g);
   me.pose.blink = true; await wait(170, g); me.pose.blink = false; await wait(260, g);
-  const falls = [g, ...row];
+  const falls = [g, ...others.filter(gg => isCurrent(gg) && sameSurface(me, gg.me))];
   await Promise.allSettled(falls.map(async (gg, i) => {
     const o = gg.me;
     try {
@@ -135,10 +136,13 @@ export async function fallInARow([g, ...others]) {
       await topple(gg, dir);
       await wait(900 + (falls.length - i) * 180, gg);
       await upAgain(gg, dir);
-    } finally { Object.assign(o, { rot: 0, rotAround: 'feet', jump: 0 }); o.pose.eyes = 'center'; }
+    } finally {
+      if (isCurrent(gg)) { Object.assign(o, { rot: 0, rotAround: 'feet', jump: 0 }); o.pose.eyes = 'center'; }
+    }
   }));
+  still(g);
   const mid = falls.reduce((sum, gg) => sum + gg.me.x, 0) / falls.length;
-  fx.heart(mid, me.y - 18 * s, s);
+  fx.heart(mid, me.y - 16 * s, s);
   for (const gg of falls) if (isCurrent(gg)) pulse(gg.me, 'stretch');
   await wait(500, g);
 }
@@ -159,7 +163,8 @@ async function upAgain(g, dir) {
 }
 
 export default {
-  label: 'Plays dominoes',
+  label: 'Dominoes',
+  size: ['big', 'medium'],
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;
@@ -168,7 +173,7 @@ export default {
     const due = !me.idle || clockNow() - (me.dominoAt ?? -Infinity) > AGAIN * gatherings().wait;
     const base = baseOf(me.anchor), friends = due && chance(me.idle ? 0.5 : 1)
       ? cast.filter(o => free(me, o) && fits(o, base)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, MOST) : [];
-    if (friends.length && hooks.playWith?.(me, friends, fallInARow)) { me.dominoAt = clockNow(); return; }   // together from here
+    if (friends.length && canMakeRoom([me, ...friends], 22 * env.S) && hooks.playWith?.(me, friends, fallInARow)) { me.dominoAt = clockNow(); return; }   // together from here
     await ownRow(g);
   },
 };

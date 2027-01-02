@@ -7,8 +7,9 @@
 // With nobody asleep, a friend standing about may nod off for it (that needs the host's
 // hooks.playWith, runtime/index.js), and alone it finds a stray nightmare drifting by.
 
+import { bystander } from '../records.js';
 import { clockNow } from '../clock.js';
-import { wait, animate, chance, rand, isCurrent, easeOut, easeInOut, lerp } from '../core.js';
+import { may, env, admit, during, wait, animate, chance, rand, stoppable, isCurrent, easeOut, easeInOut, lerp } from '../core.js';
 import { cast, setShape } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -17,8 +18,11 @@ import { gatherings } from '../activity.js';
 import { say } from '../speech.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
+import { blendHex } from '../color.js';
+import { layOver, takeOff } from '../look-over.js';
+import { recipient } from './recipient.js';
 import { free } from './company.js';
-import { dreamProp, crown, nightmareOf, sweetDreamOf, drawShadow, suckUp, gulp, smileOn } from './dreamparts.js';
+import { dreamProp, trunkTip, crown, nightmareOf, sweetDreamOf, drawShadow, suckUp, gulp, smileOn } from './dreamparts.js';
 
 const AGAIN = 2 * 60000;         // it looks after someone's dreams at most once in this long (ms), at normal activity
 const BED = 18;                  // how far a bed or a chair reaches from its middle, in pixels
@@ -33,7 +37,7 @@ function placeBeside(me, o) {
   const on = baseOf(o.anchor), bed = on.kind === 'bed' || on.kind === 'chair', base = bed ? FLOOR : on, q = base.geom(), s = me.s;
   if (!q || q.at) return null;
   const off = (bed ? BED * o.s : o.shape.bw / 2 * o.s) + (me.shapes.side.bw / 2 + 2) * s;
-  const lo = q.x1 + 9 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 9 * s, side = Math.sign(me.x - o.x) || 1;
+  const lo = q.x1 + 8 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 8 * s, side = Math.sign(me.x - o.x) || 1;
   for (const d of [side, -side]) {
     const x = o.x + d * off;
     if (x < lo || x > hi || !visibleOn(base, x, q.y, s)) continue;
@@ -44,9 +48,12 @@ function placeBeside(me, o) {
 }
 
 // Beside o already: the nightmare rises, it's eaten, and the good dream comes. sleeps(): whether o
-// is still asleep (one that wakes up is left alone; what's there of the nightmare gets eaten).
+// is still asleep. A sleeper that wakes or leaves takes the dream along.
 export async function eatDream(g, o, sleeps = () => o.sleeping && o.alpha > 0) {
   const me = g.me, p = me.pose, s = me.s, dir = Math.sign(o.x - me.x) || 1;
+  const here = recipient(o);
+  if (!here() || !sleeps()) return;
+  g = stoppable(g, () => !here() || !sleeps());
   let last = crown(o), bad = null, good = null, smile = null;
   const head = () => (o.alpha > 0 && o.bbox ? (last = crown(o)) : last);
   o.dreamAt = clockNow();
@@ -92,7 +99,7 @@ export async function eatDream(g, o, sleeps = () => o.sleeping && o.alpha > 0) {
 
 // A friend nods off for it: every run token, its own first.
 export async function sleepWell([g, gF]) {
-  const me = g.me, F = gF.me, there = () => isCurrent(gF) && F.alpha > 0;
+  const me = g.me, F = gF.me, there = () => isCurrent(gF) && cast.includes(F) && F.alpha > 0;
   // The friend's part; should it be called away meanwhile, the rest goes on without it.
   const friend = async play => { if (there()) { try { await play(gF); } catch (e) { if (isCurrent(gF)) throw e; } } };
   standHere(me);
@@ -118,7 +125,7 @@ export async function sleepWell([g, gF]) {
     if (dozing) { nap = doze(gF); nap.catch(() => {}); }
     const spot = there() && placeBeside(me, F);
     if (spot) await travelTo(spot, g, baseOf(spot).id === baseOf(me.anchor).id ? 'walk' : undefined);
-    if (spot) await eatDream(g, F, () => dozing && there());
+    if (spot && there()) await eatDream(g, F, () => dozing && there());
   } finally {
     dozing = false;
     if (isCurrent(gF)) { F.rot = 0; F.pose.eyes = 'center'; }
@@ -136,14 +143,14 @@ export async function sleepWell([g, gF]) {
 // Alone: a stray nightmare drifts by, looking for a sleeper, and finds the Baku.
 async function stray(g) {
   const me = g.me, p = me.pose, s = me.s, dir = chance(0.5) ? 1 : -1;
-  const at = { x: me.x + dir * 34 * s, y: me.y - 19 * s, u: 0 };
+  const at = { x: me.x + dir * 34 * s, y: me.y - 16 * s, u: 0 };
   let cloud = null;
   try {
     setShape(me, 'normal', 'front');
     cloud = dreamProp(me, { at: () => ({ x: at.x, y: at.y + Math.sin(clockNow() / 330) * s }), mood: 'bad', size: 0.62,
       scene: ({ x, y, s: S, now, k, pull }) => { if (pull < 0.4) drawShadow(x, y + 3.6 * S, Math.max(1, Math.round(S * 0.5)), now, { face: -dir, size: k * (1 - pull * 1.8) }); } });
     const from = at.x;
-    await animate(1700, g, t => { at.x = lerp(from, me.x + dir * 19 * s, easeInOut(t)); cloud.k = Math.min(1, t * 2.4); if (t > 0.35) p.eyes = dir > 0 ? 'right' : 'left'; });
+    await animate(1700, g, t => { at.x = lerp(from, me.x + dir * 17 * s, easeInOut(t)); cloud.k = Math.min(1, t * 2.4); if (t > 0.35) p.eyes = dir > 0 ? 'right' : 'left'; });
     setShape(me, 'side', 'side', dir);
     p.eyes = 'up';
     await wait(620, g);
@@ -161,20 +168,69 @@ async function stray(g) {
   await wait(260, g);
 }
 
+// A little dream floats by, goes up its trunk puff by puff, and it licks its lips.
+async function littleDream(g) {
+  const me = g.me, p = me.pose, dir = me.x < env.W / 2 ? 1 : -1;
+  standHere(me);
+  const { target } = me, { eyes, variant } = p;
+  setShape(me, 'side', 'side', dir);
+  let cloud = null, drift = 0, lick = 0;
+  // The dark underside of the outstretched trunk, from its mouth to its tip.
+  const lips = { make(own) {
+    return Object.assign(Object.create(own), { moves: true, color(tag, c, r, now, ink) {
+      const color = own.color(tag, c, r, now, ink);
+      if (tag !== '@d' || color.length !== 7) return color;
+      const col = dir > 0 ? c : -1 - c;
+      return blendHex(color, own.color('@R', c, r, now), Math.max(0, 1 - Math.abs(col - lick) / 2));
+    } });
+  } };
+  try {
+    await wait(600, g);
+    const at = () => ({ x: me.x + dir * (13 - Math.round(2 * drift)) * me.s, y: me.y - (10 + Math.round(2 * drift)) * me.s });
+    const puffs = [[-3, 0, 2], [-2, 0, 2], [-1, -1, 3], [0, -1, 3], [1, 0, 3], [2, 0, 2], [3, 0, 2]].map(([x, y, r]) => [dir * x, y, r]);
+    cloud = dreamProp(me, { at, mood: 'dusk', k: 1, puffs, still: true });
+    cloud.alpha = 0;
+    p.eyes = 'up';
+    await animate(2600, g, t => { drift = t; cloud.alpha = Math.min(1, 3 * t); });
+    p.variant = 'inhale'; p.eyes = 'center';
+    cloud.to = () => trunkTip(me);
+    await animate(4400, g, t => { cloud.pull = t; });
+    p.eyes = 'closed';
+    layOver(me, lips);
+    await animate(2800, g, t => { lick = 1 + 8 * t; });
+    takeOff(me, lips);
+    p.variant = null;
+    await wait(800, g);
+    me.target = target;
+    await wait(450, g);
+  } finally {
+    takeOff(me, lips);
+    if (cloud) props.delete(cloud);
+    me.target = target;
+    Object.assign(p, { eyes, variant });
+  }
+}
+
 export default {
   label: 'Eats bad dreams',
+  size: ['small', 'big'],
   async idle(g) {
+    if (!may(g, 'big')) return littleDream(g);
     const me = g.me;
-    standHere(me);
     if (!me.anchor) return;
     const due = !me.idle || clockNow() - (me.dreamsAt ?? -Infinity) > AGAIN * gatherings().wait, near = (a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y);
+    const o = due && cast.filter(c => asleep(me, c) && bystander(c, 'pose')).sort(near)[0];
+    if (o && !admit(me, 'dream', [o])) return;
+    standHere(me);
     if (due) {
       // Someone's asleep: over there, on tiptoe.
-      const o = cast.filter(c => asleep(me, c)).sort(near)[0], spot = o && placeBeside(me, o);
+      const spot = o && placeBeside(me, o);
       if (spot) {
-        me.dreamsAt = clockNow();
+        const here = recipient(o), left = clockNow();
         await travelTo(spot, g);
-        if (o.sleeping && me.anchor && Math.abs(o.x - me.x) < 44 * me.s && Math.abs(o.y - me.y) < 20 * me.s) await eatDream(g, o);
+        if (here() && bystander(o, 'pose') && asleep(me, o) && me.anchor && Math.abs(o.x - me.x) < 44 * me.s && Math.abs(o.y - me.y) < 20 * me.s) {
+          await during(g, 'dream', () => { me.dreamsAt = left; return eatDream(g, o, () => o.sleeping && o.alpha > 0 && bystander(o, 'pose')); }, [o]);
+        }
         return;
       }
       const friend = chance(me.idle ? 0.5 : 1) && cast.filter(c => free(me, c) && Math.abs(c.y - me.y) < 60 * me.s).sort(near)[0];

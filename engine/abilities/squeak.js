@@ -4,19 +4,20 @@
 // up. squeak() is for its other moves too.
 //
 // Its bill is the design's "beak" ([col, row] in its front drawing) and the side view's first
-// "mouths".
+// "mouths". One without a bill squeaks out of its top.
 
 import { clamp, lerp, rand, pick, wait, animate } from '../core.js';
 import { pulse, setShape, pointOf } from '../companion.js';
 import { NOTES } from '../props.js';
 import * as fx from '../particles.js';
+import { ownPart } from './anybody.js';
 
 const NOTE_COLORS = ['#FFB13D', '#FF7A3E', '#FFD23F'];
 
 // A squeak out of its bill, `loud` times as strong (1 is a happy squeak).
 export function squeak(me, loud = 1) {
-  const s = me.s, side = me.view === 'side', at = side ? me.design.body.side?.mouths?.[0] : me.design.body.beak;
-  const bill = at ? pointOf(me, at) : { x: me.x, y: me.y - 8 * s }, dir = side ? me.face : 0;
+  const s = me.s, side = me.view === 'side', { body } = me.design, at = side ? ownPart(body.side, 'mouths')?.[0] : ownPart(body, 'beak');
+  const bill = at ? pointOf(me, at) : { x: me.x, y: me.y - me.jump - (me.shape.bh + me.shape.leg) * s }, dir = side ? me.face : 0;
   // Out of the bill: forward from the side, a fan up and out from the front.
   for (let i = 0; i < Math.round(5 * loud); i++) {
     const a = (dir > 0 ? 0 : dir < 0 ? Math.PI : (i % 2 ? -0.35 : -Math.PI + 0.35)) + rand(-0.6, 0.6);
@@ -45,6 +46,7 @@ export default {
     let end = target();
     if (!end) return false;
     await squeeze(g);
+    end = target() || end;
     const x0 = me.x, y0 = me.y, s0 = me.s, dist = Math.hypot(end.x - x0, end.y - y0);
     const height = clamp(dist * 0.3, 3 * s0, 14 * s0) + Math.max(0, y0 - end.y) * 0.3;
     setShape(me, 'stretch');

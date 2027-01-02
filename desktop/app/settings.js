@@ -1,36 +1,78 @@
-// The settings window (src-tauri/src/panel.rs). The shared settings menu (ui/panel.js) fills it,
-// for a runtime of its own that knows every companion and never runs: nothing is drawn here, the
-// companions live on the overlays. Its membership is the app's cast: turning a companion on or off
-// asks the app (set_on_screen), which brings it onto the primary monitor or takes it away and says
-// who is on screen now. Every other change is a setting in the app's one store (store.js), which
+// The settings window (src-tauri/src/panel.rs). The shared settings menu (ui/menu/) fills it, for a
+// runtime of its own that knows every companion and never runs: nothing is drawn here, the
+// companions live on the overlays (and in the menu's big picture, a frame with a runtime of its own:
+// maker/scene-link.js). Turning a companion on or off asks the app (set_on_screen) to save the choice.
+// The menu shows who is on an answering overlay, even if another monitor is still starting.
+// Every other change is a setting in the app's one store (store.js), which
 // every overlay applies at once. A Show me plays on the overlay that has the companion (show_me).
-// The desktop's own parts of the menu: on each companion's page "Clicking it opens the settings"
-// (a click on a companion opens this window showing its page); in App settings where companions go
-// (desktop icons, the taskbar's search box, inside apps and each app companions have been in, with
-// its icon; an app that shows web content with its page's switch, off until switched on, and what
-// reading it costs; on macOS also the row for the Accessibility permission, access.js, alone until
-// it is given, which a companion's offer opens the window at), start with the system, and (where
-// the app has it) "Show over full-screen apps", a setting the app itself follows; and Licenses, a
-// row that shows LICENSES.txt.
+// The desktop's own parts of the menu, as plain data (menu-rows.js; ui/menu/README.md, What a host has): whose click opens this
+// window, for each and for all at once; hiding everyone; the modes (modes.js); and what only the app can set: where companions go
+// ("Also in full screen", where the app has it, a setting the app itself follows; desktop icons, the taskbar's search box,
+// windows and the inside of apps, and one choice for each app, with its icon; on macOS also the row for the Accessibility
+// permission, access.js, which a companion's offer opens the window at), "Extra sharp" (while a screen has the
+// pixels for it), starting with the system; the version, with a look for a newer one, and
+// Licenses, which shows LICENSES.txt.
 //
 // A person's own companions are made and changed here (maker/companions.js) and kept by the app
 // (made-host.js): files dropped anywhere on the window go to the menu (drops.js). Whoever is on screen is
 // what the app says, so nothing this page's runtime does on its own is ever sent as a person's choice.
+// One can be colored here too (ui/drawing.js, with the editor in maker/editor/). Drawings somebody still works on are
+// kept beside the companions (maker/drafts.js); no overlay ever hears of those. And so can skins, for any companion
+// (ui/skins-menu.js, maker/own-skins.js); animations for ours are here for a menu, too (ui/menu/own-moves.js, maker/own-animations.js). And one can be made of
+// an app's icon (ui/app-icons.js, with what makes them in maker/app-icon/), for which the menu gets the apps installed on
+// this computer (installed.js).
 import { everywhere, handOver } from './drops.js';
 import { createRuntime } from '../runtime/index.js';
 import { bindMade } from '../runtime/made.js';
 import { loadEveryone } from '../engine/designs.js';
-import { isMadeId } from '../engine/made-file.js';
+import { isMadeId, KINDS, readKept, THING } from '../engine/made-file.js';
+import { keeps } from '../engine/lost.js';
+import { readIcon } from '../maker/app-icon/reader.js';
+import { choicesOf } from '../maker/choices.js';
 import { createMade } from '../maker/companions.js';
+import { createDrafts } from '../maker/drafts.js';
+import { createAnimations } from '../maker/own-animations.js';
+import { createBlocks } from '../maker/own-blocks.js';
+import { createColors } from '../maker/own-colors.js';
+import { createHats } from '../maker/own-hats.js';
+import { createObjects } from '../maker/own-objects.js';
+import { createScenes } from '../maker/own-scenes.js';
+import { createSkins } from '../maker/own-skins.js';
+import { copyOf } from '../maker/copy.js';
+import { createEditor } from '../maker/editor/editor.js';
+import { canCopy } from '../maker/editor/from-companion.js';
+import { createHatEditor } from '../maker/editor/hat-editor.js';
+import { createPlayEditor } from '../maker/editor/play-editor.js';
+import { createSkinEditor } from '../maker/editor/skin-editor.js';
+import { build } from '../maker/plans/free.js';
+import { createScene } from '../maker/scene-link.js';
+import { checkDesign } from '../maker/stage-check.js';
 import { languages } from './languages.js';
-import { mountSettings } from '../ui/panel.js';
-import { h, labeledSwitch, hint } from '../ui/dom.js';
-import { t } from '../ui/strings.js';
+import { createIconsMenu } from '../ui/app-icons.js';
+import { createDrawingMenu } from '../ui/drawing.js';
+import { createOwnMoves } from '../ui/menu/own-moves.js';
+import { chooseColor } from '../maker/editor/chooser.js';
+import { createBlocksMenu } from '../ui/blocks-menu.js';
+import { createColorsMenu } from '../ui/colors-menu.js';
+import { createHatsMenu } from '../ui/hats-menu.js';
+import { createSkinsMenu } from '../ui/skins-menu.js';
+import { versionRow } from '../ui/menu/host-rows.js';
+import { ICONS } from '../ui/menu/icons.js';
+import { h } from '../ui/dom.js';
+import { wordsFor } from '../ui/made-words.js';
+import { sentences, t } from '../ui/strings.js';
 import { byHand } from './by-hand.js';
 import { createClosing } from './closing.js';
+import { createInstalled } from './installed.js';
 import { createMadeHost, followScreen } from './made-host.js';
-import { createStore, KEYS, appKey, PLACES, APPS_OFF, APPS_PAGES, APPS_SEEN } from './store.js';
+import { hiding, menuRows } from './menu-rows.js';
+import { createModes } from './modes.js';
+import { createStore, KEYS, appKey, PLACES, WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from './store.js';
 import { mountAccess, PART as ACCESS } from './access.js';
+import { mountPictures } from './pictures.js';
+import { tracked } from './tracked.js';
+import { mountSettings, groundsOf } from '../ui/menu.js';
+import { followLook } from './window-look.js';
 
 const { invoke, Channel } = window.__TAURI__.core;
 
@@ -41,9 +83,12 @@ const events = new Channel();
 events.onmessage = event => (onEvent ? onEvent(event) : waiting.push(event));
 const config = await invoke('settings_attach', { events });
 const debug = config.debug ? entry => invoke('debug_log', { entry }).catch(() => {}) : null;
-// (What the app refuses about a companion is { code, message }.)
-const inWords = error => String(error?.stack || (error?.code ? `${error.code}: ${error.message}` : error));
-const report = error => (debug ? debug({ kind: 'error', message: inWords(error) }) : console.error(error));
+const report = error => {
+  if (!debug) return console.error(error);
+  const code = error?.code;
+  const message = code === 'write-failed' || code === 'list-not-saved' ? code : 'Settings command failed';
+  return debug({ kind: 'error', source: 'settings', message });
+};
 addEventListener('error', e => report(e.error || e.message));
 addEventListener('unhandledrejection', e => report(e.reason));
 
@@ -57,44 +102,65 @@ function inOrder(key, request) {
 
 // ---------- the menu and its runtime ----------
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
-  clickOpensByDefault: config.clickOpensByDefault, overFullScreenDefault: config.overFullScreenDefault ?? false });
+  clickOpensByDefault: config.clickOpensByDefault, overFullScreenDefault: config.overFullScreenDefault ?? false,
+  pagesOn: config.pagesOn });
 const designs = await loadEveryone();
 const runtime = await createRuntime({
-  // Never shown and never drawn on: the runtime is never started.
+  // Never shown and never drawn on: the runtime is never started. (No dpr: the menu's own pictures go by the screen's.)
   canvas: document.createElement('canvas'),
-  world: { snapshot: () => ({ viewport: { width: 320, height: 200, dpr: 1 }, surfaces: [], occluders: [] }) },
+  world: { snapshot: () => ({ viewport: { width: 320, height: 200 }, surfaces: [], occluders: [] }) },
   designs,
   storage: store.storage,
   languages,
-  options: { companions: config.cast, ...store.saved() },
+  weather: () => import('../engine/weather/index.js'),       // (never loaded here, since it never runs: the menu sees that there is weather)
+  options: { companions: config.cast, mode: config.mode?.mode, modeChosen: config.mode?.chosen, snowByMode: true, looks: store.looks(), ...store.saved() },
 });
 store.bind(runtime);
-const clickOpens = {
-  label: () => t('clickOpens'),
-  get: id => store.opensSettings(id),
-  set: (id, on) => store.setOpensSettings(id, on),
-  title: (on, name) => t(on ? 'clickOpensOn' : 'clickOpensOff', { name }),
-};
+const modes = createModes({ mode: config.mode, store, runtime, invoke, report });
 // A Show me plays where the companion lives: on its overlay, or on the primary monitor for one
 // that isn't on screen (a visit). The partner is chosen here, where every monitor's cast is known,
 // so a friend an own thing needs (the elf's Santa) comes along from another monitor. The app
 // answers whether it played, and if not why ({ played, reason }), which the menu says.
-const showMe = (id, key, options = {}) => invoke('show_me', { id, key, with: options.with ?? runtime.showMe.partner(id, key) })
+const showMe = (id, key, options = {}) => invoke('show_me', { id, key, with: options.with ?? runtime.showMe.partner(id, key), what: options.what ?? null })
   .catch(e => { report(e); return false; });
 
 // ---------- a person's own companions, and who is on screen ----------
 const follow = followScreen(runtime, config.cast);
-const host = createMadeHost({ made: config.made, invoke, screen: follow, savesList: config.savesSettings !== false });
+const host = createMadeHost({ made: config.made, madeProblems: config.madeProblems, drafts: config.drafts, draftProblems: config.draftProblems, invoke, screen: follow, savesList: config.savesSettings !== false });
 const making = createMade({ runtime, host }), kept = bindMade(runtime, host);   // (the binding it uses)
-const made = { ...making, problems: () => [...(config.madeProblems ?? []), ...making.problems()],
-  addSkin: (bytes, file, how) => closing.track(file, making.addSkin(bytes, file, how)) };
+const drawing = createDrafts({ host, made: making });
+const made = { ...making,
+  addSkin: (bytes, file, how) => closing.track(file, making.addSkin(bytes, file, how)),
+  addDrawn: (id, what) => closing.track(what.name ?? t('made.myDrawing'), making.addDrawn(id, what)),
+  takeIn: (text, how) => closing.track(nameIn(text) ?? how?.file ?? t('made.myDrawing'), making.takeIn(text, how)),
+  removeFile: row => closing.track(row.name ?? t(wordsFor(row.kind).unnamed), drawing.removeFile(row), `${row.for} ${row.id}`),
+  deleted: () => drawing.deleted(),
+  restoreDeleted: row => closing.track(row.name ?? t(wordsFor(row.kind).unnamed), drawing.restoreDeleted(row), row.for ? `${row.for} ${row.id}` : row.id) };
+// What a file from somebody is called: by the name in it, else by what is in it. Null for one that can't be read.
+function nameIn(text) {
+  const { kind, problem, ...file } = readKept(text);
+  return problem ? null : file[THING[kind]].name || t(wordsFor(kind).unnamed);
+}
 const names = new Map();                   // id -> its name, also of one that was deleted
 function nameOf(id) {
   const name = runtime.inspect.all[id]?.design.name;
   if (name) names.set(id, name);
   return names.get(id) ?? t('made.mySkin');
 }
-for (const what of ['change', 'useFile', 'remove', 'restore', 'setOnScreen']) made[what] = (id, ...how) => closing.track(nameOf(id), making[what](id, ...how));
+for (const what of ['change', 'useFile', 'setOnScreen']) made[what] = (id, ...how) => closing.track(nameOf(id), making[what](id, ...how), id);
+// (A companion's draft goes and comes back with it.)
+for (const what of ['remove', 'restore']) made[what] = (id, ...how) => closing.track(nameOf(id), drawing[what](id, ...how), id);
+// What isn't kept yet of a drawing is asked for when the window closes (notSaved, below): not here, or one refused
+// save would be said twice.
+const drafts = { ...drawing };
+for (const what of ['use', 'discard', 'undoDiscard']) drafts[what] = (id, ...how) => closing.track(draftName(id), drawing[what](id, ...how), id);
+const draftName = id => drawing.all().find(one => one.id === id)?.name ?? (making.drawing(id) ? nameOf(id) : t('made.myDrawing'));
+// The same for skins, animations, hats and what is a file of its own for animations with things in them, by the name of each.
+const own = { runtime, made: making, drafts: drawing, host }, words = { track: (...about) => closing.track(...about), text: t };
+const choices = choicesOf(runtime);        // (the ones they use, both)
+const its = (things, kind) => tracked(things, { kind, list: KINDS[kind].list, unnamed: wordsFor(kind).unnamed }, words);
+const skins = its(createSkins(own), 'companion-skin'), animations = its(createAnimations(own), 'companion-animation'), hats = its(createHats(own), 'companion-hat'), blocks = its(createBlocks(own), 'companion-block'), colors = its(createColors(own), 'companion-color'),
+  scenes = its(createScenes(own), 'companion-scene'), objects = its(createObjects(own), 'companion-object');
 
 await making.ready;
 follow();                                  // everyone, now that all of them are known
@@ -117,9 +183,21 @@ const putOnScreen = (id, on) => closing.track(nameOf(id), (async () => {
 
 // ---------- what the window has to say ----------
 const notices = new Map();                 // what it's about -> { text(), stays: until it's over, not until it's closed }
-if (config.savesSettings === false) notices.set('saving', { text: () => t('notSaving') });
-const pausedNotice = on => (on ? { text: () => t(config.dock ? 'pausedMac' : 'pausedWindows'), stays: true } : null);
-if (config.paused) notices.set('paused', pausedNotice(true));
+if (config.savesSettings === false) notices.set('saving', { text: () => t(config.newerSettings ? 'newerSettings' : 'notSaving') });
+if (config.settingsKeptAside) notices.set('recovery', { text: () => t('settingsKeptAside', { name: config.settingsKeptAside }) });
+let write = config.settingsWrite ?? { rev: 0, failed: false };
+function written(status) {
+  if (status.rev <= write.rev) return;
+  write = status;
+  if (!write.failed) notices.delete('list');
+  panel.refresh();
+}
+function menuNotices() {
+  const rows = [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) }));
+  const warning = t('closing.setting');
+  if (write.failed && !notices.get('closing')?.text().includes(warning)) rows.push({ text: warning, close: null });
+  return rows;
+}
 function say(about, notice) {
   if (notice) notices.set(about, notice); else if (!notices.delete(about)) return;
   panel.refresh();
@@ -129,103 +207,83 @@ function say(about, notice) {
 // Saved like every setting (store.js); the app turns them into the rules its finder follows, at
 // once on every monitor. The list of apps is the app's: it comes with the store and changes while
 // this window is open.
-const PLACE = {
-  icons: { text: () => t('placeIcons') },
-  taskbar: { text: () => t(config.dock ? 'placeDock' : 'placeTaskbar') },   // on a Mac the taskbar is the Dock
-  apps: { text: () => t('placeApps') },
-};
-const placeRow = which => {
-  const on = store.placeOn(which);
-  return h('div', { class: 'place' }, labeledSwitch({ on, text: PLACE[which].text(), title: t(on ? 'placeOn' : 'placeOff'), focus: `place:${which}`,
-    onToggle: v => { store.setPlace(which, v); panel.refresh(); } }));
-};
-
+//
 // Each app's own icon, drawn at the screen's pixels once; the name's first letter until then, or if
 // it has none.
 const ICON_SIZE = 18; // CSS pixels (settings.css .appicon)
 const icons = new Map(); // app key -> canvas
+const iconQueue = [];
+let loadingIcons = 0;
+keeps(() => icons.clear());
 function appIcon(app, name) {
   const key = appKey(app);
   if (icons.has(key)) return icons.get(key);
   const letter = h('span', { class: 'appicon letter', 'aria-hidden': 'true' }, [...name.trim()][0]?.toUpperCase() || '?');
   icons.set(key, letter);
   const size = Math.min(64, Math.max(16, Math.round(ICON_SIZE * devicePixelRatio)));
-  invoke('app_icon', { app, size }).then(raw => {
+  iconQueue.push({ app, size, key, letter });
+  loadIcons();
+  return letter;
+}
+
+function loadIcons() {
+  while (loadingIcons < 4 && iconQueue.length) {
+    const { app, size, key, letter } = iconQueue.shift();
+    if (icons.get(key) !== letter) continue;
+    loadingIcons++;
+    loadIcon(app, size, key, letter).finally(() => {
+      loadingIcons--;
+      loadIcons();
+    });
+  }
+}
+
+async function loadIcon(app, size, key, letter) {
+  try {
+    const raw = await invoke('app_icon', { app, size });
     const bytes = new Uint8ClampedArray(raw);
-    if (bytes.length !== size * size * 4) return;
+    if (icons.get(key) !== letter || bytes.length !== size * size * 4) return;
     const canvas = h('canvas', { class: 'appicon', 'aria-hidden': 'true', width: size, height: size });
     canvas.getContext('2d').putImageData(new ImageData(bytes, size, size), 0, 0);
     icons.set(key, canvas);
     panel.refresh();
-  }, () => { /* no icon known: the letter stays */ });
-  return letter;
+  } catch { /* no icon known: the letter stays */ }
 }
 
-// An app's row: its switch with its icon and name; an app that shows only its page has that one
-// switch (turning it on lets companions into the app too); a browser keeps its own switch and gets
-// a second one for its pages; either shows what reading a page costs.
-function appRow(a, inside) {
-  const page = a.web === 'page', on = page ? a.on && a.page : a.on;
-  const label = [appIcon(a.app, a.name), h('span', {}, a.name)];
-  const main = labeledSwitch({ on, text: label, title: t(on ? 'appOn' : 'appOff', { name: a.name }), focus: `app:${appKey(a.app)}`,
-    onToggle: () => {
-      if (page) {
-        if (!on && !store.appOn(a.app)) store.setAppOn(a.app, true);
-        store.setPageOn(a.app, !on);
-      } else store.setAppOn(a.app, !store.appOn(a.app));
-      panel.refresh();
-    } });
-  const pages = a.web === 'browser' ? labeledSwitch({ on: a.on && a.page, text: t('itsPages'), focus: `pages:${appKey(a.app)}`,
-    title: t(a.on && a.page ? 'appOn' : 'appOff', { name: a.name }), onToggle: () => { store.setPageOn(a.app, !store.pageOn(a.app)); panel.refresh(); } }) : null;
-  for (const sw of [main, pages]) if (sw) sw.querySelector('.sw').disabled = !inside || (sw === pages && !a.on);
-  pages?.classList.add('pages');
-  return h('div', { class: 'app' }, main, pages, a.web ? hint(t(a.web === 'browser' ? 'costBrowser' : 'costPage'), 'cost') : null);
-}
-
-// macOS: every place here is found through the Accessibility permission (null elsewhere: none
-// needed). Without it the section is only its row ("Allow…"), since the switches would find
-// nothing; once it is given the switches and apps show, and the row stays below them, saying On.
+// macOS: the places inside apps, the desktop's icons and the Dock's are found through the Accessibility
+// permission (null elsewhere: none needed), the desktop's widgets and ordinary windows without it.
+// The permission row stays below the switches when it is given, saying so.
 const accessRoot = h('div', { class: 'access' });
 let accessGiven = config.accessibility;
 const access = config.accessibility == null ? null : mountAccess(accessRoot, {
   given: config.accessibility,
+  before: config.store['desktop.axGiven'] === 'true',
   state: () => invoke('accessibility_state'),
   ask: open => invoke('ask_accessibility', { open }),
-  text: key => t('access.' + key),
+  text: key => t('access.' + key), sign: ICONS.check,
   changed: given => { if (accessGiven !== given) { accessGiven = given; panel?.refresh(); } },
   report,
 });
 
-function places() {
-  if (access && !accessGiven) return [accessRoot];
-  const inside = store.placeOn('apps'), list = store.apps();
-  return [
-    placeRow('icons'), placeRow('taskbar'), placeRow('apps'),
-    hint(list.length ? t('appsHint') : t('appsNone'), 'apps-hint'),
-    list.length ? h('div', { class: 'apps' + (inside ? '' : ' dim') }, list.map(a => appRow(a, inside))) : null,
-    access ? accessRoot : null,
-  ];
-}
+// macOS: companions stand right on the pictures on the desktop once the app may open those files (pictures.js). Of use
+// only where they go on the desktop's icons, so the row shows while the permission above is given and that switch is on.
+const picturesRoot = h('div', { class: 'access' });
+const pictures = config.desktopPictures == null ? null : mountPictures(picturesRoot, {
+  access: config.desktopPictures,
+  state: () => invoke('desktop_pictures_state'),
+  ask: open => invoke('ask_desktop_pictures', { open }),
+  text: key => t((['on', 'off', 'allow', 'open', 'change'].includes(key) ? 'access.' : 'pictures.') + key), sign: ICONS.check,
+  showing: () => picturesRoot.isConnected && !document.hidden,
+  report,
+});
 
-// ---------- starting with the system, and over full-screen apps ----------
-let startOn = config.startWithWindows, startBusy = false;
-function startRow() {
-  return h('div', { class: 'place' }, labeledSwitch({ on: startOn, text: t(config.dock ? 'startMac' : 'startWindows'), title: t(startOn ? 'startOn' : 'startOff'), focus: 'start',
-    onToggle: wanted => {
-      if (startBusy) return;
-      startBusy = true;
-      inOrder('startWithWindows', async () => {
-        try { startOn = await invoke('set_start_with_windows', { on: wanted }); } finally { startBusy = false; panel.refresh(); }
-      });
-    } }));
-}
-// A setting like any other: the app hears the change and shows or hides the companions where an
-// app is full screen. No switch where the app has none (null default).
-function fullScreenRow() {
-  if (config.overFullScreenDefault == null) return null;
-  const on = store.overFullScreen();
-  return h('div', { class: 'place' }, labeledSwitch({ on, text: t('overFullScreen'), title: t(on ? 'overFullScreenOn' : 'overFullScreenOff'), focus: 'fullscreen',
-    onToggle: v => { store.setOverFullScreen(v); panel.refresh(); } }));
+// ---------- starting with the system ----------
+let startOn = config.startWithWindows, startBlocked = config.startBlocked, startBusy = false;
+function setStart(wanted) {
+  startBusy = true;
+  return inOrder('startWithWindows', async () => {
+    try { startOn = await invoke('set_start_with_windows', { on: wanted }); } finally { startBusy = false; panel.refresh(); }
+  });
 }
 
 // ---------- licenses ----------
@@ -242,31 +300,65 @@ async function showLicenses() {
   document.body.append(dialog);
   dialog.showModal();
 }
-const licensesRow = () => h('div', { class: 'licenses-row' }, hint(t('licensesHint')),
-  h('button', { type: 'button', class: 'btn', 'data-focus': 'licenses', onclick: () => showLicenses().catch(report) }, t('licensesShow')));
 
-const sections = [
-  ...(config.places ? [{ key: 'places', icon: 'places', title: () => t('placesTitle'), build: places }] : []),
-  { key: 'system', icon: 'system', title: () => t('systemTitle'), build: () => [startRow(), fullScreenRow()] },
-  { key: 'licenses', icon: 'rows', title: () => t('licenses'), build: licensesRow },
-];
-const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections,
-  made, dropOn: everywhere, themeRoot: document.documentElement,
-  notices: () => [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) })) });
+// ---------- what the menu has from here ----------
+// How sharp everybody is drawn can be set while there is a screen that has the pixels for it (one can be plugged in at any time).
+let fineScreen = config.fineScreen;
+const hosts = { text: t, store, dock: config.dock, places: config.places, noInside: config.noInside, overFullScreen: config.overFullScreenDefault != null, isFine: () => fineScreen,
+  start: { on: () => startOn, blocked: () => startBlocked, set: setStart, isBusy: () => startBusy }, access: access && { given: () => accessGiven, element: accessRoot }, pictures: pictures && picturesRoot, icon: appIcon,
+  version: () => versionRow({ version: config.version, look: () => invoke('check_for_updates') }), licenses: showLicenses };
+const settings = menuRows(hosts);
+const everyone = hiding({ isNow: config.paused, ask: on => invoke('set_hidden', { on }) });
+function screensChanged(on) {
+  if (on === fineScreen) return;
+  fineScreen = on;
+  panel.refresh();
+}
+const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, everyone, modes: modes.calls, opens: store.opens, confirm: store.confirm, settings, scene: createScene, storesAtOnce: true,
+  openSource: () => { invoke('open_source').catch(report); },
+  made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { menu: createOwnMoves, animations: animations.calls, open: createPlayEditor }, blocks: { menu: createBlocksMenu, blocks: blocks.calls }, colors: { menu: createColorsMenu, colors: colors.calls, open: chooseColor }, hats: { menu: createHatsMenu, hats: hats.calls, open: createHatEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
+  notices: menuNotices });
+followLook({ root: document.documentElement, grounds: groundsOf, tell: look => invoke('settings_look', look), report });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
-if (debug) window.__companions = { runtime, store, config, panel, made };
+if (debug) window.__companions = { runtime, store, config, panel, everyone, modes: modes.calls, opens: store.opens, settings, made, drafts, skins: skins.calls, animations: animations.calls, hats: hats.calls, colors: colors.calls, blocks: blocks.calls, scenes: scenes.calls, objects: objects.calls };
 
-// The access row draws its own texts: again when the language changes.
-runtime.on('change', change => { if (change.type === 'options') access?.retext(); });
+// These rows draw their own texts: again when the language changes.
+runtime.on('change', change => { if (change.type === 'options') { access?.retext(); pictures?.retext(); } });
 
-// The window is about to close (closing.js): everything changed here reaches the app first.
+// Whether a setting is on its way to the app. A skin, a hat or an animation somebody chose is one, too, but that is said by its name (tracked.js).
+function isSettingUnderWay() {
+  const keys = store.underWay();
+  for (const id of choices.saving()) { const at = keys.indexOf(`companion.${id}`); if (at >= 0) keys.splice(at, 1); }
+  return keys.length > 0 || startBusy;
+}
+// Check the disk after the last request. While the window stays open the writer
+// retries on its own schedule, even if the page checks much more often.
+let checking = 0, unanswered = false;
+async function settled({ closing }) {
+  await Promise.all([store.allSent(), drawing.flush({ refused: false }), host.settled(), everyone.settled(), modes.settled(), ...queues.values()]);
+  if (config.savesSettings === false || (!closing && !unanswered)) return;
+  checking++;
+  try {
+    written(await invoke('settings_flush'));
+    unanswered = false;
+  } catch (error) {
+    unanswered = true;
+    report(error);
+  } finally { checking--; }
+}
+// Drawings are sent right away, also what the app has refused before.
 const closing = createClosing({ menu: panel,
-  async settled() {
-    const [unsent] = await Promise.all([store.allSent(), host.settled(), ...queues.values()]);
-    return unsent.length ? [t('closing.setting')] : [];
-  },
+  sendNow: () => { drawing.flush(); },
+  settled,
+  notSaved: () => [...(store.refused().length || write.failed || unanswered ? [{ why: t('closing.setting') }] : []),
+    ...drawing.unsent().filter(({ kind }) => !kind).map(({ id, text }) => ({ about: draftName(id), why: text, of: id })), ...skins.notKept(), ...animations.notKept(), ...scenes.notKept(), ...objects.notKept(), ...hats.notKept(),
+    ...panel.unopened().map(file => ({ about: file, why: null })),
+    ...(checking || isSettingUnderWay() ? [{ why: t('closing.settings') }] : [])],
   answer: ({ ticket, stay }) => invoke('settings_sent', { ticket, stay }),
-  say: words => say('closing', words && { text: () => words }), text: t });
+  say: words => say('closing', words && { text: () => words }), text: t, sentences });
+
+// A window that is hidden may be gone soon.
+document.addEventListener('visibilitychange', () => { if (document.hidden) drawing.flush(); });
 
 // Those that stopped on their overlay before this window was open.
 for (const { id, last } of config.failed ?? []) panel.stopped(id, { last });
@@ -281,24 +373,27 @@ async function showOne(id) {
   panel.choose(id);
 }
 
-// A click on a companion's offer opened this window: App settings at that part, pointed out.
+// A click on a companion's offer opened this window: Settings at that row, pointed out.
 function reveal(part) {
   if (part !== ACCESS || !access) return;
-  panel.openApp('places');
+  panel.openApp(ACCESS);
   requestAnimationFrame(() => access.reveal());
 }
 
-const PLACE_KEYS = new Set([...Object.values(PLACES), APPS_OFF, APPS_PAGES, APPS_SEEN, KEYS.overFullScreen]);
+const PLACE_KEYS = new Set([...Object.values(PLACES), WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS.overFullScreen, KEYS.extraSharp, KEYS.bigAttacksOver, KEYS.keepFree, KEYS.lessFlashing]);
 onEvent = event => {
   try {
     if (event.type === 'stored') {
       store.apply(event.key, event.value);
       if (PLACE_KEYS.has(event.key)) panel.refresh();
-    } else if (['cast', 'madeSaved', 'madeRemoved'].includes(event.type)) host.hear(event);
+    } else if (event.type === 'mode') modes.hear(event);
+    else if (event.type === 'settingsWrite') written(event);
+    else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved', 'fileProblems'].includes(event.type)) host.hear(event);
     else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });
-    else if (event.type === 'paused') say('paused', pausedNotice(event.on));
-    else if (event.type === 'closing') closing.close(event.ticket).catch(report);
-    else if (event.type === 'startWithWindows') { startOn = event.on; panel.refresh(); }
+    else if (event.type === 'paused') { everyone.heard(event.on); panel.refresh(); }
+    else if (event.type === 'fineScreen') screensChanged(event.on);
+    else if (event.type === 'closing') closing.close(event.ticket, event.wait).catch(report);
+    else if (event.type === 'startWithWindows') { startOn = event.on; startBlocked = event.blocked; panel.refresh(); }
     else if (event.type === 'show') showOne(event.id);
     else if (event.type === 'reveal') reveal(event.part);
     // Tests only (src-tauri/src/test_commands.rs): what a companion's Show me button does.
@@ -309,4 +404,11 @@ onEvent = event => {
 };
 for (const event of waiting.splice(0)) onEvent(event);
 if (config.reveal) reveal(config.reveal);
-debug?.({ kind: 'started', companions: config.cast, designs: Object.keys(designs).length });
+// A sustained run of answers clears the renderer's failure count.
+async function alive() {
+  try { await invoke('page_alive', { page: config.page, world: null }); }
+  catch (error) { report(error); }
+  setTimeout(alive, 1000);
+}
+alive();
+debug?.({ kind: 'started', companions: config.cast.length, designs: Object.keys(designs).length });
