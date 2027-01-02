@@ -2,7 +2,6 @@
 import { wait, animate, easeInOut, lerp } from '../core.js';
 import { props } from '../stage.js';
 import { sprite, blit } from '../pixels.js';
-import { inkAt } from '../ink.js';
 import * as fx from '../particles.js';
 
 const OPEN = [
@@ -12,21 +11,9 @@ const OPEN = [
   ['KWWF', 'KKK.', 'KKK.', 'KRK.', 'WWF.', 'BBB.'],
 ];
 
-export function jaw(me, amount, { paint = false } = {}) {
+export function jaw(me, amount) {
   const rows = OPEN[Math.round(amount * 3)];
-  const patch = rows ? { col: 6, row: 10, rows } : null;
-  if (patch && paint) {
-    const body = (me.look.design || me.design).body;
-    const art = body.side.art;
-    const from = (row, cols) => cols.map(col => inkAt(body, 'side', col, row));
-    patch.rows = [...rows];
-    patch.rows[0] = art[10].slice(6, 10);
-    patch.rows[rows.length - 2] = art[10].slice(7, 10) + '.';
-    patch.rows[rows.length - 1] = art[11].slice(6, 9) + '.';
-    patch.inks = rows.map((_, i) => i === rows.length - 2 ? from(10, [7, 8, 9]) :
-      i === rows.length - 1 ? from(11, [6, 7, 8]) : []);
-  }
-  me.pose.patch = patch;
+  me.pose.patch = rows ? { col: 6, row: 10, rows } : null;
   me.pose.tail = 1.32 * amount;
 }
 

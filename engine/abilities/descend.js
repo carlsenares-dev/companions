@@ -10,12 +10,13 @@
 // and light take its fire's brightest colors (fire.js): gold, or each outfit's own.
 
 import { clockNow } from '../clock.js';
-import { env, tick, wait, clamp, lerp, rand, pick, chance, easeInOut } from '../core.js';
+import { env, tick, wait, clamp, lerp, rand, pick, easeInOut } from '../core.js';
 import { spotPoint, setShape, pulse, resetPose, handPoint } from '../companion.js';
 import { upInstead } from '../travel.js';
 import { props } from '../stage.js';
 import { blit, linePx } from '../pixels.js';
 import * as fx from '../particles.js';
+import { another } from './another.js';
 import { fireOf } from './fire.js';
 import { slam } from './warleap.js';
 import { drawSpirit, SPIRITS } from './warcry.js';
@@ -184,7 +185,7 @@ export default {
       pulse(me, 'squash');
       fx.burst(me.x, me.y, s, DUST, 6, 5, 0, 300);
       await wait(200, g);
-    } else if (chance(0.35)) await bySons(g, spot, end, from);
+    } else if (another(me, 'descend', { sons: 0.35, wind: 0.65 }) === 'sons') await bySons(g, spot, end, from);
     else await onTheWind(g, spot, end, from);
     setShape(me, 'normal', 'front');
     await wait(150, g);

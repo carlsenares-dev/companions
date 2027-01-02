@@ -84,10 +84,8 @@
       "ping",
       "typesforages",
       "playsitself",
-      "newrole",
-      "bubbleseat"
+      "newrole"
     ],
-    "no": ["lounge", "lean", "sunglasses", "chair", "think"],
     "travel": [
       "dothop",
       "dotbounce"
