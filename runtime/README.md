@@ -1172,13 +1172,6 @@ small way of its own for it, as `calm` (`warleap.js`, `scatter.js`). Known limit
 - Text that appears under a companion while it is in the air: it lands there and goes off it within seconds, as in the other modes.
 - One that joins others in the middle of its way keeps its goal until the 5 minutes are over, so the next one may wait that long.
 
-Where it goes there is `engine/spread.js`: the more crowded its place is next to a free one elsewhere on the screen, the likelier that is its
-next thing to do. Crowded counts between every two (how near they are for a screen of that size, and whether they are on the same bar), so they
-come to rest once they are spread over the screen. Nothing else starts a trip, no clock and no window that opens: a place counts by how much of
-the last minutes one could stand there. Who stays in one place for long wants to leave it a little more. What moves, and how often, tell
-`tools/mode-minutes.mjs` and `tools/spread.test.mjs`. In all modes that keep trips small, whoever has ways of its own goes by those, also where a
-trip has to be; the general ones (the jetpack and so on) are for who has none.
-
 This and `setModeOf` are not in the website's script. There a companion's own mode comes from `looks` alone.
 
 `runtime.inspect.whyNot(id, what, { mode, screen })` says why a companion doesn't do something by itself,
@@ -1478,24 +1471,12 @@ createRuntime({ ..., weather: () => import('./engine/weather/index.js'), saving:
 **The big snowballs** cover much of the screen for some seconds, so there are none unless the host says that nobody else could be watching it, for example in a
 call. A host that can tell loads `./engine/weather/with-big.js` in place of `index.js` (the same with their code in it) and brings `bigSnow: { alone, covers }`, which the weather gets as `host.bigSnow` (null without it):
 
-- `alone()` gives true when no microphone and no camera is in use and nothing fills a screen, false when one is, null when the host can't tell yet.
-  It is asked once a frame from the last hit until everything is gone. The first answer may take up to 2.5 seconds. A single false, or anything but true after a true, ends it all.
-- `covers(what)` hears `'building'` when they set out, `'glass'` at release just before the first ball moves, and false when the glass is clear.
-  The host reports work at once (its `idle` signal with `worked`). With `'glass'` all clicks go through to what is below.
+- `alone()`: true when no microphone and no camera is in use and nothing fills a screen, false when one is, null when the host can't tell, or not yet. The
+  first question may only start the look, so it is asked again and again, in every frame from when they begin to get ready until the last snow is gone, and anything but true then ends it.
+- `covers(what)`: `'building'` when they begin, `'glass'` when the first ball leaves the hand (so that no click is lost once it bursts), `false` when all is clear again. Meanwhile the host has to tell of a person's work (its `idle` signal with
+  `worked`) as soon as it sees it, and with `'glass'` nothing on the page takes a click: all of them go to what is below.
 
-With snow and snowballs on and `atYou` set to `'all'`, a throw that brings the count to two, three or four hits on at least two companions calls them together in any mode.
-Each count is equally likely, drawn once per snowfall (once an hour in continuous snow). Only hits under three minutes old count, even across that change.
-They leave solo moves for it, never a game together or a requested move: two at least have to be free, and for that it waits up to 20 seconds. If nobody had time or there was no place, the hits still count, and the next one calls them again.
-Those asleep, evil, at Still or with their own weather off stay out.
-
-They choose one visible snowy edge, including the floor, by how many can get there and fit, then how many catapults fit, then the total distance.
-Each has a requested run of its own, walks and trips included. The scene keeps the places, catapults and finished balls.
-Whoever is interrupted can come back. A teammate takes over meanwhile, even one alone. A team with nobody left goes at once, or waits up to ten seconds if somebody can return.
-Its unthrown balls go with it. Losing the last team or the edge, a window over their stretch or the whole page, a gap after sleep or less motion ends it all.
-
-They build while the hand is busy. The person's own snowball still works. Once ready, they wait up to 30 seconds for a second without work, with no button down and no ball in hand or in flight.
-Work during loading or the swing puts the ball back. Only the first flight counts as this snowfall's turn. Before that, another try needs fresh hits.
-From release on, a key, click, scroll or drag ends the throws and clears the glass within 350 ms. They pack away without cheering.
+  Asked twice in one frame it can say no and then yes: a no is only said once, so ask once and keep the answer.
 
 The desktop app has this (`desktop/app/big-snow.js`); the preview and a website don't.
 
@@ -1505,7 +1486,7 @@ window) can bring it too and never loads it. `runtime/weather.js` does all of th
 
 With a screen mode, a host that supplies the module can give `options.snowByMode: true` at startup. In Ambient only
 `calm` counts (`'snow'` or `'off'`, off until chosen). In Relaxed, Lively and Wild an unset `kind` means snow and an unset
-`often` means rarely. Timing, extra snow and the other choices are shared, and count in Ambient as anywhere. Without that option or without a mode the
+`often` means rarely. Timing, extra snow and the other switches are shared. Without that option or without a mode the
 ordinary choice holds. A website still requests its own snow.
 
 `runtime.inspect.inForce()` gives the weather in effect here, including the times this screen uses for Snow now,

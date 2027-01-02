@@ -1144,7 +1144,7 @@ async function snowGlassSheet(designs) {
 async function snowAtYouSheet(designs) {
   const desk = { ...SNOWY, S: 2, w: 260, h: 146, floor: 104, ground: true, ball: true, sparks: true, atYou: true }, cols = 3, S = desk.S, who = ['clawd', 'terminal', 'explorer', 'fox', 'bit'];
   const sheet = makeSheet({ file: 'weather-snow-at-you.png', group: 'Weather', title: 'All of them get back at the person', rows: 4, cols, cellW: desk.w * S, cellH: desk.h * S, rowLabels: ['They build', 'They throw', 'It covers\nthe screen', 'And it goes'],
-    about: 'Whoever has hit several of them with snowballs gets a surprise: everybody who can comes together and puts their heads together. Some roll big snowballs, others put up a catapult, and where they are more than three there are two or more of those, side by side. Then one ball after the other bursts on the screen, until a good part of it is covered, and all of them cheer. The pointer wipes it off, else it slides down by itself; any key or click takes it off at once. They throw only while nobody works, where all of it can be seen and nobody else seems to be watching the screen; and it can be switched off.' });
+    about: 'Whoever has hit several of them with snowballs gets a surprise: everybody who can comes together and puts their heads together. Some roll big snowballs, others put up a catapult, and where they are more than three there are two or more of those, side by side. Then one ball after the other bursts on the screen, until a good part of it is covered, and all of them cheer. The pointer wipes it off, else it slides down by itself; any key or click takes it off at once. Only where nobody works, everything could be seen being built, and nobody else seems to be watching the screen; and it can be switched off.' });
   await snowScene(designs, 'snow-at-you', {}, who.map((id, i) => [id, 'floor', 50 + 40 * i]), async o => {
     const now = () => o.big().now(), scene = () => now().scene, glass = () => now().cover, its = () => scene().site.teams.map(({ it }) => it).filter(Boolean);
     const until = async (what, there) => { for (const end = o.now() + 30000; !there();) { if (o.now() > end) throw new Error(`${what} never comes`); await o.play(16, 16); } };
@@ -1153,7 +1153,9 @@ async function snowAtYouSheet(designs) {
     await o.play(200, 16);
     const [me, b, c] = cast;
     for (const it of [me, b, c, me]) o.big().struck(it);
-    await until('a place for it', scene);
+    await o.play(16, 16);                                  // (with the next frame the host is asked)
+    for (const it of cast) it.idle = true;
+    o.plays(me, hooks.weather.notice(me));
     let k = 0;
     const shows = async (what, there, ms = 0) => { await until(what, there); if (ms) await o.play(ms, 16); inCell(sheet.ctx, sheet.open(Math.floor(k / cols), k++ % cols), o.show); };
     await shows('a whisper', () => scene()?.n, 420); await shows('the frame', () => its().some(it => it.has.frame > 0.4)); await shows('all of it', () => scene().loads);
@@ -1755,15 +1757,13 @@ async function snowScene(designs, seed, windows, standing, scene, desk = SNOWY) 
       strike(me, { start }) { if (!me.anchor && me.along) arrive(me, { ledge: me.along, dx: me.x - me.along.geom().x1, rest: 'stand' }); plays(me, g => start(g, { anchor: me.anchor, inAir: !me.anchor })); return true; } }) }, desk.atYou && { createBig: its => (big = createBig(its)) });
   if (effects) { resetPointer(); fx.clear(); props.clear(); }
   // (Two that do something together have a run each, as the runtime gives them.)
-  const { playWith, snowRun, handBusy } = hooks;
-  // (And for the big snowballs everybody has one that begins by itself.)
-  Object.assign(hooks, { snowRun: (me, script) => { if (script) plays(me, script); return true; }, handBusy: () => false });
+  const { playWith } = hooks;
   hooks.playWith = (me, others, script) => { const all = [me, ...others]; for (const one of all) walking.add(one); script(all.map(startRun)).catch(e => { if (!(e instanceof Cancelled)) throw e; }); return true; };
   try {
     if (!desk.dry) weather.set({ kind: 'snow', often: 'only when asked for', started: noon + started, bottom: true, atYou: 'all', ...(desk.balls === false && { balls: false }) });
     await scene(o);
   } finally {
-    Object.assign(hooks, { playWith, snowRun, handBusy });
+    hooks.playWith = playWith;
     weather.destroy(); initWorld(emptyDesk); if (effects) { for (const { me } of who) me.gen++; await clock.step(33); resetPointer(); fx.clear(); props.clear(); cast.length = 0; } }
 }
 // A page full of text, as somebody reads it.

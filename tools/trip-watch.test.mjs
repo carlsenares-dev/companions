@@ -23,7 +23,6 @@ test('compare the real departure to the quieter and nearer options it could have
   t.after(async () => { await w.close(); assert.deepEqual(w.errors, []); });
   const a = w.me('clawd');
   await w.until(() => a.idle);
-  a.design = { ...a.design, moves: { ...a.design.moves, travel: [] } };      // (so that it has the general ways to choose from)
   w.place('clawd', 'floor', 610);
   w.runtime.commands.run(a, g => trips.rescue(g, 'back'));
   await w.until(() => a.idle, 30000);

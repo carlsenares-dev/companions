@@ -39,14 +39,13 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
   const lately = new WeakMap();      // a companion -> when another one's ball last hit it: nothing of that counts for the person's
 
   // Whether something can hit it now, at that place ({ x, y }) if it is said (`from`: a ball of that companion's; nobody throws at one who is in a ball, until it stands there again): 'no', 'busy' (it goes on with what it does with others) or 'yes'.
-  // `large`: such a one flies through nobody it touches, though they duck or one has just hit them.
-  const open = (me, { from = null, at, large = false } = {}) => {
+  const open = (me, { from = null, at } = {}) => {
     if (from && !bystander(me, me.sleeping ? 'wake' : 'pose')) return 'no';
-    const mark = marks.get(me), now = clockNow(); return (mark && (mark.rides || (!large && (mark.ducks || now - mark.at < again)))) || (from && (mark?.sits || now - lately.get(me) < again)) ? 'no' : hittable(me, at);
+    const mark = marks.get(me), now = clockNow(); return (mark && (mark.ducks || mark.rides || now - mark.at < again)) || (from && (mark?.sits || now - lately.get(me) < again)) ? 'no' : hittable(me, at);
   };
   // A visit ends at contact, before the reaction is chosen.
-  function contact(me, ball, large = false) {
-    const how = open(me, { from: ball.from, at: ball, large });
+  function contact(me, ball) {
+    const how = open(me, { from: ball.from, at: ball });
     return how !== 'no' && interrupt(me) ? hittable(me, ball) : how;
   }
   // To which side it goes: away from the ball, 1 right, -1 left.
@@ -54,10 +53,10 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
 
   function hit(me, ball) {
     if (ball.from) return hitByOne(me, ball);
+    const how = contact(me, ball), now = clockNow(), mark = markOf(me);
+    if (how === 'no') { if (mark.ducks) mark.over = now; return 'through'; }
     // (One with somebody in it goes on over everybody else, however large it is.)
     const size = ball.r * env.S / me.s, full = !!ball.seat && !ball.seat.free(), big = ball.thrown && (size >= large || full);
-    const how = contact(me, ball, ball.thrown && size >= large), now = clockNow(), mark = markOf(me);
-    if (how === 'no') { if (mark.ducks) mark.over = now; return 'through'; }
     mark.at = now;
     mark.times = [...mark.times.filter(then => now - then < within), now];
     stick(me, ball.x, ball.y, size);
@@ -78,18 +77,10 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
     return 'stop';
   }
   const isFirm = me => stands(me) && !onSomebody(me) && !keepsStill(me);
-  // Whether one that comes down, more than it flies sideways, only brushes past it with its edge: the middle of the ball wouldn't go through its body, the way it flies. Such a one closes round nobody, or it would
-  // draw them in from beside.
-  function brushes(me, { x, y, vx = 0, vy = 0 }) {
-    if (Math.abs(vy) <= Math.abs(vx)) return false;
-    const { bw, bh, leg = 0 } = me.shape, half = bw * me.s / 2, tall = (bh + leg) * me.s, dx = me.x - x, dy = me.y - me.jump - tall / 2 - y;
-    return Math.abs(vx * dy - vy * dx) > Math.abs(vx) * tall / 2 + Math.abs(vy) * half;
-  }
-  // A middle one of the person's closes round it, the first time, and then every second time; else it's bowled over, as where that only brushes past it (the next one has its turn). (So it is, too, asleep, with less motion, or where a ball as large as it needs has no room;
+  // A middle one of the person's closes round it, the first time, and then every second time; else it's bowled over. (So it is, too, asleep, with less motion, or where a ball as large as it needs has no room;
   // then the next one catches it.) What it is then: 'over', it rolls on with it, or 'holds', it's stuck there; or null.
   function catches(me, mark, ball, size) {
     const turn = !mark.caught, { seat } = ball;
-    if (brushes(me, ball)) return null;
     mark.caught = false;
     if (!turn || !seat?.free() || !isFirm(me) || me.sleeping || calm() || idleIsHeld()) return null;
     const { r: needs, x: middle, over } = insideOf(me, kind), its = me.s / env.S;
@@ -100,11 +91,11 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
     seat.closes(way, { x, y: me.y, r, dir });
     return way === 'rolls' ? 'over' : 'holds';
   }
-  // A large one takes somebody along who has something under it, if there is room for their face, beside those of whoever is in it already; one that comes down only if it comes down on them. Everybody else is bowled over. It bursts only
+  // A large one takes somebody along who has something under it, if there is room for their face, beside those of whoever is in it already. Everybody else is bowled over. It bursts only
   // where the host holds everybody still.
   function goesOver(me, mark, ball) {
     const dir = away(me, ball), firm = isFirm(me), held = firm && idleIsHeld();
-    if (firm && !held && !brushes(me, ball) && getsIn(me, mark, dir, ball, rides, true)) return 'over';
+    if (firm && !held && getsIn(me, mark, dir, ball, rides, true)) return 'over';
     const falls = takes(me, mark, dir, true, ball);
     return held ? 'stop' : falls ? 'over' : 'through';
   }
