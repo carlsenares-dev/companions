@@ -7,7 +7,7 @@ import path from 'node:path';
 import { madeIn } from './cast.mjs';
 import { Log } from './log.mjs';
 import { bytesOf } from './places.mjs';
-import { processesOf, webViewsNow } from './processes.mjs';
+import { kindsOf, memoryNow, processesOf, readingOf, webViewsNow } from './processes.mjs';
 import { reportsAbout } from './reports.mjs';
 
 // The program to start: the one inside a macOS app bundle, or the given file. Throws for a copy that is
@@ -86,6 +86,10 @@ export function startApp({ program, folder, settings = null, made = [], env = {}
     // What the system noted since then about a crash or a hang of it: the reports' names.
     reports: () => reportsAbout(program, started),
     processes: options => processesOf(child.pid, { before, ...options }),
+    // What it has used so far, with the compositor and the whole computer at the same moment; and the memory it has now.
+    reading: how => readingOf(child.pid, how),
+    memoryNow: how => memoryNow(child.pid, how),
+    kinds: () => kindsOf(child.pid),
     cpuSeconds: () => app.processes().reduce((sum, p) => sum + p.seconds, 0),
     async end() {
       if (app.exit) return;

@@ -78,8 +78,9 @@ export function measuring({ startApp, windows, work, clock, computer = () => nul
     return { ...await windows.watched(), ms: now() - begun, computer: computer(), ...noted };
   }
   const quiet = () => part(() => sleep(MINUTE));
-  // The window at its place, and the pointer in the middle of it, where nobody stands.
+  // The window at its place, and the pointer in the middle of it, where nobody stands. Without open() there is none, and the pointer stays where it is.
   async function putBack() {
+    if (!desk) return;
     await windows.place(desk, place);
     await windows.warp({ x: Math.round(place.x + place.width / 2), y: Math.round(place.y + place.height / 2) });
   }
@@ -90,20 +91,20 @@ export function measuring({ startApp, windows, work, clock, computer = () => nul
     try { await itStarts(); await quit(); } finally { await app.end(); }
   }
 
-  // Starts the app with `how` ({ step: its name, ids, settings, flags }), waits until everybody is there and has settled, has
-  // `doing(step, { sample, time, log })` done, and quits. The step is { ...own, ids, began, missing, problems, entries }:
+  // Starts the app with `how` ({ step: its name, ids, settings, flags, env }), waits until everybody is there and has settled, has
+  // `doing(step, { sample, time, log, alive, app })` done, and quits. time() is how old the app is, in ms; alive() throws when it is gone. The step is { ...own, ids, began, missing, problems, entries }:
   //   began          when it was started, on the system's clock (windows.mjs)
   //   missing        who never came
   //   problems       what the app didn't do, [{ t, what }], ms since it was started
   //   entries        its log
   // sample() is { t, processes (processes.mjs), compositor }, the last one of its own, { t, processes }, with only the
   // system's compositor in it, or { why } it couldn't be read. What is no fault of the app's is thrown.
-  async function live(own, { ids, settings = SETTINGS, flags = 'log,awake,measure', ...how }, doing) {
+  async function live(own, { ids, settings = SETTINGS, flags = 'log,awake,measure', env = {}, ...how }, doing) {
     await putBack();
     await sleep(5 * SECOND);       // (the processes of the one before have ended by then)
     await rate();
     const began = await windows.clock(), started = now(), time = () => now() - started;
-    app = startApp({ settings, flags, env: { COMPANIONS_DEBUG_COMPANIONS: ids.join() }, ...how });
+    app = startApp({ settings, flags, env: { COMPANIONS_DEBUG_COMPANIONS: ids.join(), ...env }, ...how });
     const { log } = app, step = { ...own, ids, began, missing: [], problems: [], entries: log.entries };
     steps.push(step);
     const alive = () => { log.read(); if (app.exit) throw new Error(`the app is gone (${app.exit.why})`); };
@@ -123,7 +124,7 @@ export function measuring({ startApp, windows, work, clock, computer = () => nul
         step.problems.push({ t: time(), what: step.missing.length ? `${step.missing.join(', ')} never came` : `not everybody was drawn within ${times.arrive / 1000} s` });
       }
       await sleep(times.settle);
-      await doing(step, { sample, time, log });
+      await doing(step, { sample, time, log, alive, app });
       await sleep(2.5 * SECOND);   // (what the page noted last is in the log then)
       const held = await quit().catch(e => e.message);
       if (held) step.problems.push({ t: time(), what: `quitting: ${held}` });

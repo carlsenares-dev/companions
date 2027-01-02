@@ -1432,32 +1432,20 @@ mod tests {
         assert!(made.ids().is_empty());
         assert_eq!(json!(made.problems()), json!([{ "problem": "unreadable" }]), "no id and no file: it is the folder");
 
-        // The same, but only for a moment. (On a busy computer the first look can come when nothing is there any more, and
-        // then there is nothing to wait for. So it has three goes.)
-        let goes = || {
-            let config = Config::new("no-list-for-a-moment");
-            fs::write(config.0.join(FOLDER), "in the way").unwrap();
-            let ready = config.0.join("ready");
-            fs::create_dir(&ready).unwrap();
-            fs::write(ready.join(file(A)), text("{}", "")).unwrap();
-            let place = config.0.join(FOLDER);
-            let free = std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_millis(100));
-                fs::remove_file(&place).unwrap();
-                std::thread::sleep(Duration::from_millis(200));   // (for a moment there is nothing)
-                fs::rename(&ready, &place).unwrap();
-            });
-            let made = config.open();
-            free.join().unwrap();
-            (made.ids(), made.problems())
-        };
-        let (mut seen, wanted) = (goes(), (vec![A.to_string()], Vec::new()));
-        for _ in 0..2 {
-            if seen != wanted {
-                seen = goes();
-            }
-        }
-        assert_eq!(seen, wanted);
+        // The same, but only for a moment.
+        let ready = config.0.join("ready");
+        fs::create_dir(&ready).unwrap();
+        fs::write(ready.join(file(A)), text("{}", "")).unwrap();
+        let place = config.0.join(FOLDER);
+        let free = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            fs::remove_file(&place).unwrap();
+            std::thread::sleep(Duration::from_millis(200));   // (for a moment there is nothing)
+            fs::rename(&ready, &place).unwrap();
+        });
+        let made = config.open();
+        free.join().unwrap();
+        assert_eq!((made.ids(), made.problems()), (vec![A.to_string()], Vec::new()));
     }
 
     #[test]

@@ -22,11 +22,11 @@ function macShows(on) {
   return less.trim() === String(!on) ? null : `macOS took the setting and goes on as before (less motion: ${less.trim()})`;
 }
 
-// `args`: 'per-monitor' for one that sees the screen's own pixels after Windows' scale was changed (windows.cs).
-export async function openHelper(tmp, { args = [] } = {}) {
-  const program = path.join(tmp, process.platform === 'win32' ? 'live-test-windows.exe' : 'live-test-windows');
-  const shown = { stdio: ['ignore', 'inherit', 'inherit'] };
-  if (fs.existsSync(program)) { /* compiled for the one before */ } else if (process.platform === 'darwin') {
+export const HELPER = process.platform === 'win32' ? 'live-test-windows.exe' : 'live-test-windows';
+// Compiles the helper to that file. `quiet`: nothing the compiler says is shown, as it names folders.
+export function compileHelper(program, { quiet = false } = {}) {
+  const shown = { stdio: ['ignore', ...Array(2).fill(quiet ? 'ignore' : 'inherit')] };
+  if (process.platform === 'darwin') {
     execFileSync('xcrun', ['swiftc', '-O', '-o', program, path.join(HERE, 'windows.swift')], shown);
   } else if (process.platform === 'win32') {
     const compiler = ['FrameworkArm64', 'Framework64', 'Framework'].map(f => path.join(process.env.SystemRoot, 'Microsoft.NET', f, 'v4.0.30319', 'csc.exe')).find(f => fs.existsSync(f));
@@ -34,7 +34,18 @@ export async function openHelper(tmp, { args = [] } = {}) {
     execFileSync(compiler, ['/nologo', '/target:exe', `/out:${program}`, ...['System.Windows.Forms', 'System.Drawing', 'System.Web.Extensions'].map(r => `/reference:${r}.dll`),
       path.join(HERE, 'windows.cs')], shown);
   } else throw new Error(`The live test has no windows for ${process.platform} yet.`);
-  const child = spawn(program, args, { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
+}
+
+// What a look at the computer says, in one form on both systems: `power` with null for what isn't known, the first screen first.
+const lookOf = ({ t, wall, idle, front, display, screens, power, thermal }) => ({ t, wall, idle, front, display, thermal,
+  power: { ac: power.ac, charging: power.charging, percent: power.percent, saver: power.saver },
+  screens: screens.map(({ x, y, width, height, scale, primary }) => ({ x, y, width, height, scale, primary })).sort((a, b) => b.primary - a.primary || a.x - b.x || a.y - b.y) });
+
+// `args`: 'per-monitor' for one that sees the screen's own pixels after Windows' scale was changed (windows.cs). `program`: one that
+// is compiled already; `quiet`: as in compileHelper(), and for what the helper says when it fails.
+export async function openHelper(tmp, { args = [], program = path.join(tmp, HELPER), quiet = false } = {}) {
+  if (!fs.existsSync(program)) compileHelper(program, { quiet });
+  const child = spawn(program, args, { stdio: ['pipe', 'pipe', quiet ? 'ignore' : 'inherit'], windowsHide: true });
   const waiting = new Map();
   let next = 0, gone = null;
   readline.createInterface({ input: child.stdout }).on('line', line => {
@@ -43,12 +54,13 @@ export async function openHelper(tmp, { args = [] } = {}) {
     waiting.get(answer.n)?.(answer);
     waiting.delete(answer.n);
   });
-  child.on('error', e => { gone = e.message; });
+  const isGone = why => { gone ??= why; for (const done of waiting.values()) done({ error: `the helper is gone (${gone})` }); waiting.clear(); };
+  child.on('error', e => isGone(e.message));
   // (It ends by itself when this process does, unless something holds it up: an open menu, a hang.)
   const along = () => child.kill('SIGKILL');
   process.once('exit', along);
   child.on('exit', () => process.off('exit', along));
-  child.on('exit', code => { gone ??= `exit code ${code}`; for (const done of waiting.values()) done({ error: `the helper is gone (${gone})` }); waiting.clear(); });
+  child.on('exit', code => isGone(`exit code ${code}`));
   child.stdin.on('error', () => {});
 
   async function ask(what) {
@@ -84,6 +96,23 @@ export async function openHelper(tmp, { args = [] } = {}) {
       if (process.platform !== 'win32') return null;
       try { const { pieces, registry } = await ask({ do: 'rate' }); return { ...rateOf(pieces), registry }; } catch (e) { return { why: e.message, registry: null }; }
     },
+    // ---------- what goes on at the computer (figures-play.mjs) ----------
+    // None of these opens a window or touches anything. One look: { t: ms on the clock of the app's log, wall: the same as a date, idle: ms since
+    // the last input, front: whether the person's own desktop is in front (and no lock screen), display: whether the screen is on, screens: [{ x, y,
+    // width, height, scale, primary }], power: { ac, charging, percent, saver }, thermal: 0 when the computer isn't too hot, on macOS }, each
+    // null when the system doesn't say; besides `perMs`, how many ticks of that clock are a millisecond, and `animations`.
+    async look() { const told = await ask({ do: 'look' }); return { ...lookOf(told), perMs: told.perMs, animations: told.animations }; },
+    // From guard() on the helper takes such a look every second by itself, whatever this program does meanwhile; guarded() ends that and
+    // gives them all.
+    async guard() { await ask({ do: 'guard' }); },
+    async guarded() { return (await ask({ do: 'guarded' })).looks.map(lookOf); },
+    // The screen stays on and the computer awake as long as the helper runs; no setting is changed for that. Answers null, or why not.
+    // (On macOS: caffeinate, in unattended.mjs.)
+    async awake() { return process.platform === 'win32' ? (await ask({ do: 'awake' })).why ?? null : null; },
+    // Only on Windows: what each process has used so far and how long all cores did nothing, at one moment: { t, wall, idle, all (seconds),
+    // processes }, those as processes.mjs onWindows() takes them. It has the names of those only that are looked for there.
+    usage: () => ask({ do: 'usage' }),
+
     // From watch() to watched() the window is drawn anew every 33 ms. Answers { from, to, late }: the time between on
     // that clock, and for each turn how many ms late it came and was drawn: [turn, drawn].
     async watch(window) { await ask({ do: 'watch', id: window.id }); },

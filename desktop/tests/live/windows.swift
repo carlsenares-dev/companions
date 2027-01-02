@@ -6,8 +6,10 @@
 // that is scrolled. And it reads the system's own window for saving a file above the app's, types into it and presses its
 // buttons. For what becomes of a press over something of the app's (presses.mjs) it types, turns the wheel and presses to the
 // millisecond, says who is in front, and has a palette and a menu. It says what an app is to macOS, hides it and opens it again, and
-// uses its icon in the Dock.
+// uses its icon in the Dock. For what the app needs (figures-play.mjs) it opens no window: it says every second what goes on at the
+// computer.
 import AppKit
+import IOKit.ps
 
 // The system's own clock, as the app's log has it with each line (`qpc`).
 func ticks() -> UInt64 { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
@@ -59,6 +61,81 @@ final class Watch {
     }
 }
 
+// ---------- what goes on at the computer ----------
+// One look at it, null for what macOS doesn't say. It touches nothing.
+enum Look {
+    static let unknown = NSNull()
+
+    static func now() -> [String: Any] {
+        let t = Double(ticks()) / 1e6, idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) * 1000
+        return ["t": t, "wall": (Date().timeIntervalSince1970 * 1000).rounded(), "idle": idle.isFinite ? idle.rounded() as Any : unknown, "front": inFront(),
+                "display": CGDisplayIsAsleep(CGMainDisplayID()) == 0, "screens": screens(), "power": power(), "thermal": ProcessInfo.processInfo.thermalState.rawValue]
+    }
+
+    // Whether the person who is logged in has the screen, and no lock screen is in front. (macOS names the lock only while it is there.)
+    static func inFront() -> Any {
+        guard let session = (CGSessionCopyCurrentDictionary() as NSDictionary?) as? [String: Any] else { return unknown }
+        if (session["CGSSessionScreenIsLocked"] as? NSNumber)?.boolValue == true { return false }
+        guard let here = (session["kCGSSessionOnConsoleKey"] as? NSNumber)?.boolValue else { return unknown }
+        return here
+    }
+
+    static func screens() -> [[String: Any]] {
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16)
+        var count: UInt32 = 0
+        guard CGGetActiveDisplayList(16, &ids, &count) == .success else { return [] }
+        return ids.prefix(Int(count)).map { id -> [String: Any] in
+            let area = CGDisplayBounds(id)
+            var scale: Any = unknown
+            if let mode = CGDisplayCopyDisplayMode(id), mode.width > 0 { scale = Double(mode.pixelWidth) / Double(mode.width) }
+            return ["x": Double(area.minX), "y": Double(area.minY), "width": Double(area.width), "height": Double(area.height), "scale": scale, "primary": CGDisplayIsMain(id) != 0]
+        }
+    }
+
+    static func power() -> [String: Any] {
+        var told: [String: Any] = ["ac": unknown, "charging": unknown, "percent": unknown, "saver": ProcessInfo.processInfo.isLowPowerModeEnabled]
+        guard let all = IOPSCopyPowerSourcesInfo()?.takeRetainedValue() else { return told }
+        if let from = IOPSGetProvidingPowerSourceType(all)?.takeUnretainedValue() { told["ac"] = (from as String) == "AC Power" }
+        guard let sources = IOPSCopyPowerSourcesList(all)?.takeRetainedValue() else { return told }
+        for source in sources as NSArray {
+            guard let battery = IOPSGetPowerSourceDescription(all, source as CFTypeRef)?.takeUnretainedValue() as? [String: Any], battery["Type"] as? String == "InternalBattery" else { continue }
+            if let charging = (battery["Is Charging"] as? NSNumber)?.boolValue { told["charging"] = charging }
+            if let percent = (battery["Current Capacity"] as? NSNumber)?.intValue { told["percent"] = percent }
+        }
+        return told
+    }
+}
+
+// Takes such a look every second, on a thread of its own, from when it is made until end().
+final class Guard {
+    private let lock = NSLock()
+    private var looks: [[String: Any]] = [], over = false
+    // (Without this macOS lets a program that seems to do nothing wait longer than it asked for.)
+    private let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Live test")
+
+    init() {
+        Thread.detachNewThread { [self] in
+            while true {
+                let one = Look.now()
+                lock.lock()
+                let done = over
+                if !done { looks.append(one) }
+                lock.unlock()
+                if done { return }
+                Thread.sleep(forTimeInterval: 1)
+            }
+        }
+    }
+
+    func end() -> [[String: Any]] {
+        ProcessInfo.processInfo.endActivity(awake)
+        lock.lock()
+        defer { lock.unlock() }
+        over = true
+        return looks
+    }
+}
+
 // A text somebody writes in. What macOS would make of it by itself is off: every letter has to stay what was typed.
 final class Field: NSTextView {
     static func fill(_ window: NSWindow) -> Field {
@@ -84,6 +161,7 @@ final class Windows: NSObject, NSWindowDelegate {
     static let font = NSFont.userFixedPitchFont(ofSize: 12) ?? NSFont.systemFont(ofSize: 12)
     var open: [Int: NSWindow] = [:]
     var watch: Watch?
+    var guarding: Guard?
     var fullScreenDone: ((_ why: String?) -> Void)?
     var screen: NSScreen { NSScreen.screens[0] }
     var got: [Int: Got] = [:]                            // for each window
@@ -269,6 +347,16 @@ final class Windows: NSObject, NSWindowDelegate {
             answer(["clock": ticks()])
         case "clock":
             answer(["clock": ticks()])
+        case "look":
+            answer(Look.now().merging(["perMs": 1e6, "animations": !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion]) { a, _ in a })
+        case "guard":
+            _ = guarding?.end()
+            guarding = Guard()
+            answer([:])
+        case "guarded":
+            guard let seen = guarding else { return answer(["error": "nobody was looking"]) }
+            guarding = nil
+            answer(["looks": seen.end()])
         case "watch":
             guard let w = window else { return answer(["error": "no such window"]) }
             _ = watch?.end()

@@ -17,6 +17,7 @@
 //             a system that is short of memory would hide any growth.
 //   resident  bytes of it in memory now (the tables in desktop/README.md)
 //   handles   Windows only
+//   set       only on Windows and in a reading (below): bytes of its private working set, what Task Manager calls Memory
 //   parts     only on macOS, `closely` and of a page: what its memory is used for, in macOS' own names, { "WebKit malloc": bytes, ... },
 //             the largest first. ("WebKit malloc" is what the page's scripts made and what WebKit keeps itself, "JS JIT generated code"
 //             the compiled scripts, "Owned physical footprint (unmapped) (graphics)" canvases.) What is less than a tenth of a MB is left out
@@ -36,9 +37,10 @@ export function seconds(time) {
   const [clock, days = 0] = time.split('-').reverse();
   return Number(days) * 86400 + clock.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
 }
-// `ps -axo pid=,rss=,time=,comm=`: [{ pid, resident, seconds, name }].
-export const readPs = text => text.split('\n').map(line => line.trim().match(/^(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/)).filter(Boolean)
-  .map(([, pid, rss, time, name]) => ({ pid: Number(pid), resident: Number(rss) * 1024, seconds: seconds(time), name }));
+// `ps -axo pid=,rss=,time=,comm=`: [{ pid, resident, seconds, name }]. With `lstart=` after the number, in English, each also has
+// when it was `started`, in ms, to the second.
+export const readPs = text => text.split('\n').map(line => line.trim().match(/^(\d+)\s+(?:(\w{3} \w{3} [ \d]\d [\d:]{8} \d{4})\s+)?(\d+)\s+(\S+)\s+(.*)$/)).filter(Boolean)
+  .map(([, pid, started, rss, time, name]) => ({ pid: Number(pid), resident: Number(rss) * 1024, seconds: seconds(time), name, ...(started && { started: Date.parse(started) }) }));
 
 const WEBKIT = { WebContent: 'page', GPU: 'gpu', Networking: 'network' };
 const webKitKind = name => { const part = name.match(/com\.apple\.WebKit\.(\w+)/)?.[1]; return part && (WEBKIT[part] ?? part); };
@@ -59,14 +61,14 @@ export function onMac(app, { ps, services, footprints = new Map(), before = new 
   const mine = p => (p.pid === app ? 'app' : services.size ? services.get(p.pid) : !before.has(p.pid) && webKitKind(p.name));
   return ps.flatMap(p => {
     const kind = mine(p);
-    return kind ? [{ pid: p.pid, key: `${p.pid} ${kind}`, kind, seconds: p.seconds, exact: p.seconds, memory: footprints.get(p.pid) ?? null, resident: p.resident, handles: null }] : [];
+    return kind ? [{ pid: p.pid, key: `${p.pid} ${p.started ?? kind}`, kind, seconds: p.seconds, exact: p.seconds, memory: footprints.get(p.pid) ?? null, resident: p.resident, handles: null }] : [];
   });
 }
 
 // The compositor in ps' list, or null. Only root is told its footprint, so there is no `memory` but what is resident.
 export function compositorOnMac(ps) {
   const p = ps.find(p => p.name.endsWith('/WindowServer'));
-  return p ? { pid: p.pid, key: `${p.pid} compositor`, kind: 'compositor', seconds: p.seconds, exact: p.seconds, memory: null, resident: p.resident, handles: null } : null;
+  return p ? { pid: p.pid, key: `${p.pid} ${p.started ?? 'compositor'}`, kind: 'compositor', seconds: p.seconds, exact: p.seconds, memory: null, resident: p.resident, handles: null } : null;
 }
 
 // ---------- Windows ----------
@@ -87,7 +89,7 @@ export function onWindows(app, list) {
   return [...family.values()].map(p => numbersOf(p, p.ProcessId === app ? 'app' : p.Type ? WEBVIEW2[p.Type] ?? p.Type : p.Name === 'msedgewebview2.exe' ? 'browser' : p.Name));
 }
 const numbersOf = (p, kind) => ({ pid: p.ProcessId, key: `${p.ProcessId} ${p.Started}`, kind, seconds: (Number(p.KernelModeTime) + Number(p.UserModeTime)) / 1e7,
-  exact: null, cycles: p.Cycles ?? null, memory: Number(p.PrivatePageCount), resident: Number(p.WorkingSetSize), handles: p.HandleCount });
+  exact: null, cycles: p.Cycles ?? null, memory: Number(p.PrivatePageCount), resident: Number(p.WorkingSetSize), handles: p.HandleCount, ...(p.PrivateWorkingSet != null && { set: p.PrivateWorkingSet }) });
 // The compositor of the desktop that the process `self` is on (each session has its own), or null: also when Windows
 // lists it without saying what it uses.
 export function compositorOnWindows(self, list) {
@@ -128,6 +130,26 @@ export function aboutRates(rates) {
   return `The processor counted ${millions(least)}${millions(most) === millions(least) ? '' : ` to ${millions(most)}`} million cycles a second, measured ${times(known.length)}${known.length < rates.length ? ` (${times(rates.length - known.length)} it could not be told)` : ''}; ${says}. The shares of a core are by what was measured.`;
 }
 
+// ---------- one reading ----------
+// What the app, the compositor and the whole computer have used so far, all asked for at the same moment: { t: when, in ms on the system's
+// clock, wall: the same as a date, machine: { idle, all }, compositor, app: [] }. `machine` is the time in which all cores together did nothing, and
+// all the time they had, in seconds. Each process is { key: its number and when it was started, kind, seconds, cycles, memory, set }: counted since it
+// was started, `cycles` only on Windows. The difference of two readings is what was used between them (figures-table.mjs spent()).
+const inReading = ({ key, kind, seconds, cycles = null, memory, set = null }) => ({ key, kind, seconds, cycles, memory, set });
+// `cpus`: what node says of each core; `app` null: it doesn't run.
+export const macReading = (app, { t, wall, cpus, ps, services }) => {
+  const compositor = compositorOnMac(ps), total = of => cpus.reduce((all, { times }) => all + of(times), 0) / 1000;
+  return { t, wall, machine: { idle: total(c => c.idle), all: total(c => c.user + c.nice + c.sys + c.irq + c.idle) }, compositor: compositor && inReading(compositor),
+    app: app === null ? [] : onMac(app, { ps, services }).map(inReading) };
+};
+// `told`: windows.mjs usage(); `self`: a process on the same desktop as the app; `kinds`: kindsOf(). Windows' own list of what each process uses
+// doesn't say what part of a browser one is, so one that isn't in `kinds` is an 'other'.
+export function windowsReading(app, self, { t, wall, idle, all, processes }, kinds) {
+  const compositor = compositorOnWindows(self, processes);
+  return { t, wall, machine: { idle, all }, compositor: compositor && inReading(compositor),
+    app: onWindows(app, processes).map(p => inReading({ ...p, kind: p.pid === app ? 'app' : kinds.get(p.key) ?? 'other' })) };
+}
+
 // ---------- asking the system ----------
 // (Of a command line only which part of a browser it is.)
 const query = (before, which = '') => `$cycles = @{}; ${before}
@@ -142,8 +164,9 @@ Add-Type -Namespace LongRun -Name Cycles -MemberDefinition '[DllImport("kernel32
 foreach ($p in Get-Process ${of}) { try { $n = [uint64]0; if ([LongRun.Cycles]::QueryProcessCycleTime($p.Handle, [ref]$n)) { $cycles[$p.Id] = $n } } catch { } }`;
 // (The compositor belongs to the system, which tells an administrator's program that asks as a debugger.)
 const COMPOSITOR = `try { [Diagnostics.Process]::EnterDebugMode() } catch { }${cycles('dwm -ErrorAction SilentlyContinue')}`;
-const says = (program, args) => execFileSync(program, args, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] });
+const says = (program, args, env = {}) => execFileSync(program, args, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
 const ps = () => readPs(says('ps', ['-axo', 'pid=,rss=,time=,comm=']));
+const psWithStarts = () => readPs(says('ps', ['-axo', 'pid=,lstart=,rss=,time=,comm='], { LC_ALL: 'C' }));
 
 function footprints(pids, ...how) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'companions-footprint-')), file = path.join(folder, 'footprint.json');
@@ -181,3 +204,28 @@ export function processesOf(app, { before, closely = false } = {}) {
   try { if (pages.length) parts = readParts(footprints(pages)); } catch { /* the system doesn't say */ }
   return found.map(p => ({ ...p, memory: sizes.get(p.pid) ?? null, ...(parts.has(p.pid) && { parts: parts.get(p.pid) }) }));
 }
+
+// A reading of the app that runs as `app`, or of the rest alone (`app` null). `helper`: windows.mjs openHelper(). Throws when the
+// system doesn't say all of it: which web views are the app's is never guessed here.
+// On Windows the helper asks for all of it in one go, which takes some milliseconds and none of the app's time.
+export async function readingOf(app, { helper, kinds = new Map() }) {
+  if (process.platform !== 'darwin') return windowsReading(app, helper.pid, await helper.usage(), kinds);
+  const services = app === null ? new Map() : readServices(says('launchctl', ['print', `pid/${app}`]));
+  if (app !== null && !services.size) throw new Error("macOS does not say which web views are the app's");
+  const from = await helper.clock(), cpus = os.cpus(), list = psWithStarts(), to = await helper.clock();
+  return macReading(app, { t: (from + to) / 2 / 1e6, wall: Date.now(), cpus, ps: list, services });
+}
+// The app's processes with the memory each has now, as in a reading.
+export async function memoryNow(app, how) {
+  const { app: found } = await readingOf(app, how);
+  if (process.platform !== 'darwin' || !found.length) return found;
+  const sizes = readFootprints(footprints(found.map(p => pidOf(p.key)), '--noCategories'));
+  return found.map(p => ({ ...p, memory: sizes.get(pidOf(p.key)) ?? null }));
+}
+const pidOf = key => Number(key.split(' ')[0]);
+// Map(key → kind) of the app's processes, for its readings: on Windows it takes a second or two, so not while something is counted.
+export const kindsOf = app => (process.platform === 'darwin' ? new Map() : new Map(processesOf(app).map(p => [p.key, p.kind])));
+
+// Every process there is now: [{ pid, started, name }].
+export const instancesNow = () => (process.platform === 'darwin' ? psWithStarts().map(({ pid, started, name }) => ({ pid, started, name }))
+  : askWindows(query('')).map(p => ({ pid: p.ProcessId, started: p.Started, name: p.Name })));
