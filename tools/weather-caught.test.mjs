@@ -133,6 +133,19 @@ test('thrown straight down through somebody and the edge they stand on, it stays
   }
 });
 
+test('also when the ball has only just been picked up', async () => {
+  await closes();
+  desk = await snowballDesk(['bit'], { every: 50, lies: 2.5, windows: [[200, 1400, TOP]], options: { activity: 'background', gatherings: 'never' } });
+  desk.world.place('bit', 'floor', 60); await desk.aBall(); desk.every = 16; await desk.until(() => desk.boxes());
+  const { x, y } = ball(), me = desk.me('bit');
+  desk.world.place('bit', 'w0:top', x + 110); await desk.play(50);
+  const { gen } = me; ball().r = 7;
+  desk.mouse.press({ x, y });
+  desk.mouse.to({ x: x + 260, y: y - 10 }); await desk.play(50); desk.mouse.up();
+  await desk.play(200);
+  assert.notEqual(me.gen, gen);
+});
+
 test('a hand that stood still far back, or passed them longer ago than a moment, has hit nobody there', async () => {
   await page('bit');
   const me = desk.me('bit'), { gen, x, bbox } = me, y = (bbox.t + bbox.b) / 2;

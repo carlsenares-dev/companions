@@ -44,5 +44,5 @@ export function checkRescue({ best, choices }, way) {
     assert.ok(other.rank >= best.rank, 'louder rescue');
     if (other.rank === best.rank) assert.ok(other.direct >= best.direct, 'farther rescue');
   }
-  assert.equal(way, best.name, 'different rescue at departure');
+  assert.equal(way.name ?? way, best.name, 'different rescue at departure');
 }

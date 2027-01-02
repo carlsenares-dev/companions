@@ -428,7 +428,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
     if (!ball || (ball.state !== 'lying' && ball.state !== 'offered')) return null;
     const R = radius(), t = clockNow();
     if (ball.offer) ball.offer.taken = true;             // (whoever held it out hears of it)
-    Object.assign(ball, { state: 'inHand', mine: true, from: null, made: null, offer: null, going: null, on: null, sunk: 0, at: t, hand: { ...handAt(pt, t, clamp(ball.x - pt.x, -R, R), clamp(ball.y - pt.y, -R, R)), lay: ball.state === 'lying' } });
+    Object.assign(ball, { state: 'inHand', mine: true, from: null, made: null, offer: null, going: null, on: null, sunk: 0, at: t, hand: { ...handAt(pt, t, clamp(ball.x - pt.x, -R, R), clamp(ball.y - pt.y, -R, R)), lay: ball.state === 'lying', way: [{ t, x: ball.x, y: ball.y }] } });
     return held();
   }
   const handAt = (pt, t, dx, dy) => ({ x: pt.x, y: pt.y, dx, dy, near: null, drawnX: 0, drawnY: 0, on: null, over: 0, slips: 0, grown: 0, swells: Infinity, snow: 0, from: pt, went: 0, trail: [{ t, x: pt.x, y: pt.y }], way: [] });
@@ -574,10 +574,10 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
     falls('thrown', vx * slower, vy * slower);
     if (rolls) Object.assign(ball, { state: 'rolling', vy: 0 });
     thrown();
-    if (ball) metInHand(hand.way);
+    if (ball) metInHand(hand.way, vy * slower);
   }
   // A quick hand has often gone past somebody by the time it lets go. Whoever the ball touched in that last moment on its way there (`way`), this side of any window's side, is hit as if it had been let go right there: it goes on from there.
-  function metInHand(way) {
+  function metInHand(way, vy) {
     const mine = ball, { x, y, state } = ball, then = clockNow() - own.throws.over, step = Math.max(1, radius() / 2);
     lookAround();
     let first = way.length - 1;
@@ -586,11 +586,11 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
       const a = way[i - 1], b = way[i], n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step);
       for (let k = a.t < then ? Math.ceil(n * (then - a.t) / (b.t - a.t)) : 0; k < n; k++) {
         const at = { x: lerp(a.x, b.x, k / n), y: lerp(a.y, b.y, k / n) };
-        Object.assign(ball, at, { top: at.y, state: at.y < y - 1 ? 'flying' : state });      // (one that rolls in the end came down onto the edge first)
+        Object.assign(ball, at, { top: at.y }, state === 'rolling' && (at.y < y - 1 ? { state: 'flying', vy } : { state, vy: 0 }));      // (one that rolls in the end came down onto the edge first)
         if (met() || ball !== mine || ball.overs) return;
       }
     }
-    Object.assign(ball, { x, y, top: y, state });
+    Object.assign(ball, { x, y, top: y, state, vy: state === 'rolling' ? 0 : vy });
   }
 
   // ---------- on its way ----------

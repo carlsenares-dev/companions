@@ -62,7 +62,7 @@ export function createWeather(host, { createBig = null } = {}) {
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), calmer = { ...kind, flakes: { ...kind.flakes, ...kind.calmer } };
   const clumps = createClumps(kind), prints = createPrints(kind), more = createHeavier(kind, calmer), above = createAbove(kind, me => goingUp.chosenBy(me) || men.builds(me) || !!fighters()?.includes(me));
   const caps = createCaps({ kind });                       // the snow on those that keep still
-  const hits = createHits({ kind, host, snowed: caps.knock, struck: (me, thrown) => { men.busy(me); if (thrown) big?.struck(me); }, interrupt: me => company.hit(me), calm: () => !!calm?.matches, back: async g => { if (balls() && field) await back.throwsBack(g); } }), bury = createBury({ kind, cast, hits });
+  const hits = createHits({ kind, host, snowed: caps.knock, struck: (me, thrown) => { men.busy(me); if (thrown) big?.struck(me); }, interrupt: me => company.hit(me), calm: () => !!calm?.matches, back: async g => { if (balls() && field && !big?.busy()) await back.throwsBack(g); } }), bury = createBury({ kind, cast, hits });
   let chosen = { kind: 'off', often: 'sometimes', started: 0, more: 0, piles: 'slowly', atYou: 'all' }, changed = false, anew = false;      // (anew: another shower was asked for)
   const timesOf = ({ piles }) => kind.piles[piles] ?? 1, sooner = ms => ms / timesOf(chosen);       // how many times the units it brings; and so long something waits for enough of it, then
   let field = null, flakes = null, left = false;           // left: switched off, whether any snow still lies
@@ -129,8 +129,9 @@ export function createWeather(host, { createBig = null } = {}) {
   // chose is on or waits to begin, a fight or a snowman: that one is the next, or has the page to itself. (The person's own ball goes by itself. A companion's for them waits only while it would be in the air: throwback.js.)
   const teasing = ball && createTeasing({ kind, cast, resting, less: () => !!calm?.matches, free: () => atYou() && free() && !throws.busy() && !glass.busy() });
   const throws = ball && createThrows({ kind, cast, hits, resting, less: () => !!calm?.matches, on: () => !!balls() && !!field, free: () => free() && !teasing.thrower(), other: () => offers.has() || !!teasing.thrower() || !!fighting(), apart: me => apart(me) });
-  const big = ball && createBig?.({ cast, bigSnow: host.bigSnow, resting, counted: () => (on() ? counted : null), less: () => !!calm?.matches, wanted: () => chosen.atYou === 'all' && !!balls() && !!field && !chosen.show, apart: me => apart(me),
-    free: () => free() && !thrower() && !throws.busy() && !glass.busy() && ball.now()?.state !== 'inHand', inFront: (ledge, x1, x2) => { const heap = under(ledge); return !!heap && (men.inTheWay(heap, x1, x2) || men.sites(heap, x1, x2)); } });
+  const big = ball && createBig?.({ cast, report, bigSnow: host.bigSnow, resting, counted: () => (on() ? counted : null), less: () => !!calm?.matches, wanted: () => chosen.atYou === 'all' && !!balls() && !!field && !chosen.show, apart: me => apart(me),
+    free: () => !offers.has() && !fighting() && !waits() && !teasing.thrower() && !returns() && !throws.busy() && !glass.busy(),
+    hand: () => ['inHand', 'flying'].includes(ball.now()?.state), inFront: (ledge, x1, x2) => { const heap = under(ledge); return !!heap && (men.inTheWay(heap, x1, x2) || men.sites(heap, x1, x2)); } });
   // What becomes of one that nobody took. (The snowman it builds then is this snowfall's one.)
   const endings = ball && createEndings({ kind, throws, on: () => !!balls() && !!field, less: () => !!calm?.matches,
     builds: (me, fits) => (began === null || goingUp.chosen() ? null : building.plan(me, null, { asked: 'gift', fits, claimed: () => { tried = counted; } })) });
@@ -364,9 +365,10 @@ export function createWeather(host, { createBig = null } = {}) {
 
   // A window that comes and covers the whole page (another Space with one in full screen) takes all flakes with it at once: also those of a snowfall somebody has just asked for, they saw it where they were then.
   let filledBy = [], filledAt = -Infinity, inAir = false;
+  const isThere = id => world.windowList().some(w => w.id === id);
   function covers() {
     const comes = !field.open && field.full.some(id => !filledBy.includes(id)), were = inAir || flakes.on || falling();
-    filledBy = field.open ? filledBy.filter(id => world.windowList().some(w => w.id === id)) : field.full;      // (something small in front of it, a dialog, comes and goes: it has been there all along)
+    if (!field.open) filledBy = field.full; else if (filledBy.length) filledBy = filledBy.filter(isThere);      // (something small in front of it, a dialog, comes and goes: it has been there all along)
     inAir = false;
     if (!comes || !were) return;       // (one that was there before any: whoever asks for snow then is to see some)
     filledAt = wall;
@@ -430,7 +432,7 @@ export function createWeather(host, { createBig = null } = {}) {
   // A snowball for the person, one at their pointer or at somebody else, or once in a snowfall a flake for itself: a script for this companion (for its run token); else null.
   // (Nothing for one that windows cover, and over as soon as they do: hidden.js.)
   // Ask in priority order, before a notice can consume its clock.
-  const plays = { ...(big && { bigSnow: big }), offer: offers, stack: stacks, company, tease: teasing, throw: throws };
+  const plays = { offer: offers, stack: stacks, company, tease: teasing, throw: throws };
   // Poll synchronously with the same callback. Only a ready play asks
   // for a decision, just before it would spend its offer or its clock.
   const noticesInOrder = Object.keys(plays).map(id => ({ id, turn: true, snow: true }));
@@ -460,7 +462,7 @@ export function createWeather(host, { createBig = null } = {}) {
 
   // What this one could do in the snow next: while it snows, by the clock, whether flakes are made or not, and for a while after.
   function things(me, draw) {
-    const share = chosen.show || isCovered(me) ? 0 : playful();
+    const share = chosen.show || big?.busy() || isCovered(me) ? 0 : playful();
     if (!share) return [];
     let man = false;                                       // whether it could build a snowman just there
     const here = thingsInSnow(me, share, mayFight(), (...its) => { const script = builds(...its); man = !!script; return script; });
@@ -520,7 +522,7 @@ export function createWeather(host, { createBig = null } = {}) {
   // (`snows`: it does now, whether flakes are made for it or not; `falling`: some can be seen; `ball`: { state, x, y, r } of the snowball, or null; `cap`: the squares of snow on somebody; `snowmen`: all of them; `company`: how often somebody kept one company in each way, who does now and whose turn it is; `throws`: how many at each other, `teases`: how many at the pointer in this snowfall, `gifts`: how many were held out to the person, and what became of those that nobody took: endings.js. These only to look at.)
   // A window was shaken so much that whoever stood on it flew off (runtime/shake.js), and so does the snow that was still there.
   function shaken(owner) { const lumps = field && on() && !idleIsHeld() ? shakenOff(field, owner, clockNow()) : []; if (lumps.length) drop(clumps, lumps, field.S); }
-  const mine = { on, snows: () => shower !== null, falling: seen, notice, things, fights: beginsFight, mayFight: mayHis, thrower, apart, across, midst, inBall: hits.inBall, builds, plays: goingUp.plays, ...hands, wades, downTo, snowsOn, comes, waits: me => !!balls() && !!field && offers.waits(me), shaken, ball: () => ball?.now() ?? null, cap: caps.on, snowmen: () => men.now(), company: company.seen, throws: () => throws?.seen() ?? null, teases: () => teasing?.thrown() ?? 0, glass: () => glass?.now() ?? null, big: () => big?.now() ?? null, gifts: () => (balls() ? { held: offers.held(), ...endings.seen() } : null) };
+  const mine = { on, snows: () => shower !== null, falling: seen, notice, things, fights: beginsFight, mayFight: mayHis, thrower, apart, across, midst, inBall: hits.inBall, builds, plays: goingUp.plays, ...hands, wades, downTo, snowsOn, comes, waits: me => !!balls() && !!field && offers.waits(me), shaken, ball: () => ball?.now() ?? null, cap: caps.on, snowmen: () => men.now(), company: company.seen, throws: () => throws?.seen() ?? null, teases: () => teasing?.thrown() ?? 0, glass: () => glass?.now() ?? null, big: () => big?.now() ?? null, onGlass: big?.onGlass, gifts: () => (balls() ? { held: offers.held(), ...endings.seen() } : null) };
   hooks.weather = mine;
   function destroy() {
     if (hooks.weather === mine) delete hooks.weather;
