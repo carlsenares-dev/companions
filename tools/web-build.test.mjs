@@ -194,7 +194,7 @@ test('the fights, the plain blows with them, are a file of their own and stay sm
     assert.deepEqual(file.startsWith('menu-') ? its.filter(name => !TIMES.test(name)) : its, [], file);
   }
   // Nor the big ones that cover a screen: they are the app's.
-  for (const file of files) assert.deepEqual((await brings(file)).filter(name => /\/engine\/weather\/(big|with-big|cover|catapult|snow-big)\.js$/.test(name)), [], file);
+  for (const file of files) assert.deepEqual((await brings(file)).filter(name => /\/engine\/weather\/(big|big-site|with-big|cover|catapult|snow-big)\.js$/.test(name)), [], file);
 });
 
 test('of its modules the script lists for its files what one of them uses, and nothing more', async t => {
