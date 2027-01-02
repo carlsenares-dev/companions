@@ -158,10 +158,9 @@ rRrrr
 .rrr.
 ..r..
 `, { r: '#FF4F6D', R: '#FFB3C1' });
-// (One tone that shows on white and cream as well as on dark.)
 export const ZED = sprite(`
 zzz
 .z.
 zzz
-`, { z: '#8275CF' });
+`, { z: '#EAE4FF' });
 export const BANG = [[0, 0, '#FFE38A'], [0, 1, '#FFE38A'], [0, 2, '#FFE38A'], [0, 4, '#FFE38A']];

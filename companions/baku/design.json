@@ -173,8 +173,8 @@
     "travel": ["dreamride", "dreambite"],
     "attack": "nightmarefeast",
     "sleep": "treasureship",
-    "idle": ["dreameat", "spareparts", "dreamcrumb"],
-    "no": ["lean", "lounge", "sunglasses", "chair", "think"]
+    "idle": ["dreameat", "spareparts"],
+    "no": ["lean"]
   },
   "evil": {"colors": {"V": "#8E1B2C"}},
   "skins": {

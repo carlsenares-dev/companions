@@ -344,7 +344,6 @@ export async function hopTo(target, g, toScale = g.me.s, { ownHop = false, landi
   }
   return hopArc(target, g, toScale, { landing });
 }
-
 async function hopArc(target, g, toScale, { frame = null, landing = null }) {
   const me = g.me, p = me.pose;
   if (!frame) pulse(me, 'squash');

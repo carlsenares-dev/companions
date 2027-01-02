@@ -1,9 +1,9 @@
 // A loose lid skitters under him. On arrival he kicks it back onto the bin.
 import { animate, env, easeOut } from '../core.js';
+import { blit } from '../pixels.js';
 import { props } from '../stage.js';
 import { LID, CAN_H, canProp, lidOn, clatter } from './trashcan.js';
 import { everyFrame } from './footing.js';
-import { drawTurned } from './weapons.js';
 import { letDown } from './letdown.js';
 
 export default {
@@ -18,7 +18,7 @@ export default {
       ctx.save();
       ctx.translate(Math.round(me.x + roll * 14 * s), Math.round(me.y - me.jump));
       ctx.rotate(me.rot + roll * 4);
-      drawTurned(LID, 0, 3.5 * s, s, 0, null, now);   // (in one piece: square by square its seams would show)
+      blit(LID, -s / 2, 3 * s, s, now);
       ctx.restore();
     } };
     return letDown(spot, g, from, {

@@ -180,12 +180,12 @@ export function drawBlock(me, x, y, { size = 1, rot = 0, flat = 0, n = 0, mood =
   ctx.restore();
 }
 
-// One under its arm, as long as `shown` is true.
-export function blockInHand(me, arm = 'R') {
-  const prop = { kind: 'block', owner: me, shown: true, drawFront() {
+// One under its arm (`arm` of what this gives: it can change hands), as long as `shown` is true.
+export function blockInHand(me, arm = 'R', size = 0.6) {
+  const prop = { kind: 'block', owner: me, shown: true, arm, drawFront() {
     if (!prop.shown) return;
-    const h = handPoint(me, arm);
-    drawBlock(me, h.x, h.y + 1.5 * me.s, { size: 0.6 });
+    const h = handPoint(me, prop.arm);
+    drawBlock(me, h.x, h.y + 1.5 * me.s, { size });
   } };
   props.add(prop);
   return prop;

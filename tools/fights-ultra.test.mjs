@@ -12,8 +12,10 @@ const { ability, loadAbilities, readyUltras, ultrasOf } = await import('../engin
 const { possible } = await import('../engine/catalog.js');
 const { props } = await import('../engine/stage.js');
 
-const gardener = testDesign('gardener'), WITH = ['ares', 'zeus', 'poseidon', 'clawd', gardener.id, 'hades', 'aphrodite', 'apollo', 'artemis', 'bastet', 'anubis', 'cupid', 'hermes', 'persephone', 'athena'], KEY = 'fight.ultra';
-designs[gardener.id] = gardener;
+const [gardener, ...more] = ['gardener', 'keeper', 'soot', 'courier', 'knight'].map(testDesign), WITH = ['ares', 'zeus', 'poseidon', 'clawd', gardener.id, 'hades', 'aphrodite', 'apollo', 'artemis', 'bastet', 'anubis', 'cupid', 'hermes', 'persephone', 'athena'], KEY = 'fight.ultra';
+for (const design of [gardener, ...more]) designs[design.id] = design;
+// (A skin has its giant only against another skin.)
+const FOES = { [gardener.id]: more.map(({ id }) => id) };
 await loadAbilities(designs);
 const TWO = [{ id: 'left', kind: 'edge', x1: 60, x2: 760, y: 330 }, { id: 'right', kind: 'edge', x1: 860, x2: 1540, y: 420 }];
 // (Sitting down on an edge or leaning on something once it's over is its own choice.)
@@ -91,7 +93,7 @@ test('of two it shows one after the other, and one that is taken away and made a
 });
 
 test('the other goes down and is helped up again, nobody is beaten, and it is over in good time', async t => {
-  for (const id of WITH) for (const [foe, where] of [['bit', undefined], ['cerberus', ['floor', 500, 'floor', 700]], [id === 'artemis' ? 'duck' : 'artemis', ['left', 300, 'right', 1200]], ['ghost', ['right', 1000, 'floor', 300]], [id === 'ares' ? gardener.id : 'ares', undefined]]) {
+  for (const id of WITH) for (const [foe, where] of [['bit', undefined], ['cerberus', ['floor', 500, 'floor', 700]], [id === 'artemis' ? 'duck' : 'artemis', ['left', 300, 'right', 1200]], ['ghost', ['right', 1000, 'floor', 300]], [id === 'ares' ? gardener.id : 'ares', undefined]].map(([foe, where], i) => [FOES[id] ? FOES[id][i % FOES[id].length] : foe, where])) {
     const saw = await resort(id, foe, { where }), said = `${id} on ${foe}`;
     assert.deepEqual(saw.answer, { played: true, reason: null }, said);
     assert.deepEqual([saw.D.ultra.by.design.id, saw.D.ultra.struck.size, saw.D.result.winner.design.id, saw.down, saw.gone], [id, 1, id, true, false], said);
@@ -134,20 +136,23 @@ const CUTS = {
   'it is taken off': (world, id) => { world.runtime.setOnScreen(id, false); },
   'the other is taken off': (world, id, foe) => { world.runtime.setOnScreen(foe, false); },
 };
+const IN_HEAP = 'as it sits in the heap', inHeap = me => !!me.anchor && [...props].some(p => p.kind === 'giant' && p.phase === 'heap');
 test('cut short at any moment by whatever, nothing hangs and nobody stays lying down', async () => {
-  for (const [what, cut] of Object.entries(CUTS)) for (const [k, at] of [400, 1500, 4800, 5700, 7200, 9000, 11000].entries()) {
-    const id = WITH[k % WITH.length], foe = id === 'clawd' ? 'bit' : 'clawd', said = `${what} (${id}) after ${at} ms`;
+  // (A skin's has its own end: the other one sits in a heap of blocks then, which is gone soon after the cut as well.)
+  for (const [what, cut] of Object.entries(CUTS)) for (const [k, at] of [400, 1500, 4800, 5700, 7200, 9000, 11000, IN_HEAP].entries()) {
+    const id = at === IN_HEAP ? gardener.id : WITH[k % WITH.length], foe = FOES[id]?.[0] ?? (id === 'clawd' ? 'bit' : 'clawd'), said = `${what} (${id}) ${at === IN_HEAP ? at : `after ${at} ms`}`;
     const world = await live([id, foe], { surfaces: TWO, size: 4, seed: said, home: { x: 1300, doorX: 1400, scale: 4 } });
     try {
       world.place(id, 'left', 300); world.place(foe, 'left', 600);
       await world.play(200);
       let first = null;
       world.runtime.showMe.play(id, KEY, { with: foe }).then(answer => { first = answer; });
-      await world.play(at);
+      if (at === IN_HEAP) await world.until(() => inHeap(world.me(foe)), 15000); else await world.play(at);
       assert.equal(first, null, `${said}: it is still going on`);
       const drop = await cut(world, id, foe);
       await world.play(400);
       drop?.();
+      if (at === IN_HEAP) { await world.play(260); assert.ok(![...props].some(p => p.phase === 'heap'), `${said}: the heap is gone`); }
       const here = () => world.runtime.inspect.cast.filter(me => [id, foe].includes(me.design.id));
       await world.until(() => first && here().every(me => me.idle || me.atHome), 40000);
       await world.play(3000);

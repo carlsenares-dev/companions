@@ -228,7 +228,7 @@
             "head": { "cols": [5, 10], "top": 3 }
           },
           "mouths": [[11, 7]],
-          "tail": { "at": [2, 12], "angle": 84 }
+          "tail": { "at": [2, 13], "angle": 80 }
         },
         "howl": {
           "art": [
