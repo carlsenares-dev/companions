@@ -10,6 +10,7 @@ import { ownParts } from './own-moves.js';
 import { playParts } from './play-editor.js';
 import { hatParts } from './hat-editor.js';
 import { skinParts } from './skin-editor.js';
+import { readPicture } from './read-canvas.js';
 
 const results = [], place = document.getElementById('place');
 const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -96,7 +97,7 @@ const seen = (me, [c, r]) => { const canvas = me.one('.ed-squares'), k = canvas.
 // A button whose words only a screen reader has (one pixel wide), and with no picture that says it instead.
 const isBlank = el => !!el.textContent.trim() && !el.querySelector('.ic, svg, canvas, img') && ![el, ...el.querySelectorAll('*')].some(one => [...one.childNodes].some(node => node.nodeType === 3 && node.data.trim()) && one.getBoundingClientRect().width > 1);
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join();
-const drawingOf = me => me.one('.ed-squares').toDataURL();
+const drawingOf = me => readPicture(me.one('.ed-squares'));
 // Where the grid shows something else than it did then: the first few squares, with both colors.
 const gridOf = me => { const canvas = me.one('.ed-squares'), { width, height } = canvas; return { width, height, square: width / Math.round(me.paper().clientWidth / parseFloat(me.paper().style.getPropertyValue('--sq'))), data: canvas.getContext('2d').getImageData(0, 0, width, height).data }; };
 // The color in the middle of each square, however large the squares are.
@@ -1124,16 +1125,18 @@ const PARTS = {
       const still = stripe(), square = still.high / high;
       // What is seen for a while from now on: the heights in squares, how far it went up, how often, and how far aside (while it
       // is as high as it stands: a body that is one square wider has its middle elsewhere).
-      // It ends when it has been up and has stood still for half a second, or after `most` ms.
+      // It ends when it has been up and has stood still for half a second, or after `most` ms, but not while it still moves. `frames` says
+      // how many pictures of it were seen: in a few the hop can be missed.
       const watched = async (does, most = 2500) => {
         // (On a slow machine what it did before can still be going on.)
         for (let calm = performance.now(), most = calm + 5000; performance.now() < most && performance.now() - calm < 400;) { await new Promise(done => requestAnimationFrame(done)); const now = stripe(); if (now?.high !== still.high || now.bottom !== still.bottom) calm = performance.now(); }
         const heights = new Set(), from = plays.length;
-        let up = 0, aside = 0, ups = 0, inAir = false;
+        let up = 0, aside = 0, ups = 0, inAir = false, frames = 0;
         await does();
-        const end = performance.now() + most;
-        for (let moved = performance.now(); performance.now() < end && !(ups && performance.now() - moved > 500);) {
+        const end = performance.now() + most, goesOn = (now, moved) => (now < end ? !ups || now - moved <= 500 : now < end + 5000 && now - moved <= 500);
+        for (let moved = -Infinity; goesOn(performance.now(), moved);) {
           await new Promise(done => requestAnimationFrame(done));
+          frames++;
           const now = stripe();
           if (!now) continue;
           const rows = (still.bottom - now.bottom) / square, air = rows >= 1;
@@ -1142,7 +1145,7 @@ const PARTS = {
           if (air && !inAir) ups++;
           inAir = air;
         }
-        return { heights: [...heights].sort((a, b) => a - b), up, ups, aside, plays: plays.slice(from).join(), on: toggle().getAttribute('aria-checked') };
+        return { heights: [...heights].sort((a, b) => a - b), up, ups, aside, frames, plays: plays.slice(from).join(), on: toggle().getAttribute('aria-checked') };
       };
       const press = () => me.click('[data-focus="about:squishy"]'), once = seen => seen.plays === 'hop' && seen.ups === 1 && seen.up >= 2 && seen.aside <= 0.5, same = seen => seen.heights.every(now => Math.abs(now - high) * square < Math.min(2.5, square - 0.5));   // (between two pixels its upper and its lower edge are drawn soft, and aren't counted: a pixel each. Squished it's a whole square)
       check(`${kind}: it is squishy from the start, and stands still`, toggle().getAttribute('aria-checked') === 'true' && !me.now().source.firm && Number.isInteger(square), { square, still });

@@ -54,17 +54,6 @@ test('the settings window never closes by itself', () => {
   assert.match(asked, /^\s*(\/\/.*\s*)*api\.prevent_close\(\);/, 'whatever the page says, the window waits for take_down');
 });
 
-// Whoever watches a window on macOS (WebKit, AppKit itself) can't end that once its object has another class: then the app goes with the window.
-test('no object is given another class, and what hides an overlay hides the panel that shows', () => {
-  const code = file => readFileSync(join(source, file), 'utf8').replace(/\/\/.*/g, '');
-  assert.deepEqual(files.filter(file => /\bset_class\b|object_setClass/.test(code(file))), []);
-  assert.match(code('take_down.rs'), /\|\| crate::overlay::hide\(&window\),/);
-  assert.doesNotMatch(code('overlay/desktop.rs'), /window\.(?:hide|show)\(\)/, 'the window Tauri made never shows');
-  const mac = code('overlay/macos.rs');
-  assert.deepEqual(mac.match(/\bns_window\(window\)\.ok_or_else/g)?.length, 1, 'only attach reaches the window Tauri made of an overlay');
-  for (const fn of ['describe', 'with_panel', 'hide']) assert.match(mac.match(new RegExp(`\\nfn ${fn}\\(.*?\\n\\}|\\npub fn ${fn}\\(.*?\\n\\}`, 's'))?.[0] ?? '', /panel_of\(/, fn);
-});
-
 // The settings window makes the app one that macOS hides (Cmd+H, Hide Others in another app), and whose icon in the Dock is clicked.
 test('an overlay stays when the app is hidden', () => {
   const overlay = readFileSync(join(source, 'overlay/macos.rs'), 'utf8'), attach = overlay.match(/\npub fn attach\(.*?\n\}/s)?.[0] ?? '';

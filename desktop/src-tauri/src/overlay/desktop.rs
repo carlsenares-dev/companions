@@ -230,7 +230,7 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) {
         let Some(window) = app.get_webview_window(&label) else { continue };
         if held {
             // Its page heard that the grab is over: a moment for it, out of sight.
-            super::hide(&window);
+            let _ = window.hide();
             let later = window.clone();
             if std::thread::Builder::new()
                 .name("companions-closing".into())

@@ -4,6 +4,7 @@
 // keys, the focus, what scrolls, and that only the pictures somebody sees are made. Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js');
 const { check, menu, openFresh, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
+const { readPicture } = await import('/tools/webkit/read-canvas.js');
 const words = (key, vars = {}) => STRINGS[key].replace(/\{(\w+)\}/g, (_, name) => vars[name]);
 document.querySelector('#settings').scrollIntoView();
 
@@ -182,20 +183,20 @@ await part('a picture under the pointer', async () => {
   const pick = me.on('add:dog'), canvas = pick.querySelector('canvas'), point = type => pick.dispatchEvent(new me.w.PointerEvent(type, { pointerId: 1, pointerType: 'mouse' }));
   pick.scrollIntoView({ block: 'center' });
   await until(() => canvas.width !== 300, 'its picture');
-  const still = canvas.toDataURL(), media = me.w.matchMedia, asksForLess = less => { me.w.matchMedia = query => (/reduced-motion/.test(query) ? { matches: less, addEventListener() {}, removeEventListener() {} } : media.call(me.w, query)); };
+  const still = readPicture(canvas), media = me.w.matchMedia, asksForLess = less => { me.w.matchMedia = query => (/reduced-motion/.test(query) ? { matches: less, addEventListener() {}, removeEventListener() {} } : media.call(me.w, query)); };
   let changes = 0;
   asksForLess(true); point('pointerenter'); await pause(400);
-  check('it stands still for whoever asked the system for less motion', canvas.toDataURL() === still, canvas.toDataURL() === still);
+  check('it stands still for whoever asked the system for less motion', readPicture(canvas) === still, readPicture(canvas) === still);
   point('pointerleave'); asksForLess(false);                    // (some computers ask for less from the start: Windows without its animations)
   point('pointerenter'); await pause(60); point('pointerleave');
-  for (let i = 0; i < 30; i++) { await me.frames(); if (canvas.toDataURL() !== still) changes++; }
+  for (let i = 0; i < 30; i++) { await me.frames(); if (readPicture(canvas) !== still) changes++; }
   check('a pointer that only passes moves nobody', changes, changes === 0);
   point('pointerenter');
-  await until(() => canvas.toDataURL() !== still, 'it hops');
+  await until(() => readPicture(canvas) !== still, 'it hops');
   point('pointerleave'); await me.frames();
-  check('one that rests on a picture lets it hop, and when it goes the picture is as it was', String(canvas.toDataURL() === still), canvas.toDataURL() === still);
+  check('one that rests on a picture lets it hop, and when it goes the picture is as it was', String(readPicture(canvas) === still), readPicture(canvas) === still);
   point('pointerenter');
-  await until(() => canvas.toDataURL() !== still, 'it hops again');
+  await until(() => readPicture(canvas) !== still, 'it hops again');
   me.panel.hide();
   let paints = 0;
   const watch = new me.w.MutationObserver(changes => { paints += changes.length; });
@@ -203,7 +204,7 @@ await part('a picture under the pointer', async () => {
   await me.frames(); await me.frames();
   watch.disconnect();
   me.panel.show();
-  check('closing with the pointer still there stops drawing and leaves the still picture', paints, !paints && canvas.toDataURL() === still);
+  check('closing with the pointer still there stops drawing and leaves the still picture', paints, !paints && readPicture(canvas) === still);
   me.w.matchMedia = media;
 });
 

@@ -14,6 +14,7 @@ import { createFigures } from '/maker/editor/figure.js';
 import { encodePng, openSkin } from '/maker/skin/index.js';
 import { TEST_SKINS } from '/tools/skin/test-skins.mjs';
 import { SIZES, look } from './look.js';
+import { readPicture } from './read-canvas.js';
 
 const ID = 'my-000000000001', OTHER = 'my-000000000002', RED = '#e5484d', BLUE = '#3db4f5', GREEN = '#96d35f';
 
@@ -119,12 +120,12 @@ export function skinParts({ at: tellAt, open: openAny, check, until, frame, paus
       await along(me, '.ed-pose');
       check('its other poses are under the grid, with names', names().join() === 'Surprised,Happy,Pose 1,Pose 2,Surprised,Happy,Pose 3', { names: names() });
       await arrows(me, '.ed-poses');
-      const had = canvas(cards()[0]).toDataURL(), square = me.find({ key: 'front' }, 'front', 30);
+      const had = readPicture(canvas(cards()[0])), square = me.find({ key: 'front' }, 'front', 30);
       await me.click('[data-focus="pose:front.oh"]');
       const before = !me.one('[data-focus="do:plain"]');
       await me.click('[data-focus="to:front"]');
       await me.key('b'); await me.key('m'); await me.color(RED); await me.stroke([square, me.find({ key: 'front' }, 'front', 34)]);
-      check('a stroke in front is on them, too', await until(() => canvas(cards()[0]).toDataURL() !== had));
+      check('a stroke in front is on them, too', await until(() => readPicture(canvas(cards()[0])) !== had));
       await me.click('[data-focus="pose:front.oh"]');
       const there = me.find({ key: 'front.oh' }, 'front.oh', 40), was = seen(me, there);
       check('a click puts one on the grid, and plain colors are there to choose once it has pixels', before && me.one('[data-focus="do:plain"]') && me.one('[data-focus="to:front"]') && me.one('[data-focus="pose:front.oh"]').getAttribute('aria-pressed') === 'true' && !me.one('[data-focus="view:front"]'));
@@ -159,7 +160,7 @@ export function skinParts({ at: tellAt, open: openAny, check, until, frame, paus
       await bee.ready();
       const wing = bee.find({ key: 'front' }, 'front', 3), pictures = new Set(), canvas = bee.one('.ed-pose-card canvas');
       await bee.color(RED); await bee.stroke([wing]);
-      for (let i = 0; i < 12; i++) { pictures.add(canvas.toDataURL()); await pause(110); }
+      for (let i = 0; i < 12; i++) { pictures.add(readPicture(canvas)); await pause(110); }
       check('a bee: her wings move in the strip, and a part is colored', await until(() => bee.told.length === 1) && seen(bee, wing) === rgb(RED) && (pictures.size > 1 || matchMedia('(prefers-reduced-motion: reduce)').matches), { pictures: pictures.size });
       await bee.click('.ed-pose');
       const turns = bee.one('.ed-turns').textContent; await bee.click('[data-focus="turn:right"]');

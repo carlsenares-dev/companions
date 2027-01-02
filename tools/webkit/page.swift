@@ -11,6 +11,7 @@
 //   await webkit.messageHandlers.drawing.postMessage('end')
 // BARS=always: scroll bars that are always there and take room, as with a mouse or as chosen in the Mac's settings, not those
 // that lie over the page and fade away. Only in this window, no setting changes.
+// CANVASES=plain: they stay as the page makes them, also where this WebKit can't read a plain one back (below).
 import AppKit
 import WebKit
 
@@ -105,7 +106,31 @@ final class Reads: NSObject, WKScriptMessageHandler {
     tell("a canvas read back, \(message.body); \(drawing(message.webView))")
   }
 }
-settings.userContentController.addUserScript(WKUserScript(source: countsReads, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+// ---------- canvases in memory ----------
+// Where a plain canvas can't be read back (the WebKit of macOS 27, seen on GitHub's machines: tools/check-readback.mjs), every 2d
+// context is made in memory before anything of a page runs, in each of its frames. Else a check would say nothing there but that.
+// `canvasesInMemory` tells a check of it that ends the process that draws: canvases in memory outlive that.
+// (Workers don't get it. Those of the app that draw ask for it themselves: maker/film-page.js, maker/picture-file.js.)
+let inMemory = """
+  globalThis.canvasesInMemory = true;
+  for (const its of [HTMLCanvasElement.prototype, globalThis.OffscreenCanvas?.prototype]) if (its) {
+    const { getContext } = its;
+    its.getContext = function (kind, how) { return getContext.call(this, kind, kind === '2d' ? { ...how, willReadFrequently: true } : how); };
+  }
+  """
+// Asked in a page of its own, which is gone afterwards.
+@MainActor func readsPlainOnes() async -> Bool {
+  let settings = WKWebViewConfiguration()
+  settings.websiteDataStore = .nonPersistent()
+  let web = WKWebView(frame: .zero, configuration: settings)
+  let look = "const pen = document.createElement('canvas').getContext('2d'); pen.fillRect(0, 0, 1, 1); try { pen.getImageData(0, 0, 1, 1); return true; } catch { return false; }"
+  web.loadHTMLString("<!doctype html>", baseURL: nil)
+  for _ in 0..<100 {
+    if let said = (try? await web.callAsyncJavaScript(look, contentWorld: .page)) as? Bool { return said }
+    try? await Task.sleep(nanoseconds: 100_000_000)
+  }
+  return true
+}
 settings.userContentController.add(Reads(), name: "reads")
 settings.websiteDataStore = .nonPersistent()   // (what a page saves is gone afterwards, as in the throwaway Chrome)
 let web = WKWebView(frame: size, configuration: settings)
@@ -125,6 +150,11 @@ func fail(_ message: String) -> Never {
 if NSScreen.screens.contains(where: { $0.frame.intersects(window.frame) }) { fail("the window would show on a screen") }
 
 Task { @MainActor in
+  if ProcessInfo.processInfo.environment["CANVASES"] != "plain", !(await readsPlainOnes()) {
+    tell("canvases in memory: this WebKit can't read a plain one back, so every 2d context of the page is made with willReadFrequently")   // (tools/lib/webkit-page.mjs looks for it)
+    settings.userContentController.addUserScript(WKUserScript(source: inMemory, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+  }
+  settings.userContentController.addUserScript(WKUserScript(source: countsReads, injectionTime: .atDocumentStart, forMainFrameOnly: false))
   web.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData))
   var ready = false
   for _ in 0..<600 where !ready {   // (a computer that is shared can take long for the first page)
