@@ -12,8 +12,9 @@ import { testDesign } from './skin/test-design.mjs';
 
 const { duelOn } = await import('../engine/duel.js'), { loadAbilities, ability } = await import('../engine/abilities.js'), { props } = await import('../engine/stage.js');
 const { watch } = await import('../engine/fights.js'), { env } = await import('../engine/core.js'), { applySettings } = await import('../engine/settings.js');
+const { rollFor } = await import('./lib/rolls.mjs');
 const { DRAWN, drawn } = await import('../engine/abilities/playerextras.js'), { LASTS, SIP } = await import('../engine/abilities/playerdrink.js');
-const { wornNow } = await import('../engine/outfits.js'), { SETS } = await import('../engine/abilities/playerarmorsets.js'), { dress, ownSet } = await import('../engine/abilities/playerarmor.js'), { barred } = await import('../engine/abilities/playergiantfight.js');
+const { wornNow } = await import('../engine/outfits.js'), { SETS } = await import('../engine/abilities/playerarmorsets.js'), { dress, ownSet } = await import('../engine/abilities/playerarmor.js');
 const [gardener, keeper, knight] = ['gardener', 'keeper', 'knight'].map(testDesign);
 for (const design of [gardener, keeper, knight]) designs[design.id] = design;
 await loadAbilities(designs);
@@ -708,22 +709,17 @@ for (const [name, other, ultra] of [['ultrathink', 'clawd', 'ultrathink'], ['the
 });
 
 test('the charm: a last stand comes before it, and so does what a god or a friend on the way has settled', async () => {
-  // (Of two skins only one has its giant in a duel, drawn evenly from when and where they begin: from other places, until it is this one.)
-  let big = false;
-  for (let k = 0; k < 20 && !big; k++) await fight('charm', { seed: `last stand ${k}`, with: [keeper.id, null], at: [0.3 + 0.005 * k, 0.65] }, async q => {
+  await fight('charm', { seed: 'last stand' }, async q => {
     const { world, D, f } = q;
     await world.until(() => D.support && f.act, 20000);
-    if (barred(D, { me: q.A })) return;
-    big = true;
     Object.assign(f, { ultra: 'playergiantfight', stands: true, hp: 0.25 }); f.next = Infinity;
     await world.until(() => D.ultra || q.tell.used, 40000);
-    assert.deepEqual([D.ultra?.by.design.id, q.tell.used], [q.A.design.id, false], 'its giant first');
+    assert.deepEqual([D.ultra?.by, q.tell.used], [q.A, false], 'its giant first');
   });
-  assert.ok(big);
   await fight('charm', { seed: 'favored' }, async q => {
     const { world, A, B, D, f } = q;
     await world.until(() => D.support && f.act, 20000);
-    D.favor = { god: B, winner: A, lastHit: false, wins: 0, roll: 1 };
+    D.favor = { god: B, winner: A, lastHit: false };
     f.hp = 0.25; still(f);
     await world.until(() => D.favor.lastHit || q.tell.used || q.over(), 60000);
     assert.deepEqual([D.favor.lastHit, q.tell.used], [true, false]);
@@ -734,7 +730,7 @@ test('the charm: a last stand comes before it, and so does what a god or a frien
   try {
     const A = friends.me(gardener.id), B = friends.me('ares'), { random } = Math;
     friends.place(gardener.id, 'floor', 740); friends.place('ares', 'floor', 930); friends.place('bit', 'floor', 310); await friends.play(250);
-    Math.random = () => 0.5;
+    Math.random = () => rollFor({ help: true, big: false }, { wins: 4, god: 'ares' });
     friends.runtime.commands.startDuel(A, B);
     await friends.until(() => duelOn(), 5000);
     Math.random = random;
@@ -744,7 +740,7 @@ test('the charm: a last stand comes before it, and so does what a god or a frien
     await friends.until(() => Number.isFinite(D.endAt), 9000);
     for (const f of D.f.values()) f.hp = 3;
     await friends.until(() => { worn += [...props].some(p => /charm/.test(p.kind)); if (D.help?.hit) came ??= D.help.me; return D.over && !duelOn(); }, 90000);
-    assert.deepEqual([came?.design.id, worn, D.f.get(A).kit.extra, D.result.winner], ['bit', 0, { id: 'charm', used: false }, A], 'Bit helps it, not a charm');
+    assert.deepEqual([came?.design.id, worn, D.f.get(A).kit.extra, D.result.winner], ['bit', 0, { id: 'charm', used: false }, B], 'Bit helps it, not a charm');
     assert.deepEqual(friends.errors.map(String), []);
   } finally { Object.assign(DRAWN, its); await friends.close(); }
   const world = await live([gardener.id, 'ares'], { ...BIG, seed: 'a god', options: { gatherings: 'never' } }), usual = { ...DRAWN };

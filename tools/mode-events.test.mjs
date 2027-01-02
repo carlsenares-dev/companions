@@ -36,6 +36,7 @@ const { Cancelled } = await import('../engine/core.js');
 const { default: giant } = await import('../engine/abilities/playergiant.js');
 const { makeBed } = await import('../engine/abilities/playerbedparts.js');
 const { layOver, liesOn } = await import('../engine/look-over.js');
+const { rollFor } = await import('./lib/rolls.mjs');
 const fights = await import('../engine/fights.js');
 const together = await import('../engine/together.js');
 const skin = testDesign('gardener');
@@ -187,7 +188,7 @@ test('the last blow cannot take hold after cancellation', () =>
 test('a booked helper cannot arrive after the duel ends', () =>
   scene(['ares', 'bit', 'byte'], async (w, c, a, b, helper) => {
     const random = Math.random;
-    Math.random = () => .5;
+    Math.random = () => rollFor({ pair: null, help: true }, { wins: 4 });
     c.startDuel(a, b);
     const h = current('duel');
     await w.until(() => h.duel);
@@ -226,8 +227,8 @@ test('a giant built at rest stays off screen after a change to Ambient', () =>
   }));
 
 test('giant feathers disappear while a separate bed and layer stay', () =>
-  scene([skin.id, 'skin-soot', 'clawd'], async (w, c, a, b, other) => {
-    w.runtime.showMe.play(skin.id, 'fight.ultra', { with: 'skin-soot' });
+  scene([skin.id, 'bit', 'clawd'], async (w, c, a, b, other) => {
+    w.runtime.showMe.play(skin.id, 'fight.ultra', { with: 'bit' });
     const h = current('duel');
     await w.until(() => picture('giant'));
     const bed = makeBed(other, { ledge: other.anchor.ledge, x: other.x + 120 });
@@ -254,7 +255,8 @@ test('the pale layer comes off from under a newer one', () =>
     assert.ok(liesOn(b, top));
   }));
 
-for (const after of [false, true]) test('cancel ' + (after ? 'after' : 'before') + ' a god wins', async () => {
+for (const when of ['before', 'in the last exchange before', 'right after the blow with which', 'after']) test('cancel ' + when + ' a god wins', async () => {
+  const after = /after/.test(when);
   const storage = new Map([['gods.wins', '2']]);
   await scene(['ares', 'bit'], async (w, c, a, b) => {
     const random = Math.random;
@@ -266,10 +268,12 @@ for (const after of [false, true]) test('cancel ' + (after ? 'after' : 'before')
     const D = h.duel;
     await w.until(() => Number.isFinite(D.endAt));
     D.endAt = w.now;
-    if (after) await w.until(() => D.result?.winner === a, 30000);
-    else assert.ok(!D.result);
+    if (when === 'after') await w.until(() => D.result?.winner === a, 30000);
+    else if (when !== 'before') await w.until(() => (after ? D.won : D.favor.ends), 30000);
+    if (when !== 'after') assert.ok(!D.result);
     cut(h);
     await clear(w, h);
+    assert.deepEqual([D.result.winner ?? null, !!D.result.off], after ? [a, false] : [null, true]);
     assert.equal(storage.get('gods.wins'), after ? '3' : '2');
   }, { storage });
 });
@@ -384,7 +388,7 @@ for (const [kind, ids, key, span] of [
   ['duel', ['clawd', 'bit'], null, 5000],
   ['duel', ['ares', 'bit'], 'fight.ultra', 4200],
   ['duel', ['hades', 'bit'], 'fight.ultra', 4600],
-  ['duel', [skin.id, 'skin-soot'], 'fight.ultra', 9200],
+  ['duel', [skin.id, 'bit'], 'fight.ultra', 5200],
   ['duel', [skin.id, 'skin-soot'], null, 5000],
   ['ball', ['clawd', 'recycle-bin'], 'basketball.throw', 5000],
   ['evil', ['clawd', 'bit'], 'fight.evil', 7200],
@@ -400,7 +404,7 @@ for (const [kind, ids, key, span] of [
     if (!i && !h.record) { h.end(); await clear(w, h); return; }
     await w.until(() => h.record, 1500);
     await w.play(i * span / 40, 40);
-    for (const p of props) { seen.add(p.kind); if (p.phase === 'heap' && b.anchor) seen.add('in the heap'); }
+    for (const p of props) seen.add(p.kind);
     if (a.babies.length) seen.add('babies');
     if (a.evil) seen.add('evil');
     if (duelOn()) seen.add('duel');
@@ -413,6 +417,4 @@ for (const [kind, ids, key, span] of [
     : kind === 'ball' ? 'file' : kind;
   assert.ok(seen.has(expected), 'never saw ' + expected);
   if (kind === 'evil') assert.ok(seen.has('hunt'));
-  // (Up to where the one that loses sits in what is left of its giant.)
-  if (expected === 'giant') assert.ok(seen.has('in the heap'), [...seen].join());
 });

@@ -9,7 +9,7 @@ import { lessFlashing } from '../../engine/less-flashing.js';
 import { trips } from '../../engine/mode-trips.js';
 import { onItsWay } from '../../engine/mode-steps.js';
 import { roomier } from '../../engine/spread.js';
-import { directing, equip, place } from './fight-direct.js';
+import { directing, ending, equip, place } from './fight-direct.js';
 import { settled } from './fight-choices.js';
 
 const FLASHES = ['big', 'friend', 'together'];
@@ -37,7 +37,7 @@ export function createFightTrials(runtime) {
     // (Only what was chosen, with who is here: nothing is put right any more.)
     const c = settled(Object.fromEntries(ids.map(id => [id, all[id].design])), wanted);
     if (['do', 'left', 'right', 'third', 'by', 'which'].some(key => (wanted[key] ?? null) !== null && wanted[key] !== c[key]) || (c.third && !ids.includes(c.third))) return no('impossible');
-    if (lessFlashing() && FLASHES.includes(c.do)) return no('flashing');
+    if (lessFlashing() && (FLASHES.includes(c.do) || (c.do === 'fight' && c.end === 'big'))) return no('flashing');
     const members = ids.map(id => all[id]), tired = members.find(away);
     if (tired) return no('busy', tired.design.id);
     const other = duelOn() && !duelOn().fighters.some(me => members.includes(me) || now?.members.includes(me)) && duelOn().fighters[0];
@@ -60,7 +60,7 @@ export function createFightTrials(runtime) {
       });
       const offEnd = runtime.on('destroy', own.end);
       now = own;
-      runtime.commands.startDuel(left, right);
+      runtime.commands.startDuel(left, right, ending(c));
     });
   }
   return { start, stop };

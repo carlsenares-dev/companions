@@ -56,14 +56,14 @@ test('in duels nobody lets a big attack loose, and each still ends', async () =>
 });
 
 test('a god wins the same duels with it, by an ordinary blow', async () => {
-  let wins = 0, losses = 0;
+  let big = 0;
   for (const [god, foe] of [['ares', 'bit'], ['zeus', 'fox'], ['athena', 'ghost'], ['aphrodite', 'bit']]) for (let seed = 1; seed <= 7; seed++) {
     setLessFlashing(false); const off = await duel(god, foe, { seed });
     setLessFlashing(true); const on = await duel(god, foe, { seed });
-    assert.deepEqual([on.won, on.by], [off.won, null], `${god} and ${foe}, ${seed}`);
-    if (on.won === god) wins++; else losses++;
+    assert.deepEqual([off.won, on.won, on.by], [god, god, null], `${god} and ${foe}, ${seed}`);
+    if (off.by === god) big++;
   }
-  assert.ok(wins > 20 && losses > 0, `${wins} and ${losses}`);
+  assert.ok(big > 7 && big < 21, `without it ${big} of 28 end with the big attack`);
 });
 
 test('switched off again, a duel goes exactly as if it had never been on', async () => {
@@ -94,12 +94,12 @@ test('nor under the evil spell', async () => {
 
 test('asked for, they still play', async () => {
   setLessFlashing(true);
-  for (const [id, foe] of [['ares', 'bit'], ['clawd', 'bit'], [gardener, keeper]]) await within({}, [id, foe], async world => {
-    world.place(id, 'floor', 500); world.place(foe, 'floor', 1000);
+  for (const id of ['ares', 'clawd', gardener]) await within({}, [id, 'bit'], async world => {
+    world.place(id, 'floor', 500); world.place('bit', 'floor', 1000);
     await world.play(200);
     let answer = null, by = null;
     assert.ok(world.runtime.showMe.list(id).some(({ key }) => key === 'fight.ultra'));
-    world.runtime.showMe.play(id, 'fight.ultra', { with: foe }).then(it => { answer = it; });
+    world.runtime.showMe.play(id, 'fight.ultra', { with: 'bit' }).then(it => { answer = it; });
     await world.until(() => { by ??= duelOn()?.ultra?.by.design.id ?? null; return answer; }, 60000);
     assert.deepEqual([answer.played, by], [true, id]);
   });
@@ -112,10 +112,9 @@ test('asked for, they still play', async () => {
 });
 
 test('nor in an hour of living side by side, giants for fun included', async () => {
-  // (Without it only until all of that has been seen.)
-  const quarters = async (parts, enough = () => false) => {
+  const quarters = async parts => {
     const saw = { duels: 0, big: 0, giants: 0 };
-    for (let part = 0; part < parts && !enough(saw); part++) await within({ seed: `less life:${part}`, alive: true, start: 1e8 * (part + 1), options: { mode: 'wild' } }, [gardener, keeper, 'ares', 'bit'], async world => {
+    for (let part = 0; part < parts; part++) await within({ seed: `less life:${part}`, alive: true, start: 1e8 * (part + 1), options: { mode: 'wild' } }, [gardener, keeper, 'ares', 'bit'], async world => {
       let D = null, was = false;
       for (const end = world.now + 15 * 60000; world.now < end;) {
         await world.frame(40);
@@ -128,7 +127,7 @@ test('nor in an hour of living side by side, giants for fun included', async () 
     });
     return saw;
   };
-  const off = await quarters(4, saw => saw.duels && saw.big && saw.giants);
+  const off = await quarters(1);
   setLessFlashing(true);
   const on = await quarters(4);
   assert.ok(off.duels && off.big && off.giants, `else: ${JSON.stringify(off)}`);
