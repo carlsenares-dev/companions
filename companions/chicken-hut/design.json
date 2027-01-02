@@ -312,9 +312,9 @@
       "longlegs",
       "stiltdrop"
     ],
-    "no": ["lean"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "attack": "hutsit",
     "sleep": "hutroost",
-    "idle": ["turnround", "yardscratch", "witchbrew", "littlehut"]
+    "idle": ["turnround", "yardscratch", "witchbrew", "littlehut", "soupsteam"]
   }
 }

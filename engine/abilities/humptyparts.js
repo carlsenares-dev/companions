@@ -28,16 +28,16 @@ const BRICK = ['#8F8A9C', '#7F7A8E', '#9E99AB'], MORTAR = '#C6C1CF', TOP = ['#DA
 // How high a wall can be here so that he still has room on it: 0 when that isn't worth it.
 export function wallRoom(me) { const n = Math.min(HIGH, Math.floor((me.y - (ceiling() ?? 0)) / me.s) - TALL - 1); return n >= 6 ? n : 0; }
 // The wall, standing at at() ({ x, y } on screen), `high`: `up` how much of it has come out of the ground, `hop` how high it is off it (his pixels).
-export function wallProp(me, at, high = HIGH) {
+export function wallProp(me, at, high = HIGH, wide = WIDE) {
   const o = { kind: 'humptywall', owner: me, up: 0, hop: 0, alpha: 1 };
   o.draw = () => {
-    const n = Math.round(high * o.up), { s } = me, { ctx } = env, q = at(), x0 = Math.round(q.x) - Math.floor(WIDE / 2) * s, y0 = Math.round(q.y) - n * s - Math.round(o.hop * s);
+    const n = Math.round(high * o.up), { s } = me, { ctx } = env, q = at(), x0 = Math.round(q.x) - Math.floor(wide / 2) * s, y0 = Math.round(q.y) - n * s - Math.round(o.hop * s);
     const sq = (c, r, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x0 + c * s, y0 + r * s, w * s, h * s); };
     for (let r = 0; r < n; r++) {
-      if (r < 2) { sq(-1, r, WIDE + 2, 1, TOP[r]); continue; }
+      if (r < 2) { sq(-1, r, wide + 2, 1, TOP[r]); continue; }
       const row = (r - 2) % 3, course = Math.floor((r - 2) / 3);
-      sq(0, r, WIDE, 1, MORTAR);
-      if (row < 2) for (let c = course % 2 ? -2 : 0, k = 0; c < WIDE; c += 5, k++) { const a = Math.max(0, c), b = Math.min(WIDE, c + 4); if (b > a) sq(a, r, b - a, 1, BRICK[Math.floor(hash(k, course, 7) * 3)]); }
+      sq(0, r, wide, 1, MORTAR);
+      if (row < 2) for (let c = course % 2 ? -2 : 0, k = 0; c < wide; c += 5, k++) { const a = Math.max(0, c), b = Math.min(wide, c + 4); if (b > a) sq(a, r, b - a, 1, BRICK[Math.floor(hash(k, course, 7) * 3)]); }
     }
   };
   props.add(o);

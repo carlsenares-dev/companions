@@ -234,8 +234,8 @@
     "travel": ["driveslot", "discfall"],
     "attack": "bindit",
     "sleep": "writeprotect",
-    "idle": ["savepoint", "clickclack", "finalfinal"],
-    "no": ["lean"]
+    "idle": ["savepoint", "clickclack", "finalfinal", "dustpuff"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"]
   },
   "skins": {
     "clear": {

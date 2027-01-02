@@ -18,6 +18,7 @@ import { drawCopy } from './superposition.js';
 
 // How a dream looks: its rim, the rim's shade at the bottom, its sky from the top down.
 const MOODS = {
+  crumb: { rim: "#F6AEC9", shade: "#AC5478", sky: ["#FFE3ED", "#FFD0E2", "#F4A4C4"] },
   bad: { rim: '#7A7F9C', shade: '#565B78', sky: ['#23253A', '#2B2D47', '#363957'] },
   good: { rim: '#FFFFFF', shade: '#D6E4F5', sky: ['#9FDBFA', '#BFE8FF', '#DDF5FF'] },
   night: { rim: '#FFFFFF', shade: '#CBD6F0', sky: ['#1F2A63', '#2C3A7C', '#3E4F98'] },

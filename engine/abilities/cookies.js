@@ -14,7 +14,7 @@ const C = { W: '#FFFFFF', w: '#D8DCE6', D: '#D9A066', d: '#B87A40', k: '#5A3418'
 const art = (rows, at) => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c + at[0], r + at[1], C[ch]]])));
 const PLATE = art(['wWWWWWWWw', '.wwwwwww.'], [-4, -2]);
 // A cookie (its middle bottom at (0, 0)), whole and bitten.
-const COOKIE = [art(['DkD', 'dDk'], [-1, -2]), art(['Dk.', 'dD.'], [-1, -2])];
+export const COOKIE = [art(['DkD', 'dDk'], [-1, -2]), art(['Dk.', 'dD.'], [-1, -2])];
 const CRUMBS = ['#D9A066', '#B87A40', '#5A3418'];
 const ON_PLATE = [[-2, -2], [2, -2], [0, -4]];   // where its cookies sit on the plate
 const GLASS_AT = [5, -2];                        // where the glass stands on it
