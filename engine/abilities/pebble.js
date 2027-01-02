@@ -63,8 +63,7 @@ export function thing(me, look = 'pebble', open = null) {
 // pixels high, over ms.
 export async function arc(g, o, a, b, ms, height = 10, gentle = false) {
   const s = g.me.s, at = p => (typeof p === 'function' ? p() : p);
-  const from = at(a);
-  Object.assign(o, { held: false, x: from.x, y: from.y });       // (there at once, not for a frame where it was last)
+  o.held = false;
   await animate(ms, g, t => {
     const p = at(a), q = at(b), u = gentle ? easeInOut(t) : t;
     o.x = lerp(p.x, q.x, u); o.y = lerp(p.y, q.y, u) - 4 * height * s * u * (1 - u);

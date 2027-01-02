@@ -35,20 +35,14 @@ export function shortLine(me, at) {
   return line;
 }
 
-// The line from a to b (screen points) over the companion hanging on it: straight to its two pegs, level
-// between them and straight on.
+// The line from a to b (screen points) over the companion hanging on it: straight to its pegs and on.
 function lineProp(me, a, b) {
-  const L = { kind: 'clothesline', owner: me, a, b, shown: 0, pegs: 0, alpha: 1 }, dir = Math.sign(b.x - a.x) || 1;
+  const L = { kind: 'clothesline', owner: me, a, b, shown: 0, pegs: 0, alpha: 1 };
   const at = () => { const sh = me.shape; return { x: me.x, y: me.y - me.jump + me.bob - (sh.bh + sh.leg + 1) * me.s }; };
-  const clipped = () => [-me.face * 5, -me.face];                       // where its pegs are, from its middle (a peg is 2 wide)
-  const level = ({ x, y }) => {
-    const pegs = clipped(), ends = [Math.min(...pegs), Math.max(...pegs) + 2].map(c => ({ x: x + c * me.s, y }));
-    return dir > 0 ? ends : ends.reverse();
-  };
   L.draw = () => {
     const ctx = env.ctx, s = me.s, base = ctx.globalAlpha, to = { x: lerp(a.x, b.x, L.shown), y: lerp(a.y, b.y, L.shown) };
     const px = p => [Math.round(p.x / s), Math.round(p.y / s)], hung = L.pegs ? at() : null;
-    const corners = hung ? [a, ...level(hung), to] : [a, to];
+    const corners = hung ? [a, hung, to] : [a, to];
     ctx.globalAlpha = base * L.alpha;
     for (let i = 1; i < corners.length; i++) {
       for (const [c, r] of linePx(...px(corners[i - 1]), ...px(corners[i]), 0)) {
@@ -60,11 +54,10 @@ function lineProp(me, a, b) {
   };
   L.drawFront = () => {
     if (!L.pegs) return;
-    const ctx = env.ctx, s = me.s, { x, y } = at(), base = ctx.globalAlpha, [near] = level({ x, y }), free = -dir * 10;
-    const up = lerp(a.y, near.y, clamp((x + (free + 1) * s - a.x) / (near.x - a.x || 1), 0, 1));
+    const ctx = env.ctx, s = me.s, { x, y } = at(), dir = Math.sign(b.x - a.x) || 1, base = ctx.globalAlpha;
     ctx.globalAlpha = base * L.alpha;
-    for (const [c, on] of [...clipped().map(c => [c, y]), [free, up]]) {   // its two, and the one for its twin, behind it on the line
-      const X = Math.round(x / s + c) * s, Y = Math.round(on / s) * s;
+    for (const c of [-me.face * 5, -me.face * 1, -dir * 10]) {          // its two, and the one for its twin
+      const X = Math.round(x / s + c) * s, Y = Math.round(y / s) * s;
       ctx.fillStyle = PEG[0]; ctx.fillRect(X, Y - s, s, 4 * s);
       ctx.fillStyle = PEG[1]; ctx.fillRect(X + s, Y - s, s, 4 * s);
     }

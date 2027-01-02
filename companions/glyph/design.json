@@ -36,43 +36,6 @@
     "arms": { "style": "none", "row": 7 },
     "legs": { "style": "none", "length": 0 },
     "head": { "cols": [3, 8], "top": 0 },
-    "sized": {
-      "9x13": {
-        "art": [
-          "...LLL...",
-          "..LHBBD..",
-          ".LBHBBBD.",
-          ".LBBBBBD.",
-          ".LBBBBBD.",
-          "LpBBmBBpD",
-          "LBBDDDBBD",
-          "LBD...LBD",
-          "LBD...LBD",
-          "BBDLLLDBD",
-          "BBD...BBD",
-          "DDD...DDD",
-          ".d.....d."
-        ],
-        "eyes": [[2, 2], [5, 2]]
-      },
-      "10x12": {
-        "art": [
-          "....LL....",
-          "..LHHBBD..",
-          ".LBHBBBBD.",
-          ".LBBBBBBD.",
-          ".LBBBBBBD.",
-          "LpBBmmBBpD",
-          "LBBBDDBBBD",
-          "LBBD..LBBD",
-          "BBBDLLDBBD",
-          "BBBD..BBBD",
-          "DDDD..DDDD",
-          ".dd....dd."
-        ],
-        "eyes": [[2, 2], [6, 2]]
-      }
-    },
     "variants": {
       "exclaim": {
         "art": [
