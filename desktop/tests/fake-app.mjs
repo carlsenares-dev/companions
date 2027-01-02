@@ -87,8 +87,9 @@ const withoutModes = store => Object.fromEntries(Object.entries(store).filter(([
 // modes: the screen has a mode (modes.rs), Lively until kept.store.mode or somebody says another one. Without it the pages get none.
 // No clock ends Wild here: app.wildIsOver() does. What is saved for the modes (`modes.…` in kept.store) is what this app read at its
 // start and what it has saved and told since (app.savedModes). Written there by a test, it counts from the next start. app.refuses:
-// why the next changes of it aren't saved ('full' or 'failed'), or null. Snow for once (snow.rs) there is as soon as `modes.taken` is
-// saved, whatever this version says of it, and nothing but its mode's end or a test takes it away.
+// why the next changes of it aren't saved ('full' or 'failed'), or null. This app is one where all of that is in force, whatever
+// modes.rs says: a change of what Wild does starts its time anew, and snow for once (snow.rs) there is as soon as `modes.taken` is
+// saved. Nothing but another mode or a test takes that away. (The pages go by engine/saved-modes.js: `servePages({ instead })`.)
 export async function startApp({ browser, server, kept, problems = [], width = 1200, height = 800, saves = true, newerSettings = false, settingsKeptAside = null, hint = null, notice = null, pixels = [1, 1], frozen = false, modes = false }) {
   const SIZE = { width, height };
   const deleted = new Map(), places = new Map(), drafts = keepDrafts(kept.drafts ??= new Map());

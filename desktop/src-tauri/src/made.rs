@@ -289,14 +289,12 @@ impl Made {
     }
 
     /// An older version that deleted one for good didn't know all of them, and left what it does in each mode. That goes now, if
-    /// nothing else can be the case: both folders are there and could be read to the end, and no file has its id.
+    /// nothing is left of it, by the same question as above (`kept::Names`).
     fn clear_left_over(&self, settings: &Settings) {
-        let (there, deleted) = (kept::every_name(self.folder()), kept::every_name(&self.folder().join(kept::DELETED)));
-        let (Ok(mut names), Ok(deleted)) = (there, deleted) else { return };
-        names.extend(deleted);
+        let Some(names) = kept::Names::of(self.folder()) else { return };
         for key in settings.values().into_keys() {
             let id = key.strip_prefix(crate::modes::OF).filter(|id| is_id(id));
-            if id.is_some_and(|id| !names.iter().any(|name| name.contains(id))) {
+            if id.is_some_and(|id| names.has_nothing_of(id)) {
                 settings.remove(&key);
             }
         }

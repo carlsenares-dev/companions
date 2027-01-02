@@ -25,7 +25,8 @@ const EVENTS = 'events';                          // ... one that is no plain wo
 const TOGETHER = 'together';                      // ... and one with another name there: how often they get together, `gatherings`
 // Its weather (runtime/weather.js). These go to the app one after the other, in this order, so that no page hears of a kind
 // before the time its shower began. (The first one only comes from there: src-tauri/src/snow.rs.)
-const WEATHER = ['weather.once', 'weather.started', 'weather.more', 'weather.often', 'weather.piles', 'weather.balls', 'weather.atYou', 'weather.bottom', 'weather.overFull', 'weather.calm', 'weather'];
+const ONCE = 'weather.once';
+const WEATHER = [ONCE, 'weather.started', 'weather.more', 'weather.often', 'weather.piles', 'weather.balls', 'weather.atYou', 'weather.bottom', 'weather.overFull', 'weather.calm', 'weather'];
 const POINTER = 'pointer.calm';                   // whether anybody plays with the pointer in Ambient, too ('' is no choice)
 // A companion's own mode, one key each: `mode.<id>`, '' for the screen's (a page can't take a key away). Any other word stays saved
 // and counts as that, Wild too: only the whole screen has it. (The screen's own mode is the app's: src-tauri/src/modes.rs.)
@@ -74,10 +75,11 @@ function listWith(text, app, isIn) {
 // click opens the settings until switched (the app's default cast). `overFullScreenDefault`:
 // "Also in full screen" until switched (the app follows the saved value itself). `pagesOn`: the
 // engines whose apps have their web pages switched on until somebody chooses. `savedModes`: what is saved for the modes, `{ is, rev }`;
-// `modesInForce`: whether that counts at all.
+// `modesInForce`: whether that counts at all. Snow for once belongs to it: a page where it doesn't count never has that.
 export function createStore({ values = {}, send, report = console.error, frozen = false, clickOpensByDefault = [],
   overFullScreenDefault = false, pagesOn = [], savedModes = { is: {}, rev: 0 }, modesInForce = MODES_IN_FORCE }) {
-  const cache = new Map(Object.entries(values));
+  const counts = key => key !== ONCE || modesInForce;
+  const cache = new Map(Object.entries(values).filter(([key]) => counts(key)));
   const motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   let runtime = null, options = null, applying = 0;
   // What the engine asks for itself. It has it before anybody comes, and at every change.
@@ -293,7 +295,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
 
   // A change from another page: kept, and applied to the runtime without being sent again.
   function apply(key, value) {
-    if (key === MEMBERSHIP || key.startsWith(SAVED_MODES)) return;
+    if (key === MEMBERSHIP || key.startsWith(SAVED_MODES) || !counts(key)) return;
     clicks?.heard(key, value);
     unsent.delete(key);                              // (what this page has is what the app has again)
     cancel(key);                                     // (nor does it send an older one after it)

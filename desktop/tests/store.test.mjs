@@ -325,17 +325,20 @@ test('weather from another page reaches the runtime as stored, always with its t
 });
 
 test('snow for once comes from the app alone, and the runtime has it before the time of its shower', async () => {
-  const text = JSON.stringify({ started: 1234, mode: 'ambient' }), { s, sent } = store({ 'weather.once': text, 'weather.started': '1234' });
-  assert.equal(s.storage.get('weather.once'), text, 'at the start, as the runtime asks for it');
-  const told = [];
-  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, readWeather: ({ once, started }) => told.push([once, started]) });
-  const next = JSON.stringify({ started: 2345, mode: 'relaxed' });
-  s.apply('weather.once', next);
-  s.apply('weather.started', '2345');
-  s.apply('weather.once', '');
-  assert.deepEqual(told, [[next, '1234'], [next, '2345'], ['', '2345']]);
-  await settle();
-  assert.deepEqual(sent, []);
+  const text = JSON.stringify({ started: 1234, mode: 'ambient' }), next = JSON.stringify({ started: 2345, mode: 'relaxed' });
+  for (const modesInForce of [true, false]) {
+    const sent = [], told = [], values = { 'weather.once': text, 'weather.started': '1234' };
+    const s = createStore({ values, send: async (...one) => { sent.push(one); }, modesInForce });
+    assert.equal(s.storage.get('weather.once'), modesInForce ? text : null, 'at the start, as the runtime asks for it');
+    s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, readWeather: given => told.push(['once' in given ? given.once : 'none', given.started]) });
+    s.apply('weather.once', next);
+    s.apply('weather.started', '2345');
+    s.apply('weather.once', '');
+    // Not in force, a later version can have left it: no page reads it, and nothing is done to it.
+    assert.deepEqual(told, modesInForce ? [[next, '1234'], [next, '2345'], ['', '2345']] : [['none', '2345']]);
+    await settle();
+    assert.deepEqual(sent, []);
+  }
 });
 
 test('until somebody chose, a refused change of the snow or of the play with the pointer goes back to no choice', async () => {

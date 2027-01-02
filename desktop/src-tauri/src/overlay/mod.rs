@@ -2923,7 +2923,7 @@ mod tests {
     fn save_modes(parts: &Parts<'_>, n: usize) {
         let (was, now) = (parts.settings.get("modes.all"), Some(n.to_string()));
         let ask = Ask { was: [("modes.all".to_string(), was)].into(), now: [("modes.all".to_string(), now)].into(), ..Ask::default() };
-        let answer = parts.overlays.modes().save(parts.settings, &ask, crate::modes::clock, |news| {
+        let answer = parts.overlays.modes().save(parts.settings, &ask, crate::modes::clock, true, |news| {
             let News::Saved(saved) = news else { panic!("{news:?}") };
             parts.overlays.modes_saved(saved);
         });

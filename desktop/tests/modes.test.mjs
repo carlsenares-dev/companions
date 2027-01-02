@@ -11,14 +11,17 @@ import { servePages, startApp } from './fake-app.mjs';
 
 const standIn = fs.readFileSync(new URL('../../tools/lib/stand-in-weather.mjs', import.meta.url), 'utf8');
 const server = await servePages({ instead: { 'engine/weather/index.js': standIn } }), browser = await launchBrowser();
-test.after(async () => { await browser.close(); server.close(); });
+// The same pages where what is saved for the modes is in force.
+const savedModes = fs.readFileSync(new URL('../../engine/saved-modes.js', import.meta.url), 'utf8');
+const inForce = await servePages({ instead: { 'engine/weather/index.js': standIn, 'engine/saved-modes.js': savedModes.replace(/^(export const MODES_IN_FORCE = )\w+;$/m, '$1true;') } });
+test.after(async () => { await browser.close(); server.close(); inForce.close(); });
 
 const MINE = 'my-000000000001', LIMIT = { timeout: 120000 };
 const made = () => { const source = small(); return new Map([[MINE, writeMade({ design: { ...designOf(source, 'Pebble'), id: MINE }, source })]]); };
 
 // The app, before any of its pages. Nobody moves by themselves.
-async function begin(t, { store = {}, cast = ['bit', 'clippy'], files = new Map(), modes = true } = {}) {
-  const kept = { files, store: { language: 'en', ...store }, cast }, app = await startApp({ browser, server, kept, frozen: true, modes });
+async function begin(t, { store = {}, cast = ['bit', 'clippy'], files = new Map(), modes = true, from = server } = {}) {
+  const kept = { files, store: { language: 'en', ...store }, cast }, app = await startApp({ browser, server: from, kept, frozen: true, modes });
   t.after(() => app.close());
   return { app, kept };
 }
@@ -288,7 +291,7 @@ test('a change of what Wild does while it runs starts its half an hour anew on e
 
 test('snow asked for while Snow is off is there for once on every monitor, and goes with its mode', LIMIT, async t => {
   const snows = (win, wanted) => win.until(`JSON.stringify((({ kind, started }) => [kind, started])(${runtime}.inspect.inForce())) === '${JSON.stringify(wanted)}'`, `${win.label}: ${wanted}`);
-  const { app, kept, settings, pages } = await start(t, { store: { mode: '{"mode":"ambient"}', weather: 'off' } });
+  const { app, kept, settings, pages } = await start(t, { store: { mode: '{"mode":"ambient"}', weather: 'off' }, from: inForce });
   assert.equal(await ask(settings, 'snowNow'), false, 'not as long as the settings from before count');
   assert.deepEqual([kept.store['weather.once'], kept.store['weather.started']], [undefined, undefined]);
   await ask(settings, 'change', { was: { 'modes.taken': null }, now: { 'modes.taken': '1' } });

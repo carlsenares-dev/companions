@@ -1679,6 +1679,7 @@ mod tests {
         for key in ["modes.ambient", "modes.of.bit", "modes.all", "modes.taken", "modes."] {
             assert_eq!(s.set_from_page(key, "{}"), Err(Rejected::NativeOnly), "{key}: what is changed about the modes is saved together");
         }
+        assert_eq!((s.values().len(), s.get(crate::snow::ONCE), s.for_page().1), (MAX_KEYS, None, SavedModes::default()), "nothing of that was taken");
         let fresh = Folder::new("bounds-places");
         assert_eq!(open(&fresh).settings.set_from_page(crate::places::OFF, r#"["notepad.exe"]"#), Ok(true));
         assert_eq!(open(&fresh).settings.set_from_page("mode.bit", "still"), Ok(true), "a companion's own mode is the pages' to change");

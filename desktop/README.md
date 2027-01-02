@@ -256,25 +256,30 @@ Known limits of what is kept:
 - **What is saved for the modes** (`modes.rs`, `Settings::commit`): what a person changed about the modes themselves. `engine/saved-modes.js`
   says what is in which key; for the app they are texts, and what it or a page can't read stays as it is. `MODES_IN_FORCE` there says whether any of it
   counts (`IN_FORCE` in `modes.rs` says the same to the app), and it does only where `modes.taken` is there. Until then a page keeps it, and
-  the settings from before count. In force, a new installation has `modes.taken` in the first file it writes. Any other gets it from the settings window.
+  the settings from before count. Where it isn't in force, the app and the pages keep what is there and do nothing by it: they neither read nor
+  touch what a later version left, `weather.once` (below) neither. (Only what belongs to a companion that is gone for good goes with it, also then.) In
+  force, a new installation has `modes.taken` in the first file it writes. Any other gets it from the settings window.
   - Every page has all of it from the start (`config.savedModes`: `{ is, rev }`, `is` the texts by their keys; `config.store` has none of them).
     After each change an event `modes` brings all of it again, to every page, with the next `rev`. A page takes only a higher one than it has, and
     then as a whole. `app/store.js` hands it to the runtime, in one place (`setModes`).
   - The settings window alone changes it, with `change_modes { of, was, now, rev }`. `now`: the new texts by their keys, null for one that goes. `was`: what
     each of them was, null for none; also other settings the change was worked out from, which are compared and never written. `rev`, if
     it is there: nothing at all may have changed since. The answer is `{ ok, why, is, rev }`. `of` is the mode the change is about, or null: with
-    `wild`, while Wild counts and ends by itself, its 30 minutes start anew in the same write, if anything changed. A Wild that was over
-    before the change had its turn stays over.
+    `wild`, while Wild counts and ends by itself, its 30 minutes start anew in the same write, if anything changed (and if it is in force). A
+    Wild that was over before the change could be written stays over.
+  - Whoever changes the mode or what is saved for the modes does it in turn, and a change waits for the disk in its turn. The app's look once a
+    second never waits for that: whether Wild or snow for once is over it then looks a second later.
   - All of it is saved or nothing. The app puts it on top of everything that is saved or waits to be, writes the file, and only then counts
     on it, tells it and answers. `why` is null, `conflict` (what is saved isn't what `was` says; `is` and `rev` are what it was refused by), `full` (a
-    text over 16 KB, more than 4,096 settings, or too large a file: nothing makes room for it), or `failed` (not written: nothing has changed, and no
+    text over 16 KB, more than 4,096 settings, or too large a file: nothing makes room for it; `was` and `now` have the same bounds, and nobody waits
+    for more than that), or `failed` (not written: nothing has changed, and no
     page hears of it). If somebody else wrote the file meanwhile, that is `failed` too: theirs stays, and the app's settings, without the change, go into
     the recovery file, as at any save then. In a run that saves nothing (a newer version wrote the file) it counts until the app
     ends, like any other setting then: `ok`, and `why` is `readonly`.
   - `app/modes.js` makes `saved()` and `change(what)` of the menu's `host.modes` of that: one change after the other. A window that closes waits for them.
-  - What a companion somebody made does in each mode goes with its other settings once it is gone for good. An older version that
-    deleted it left `modes.of.<id>` behind: that is cleared at the start, if the folders of those there are and of the deleted ones could both be read to the end
-    and have no file of it.
+  - What a companion somebody made does in each mode goes with its other settings once it is gone for good: once no name in the folder
+    of those there are, nor among the deleted ones, has its id in it, whatever else that name says. If one of the two can't be read to the end, it all stays. An
+    older version that deleted it left `modes.of.<id>` behind: that is cleared at the start, by the same question.
   - **Snow** (`snow.rs`). In force, each mode has a switch for it, `on.snow` in `modes.<mode>`; without a choice it is off in Ambient and on in
     the others, as in `engine/mode-rules.js`. The app goes by that where it has to know whether there can be snowballs.
     `snow_now` lets it snow from now on, also where the switch is off (`snowNow()` of `host.modes`; false, and nothing happens, as long as the

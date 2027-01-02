@@ -8,7 +8,8 @@
 //! Each mode has a switch for snow of its own. Somebody may want it to snow once all the same (`snow_now`). Then the switch stays
 //! off, and beside the shower's time (`weather.started`) it is saved that this one counts, and in which mode (`ONCE`). That is over
 //! when its snow has melted, when somebody stops it or asks for another one, and when the screen is in another mode: it is taken out
-//! then (`tidy`), so a mode that comes back doesn't bring it back.
+//! then (`tidy`), so a mode that comes back doesn't bring it back. Where what is saved for the modes isn't in force, nobody here
+//! reads it, and one that a later version left stays as it is.
 
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, WebviewWindow};
@@ -83,7 +84,7 @@ fn is_for_once(saved: &Values, now: u64, in_force: bool) -> bool {
         && (now as f64) < started + lasts as f64
 }
 
-/// Takes out what is saved of a shower for once that is over, and tells it. Under the modes' turn (`Modes::in_turn`), so it is gone
+/// Takes out what is saved of a shower for once that is over, and tells it. In the modes' turn (`Modes::in_turn`), so it is gone
 /// before the screen can be in that mode again.
 fn tidy(settings: &Settings, now: u64, in_force: bool, tell: impl FnOnce(&str, &str)) {
     if settings.look(|saved| is_left(saved, now, in_force)) {
@@ -93,7 +94,14 @@ fn tidy(settings: &Settings, now: u64, in_force: bool, tell: impl FnOnce(&str, &
 }
 
 fn is_left(saved: &Values, now: u64, in_force: bool) -> bool {
-    saved.contains_key(ONCE) && !is_for_once(saved, now, in_force)
+    in_force && saved.contains_key(ONCE) && !is_for_once(saved, now, in_force)
+}
+
+/// The same, once a second. It never waits for its turn, which somebody can have who waits for the disk: then the next look does it.
+fn look(settings: &Settings, modes: &Modes, clock: impl Fn() -> u64, in_force: bool, tell: impl FnOnce(&str, &str)) {
+    if settings.look(|saved| is_left(saved, clock(), in_force)) {
+        modes.in_turn_if_free(|| tidy(settings, clock(), in_force, tell));
+    }
 }
 
 /// Lets it snow from now on, in the mode that counts: for once where Snow is off in it. What is written is told key by key, the
@@ -148,12 +156,8 @@ pub fn modes_changed(app: &AppHandle) {
 /// Once a second: what is over by now.
 pub fn tick(app: &AppHandle) {
     let Some(settings) = app.try_state::<Settings>() else { return };
-    // (The turn is only taken if there is something to do: whoever has it may be waiting for the disk.)
-    if settings.look(|saved| is_left(saved, modes::clock(), modes::IN_FORCE)) {
-        app.state::<Overlays>().modes().in_turn(|| modes_changed(app));
-    } else {
-        follow(app);
-    }
+    look(&settings, app.state::<Overlays>().modes(), modes::clock, modes::IN_FORCE, |key, value| tell_all(app, key, value));
+    follow(app);
 }
 
 /// "Snow now", whatever the switch says in the mode that counts. True if it snows from now on.
@@ -250,7 +254,7 @@ mod tests {
             saved.insert(ONCE.into(), json!({ "started": NOW, "mode": "ambient" }).to_string());
             saved.extend(values(change));
             let once = is_for_once(&saved, now, true);
-            assert!(!is_for_once(&saved, now, false) && is_left(&saved, now, false), "not in force");
+            assert!(!is_for_once(&saved, now, false) && !is_left(&saved, now, false), "not in force: nobody reads it");
             assert_eq!(is_left(&saved, now, true), !once);
             (once, can_be(&saved, now, true))
         };
@@ -401,13 +405,89 @@ mod tests {
     }
 
     #[test]
-    fn what_is_left_from_a_version_that_knew_it_goes_where_it_does_not_count() {
+    fn what_a_later_version_left_stays_untouched_where_none_of_it_is_in_force() {
         let screen = Screen::new("left", Mode::Ambient);
         screen.asks(NOW, true).unwrap();
         screen.hears();
-        tidy(&screen.settings, NOW, false, |key, value| screen.tell(key, value));
+        let before = screen.settings.values();
+        // Its mode goes, and its time, and there are no settings of the modes' own.
+        for mode in [Mode::Ambient, Mode::Lively] {
+            let (key, text) = screen_in(mode);
+            screen.settings.set(key, &text).unwrap();
+            for now in [NOW, NOW + 600 * MINUTE] {
+                tidy(&screen.settings, now, false, |_, _| panic!("told"));
+                look(&screen.settings, &screen.modes, || now, false, |_, _| panic!("told"));
+            }
+        }
+        for key in [ONCE, STARTED] {
+            assert_eq!(screen.settings.get(key).as_ref(), before.get(key), "{key}");
+        }
+        // In force, but not taken over: it is over like any other that doesn't count.
+        screen.settings.remove(TAKEN);
+        look(&screen.settings, &screen.modes, || NOW, true, |key, value| screen.tell(key, value));
         assert_eq!(screen.hears(), [(ONCE.to_string(), String::new())]);
         assert!(screen.settings.get(ONCE).is_none() && screen.settings.get(STARTED).is_some());
+    }
+
+    #[test]
+    fn whatever_ends_it_takes_it_out_and_it_does_not_come_back() {
+        let on = json!({ "on": { "snow": true } }).to_string();
+        // What somebody saves meanwhile, and when it is looked at next.
+        let ends: [(&str, Option<(&str, String)>, u64); 5] = [
+            ("its snow has melted", None, NOW + 60 * MINUTE),
+            ("it was stopped", Some((STARTED, format!("{NOW}:{}", NOW + MINUTE))), NOW + MINUTE),
+            ("a page asked for another shower", Some((STARTED, (NOW + MINUTE).to_string())), NOW + MINUTE),
+            ("Snow is switched on", Some(("modes.ambient", on)), NOW + MINUTE),
+            ("the clock was put back", None, NOW - 2 * MINUTE),
+        ];
+        for (n, (why, saved, now)) in ends.into_iter().enumerate() {
+            let screen = Screen::new(&format!("ends-{n}"), Mode::Ambient);
+            screen.asks(NOW, true).unwrap();
+            screen.hears();
+            look(&screen.settings, &screen.modes, || NOW, true, |_, _| panic!("told before {why}"));
+            if let Some((key, text)) = &saved {
+                screen.settings.set(key, text).unwrap();
+            }
+            look(&screen.settings, &screen.modes, || now, true, |key, value| screen.tell(key, value));
+            assert_eq!(screen.hears(), [(ONCE.to_string(), String::new())], "{why}");
+            assert_eq!(screen.settings.get(ONCE), None, "{why}");
+            // By the time it had, and in its mode once more.
+            screen.goes_to(Mode::Relaxed, NOW);
+            screen.goes_to(Mode::Ambient, NOW);
+            assert!(!screen.settings.look(|saved| is_for_once(saved, NOW, true)) && screen.hears().is_empty(), "{why}");
+        }
+    }
+
+    #[test]
+    fn both_parts_of_it_are_in_the_same_file_and_count_after_a_restart() {
+        let screen = Screen::new("restart", Mode::Ambient);
+        screen.asks(NOW, true).unwrap();
+        screen.settings.flush().unwrap();
+        let again = Settings::open(&screen.dir, Timing::default(), Arc::new(|_| {})).settings;
+        assert!(again.look(|saved| is_for_once(saved, NOW + MINUTE, true) && can_be(saved, NOW + MINUTE, true)));
+        assert!(again.look(|saved| !is_left(saved, NOW + MINUTE, true) && is_left(saved, NOW + 60 * MINUTE, true)));
+        again.close();
+    }
+
+    #[test]
+    fn the_look_once_a_second_leaves_it_for_the_next_while_somebody_saves() {
+        let screen = Screen::new("look", Mode::Ambient);
+        screen.asks(NOW, true).unwrap();
+        let (modes, settings, told) = (&screen.modes, &screen.settings, std::sync::Mutex::new(Vec::new()));
+        let looks = || look(settings, modes, || NOW + 60 * MINUTE, true, |key, _| told.lock().unwrap().push(key.to_string()));
+        let (sent, looked) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            modes.in_turn(|| {
+                scope.spawn(move || {
+                    looks();
+                    sent.send(()).unwrap();
+                });
+                assert_eq!(looked.recv_timeout(std::time::Duration::from_secs(10)), Ok(()), "it goes on");
+            });
+        });
+        assert!(settings.get(ONCE).is_some() && told.lock().unwrap().is_empty());
+        looks();
+        assert_eq!((settings.get(ONCE), told.into_inner().unwrap()), (None, vec![ONCE.to_string()]));
     }
 
     #[test]
