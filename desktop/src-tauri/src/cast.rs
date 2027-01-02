@@ -1,8 +1,7 @@
 //! Who is on screen and on which monitor: the cast. Native code decides who is on screen and where
 //! every companion is; each monitor's overlay runtime only shows the ones on its monitor, and the
-//! settings window shows this list as its membership. They are spread over all monitors by the room
-//! there is (`screens.rs`): dealt that way at the start, and from then on a free one goes to a
-//! neighbouring monitor now and then, or because there is more room (`Cast::asks`). Who is on
+//! settings window shows this list as its membership. Everyone starts on the primary monitor; now
+//! and then a free one wanders to a neighbouring monitor over the edge they share. Who is on
 //! screen is saved in the settings (`SAVED_KEY`), where they are is not. Plain logic without
 //! windows, so the placement rules are tested here.
 
@@ -10,7 +9,6 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-use crate::screens::{fairest, hop, neighbours, patience, routes, targets, Hop, Route};
 use crate::system::Monitor;
 
 /// The companions on screen when nothing else is asked for: Bit, the app's face.
@@ -21,20 +19,6 @@ pub const SAVED_KEY: &str = "desktop.cast";
 
 /// How long a companion stays on one monitor before it may wander off, on average.
 pub const WANDER_EVERY: Duration = Duration::from_secs(15 * 60);
-
-// The other waits. They get shorter with `Cast::wander_every` (`Cast::scaled`).
-/// Nobody else sets off for this long after one was asked, whatever for, nor after it is over there.
-const APART: Duration = Duration::from_secs(8);
-/// Nobody sets off for this long after the monitors that take part changed: one came or went, or everything was paused.
-const SETTLES: Duration = Duration::from_secs(20);
-/// One that was asked to make room said no: the next one is asked after this, and all of them once more after that.
-const AFTER_A_NO: Duration = Duration::from_secs(10);
-const AFTER_ALL: Duration = Duration::from_secs(60);
-/// Whoever a person put somewhere isn't asked to go for this long.
-const PUT_FOR: Duration = Duration::from_secs(60 * 60);
-
-/// Whoever isn't gone this long after the question doesn't go any more.
-const ANSWER_WITHIN: Duration = Duration::from_secs(180);
 
 /// An edge of a monitor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,50 +46,16 @@ pub struct Member {
     pub id: String,
     /// `Monitor::id` of the monitor it is on.
     pub monitor: String,
-    /// Since when.
-    pub since: Instant,
     /// When it may wander to another monitor next.
     pub next_wander: Instant,
-    /// It was asked to go to another monitor and its page hasn't answered yet.
-    pub leaving: Option<Leaving>,
-    /// When a person put it where it is.
-    pub put_at: Option<Instant>,
-    /// The monitor it had to leave because that was gone: it is the first to go back.
-    pub was_on: Option<String>,
+    /// It was asked to leave over this side and hasn't answered yet (since then).
+    pub leaving: Option<(Side, Instant)>,
+    /// Which time on screen this is: another number each time it is put there. So the answer of a
+    /// page about a companion that was taken off meanwhile doesn't count for the one that is back.
+    pub stay: u64,
     /// The page that has it reported that it stopped with an error (`overlay::failed`): it is off the
     /// screen there until it is tried again, though nobody took it off.
     pub failed: Option<Failure>,
-}
-
-/// What one was asked. Only one at a time is on its way to another monitor.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Leaving {
-    /// The side of its monitor it goes over.
-    pub side: Side,
-    /// The monitor it goes to. None: that was called off. Its page still answers, and if it is gone by then, it comes back in over that side.
-    pub to: Option<String>,
-    /// The number of the question: no two have the same. Its answer counts, once, and no other one.
-    pub question: u64,
-    /// It is to make room (`Cast::makes_room`), not on a trip of its own.
-    pub room: bool,
-    pub at: Instant,
-}
-
-/// What a page answers: whether it is `gone`, or stayed.
-#[derive(Clone, Copy, Debug)]
-pub struct Answer {
-    pub question: u64,
-    pub gone: bool,
-}
-
-/// What comes of an answer.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Outcome {
-    /// Nobody waits for that answer (any more): nothing comes of it.
-    Old,
-    Stays,
-    /// It comes in there, over that side.
-    Comes { monitor: String, side: Side },
 }
 
 /// Why one stopped: the error in words, for the log, and whether it was the `last` time: its page
@@ -118,23 +68,10 @@ pub struct Failure {
 
 impl Member {
     /// It is on another monitor now, where the page there shows it anew.
-    pub fn moves_to(&mut self, monitor: String, now: Instant) {
+    pub fn moves_to(&mut self, monitor: String) {
         self.monitor = monitor;
-        self.since = now;
         self.leaving = None;
-        self.put_at = None;
-        self.was_on = None;
         self.failed = None;
-    }
-
-    /// Whether it is on its way to another monitor, as far as anybody knows.
-    fn goes(&self) -> bool {
-        self.leaving.as_ref().is_some_and(|l| l.to.is_some())
-    }
-
-    /// Whether it can be asked to go somewhere else. `put_for`: how long it stays where a person put it.
-    fn may_go(&self, now: Instant, put_for: Duration) -> bool {
-        self.leaving.is_none() && self.failed.is_none() && self.put_at.is_none_or(|at| now >= at + put_for)
     }
 }
 
@@ -160,11 +97,6 @@ impl Rng {
     pub fn around(&mut self, mean: Duration) -> Duration {
         mean.mul_f64(0.67 + 0.66 * self.unit())
     }
-    /// The first wait of somebody whose others are about `mean`: from a fifteenth to four thirds of that (1 to 20 minutes), so that
-    /// those who begin together don't all go at once.
-    fn first(&mut self, mean: Duration) -> Duration {
-        mean.mul_f64((1.0 + 19.0 * self.unit()) / 15.0)
-    }
     pub fn pick<T: Copy>(&mut self, items: &[T]) -> Option<T> {
         if items.is_empty() {
             return None;
@@ -182,42 +114,16 @@ pub fn ordered(mut monitors: Vec<Monitor>) -> Vec<Monitor> {
 pub struct Cast {
     pub members: Vec<Member>,
     pub wander_every: Duration,
-    /// How many questions were asked (`Leaving::question`).
-    questions: u64,
-    pace: Pace,
-}
-
-/// What `Cast::asks` keeps in mind from one second to the next.
-#[derive(Debug, Default)]
-struct Pace {
-    /// The monitors that took part the last time, and until when nobody sets off because others did before.
-    seen: Vec<Monitor>,
-    settles: Option<Instant>,
-    /// Nobody sets off before that, since somebody just did.
-    calm: Option<Instant>,
-    /// Since when somebody is to make room, and by how much this wait is longer than others.
-    uneven: Option<(Instant, f64)>,
-    /// Who said no to that, and when the next one is asked.
-    refused: Vec<String>,
-    again: Option<Instant>,
-}
-
-impl Pace {
-    /// It is as it should be, or begins anew: nobody has to make room.
-    fn even(&mut self) {
-        self.uneven = None;
-        self.refused.clear();
-        self.again = None;
-    }
+    /// How many times somebody was put on screen (`Member::stay`).
+    stays: u64,
 }
 
 impl Cast {
     /// Everyone in `lists` (one list per monitor in `ordered` order; more lists than monitors
     /// put the rest on the primary). An id listed twice is kept once, where it was first listed.
-    /// Without monitors they all wait for their place (`rehome`).
     pub fn new(lists: &[Vec<String>], monitors: &[Monitor], wander_every: Duration, now: Instant, rng: &mut Rng) -> Cast {
         let primary = monitors.first().map(|m| m.id.clone()).unwrap_or_default();
-        let mut cast = Cast { members: Vec::new(), wander_every, questions: 0, pace: Pace::default() };
+        let mut cast = Cast { members: Vec::new(), wander_every, stays: 0 };
         for (i, list) in lists.iter().enumerate() {
             let monitor = monitors.get(i).map_or(primary.clone(), |m| m.id.clone());
             for id in list {
@@ -248,10 +154,9 @@ impl Cast {
         if self.get(id).is_some() {
             return false;
         }
-        let next_wander = now + rng.first(self.wander_every);
-        self.members.push(Member {
-            id: id.to_string(), monitor: monitor.to_string(), since: now, next_wander, leaving: None, put_at: None, was_on: None, failed: None,
-        });
+        let next_wander = now + rng.around(self.wander_every);
+        self.stays += 1;
+        self.members.push(Member { id: id.to_string(), monitor: monitor.to_string(), next_wander, leaving: None, stay: self.stays, failed: None });
         true
     }
 
@@ -262,242 +167,59 @@ impl Cast {
     }
 
     /// Where a Show me plays (`panel::show_me`): on the monitor of the companion `id`, else on its
-    /// partner's (`with`), else on the monitor `visits` (both come as visitors there). A partner on screen on
+    /// partner's (`with`), else on `primary` (both come as visitors there). A partner on screen on
     /// another monitor than that comes over to it: `partner_from` is the monitor it leaves.
-    pub fn show_place(&self, id: &str, with: Option<&str>, visits: &str) -> ShowPlace {
+    pub fn show_place(&self, id: &str, with: Option<&str>, primary: &str) -> ShowPlace {
         let partner = with.and_then(|w| self.get(w));
-        let monitor = self.get(id).or(partner).map_or_else(|| visits.to_string(), |m| m.monitor.clone());
+        let monitor = self.get(id).or(partner).map_or_else(|| primary.to_string(), |m| m.monitor.clone());
         let partner_from = partner.filter(|p| p.monitor != monitor).map(|p| p.monitor.clone());
         ShowPlace { monitor, partner_from }
     }
 
-    /// How many are on each of `screens`. Who is on the way counts where it goes, as long as that is one of them.
-    fn counts(&self, screens: &[&Monitor]) -> Vec<usize> {
-        let place = |id: &str| screens.iter().position(|s| s.id == id);
-        let mut out = vec![0; screens.len()];
-        for m in &self.members {
-            let goes_to = m.leaving.as_ref().and_then(|l| l.to.as_deref());
-            if let Some(i) = goes_to.and_then(|to| place(to)).or_else(|| place(&m.monitor)) {
-                out[i] += 1;
-            }
-        }
-        out
-    }
-
-    /// The one of `screens` where one more goes (`screens::fairest`).
-    pub fn fairest(&self, screens: &[&Monitor]) -> Option<String> {
-        fairest(screens, &self.counts(screens)).map(|i| screens[i].id.clone())
-    }
-
-    /// Members that are on none of the monitors `there` (theirs is gone, or they have none yet) move to
-    /// `screens`, one after the other to where it is their turn. Returns who moved. With no screens
-    /// nobody moves (they wait for one).
-    pub fn rehome(&mut self, there: &[&str], screens: &[&Monitor], now: Instant) -> Vec<String> {
-        let gone = |m: &Member| !there.contains(&m.monitor.as_str());
-        // (Where they were going doesn't count any more.)
-        self.members.iter_mut().filter(|m| gone(m)).for_each(|m| m.leaving = None);
+    /// Members on monitors that are gone move to the first of `monitors` (the primary).
+    /// Returns who moved. With no monitors at all nobody moves (they wait for one).
+    pub fn rehome(&mut self, monitors: &[Monitor]) -> Vec<String> {
+        let Some(home) = monitors.first() else { return Vec::new() };
         let mut moved = Vec::new();
-        for i in 0..self.members.len() {
-            if !gone(&self.members[i]) {
-                continue;
+        for m in &mut self.members {
+            if !monitors.iter().any(|x| x.id == m.monitor) {
+                m.moves_to(home.id.clone());
+                moved.push(m.id.clone());
             }
-            let Some(to) = self.fairest(screens) else { break };
-            let m = &mut self.members[i];
-            let from = std::mem::take(&mut m.monitor);
-            m.moves_to(to, now);
-            m.was_on = (!from.is_empty()).then_some(from);
-            moved.push(m.id.clone());
         }
         moved
     }
 
-    /// A person put it where it is now.
-    pub fn put(&mut self, id: &str, now: Instant) {
-        if let Some(m) = self.get_mut(id) {
-            m.put_at = Some(now);
-            m.was_on = None;
-        }
-    }
-
-    /// That monitor is paused: nobody goes away from it any more, and nobody anywhere sets off for a while, however short the pause is.
-    pub fn calls_off(&mut self, monitor: &str) {
-        for asked in self.members.iter_mut().filter(|m| m.monitor == monitor).filter_map(|m| m.leaving.as_mut()) {
-            asked.to = None;
-        }
-        self.rests();
-    }
-
-    /// The page of that monitor is gone, and with it what it was asked: everybody is still there.
-    pub fn starts_over(&mut self, monitor: &str) {
-        for m in self.members.iter_mut().filter(|m| m.monitor == monitor) {
-            m.leaving = None;
-        }
-    }
-
-    /// Who was asked and isn't gone by now doesn't go any more: as if it had said no.
-    pub fn forgets(&mut self, now: Instant) {
-        for i in 0..self.members.len() {
-            let Some(asked) = self.members[i].leaving.as_mut() else { continue };
-            if asked.to.is_none() || now.saturating_duration_since(asked.at) <= ANSWER_WITHIN {
-                continue;
-            }
-            asked.to = None;
-            if asked.room {
-                self.refuses(i, now);
-            }
-        }
-    }
-
-    /// Nobody can go anywhere now. When that is over, it is as if the monitors were others.
-    pub fn rests(&mut self) {
-        self.pace.seen.clear();
-    }
-
-    /// Who is asked now to go to another monitor, if anybody (what it is asked is in its `leaving`). Call it once a second. `screens` are
-    /// the monitors that take part, in overlay order; `held` says who is in the person's hand.
-    ///
-    /// Somebody is asked because there is more room elsewhere, or because its own time has come. Nobody as long as another one is on its way,
-    /// nor within `APART` after it was asked or is over there, nor for a while after the monitors changed or were paused: whoever's time
-    /// came in that while gets another one, so that they don't all go at once.
-    pub fn asks(&mut self, screens: &[&Monitor], now: Instant, rng: &mut Rng, held: impl Fn(&str) -> bool) -> Option<String> {
-        if !same_screens(&self.pace.seen, screens) {
-            self.pace.seen = screens.iter().map(|&m| m.clone()).collect();
-            self.pace.settles = Some(now + self.scaled(SETTLES));
-            self.pace.even();
-        }
-        if self.pace.settles.is_some_and(|until| now < until) {
-            let every = self.wander_every;
-            for m in self.members.iter_mut().filter(|m| now >= m.next_wander) {
-                m.next_wander = now + rng.first(every);
-            }
-            return None;
-        }
-        if screens.len() < 2 || self.pace.calm.is_some_and(|until| now < until) || self.members.iter().any(Member::goes) {
-            return None;
-        }
-        let (counts, routes) = (self.counts(screens), routes(screens));
-        let goal = targets(screens, counts.iter().sum());
-        let (who, side, to, room) = match self.makes_room(screens, (&counts, &goal), &routes, now, rng, &held) {
-            Some((who, side, to)) => (who, side, to, true),
-            None => self.wanders(screens, (&counts, &goal), &routes, now, rng, &held).map(|(who, side, to)| (who, side, to, false))?,
-        };
-        self.questions += 1;
-        self.pace.calm = Some(now + self.scaled(APART));
-        let (question, next_wander) = (self.questions, now + rng.around(self.wander_every));
-        let m = &mut self.members[who];
-        m.next_wander = next_wander;
-        m.leaving = Some(Leaving { side, to: Some(screens[to].id.clone()), question, room, at: now });
-        Some(m.id.clone())
-    }
-
-    /// Somebody goes where there is more room, if it has been uneven for long enough (`screens::patience`). Who came from that monitor
-    /// when it went goes first, then whoever has been where it is the longest. One that says no is left alone: somebody else is
-    /// asked, and all of them once more a while later.
-    fn makes_room(
+    /// The next one to wander off, if anyone's time has come: its id, the side of its monitor it
+    /// leaves over, and that side's neighbour. `may` says whether a monitor can take part (its
+    /// overlay is ready and not paused). A member whose time came but who can't go now (no
+    /// neighbour) tries again a while later. One that stopped with an error stays where it is.
+    pub fn wanderer(
         &mut self,
-        screens: &[&Monitor],
-        (counts, goal): (&[usize], &[usize]),
-        routes: &[Route],
+        monitors: &[Monitor],
         now: Instant,
         rng: &mut Rng,
-        held: &impl Fn(&str) -> bool,
-    ) -> Option<(usize, Side, usize)> {
-        let Some(wait) = patience(counts, goal) else {
-            self.pace.even();
-            return None;
-        };
-        let (since, longer) = *self.pace.uneven.get_or_insert_with(|| (now, rng.around(Duration::from_secs(1)).as_secs_f64()));
-        if now < since + self.scaled(wait).mul_f64(longer) || self.pace.again.is_some_and(|at| now < at) {
-            return None;
-        }
-        let put_for = self.scaled(PUT_FOR);
-        let free = |m: &Member, on: &str| m.monitor == on && m.may_go(now, put_for) && !held(&m.id) && !self.pace.refused.contains(&m.id);
-        let can: Vec<bool> = screens.iter().map(|s| self.members.iter().any(|m| free(m, &s.id))).collect();
-        if let Some(Hop { from, side, next, to }) = hop(counts, goal, routes, &can) {
-            let (from, to) = (&screens[from].id, &screens[to].id);
-            let who = self.members.iter().enumerate()
-                .filter(|&(_, m)| free(m, from))
-                .min_by_key(|&(_, m)| (m.was_on.as_ref() != Some(to), m.since))
-                .map(|(i, _)| i);
-            return who.map(|who| (who, side, next));
-        }
-        if !self.pace.refused.is_empty() {
-            self.pace.refused.clear();
-            self.pace.again = Some(now + self.scaled(AFTER_ALL));
-        }
-        None
-    }
-
-    /// The next one to wander off, if anyone's time has come: to a neighbour, as long as no screen has two more or two fewer than
-    /// belong there then. One that can't go now tries again a while later.
-    fn wanders(
-        &mut self,
-        screens: &[&Monitor],
-        (counts, goal): (&[usize], &[usize]),
-        routes: &[Route],
-        now: Instant,
-        rng: &mut Rng,
-        held: &impl Fn(&str) -> bool,
-    ) -> Option<(usize, Side, usize)> {
-        let (every, put_for) = (self.wander_every, self.scaled(PUT_FOR));
-        for (who, m) in self.members.iter_mut().enumerate() {
-            if now < m.next_wander {
+        may: impl Fn(&str) -> bool,
+    ) -> Option<(String, Side, String)> {
+        let every = self.wander_every;
+        for m in &mut self.members {
+            if m.leaving.is_some() || m.failed.is_some() || now < m.next_wander {
                 continue;
             }
             m.next_wander = now + rng.around(every);
-            let Some(from) = screens.iter().position(|s| s.id == m.monitor) else { continue };
-            if !m.may_go(now, put_for) || held(&m.id) {
+            if !may(&m.monitor) {
                 continue;
             }
-            let fits = |to: usize| (0..counts.len()).all(|i| (counts[i] + usize::from(i == to)).abs_diff(goal[i] + usize::from(i == from)) <= 1);
-            let open: Vec<(usize, Side)> = neighbours(routes, from).into_iter().filter(|&(to, _)| fits(to)).collect();
-            if let Some((to, side)) = rng.pick(&open) {
-                return Some((who, side, to));
+            let options: Vec<(usize, Side)> = neighbours(monitors, &m.monitor)
+                .into_iter()
+                .filter(|&(i, _)| may(&monitors[i].id))
+                .collect();
+            if let Some((i, side)) = rng.pick(&options) {
+                return Some((m.id.clone(), side, monitors[i].id.clone()));
             }
         }
         None
     }
-
-    /// The page of `monitor` answers for `id`. Gone over the edge, it comes in on the monitor it was asked to go to, if that is one of `screens`
-    /// now and nothing called it off. Else it comes back in where it went out. Nothing at all comes of an answer to another question than the
-    /// one that is open: it came late, or twice, or from a page that loaded anew since.
-    pub fn answers(&mut self, id: &str, monitor: &str, Answer { question, gone }: Answer, screens: &[&Monitor], now: Instant) -> Outcome {
-        let Some(i) = self.members.iter().position(|m| m.id == id && m.monitor == monitor) else { return Outcome::Old };
-        let Some(asked) = self.members[i].leaving.take_if(|l| l.question == question) else { return Outcome::Old };
-        if !gone {
-            if asked.room && asked.to.is_some() {
-                self.refuses(i, now);
-            }
-            return Outcome::Stays;
-        }
-        self.pace.calm = Some(now + self.scaled(APART));
-        let Some(to) = asked.to.filter(|to| screens.iter().any(|s| s.id == *to)) else {
-            return Outcome::Comes { monitor: monitor.to_string(), side: asked.side };
-        };
-        if asked.room {
-            // The next wait counts from when this one set out.
-            let longer = self.pace.uneven.map_or(1.0, |(_, longer)| longer);
-            self.pace.even();
-            self.pace.uneven = Some((asked.at, longer));
-        }
-        self.members[i].moves_to(to.clone(), now);
-        Outcome::Comes { monitor: to, side: asked.side.opposite() }
-    }
-
-    fn refuses(&mut self, i: usize, now: Instant) {
-        self.pace.refused.push(self.members[i].id.clone());
-        self.pace.again = Some(now + self.scaled(AFTER_A_NO));
-    }
-
-    /// `COMPANIONS_DEBUG_WANDER` makes the other waits shorter in the same proportion.
-    fn scaled(&self, wait: Duration) -> Duration {
-        wait.mul_f64(self.wander_every.as_secs_f64() / WANDER_EVERY.as_secs_f64())
-    }
-}
-
-fn same_screens(before: &[Monitor], now: &[&Monitor]) -> bool {
-    before.len() == now.len()
-        && before.iter().zip(now).all(|(a, b)| a.id == b.id && a.primary == b.primary && a.bounds == b.bounds && a.scale == b.scale)
 }
 
 /// Where a Show me plays (`Cast::show_place`).
@@ -578,6 +300,53 @@ pub fn restore(saved: Option<&str>, known: impl Fn(&str) -> bool) -> Vec<String>
     ids
 }
 
+/// The monitors that share a stretch of edge with `from` (corners don't count), and the side of
+/// `from` each is on.
+pub fn neighbours(monitors: &[Monitor], from: &str) -> Vec<(usize, Side)> {
+    let Some(a) = monitors.iter().find(|m| m.id == from) else { return Vec::new() };
+    let a = a.bounds;
+    let mut out = Vec::new();
+    for (i, m) in monitors.iter().enumerate() {
+        if m.id == from {
+            continue;
+        }
+        let b = m.bounds;
+        let rows = a.bottom.min(b.bottom) - a.top.max(b.top);
+        let cols = a.right.min(b.right) - a.left.max(b.left);
+        let side = if rows > 0 && b.left == a.right {
+            Some(Side::Right)
+        } else if rows > 0 && b.right == a.left {
+            Some(Side::Left)
+        } else if cols > 0 && b.top == a.bottom {
+            Some(Side::Bottom)
+        } else if cols > 0 && b.bottom == a.top {
+            Some(Side::Top)
+        } else {
+            None
+        };
+        if let Some(side) = side {
+            out.push((i, side));
+        }
+    }
+    out
+}
+
+/// The monitor across `side` of `from` (the one sharing most of that edge), if any.
+pub fn across(monitors: &[Monitor], from: &str, side: Side) -> Option<String> {
+    let a = monitors.iter().find(|m| m.id == from)?.bounds;
+    neighbours(monitors, from)
+        .into_iter()
+        .filter(|&(_, s)| s == side)
+        .max_by_key(|&(i, _)| {
+            let b = monitors[i].bounds;
+            match side {
+                Side::Left | Side::Right => a.bottom.min(b.bottom) - a.top.max(b.top),
+                Side::Top | Side::Bottom => a.right.min(b.right) - a.left.max(b.left),
+            }
+        })
+        .map(|(i, _)| monitors[i].id.clone())
+}
+
 /// Where along the edge it comes in (0..1 of the target's width, for the top and bottom; the
 /// floor decides the height for the sides): from the point it left, in desktop coordinates.
 pub fn entry_at(target: &Monitor, side: Side, x: i32) -> f64 {
@@ -589,10 +358,6 @@ pub fn entry_at(target: &Monitor, side: Side, x: i32) -> f64 {
         Side::Left | Side::Right => 0.5,
     }
 }
-
-#[cfg(test)]
-#[path = "cast_tests.rs"]
-mod over_hours;
 
 #[cfg(test)]
 mod tests {
@@ -612,10 +377,6 @@ mod tests {
             monitor(LAPTOP, false, Rect::new(-1920, 120, 0, 1200), 1.25),
             monitor(PRIMARY, true, Rect::new(0, 0, 1920, 1080), 1.0),
         ])
-    }
-
-    fn refs(monitors: &[Monitor]) -> Vec<&Monitor> {
-        monitors.iter().collect()
     }
 
     fn lists(spec: &str) -> Vec<Vec<String>> {
@@ -671,13 +432,18 @@ mod tests {
         assert!(c.get("chrome").unwrap().next_wander > now);
         assert_eq!(c.remove("terminal").map(|t| t.monitor).as_deref(), Some(LAPTOP));
         assert!(c.remove("terminal").is_none());
+        let first = c.get("chrome").unwrap().stay;
+        c.remove("chrome");
+        assert!(c.add("chrome", PRIMARY, now, &mut rng));
+        assert!(c.get("chrome").unwrap().stay > first, "back on screen is another stay");
         assert_eq!(saved(&c.ids()), r#"["clawd","chrome"]"#);
 
-        // Restored at start: the same list.
+        // Restored at start: the same list, everyone then on the primary.
         let known: Vec<String> = ["clawd", "chrome", "terminal"].iter().map(|s| s.to_string()).collect();
         let ids = restore(Some(&saved(&c.ids())), Some(&known));
         assert_eq!(ids, ["clawd", "chrome"]);
-        assert_eq!(Cast::new(&[ids], &m, WANDER_EVERY, now, &mut rng).ids(), ["clawd", "chrome"]);
+        let back = Cast::new(&[ids], &m, WANDER_EVERY, now, &mut rng);
+        assert_eq!(back.on(PRIMARY), ["clawd", "chrome"]);
 
         // Nothing saved, or something unreadable: the default.
         assert_eq!(restore(None, Some(&known)), DEFAULT_CAST);
@@ -756,268 +522,103 @@ mod tests {
     }
 
     #[test]
-    fn everybody_is_dealt_over_the_monitors_at_the_start_and_who_comes_later_moves_nobody() {
-        let (m, now, mut rng) = (desk(), Instant::now(), Rng::new(5));
-        let there = [PRIMARY, LAPTOP];
-        let mut c = Cast::new(&lists("a,b,c,d,e"), &[], WANDER_EVERY, now, &mut rng);
-        assert!(there.iter().all(|id| c.on(id).is_empty()), "they wait for their place");
-        assert_eq!(c.rehome(&there, &refs(&m), now).len(), 5);
-        assert_eq!(c.on(PRIMARY), ["a", "c", "e"]);
-        assert_eq!(c.on(LAPTOP), ["b", "d"]);
-        assert!(c.members.iter().all(|m| m.was_on.is_none()));
-        // The same on two starts in a row, and the next one goes where one is missing.
-        let mut again = Cast::new(&lists("a,b,c,d,e"), &[], WANDER_EVERY, now, &mut rng);
-        again.rehome(&there, &refs(&m), now);
-        assert_eq!(again.on(PRIMARY), c.on(PRIMARY));
-        for (id, want) in [("f", LAPTOP), ("g", PRIMARY), ("h", LAPTOP), ("i", PRIMARY)] {
-            let to = c.fairest(&refs(&m)).unwrap();
-            assert_eq!(to, want, "{id}");
-            assert!(c.add(id, &to, now, &mut rng));
-        }
-        assert_eq!((c.on(PRIMARY).len(), c.on(LAPTOP).len()), (5, 4), "the primary has more room");
-        c.remove("b");
-        assert_eq!(c.fairest(&refs(&m)).as_deref(), Some(LAPTOP));
-        assert_eq!(c.fairest(&refs(&m)[1..]).as_deref(), Some(LAPTOP), "the primary doesn't take part now");
-        // Who is on the way counts where it goes.
-        let mut c = cast("a,b;c", &m);
-        let leaving = Leaving { side: Side::Left, to: Some(LAPTOP.into()), question: 1, room: false, at: now };
-        c.get_mut("a").unwrap().leaving = Some(leaving);
-        assert_eq!(c.counts(&refs(&m)), [1, 2]);
-        assert_eq!(c.counts(&refs(&m)[..1]), [2], "as long as that takes part");
-        c.calls_off(PRIMARY);
-        assert_eq!(c.counts(&refs(&m)), [2, 1], "and nothing calls it off");
-    }
-
-    #[test]
     fn unplugging_a_monitor_moves_its_companions_and_loses_nobody() {
-        let (m, now) = (desk(), Instant::now());
+        let m = desk();
         let mut c = cast("clawd,chrome;terminal,explorer", &m);
         // The primary is unplugged: the laptop becomes the primary at the origin.
-        let after = [monitor(LAPTOP, true, Rect::new(0, 0, 1920, 1080), 1.25)];
-        let moved = c.rehome(&[LAPTOP], &refs(&after), now);
+        let after = vec![monitor(LAPTOP, true, Rect::new(0, 0, 1920, 1080), 1.25)];
+        let moved = c.rehome(&after);
         assert_eq!(sorted(moved), ["chrome", "clawd"]);
         assert_eq!(sorted(c.on(LAPTOP)), ["chrome", "clawd", "explorer", "terminal"]);
         assert_eq!(c.members.len(), 4);
-        // Plugged in again: nobody moves at once (they go over later).
-        assert!(c.rehome(&[PRIMARY, LAPTOP], &refs(&m), now).is_empty());
+        // Plugged in again: nobody moves on their own (they wander later).
+        assert!(c.rehome(&desk()).is_empty());
         // No monitors for a moment (all off): everyone waits where they were.
-        assert!(c.rehome(&[], &[], now).is_empty());
+        assert!(c.rehome(&[]).is_empty());
         assert_eq!(c.on(LAPTOP).len(), 4);
     }
 
     #[test]
-    fn who_was_on_a_monitor_that_goes_is_dealt_over_the_others() {
-        let (now, at) = (Instant::now(), |id: &str, left: i32| monitor(id, id == "A", Rect::new(left, 0, left + 1920, 1080), 1.0));
-        let m = [at("A", 0), at("B", 1920), at("C", 3840)];
-        let mut c = cast("a,b;c,d;e,f,g", &m);
-        // One of them was about to go over to the one that goes, one was about to leave it.
-        let leaving = |to: &str| Some(Leaving { side: Side::Right, to: Some(to.into()), question: 1, room: false, at: now });
-        c.get_mut("d").unwrap().leaving = leaving("C");
-        c.get_mut("e").unwrap().leaving = leaving("B");
-        assert_eq!(c.rehome(&["A", "B"], &refs(&m[..2]), now), ["e", "f", "g"]);
-        assert_eq!((c.on("A"), c.on("B")), (lists("a,b,e,g")[0].clone(), lists("c,d,f")[0].clone()));
-        assert!(c.get("e").unwrap().leaving.is_none() && c.get("d").unwrap().leaving.is_some());
-        assert!(["e", "f", "g"].iter().all(|id| c.get(id).unwrap().was_on.as_deref() == Some("C")));
-    }
-
-    /// Everybody's own time is far off, and the monitors have been there for a while.
-    fn settled(spec: &str, screens: &[&Monitor], monitors: &[Monitor], rng: &mut Rng) -> (Cast, Instant) {
-        let (mut c, start) = (cast(spec, monitors), Instant::now());
-        c.members.iter_mut().for_each(|m| m.next_wander = start + Duration::from_secs(86400));
-        assert!(c.asks(screens, start, rng, |_| false).is_none());
-        (c, start + SETTLES)
-    }
-
-    /// Asks once a second from `at` on; who is asked first, and after how long.
-    fn first_asked(c: &mut Cast, screens: &[&Monitor], at: Instant, rng: &mut Rng) -> (String, Duration) {
-        (0..3600).map(Duration::from_secs).find_map(|after| c.asks(screens, at + after, rng, |_| false).map(|id| (id, after))).unwrap()
+    fn a_leaving_member_on_a_removed_monitor_is_no_longer_leaving() {
+        let m = desk();
+        let mut c = cast(";terminal", &m);
+        c.get_mut("terminal").unwrap().leaving = Some((Side::Right, Instant::now()));
+        c.rehome(&m[..1]);
+        let t = c.get("terminal").unwrap();
+        assert_eq!((t.monitor.as_str(), t.leaving), (PRIMARY, None));
     }
 
     #[test]
-    fn wandering_waits_its_turn_and_needs_somewhere_to_go() {
+    fn neighbours_share_an_edge() {
         let m = desk();
-        let (screens, mut rng) = (refs(&m), Rng::new(3));
-        let (mut c, start) = (cast("clawd", &m), Instant::now());
-        let (soon, late) = (start + Duration::from_secs(55), start + Duration::from_secs(20 * 60 + 5));
-        assert!(c.get("clawd").unwrap().next_wander > soon && c.get("clawd").unwrap().next_wander < late);
-        let due = |c: &mut Cast, at: Instant| c.members.iter_mut().for_each(|m| m.next_wander = at);
+        assert_eq!(neighbours(&m, PRIMARY), [(1, Side::Left)]);
+        assert_eq!(neighbours(&m, LAPTOP), [(0, Side::Right)]);
+        assert_eq!(across(&m, LAPTOP, Side::Right).as_deref(), Some(PRIMARY));
+        assert_eq!(across(&m, LAPTOP, Side::Left), None);
+        // Stacked: one above the other.
+        let stacked = ordered(vec![
+            monitor("A", true, Rect::new(0, 0, 1920, 1080), 1.0),
+            monitor("B", false, Rect::new(200, -1440, 2760, 0), 1.5),
+        ]);
+        assert_eq!(neighbours(&stacked, "A"), [(1, Side::Top)]);
+        assert_eq!(neighbours(&stacked, "B"), [(0, Side::Bottom)]);
+        // Only the corners touch: not neighbours.
+        let corner = vec![
+            monitor("A", true, Rect::new(0, 0, 1920, 1080), 1.0),
+            monitor("B", false, Rect::new(1920, 1080, 3840, 2160), 1.0),
+        ];
+        assert!(neighbours(&corner, "A").is_empty());
+        // Three in a row: the middle one has two.
+        let row = ordered(vec![
+            monitor("L", false, Rect::new(-1920, 0, 0, 1080), 1.0),
+            monitor("M", true, Rect::new(0, 0, 1920, 1080), 1.0),
+            monitor("R", false, Rect::new(1920, 0, 3840, 1080), 1.0),
+        ]);
+        let sides: Vec<Side> = neighbours(&row, "M").into_iter().map(|(_, s)| s).collect();
+        assert_eq!(sides, [Side::Left, Side::Right]);
+        assert_eq!(neighbours(&row, "nowhere"), []);
+    }
 
-        // The monitors were just looked at for the first time: whose time comes now gets another one.
-        due(&mut c, start);
-        assert!(c.asks(&screens, start, &mut rng, |_| false).is_none());
-        assert!(c.get("clawd").unwrap().next_wander > soon);
-        let now = start + SETTLES;
-        assert!(c.asks(&screens, now, &mut rng, |_| false).is_none(), "not yet");
-        due(&mut c, now);
-        assert_eq!(c.asks(&screens, now, &mut rng, |_| false).as_deref(), Some("clawd"));
-        let asked = Leaving { side: Side::Left, to: Some(LAPTOP.into()), question: 1, room: false, at: now };
-        let clawd = c.get("clawd").unwrap();
-        assert!(clawd.leaving.as_ref() == Some(&asked) && clawd.next_wander > now);
+    #[test]
+    fn across_picks_the_monitor_sharing_most_of_the_edge() {
+        let m = vec![
+            monitor("A", true, Rect::new(0, 0, 1920, 1080), 1.0),
+            monitor("B", false, Rect::new(1920, -900, 3000, 100), 1.0),  // 100 rows shared
+            monitor("C", false, Rect::new(1920, 100, 3000, 1100), 1.0),  // 980 rows shared
+        ];
+        assert_eq!(across(&m, "A", Side::Right).as_deref(), Some("C"));
+    }
 
-        // Not asked again while it's still deciding, nor while it is stopped by an error, in the hand or was put there.
-        let later = now + Duration::from_secs(100);
-        let asks = |c: &mut Cast, screens: &[&Monitor], held: bool, rng: &mut Rng| {
-            due(c, later);
-            c.asks(screens, later, rng, |_| held).is_some()
-        };
-        assert!(!asks(&mut c, &screens, false, &mut rng));
-        c.starts_over(PRIMARY);
+    #[test]
+    fn wandering_waits_its_turn_and_needs_a_neighbour() {
+        let m = desk();
+        let start = Instant::now();
+        let mut rng = Rng::new(3);
+        let mut c = Cast::new(&lists("clawd"), &m, Duration::from_secs(60), start, &mut rng);
+        let due = c.get("clawd").unwrap().next_wander;
+        assert!(due >= start + Duration::from_secs(40) && due <= start + Duration::from_secs(80));
+        assert!(c.wanderer(&m, start, &mut rng, |_| true).is_none(), "not yet");
+        let (id, side, to) = c.wanderer(&m, due, &mut rng, |_| true).unwrap();
+        assert_eq!((id.as_str(), side, to.as_str()), ("clawd", Side::Left, LAPTOP));
+        // Asked: rescheduled, and not asked again while it's still deciding.
+        let m0 = c.get_mut("clawd").unwrap();
+        assert!(m0.next_wander > due);
+        m0.leaving = Some((side, due));
+        let later = due + Duration::from_secs(3600);
+        assert!(c.wanderer(&m, later, &mut rng, |_| true).is_none());
+        // Answered: it may go again once its time comes, but not while it is stopped by an error.
+        c.get_mut("clawd").unwrap().leaving = None;
         c.get_mut("clawd").unwrap().failed = Some(Failure { text: "oops".into(), last: false });
-        assert!(!asks(&mut c, &screens, false, &mut rng));
-        assert!(c.get("clawd").unwrap().next_wander > later, "and has another time");
+        assert!(c.wanderer(&m, later, &mut rng, |_| true).is_none());
         c.get_mut("clawd").unwrap().failed = None;
-        assert!(!asks(&mut c, &screens, true, &mut rng));
-        c.put("clawd", now);
-        assert!(!asks(&mut c, &screens, false, &mut rng));
-        c.get_mut("clawd").unwrap().put_at = None;
-        assert!(asks(&mut c, &screens, false, &mut rng));
-        // One monitor: nowhere to go, also after it was the only one for a while.
-        c.starts_over(PRIMARY);
-        due(&mut c, later);
-        for after in [0, 60] {
-            assert!(c.asks(&screens[..1], later + Duration::from_secs(after), &mut rng, |_| false).is_none());
-        }
-    }
-
-    #[test]
-    fn two_never_set_off_together_and_nobody_goes_where_there_are_enough() {
-        let m = [monitor("A", true, Rect::new(0, 0, 1920, 1080), 1.0), monitor("B", false, Rect::new(1920, 0, 3840, 1080), 1.0)];
-        let (screens, mut rng) = (refs(&m), Rng::new(3));
-        let (mut c, now) = settled("a,b,c;d,e,f", &screens, &m, &mut rng);
-        for id in ["a", "b", "d"] {
-            c.get_mut(id).unwrap().next_wander = now;
-        }
-        assert_eq!(c.asks(&screens, now, &mut rng, |_| false).as_deref(), Some("a"));
-        // Not as long as that one is on its way, nor right after it is over there.
-        let there = now + Duration::from_secs(60);
-        assert!((0..=60).all(|s| c.asks(&screens, now + Duration::from_secs(s), &mut rng, |_| false).is_none()));
-        assert_eq!(c.answers("a", "A", Answer { question: 1, gone: true }, &screens, there), Outcome::Comes { monitor: "B".into(), side: Side::Left });
-        assert!(c.asks(&screens, there + Duration::from_secs(7), &mut rng, |_| false).is_none());
-        // Two on A and four on B now: one more there would be too many, one from there is fine.
-        assert_eq!(c.asks(&screens, there + APART, &mut rng, |_| false).as_deref(), Some("d"));
-        assert!(c.get("b").unwrap().leaving.is_none() && c.get("b").unwrap().next_wander > there + APART);
-    }
-
-    #[test]
-    fn a_trip_of_its_own_waits_for_the_one_that_makes_room() {
-        let at = |id: &str, left: i32| monitor(id, id == "A", Rect::new(left, 0, left + 1920, 1080), 1.0);
-        let m = [at("A", 0), at("B", 1920), at("C", 3840)];
-        let (screens, mut rng) = (refs(&m), Rng::new(3));
-        // Two, nobody and one: somebody goes from A to B. That C's one has its time meanwhile would leave nobody there.
-        let (mut c, start) = settled("a,b;;c", &screens, &m, &mut rng);
-        let (id, after) = first_asked(&mut c, &screens, start, &mut rng);
-        let question = c.get(&id).unwrap().leaving.clone().unwrap();
-        assert!(question.room && c.get(&id).unwrap().monitor == "A" && question.to.as_deref() == Some("B"));
-        let asked = start + after;
-        c.get_mut("c").unwrap().next_wander = asked;
-        assert!((0..=60).all(|s| c.asks(&screens, asked + Duration::from_secs(s), &mut rng, |_| false).is_none()));
-        // Once it is over there, and a little later.
-        let there = asked + Duration::from_secs(60);
-        c.answers(&id, "A", Answer { question: question.question, gone: true }, &screens, there);
-        assert_eq!(["A", "B", "C"].map(|on| c.on(on).len()), [1, 1, 1]);
-        assert!(c.asks(&screens, there + Duration::from_secs(7), &mut rng, |_| false).is_none());
-        assert_eq!(c.asks(&screens, there + APART, &mut rng, |_| false).as_deref(), Some("c"));
-    }
-
-    #[test]
-    fn somebody_makes_room_and_who_was_there_before_goes_first() {
-        let m = [monitor("A", true, Rect::new(0, 0, 1920, 1080), 1.0), monitor("B", false, Rect::new(1920, 0, 3840, 1080), 1.0)];
-        let (screens, mut rng) = (refs(&m), Rng::new(3));
-        let (mut c, at) = settled("a,b,c,d;", &screens, &m, &mut rng);
-        c.get_mut("c").unwrap().was_on = Some("B".into());
-        for id in ["a", "c", "d"] {
-            c.get_mut(id).unwrap().since = at;
-        }
-        let (id, after) = first_asked(&mut c, &screens, at, &mut rng);
-        assert_eq!(id, "c");
-        assert!((40..=80).contains(&after.as_secs()), "nobody on a monitor for {after:?}");
-        let asked = c.get("c").unwrap().leaving.clone().unwrap();
-        assert!(asked.room && asked.to.as_deref() == Some("B") && asked.side == Side::Right);
-        // Nobody else as long as it is on its way.
-        let mut now = at + after;
-        for _ in 0..120 {
-            now += Duration::from_secs(1);
-            assert!(c.asks(&screens, now, &mut rng, |_| false).is_none());
-        }
-        // It stays: whoever has been there the longest is next, then the others, and all of them once more a while later.
-        let mut who = Vec::new();
-        for _ in 0..5 {
-            let asked = c.members.iter().find(|m| m.leaving.is_some()).unwrap();
-            let (id, no) = (asked.id.clone(), Answer { question: asked.leaving.as_ref().unwrap().question, gone: false });
-            assert_eq!(c.answers(&id, "A", no, &screens, now), Outcome::Stays);
-            let (next, after) = first_asked(&mut c, &screens, now, &mut rng);
-            who.push((next, after.as_secs()));
-            now += after;
-        }
-        let who: Vec<(&str, u64)> = who.iter().map(|(id, after)| (id.as_str(), *after)).collect();
-        assert_eq!(who, [("b", 10), ("a", 10), ("d", 10), ("c", 70), ("b", 10)]);
-        // Even: nobody has to go.
-        let (mut c, at) = settled("a,b;c,d", &screens, &m, &mut rng);
-        assert!((0..3600).all(|s| c.asks(&screens, at + Duration::from_secs(s), &mut rng, |_| false).is_none()));
-    }
-
-    #[test]
-    fn an_answer_counts_for_its_own_question_only_and_nobody_gets_lost() {
-        let (m, now) = (desk(), Instant::now());
-        let screens = refs(&m);
-        let asked = |room: bool| {
-            let mut c = cast("clawd,chrome", &m);
-            c.get_mut("clawd").unwrap().leaving = Some(Leaving { side: Side::Left, to: Some(LAPTOP.into()), question: 7, room, at: now });
-            c
-        };
-        let gone = |question: u64| Answer { question, gone: true };
-        let stayed = |question: u64| Answer { question, gone: false };
-        let there = Outcome::Comes { monitor: LAPTOP.into(), side: Side::Right };
-        let back = Outcome::Comes { monitor: PRIMARY.into(), side: Side::Left };
-
-        let mut c = asked(false);
-        assert_eq!(c.answers("clawd", PRIMARY, gone(7), &screens, now), there);
-        let clawd = c.get("clawd").unwrap();
-        assert!(clawd.monitor == LAPTOP && clawd.leaving.is_none());
-        // The page it left says it again: it is somewhere else by now.
-        assert_eq!(c.answers("clawd", PRIMARY, gone(7), &screens, now), Outcome::Old);
-        assert_eq!(c.get("clawd").unwrap().monitor, LAPTOP);
-
-        // About an earlier question: nothing comes of it, and the new one stays open.
-        let mut c = asked(false);
-        for answer in [gone(6), stayed(6)] {
-            assert_eq!(c.answers("clawd", PRIMARY, answer, &screens, now), Outcome::Old);
-        }
-        assert_eq!(c.get("clawd").unwrap().leaving.as_ref().unwrap().question, 7);
-        // Its page loaded anew: it is on there.
-        c.starts_over(PRIMARY);
-        assert_eq!(c.answers("clawd", PRIMARY, gone(7), &screens, now), Outcome::Old);
-        // Called off by a pause, or since nobody answered for minutes: whoever is gone comes back in, once.
-        let mut c = asked(false);
-        c.calls_off(PRIMARY);
-        assert_eq!(c.answers("clawd", PRIMARY, gone(7), &screens, now), back);
-        assert_eq!(c.answers("clawd", PRIMARY, gone(7), &screens, now), Outcome::Old);
-        for answer in [gone(7), stayed(7)] {
-            let mut c = asked(true);
-            c.forgets(now + ANSWER_WITHIN);
-            assert!(c.get("clawd").unwrap().goes());
-            c.forgets(now + ANSWER_WITHIN + Duration::from_secs(1));
-            assert!(!c.get("clawd").unwrap().goes());
-            assert_eq!(c.answers("clawd", PRIMARY, answer, &screens, now), if answer.gone { back.clone() } else { Outcome::Stays });
-            assert_eq!(c.pace.refused, ["clawd"], "that was a no, and only one");
-        }
-        // The monitor it was going to doesn't take part any more.
-        let mut c = asked(false);
-        assert_eq!(c.answers("clawd", PRIMARY, gone(7), &screens[..1], now), back);
-        assert!(c.get("clawd").unwrap().leaving.is_none());
-        // It stayed, and it was taken off.
-        assert_eq!(asked(false).answers("clawd", PRIMARY, stayed(7), &screens, now), Outcome::Stays);
-        let mut c = asked(false);
-        c.remove("clawd");
-        assert_eq!(c.answers("clawd", PRIMARY, gone(7), &screens, now), Outcome::Old);
-    }
-
-    #[test]
-    fn the_other_waits_get_shorter_with_the_wandering() {
-        let m = desk();
-        let quick = Cast::new(&[], &m, Duration::from_secs(60), Instant::now(), &mut Rng::new(1));
-        assert_eq!(quick.scaled(PUT_FOR), Duration::from_secs(240));
-        assert_eq!(cast("", &m).scaled(APART), APART);
+        assert!(c.wanderer(&m, later, &mut rng, |_| true).is_some());
+        // The neighbour isn't ready (paused, still loading): not now, later.
+        let mut c = Cast::new(&lists("clawd"), &m, Duration::from_secs(60), start, &mut rng);
+        assert!(c.wanderer(&m, later, &mut rng, |id| id != LAPTOP).is_none());
+        assert!(c.get("clawd").unwrap().next_wander > later);
+        // One monitor: nowhere to go.
+        let mut c = Cast::new(&lists("clawd"), &m[..1], Duration::from_secs(60), start, &mut rng);
+        assert!(c.wanderer(&m[..1], later, &mut rng, |_| true).is_none());
     }
 
     #[test]

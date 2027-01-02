@@ -374,7 +374,7 @@ test('who is on screen is told before the companion itself: it is on screen once
   files.delete(late);
   const app = await start({ files, cast: ['bit', first] }), { settings } = app;
   app.kept.files.set(late, text);
-  app.cast.push({ id: late, monitor: 0 });
+  app.cast.push({ id: late, monitor: 0, stay: 99 });
   settings.send({ type: 'cast', rev: ++app.rev, companions: ['bit', first, late] });
   await settings.until(`__companions.runtime.getOptions().companions.join() === 'bit,${first}'`, 'the ones that are there');
   app.revs.set(late, ++app.rev);
@@ -664,7 +664,7 @@ test('saved as a file: to the letter, and nothing waits while the system asks wh
   await clean(app);
 });
 
-test('changed, deleted, brought back or paused on its way to the other monitor: there is one of it', { timeout: 300000 }, async () => {
+test('changed, deleted or brought back on its way to the other monitor: there is one of it', { timeout: 300000 }, async () => {
   const files = await twoFiles(), [id] = files.keys();
   const app = await start({ files, cast: ['bit', id] }, { width: 360 });   // (small: they walk slowly)
   const answers = () => app.asked.filter(a => a.command === 'wandered');
@@ -720,13 +720,6 @@ test('changed, deleted, brought back or paused on its way to the other monitor: 
   await sleep(200);
   await same(app, 'brought back before the old answer');
   assert.equal(monitor(), 0, 'where it appeared');
-  // Paused on its way: it stays, and it is still there when that is over.
-  answer = await walks();
-  app.windows['overlay-0'].send({ type: 'pause' });
-  assert.equal(await answer(), false);
-  app.windows['overlay-0'].send({ type: 'resume' });
-  await same(app, 'paused on its way');
-  assert.equal(monitor(), 0, 'it stayed there');
   await clean(app);
 });
 

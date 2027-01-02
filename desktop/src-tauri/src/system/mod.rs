@@ -176,9 +176,6 @@ use self::macos::Processes;
 /// For the overlays' own pointer, which knows the buttons too.
 #[cfg(target_os = "macos")]
 pub use self::macos::pointer_at;
-/// For whether the overlays' windows are where they should be (`overlay/space.rs`).
-#[cfg(target_os = "macos")]
-pub use self::macos::own_on_screen;
 /// For who has the keyboard while the settings window is open (`macos/front.rs`).
 #[cfg(target_os = "macos")]
 pub use self::macos::Observers;
@@ -373,10 +370,6 @@ pub struct Snapshot {
     /// The monitors whose desktop is on screen, for the finder of its icons (macOS only).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub desktops: Vec<Desktop>,
-    /// The monitors on which the system has put the windows aside to show them side by side or the desktop behind them: Mission Control,
-    /// one app's windows, show desktop (macOS only). What is in a Space of its own stays as it was there (`overlay/space.rs`).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub overview: Vec<String>,
     /// When all of this was read.
     #[serde(skip)]
     pub seen: Seen,

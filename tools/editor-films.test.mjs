@@ -15,7 +15,7 @@ class FakeWorker {
   tell(data) { this.onmessage?.({ data }); }
 }
 Object.assign(globalThis, { Worker: FakeWorker, devicePixelRatio: 1, document: Object.assign(new EventTarget(), { hidden: false, defaultView: new EventTarget(),
-  createElement: () => ({ getContext: () => ({ fillRect() {}, getImageData: () => ({ data: [0, 0, 0, 255] }) }) }) }), ImageData: class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } },
+  createElement: () => ({ getContext: () => ({ fillRect() {}, clearRect() {}, drawImage() {}, getImageData: () => ({ data: [0, 0, 0, 255] }) }) }) }), ImageData: class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } },
   IntersectionObserver: class { constructor(tell) { Object.assign(this, { tell, all: new Set() }); watchers.add(this); } observe(one) { this.all.add(one); } disconnect() { this.all.clear(); }
     see(...canvases) { this.tell([...this.all].map(target => ({ target, isIntersecting: canvases.includes(target) }))); } } });
 const { createFilms } = await import('../maker/editor/films.js');
