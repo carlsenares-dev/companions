@@ -14,8 +14,14 @@ import { BANG } from './props.js';
 import { clearProps } from './stage.js';
 import godsFinish from './gods-finish.js';
 import { lastSeen } from './abilities/miss.js';
-import { ENDS, isGod, mayHelp } from './who-wins.js';
 import * as fx from './particles.js';
+
+// Split each of 9999 equal intervals at the help threshold. Alternate winners between
+// intervals and pair up every third counter. No draw is taken from the ordinary fight.
+export function helpRoll(roll, wins) {
+  const scaled = roll * 9999, i = Math.floor(scaled);
+  return { help: scaled - i < [0, .15, .35, .6, .85][Math.min(4, wins)], small: i % 2 === 1, together: i % 3 === 0 };
+}
 
 // Only one design owns the move. Keep its token first even when its friend is fighting.
 export function togetherOf(me, other) {
@@ -79,8 +85,8 @@ function recoverSpectator(me, before, cut = false) {
 export default function helpers({
   ASIDE, DASH, REACH, GOLD, SPARK, groundOf, baseUnder, span, half, bodyHalf, height, apart, inReach, crowded, roomToward,
   foeOf, fighterOf, inHand, onFeet, keeper, arcHeight, floats, lookAt, face, step, bound, mark, bang, litUp,
-  plains, flick, movesOn, pickMove, kitOf, timesOf, settled, helping, perform, both, dazed, unleash, drop, popBack,
-  stays, reactToLoss, recoverForReply, landForReply, bigToCome, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed, untilItGoes, ownEnd, endLoss,
+  plains, flick, kitOf, timesOf, settled, helping, perform, both, dazed, unleash, drop, popBack,
+  stays, reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed, untilItGoes, ownEnd, endLoss,
 }) {
   // The other while one goes off: eyes wide, its arms up, it backs away step by step, trembling.
   async function awe(D, g) {
@@ -228,42 +234,38 @@ export default function helpers({
       me.anchor?.rest !== 'hang' && can(me, 'fight.duel') && (!D.canHelp || D.canHelp(me));
   }
 
-  // Somebody comes into it at the blow that would decide it, or with the time up: Ares for Aphrodite when that blow is for her (target), else the first
-  // of what was settled at the bow that can really be played now (ENDS in who-wins.js). False when nobody does.
   function askForHelp(D, target) {
     const rescue = target?.design.id === 'aphrodite', f = D.favor;
     // (Ares goes before any other friend, also one who is on its way.)
     if (!D.runHelper || !D.live() || (D.help && (!rescue || D.help.rescue))) return false;
-    if (!rescue && (!f?.god || f.checked)) return false;
+    if (!rescue && (!f?.wins || f.checked)) return false;
     const god = rescue ? foeOf(D, target) : f.god, other = foeOf(D, god);
-    const friends = rescue ? ['ares'] : friendsOf(other.design.id);
+    const roll = rescue ? { help: true, small: true } : helpRoll(f.roll, f.wins);
+    if (!roll.help) { f.checked = true; return false; }
     let refused = false;
-    const nearest = wanted => {
-      const options = [];
-      for (const me of cast) {
-        const friend = friends.includes(me.design.id), decision = available(D, me);
-        if (decision === null) refused = true;
-        if (!decision || !wanted(me, friend)) continue;
-        const route = wayIn(D, me, god);
-        if (route) options.push({ me, decision, friend, distance: apart(me, other), room: route.room });
-      }
-      return options.sort((a, b) => b.friend - a.friend || a.distance - b.distance)[0];
-    };
-    const can = {
-      help: () => f.help && nearest((me, friend) => mayHelp(me, { friend, watches: !!D.watchRuns?.get(me), wins: f.wins })),
-    };
-    let h = null;
-    if (rescue) h = nearest((me, friend) => friend);
-    else for (const end of ENDS) if ((h = can[end]())) break;
+    const friends = rescue ? ['ares'] : friendsOf(other.design.id);
+    const options = [];
+    for (const me of cast) {
+      const watching = D.watchRuns?.get(me), friend = friends.includes(me.design.id);
+      const decision = available(D, me);
+      if (decision === null) refused = true;
+      if (!decision || (rescue ? !friend : me.design.fight?.god || (!friend && (f.wins < 3 || !watching)))) continue;
+      const route = wayIn(D, me, god);
+      if (route) options.push({ me, decision, friend, distance: apart(me, other), room: route.room });
+    }
+    const h = options.sort((a, b) => b.friend - a.friend || a.distance - b.distance)[0];
     if (!rescue && (h || !refused)) f.checked = true;
     if (!h) return false;
+    const { me } = h;
     if (rescue) {
       if (D.help) D.help.closed = true;
-      D.gods = null; D.favor = { god, winner: other, checked: true }; h.rescue = true;
-      h.move = togetherOf(other, h.me);
-      if (h.move && !approach(D, h, other, god)) h.move = null;     // (no room for the two of them together: he helps as any friend does)
+      D.gods = null; D.favor = { god, checked: true }; h.rescue = true;
     }
+    Object.assign(D.favor, { helper: me, winner: roll.small ? other : god });
     D.help = h;
+    h.together = roll.together;
+    h.move = roll.small && h.friend && togetherOf(other, me);
+    if (h.move && !approach(D, h, other, god)) h.move = null;       // (no room for the two of them together: it helps as any friend does)
     book(D, h);
     return true;
   }
@@ -363,15 +365,17 @@ export default function helpers({
     }
   }
 
-  // No stand-in, no hold and no damage.
-  async function sideBlow(D, g) {
+  // No stand-in, no hold and no damage. Even with two simultaneous blows only
+  // the fighter's counter can take the last hit.
+  async function sideBlow(D, g, together = 0) {
     const { me } = g, { god } = D.favor, h = D.help, dir = Math.sign(god.x - me.x) || 1;
-    const { blow } = plains(me, false).find(m => m.id !== 'jump');
+    const blow = together ? flick : plains(me, false).find(m => m.id !== 'jump').blow;
     const S = {
       get x() { return god.x - dir * bodyHalf(god); }, get y() { return god.y - height(god) / 2; },
       set hit(value) {
-        if (!value || this.connected || !isCurrent(g) || god.alpha < .5 || !inReach(me, god, REACH)) return;
+        if (!value || this.connected || !isCurrent(g) || god.alpha < .5 || !inReach(me, god, together ? DASH : REACH)) return;
         this.connected = true;
+        if (together) { h.secondAt = clockNow(); return; }
         h.hit = true;
         god.tint = litUp(god, 300);
         pulse(god, 'squash');
@@ -384,34 +388,30 @@ export default function helpers({
     const k = kitOf(D, g, S, dir, god, h);
     try {
       await blow.ready(k, blow.wind / 2);
-      await blow.strike(k, timesOf(me, { blow }, k.gap()).first);
+      await blow.strike(k, together || timesOf(me, { blow }, k.gap()).first);
     } finally {
       settled(k);
       if (isCurrent(g)) me.jump = 0;
     }
   }
 
-  // The ordinary blow that ends it: from close by where it can, else something thrown from where it is. One that went past comes again.
-  const TRIES = 3;
   async function lastCounter(D, g) {
     const { me } = g, foe = foeOf(D, me), f = fighterOf(D, me), o = fighterOf(D, foe);
-    // (One with many shots of its own never flicks a ball instead, as long as one of them gets there: pickMove.)
-    const near = rangeOf(me) === 'near', shoots = !near && !f.kit && movesOn(me, f)?.length > 3;
+    const near = rangeOf(me) === 'near';
     const canClose = () => me.anchor && level(me, foe) && baseUnder(me)?.id === baseUnder(foe)?.id && gapBetween(me, foe) <= DASH * env.S;
+    const joint = helping(D) && D.help.together;
+    if (near && !canClose() && !D.help) await follow(D, g);
     const counter = async move => {
-      const S = Object.assign(standIn(D, me, foe), { fate: 'hit', final: true });
+      const S = Object.assign(standIn(D, me, foe), { fate: 'hit', final: true, joint });
       await strike(D, g, { ...move, power: o.hp }, S, 'quick');
       return S.connected;
     };
-    for (let tries = 0; tries < TRIES && o.hp > 0 && D.live() && !D.peace; tries++) {
-      if (near && !canClose() && !D.help) await follow(D, g);
-      if (near && canClose()) {
-        const blows = plains(me, false);
-        const plain = blows.find(m => m.id !== f.lastMove) ?? blows[0];
-        if (plain && await counter(plain)) return;
-      }
-      if (await counter(shoots && tries < TRIES - 1 ? pickMove(D, me, foe) : { id: flick.id, blow: flick })) return;
+    if (near && !joint && canClose()) {
+      const blows = plains(me, false);
+      const plain = blows.find(m => m.id !== f.lastMove) ?? blows[0];
+      if (plain && await counter(plain)) return;
     }
+    await counter({ id: flick.id, blow: flick });
   }
 
   // Ares can come to Aphrodite's side in the middle of it: then it goes on, with him.
@@ -426,26 +426,13 @@ export default function helpers({
     await landForReply(D, fighterOf(D, me).g);
     Object.assign(me, { rot: 0, bob: 0 });
   }
-  // The last blow comes at it: it sees it, and doesn't get away any more.
-  async function takesBlow(D, f) {
-    f.high = Infinity;
-    while (!D.rest && f.hp > 0) {
-      if (noticed(D, f.me)) {
-        const S = f.answer;
-        f.answer = null;
-        await perform(D, f.me, 'too late', g => tooLate(D, g, S), true);
-      } else await guard(D, f.g, 80);
-    }
-  }
-  // True when somebody was struck in it. (Peace can come in between, from an arrow that was under way: then it is over.)
   async function exchange(D) {
-    const { god, winner } = D.favor, loser = foeOf(D, winner), f = fighterOf(D, loser);
+    const { god, winner } = D.favor, loser = foeOf(D, winner), f = fighterOf(D, loser), big = winner === god && !D.plain;
     await both(...D.fighters.map(theirs(me => readyToFinish(D, me))));
-    if (!D.live() || D.peace) return false;
-    Object.assign(D.favor, { lastHit: false, ends: !D.gods });      // (ends: nothing but the winner's own blow counts any more)
+    if (!D.live()) return false;
+    D.favor.lastHit = false;
     D.rest = false;
     if (D.help) return helpedExchange(D);
-    const big = winner === god && (!!D.gods || bigToCome(D));
     const pair = big && godTogether(D);
     if (pair) {
       if (await pair) return true;
@@ -455,7 +442,17 @@ export default function helpers({
     if (gods) await triesFirst(D, D.gods.saved ??= saves(D, loser));
     if (!D.live()) return false;
     const takeIt = async () => {
-      await (big ? awe(D, f.g) : takesBlow(D, f));
+      if (big) await awe(D, f.g);
+      else {
+        f.high = Infinity;
+        while (!D.rest && f.hp > 0) {
+          if (noticed(D, loser)) {
+            const S = f.answer;
+            f.answer = null;
+            await perform(D, loser, 'too late', g => tooLate(D, g, S), true);
+          } else await guard(D, f.g, 80);
+        }
+      }
       await reactToLoss(D, f);
     };
     const reply = async g => {
@@ -484,9 +481,8 @@ export default function helpers({
     face(other, god);
     while (!h.g && h.booked && isCurrent(h.booked)) await tick(by);
     await withHelper(D, g => comeToHelp(D, g));
-    if (!D.live() || D.peace) return false;
+    if (!D.live()) return false;
     if (winner === god) {
-      const f = fighterOf(D, other), big = bigToCome(D);
       face(god, other);
       const struck = async g => {
         const U = D.ultra, me = g.me;
@@ -507,20 +503,14 @@ export default function helpers({
         const U = D.ultra;
         try { await struck(g); } finally { while (!U.released && isCurrent(h.booked)) await new Promise(r => frame(r)); }
       };
-      // (By an ordinary blow: the friend looks on, out of the way, and it goes down as in any other duel.)
-      const looksOn = async g => { face(g.me, other); g.me.pose.eyes = 'wide'; while (!D.rest) await tick(g); };
-      const last = (name, blow) => perform(D, god, name, blow, true).finally(() => { D.rest = true; });
-      if (big) await both(last('last stand', g => unleash(D, g)), struck(small), withHelper(D, friends));
-      else await both(last('counter', g => lastCounter(D, g)), takesBlow(D, f).then(() => reactToLoss(D, f)), withHelper(D, looksOn));
-      if (!D.live() || f.hp > 0) return false;
-      // It sits there until its friend has it up, or by itself where that one has gone. (An evil one isn't there any more, or goes down after this.)
-      const lies = other.alpha >= .5 && !other.evil;
+      await both(perform(D, god, 'last stand', g => unleash(D, g), true), struck(small), withHelper(D, friends));
+      if (!D.live()) return false;
+      // It sits there until its friend has it up, or by itself where that one has gone. (An evil one isn't there any more.)
+      const lies = other.alpha >= .5;
       await both(withHelper(D, g => liftFriend(D, g, other)), lies && dazed(D, small, () => h.lifted || !helping(D)));
       if (!D.live()) return false;
       if (lies) {
-        endLoss(f);
-        f.down = false;
-        other.tint = null;
+        endLoss(fighterOf(D, other));
         resetPose(other);
         standHere(other);
         pulse(other, 'stretch');
@@ -531,6 +521,7 @@ export default function helpers({
       if (h.move && !saves(D, god)) {
         const ended = await finishTogether(D, other, god);
         if (ended || !D.live()) return ended;
+        h.together = false;
       }
       await perform(D, other, 'counter', g => lastCounter(D, g), true);
       if (!D.live() || fighterOf(D, god).hp > 0) return false;
@@ -753,9 +744,9 @@ export default function helpers({
   }
 
   function godTogether(D) {
-    const { god, together } = D.favor, loser = foeOf(D, god);
-    if (!D.runHelper || D.alone || D.gods || !together) return null;
-    const choices = cast.filter(isGod).map(me => ({ me, decision: available(D, me) }))
+    const { god, wins, roll } = D.favor, loser = foeOf(D, god);
+    if (!D.runHelper || D.alone || D.gods || !helpRoll(roll, wins).together) return null;
+    const choices = cast.filter(me => me.design.fight?.god).map(me => ({ me, decision: available(D, me) }))
       .filter(o => o.decision).sort((a, b) => apart(a.me, god) - apart(b.me, god));
     for (const { me, decision } of choices) {
       if ([me, god].some(o => o.design.id === 'aphrodite') && [me, god].some(o => o.design.id === 'ares')) continue;
@@ -795,7 +786,7 @@ export default function helpers({
     setShape(me, 'normal', 'front');
     me.tint = null;
     pulse(me, 'stretch');
-    if (other.alpha < .5 || other.evil) return;
+    if (other.alpha < .5) return;
     const want = half(me) + half(other) + 4 * env.S, side = Math.sign(other.x - D.favor.god.x) || 1;
     const x = [-side, side].map(d => other.x + want * d).find(x => sp && x >= sp.lo && x <= sp.hi &&
       !crowded(me, x, sp.g.y) && visibleOn(base, x, sp.g.y, me.s));
@@ -819,5 +810,5 @@ export default function helpers({
   }
 
   return { awe, askForHelp, savesAphrodite, lastExchange, togetherOnce, takeAim, follows, comesToRest, recover,
-    step, face, mark, bang, litUp, roomToward, rangeOf, standIn };
+    joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)), step, face, mark, bang, litUp, roomToward, rangeOf, standIn };
 }

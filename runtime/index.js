@@ -21,7 +21,6 @@ import { travelTo, arrive, fallDown, fallOn, placeGone, tooHighUp, spotUnder, ba
 import * as acts from '../engine/acts.js';
 import { partyOn } from '../engine/party.js';
 import { duelOn, dueling, duelApart, releaseDuelFeet } from '../engine/duel.js';
-import { mayBegin, withSomebody } from '../engine/who-wins.js';
 import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
@@ -668,10 +667,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       return true;
     }
-    // trial: for somebody who tries something, { plan, wins } of atTheBow (engine/who-wins.js). Nothing of such a fight is counted.
-    const startDuel = (A, B, asked, trial) => runDuel(A, B, (gA, gB) => fights.code.duel(gA, gB, {
+    const startDuel = (A, B, asked) => runDuel(A, B, (gA, gB) => fights.code.duel(gA, gB, {
       shown: !!(showMe.of(A) || showMe.of(B)),   // also when a Show me started an evil spell
-      ...fights.code.godScore(store), ...(trial && { onGodResult: null, ...trial }),
+      ...fights.code.godScore(store),
       canHelp: me => playsAlong(me) && !unseen(me) && !inGroup(me) && !mainBusy(me) && !strikes.reacts(me)
         && admit(me, { id: 'help', by: A, asked: modeEvents ? false : undefined }, [A, B], doing(A)),
       runHelper: (me, action, decision) => run(me, decision, async g => {
@@ -1180,21 +1178,21 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       if (!alive) return true;
       const fighters = cast.filter(me => can(me, 'fight.duel') && !me.babies.length && playsAlong(me));
-      if (withSomebody(fighters).length) clocks.fight += dt;
-      if (withSomebody(cast).some(me => can(me, 'fight.evil') && playsAlong(me))) clocks.evil += dt;
+      if (fighters.length >= 2) clocks.fight += dt;
+      if (cast.length >= 2 && cast.some(me => can(me, 'fight.evil') && playsAlong(me))) clocks.evil += dt;
       const level = activity().fights;
       if (clocks.fight >= clocks.fightDue * level) {
-        const ready = withSomebody(fighters.filter(me => joins(me) && why(me, 'fight.duel', undefined, null)));
-        if (ready.length && fights.ready()) {
+        const ready = fighters.filter(me => joins(me) && why(me, 'fight.duel', undefined, null));
+        if (ready.length >= 2 && fights.ready()) {
           const A = pick(ready), fightDue = minutes(FIGHT_EVERY);
-          if (startDuel(A, pick(ready.filter(o => mayBegin(A, o))))) {
+          if (startDuel(A, pick(ready.filter(o => o !== A)))) {
             Object.assign(clocks, { fight: 0, fightDue });
             return true;
           }
         }
       }
       if (clocks.evil >= clocks.evilDue * level && !evil.length) {
-        const ready = withSomebody(cast.filter(me => joins(me) && can(me, 'fight.evil')), cast)
+        const ready = cast.filter(me => joins(me) && can(me, 'fight.evil'))
           .map(me => admit(me, event(me, 'fight.evil'), [], null)).filter(Boolean);
         if (ready.length && fights.ready()) {
           const evilDue = minutes(EVIL_EVERY);
@@ -1972,6 +1970,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const showsNoMore = shows(drawAgain);
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, forNow, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api, ...modeEvents?.relay,
+      // What a person changed about the modes, all of it at once (why-not.js). Not where there are no modes.
+      ...(!import.meta.companionsEmbed && import.meta.companionsModes !== false && { setModes: createWhyNot.setModes }),
       // Things of the host's that take clicks (things.js); failed(error) hears what goes wrong in one.
       ...(!import.meta.companionsEmbed && { things: failed => things.group(failed) }),
       // A description the host's catalog left out comes with the design, once that's here.
@@ -1993,7 +1993,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         ...(!import.meta.companionsEmbed && {
           runPair: (A, B, script) => command([A, B], () => runPair(A, B, wish('scene'), script)),
           startParty: onceHere(together, me => startParty(me, null, event(me, 'party.host', true)), 'party'),
-          startDuel: (A, B, trial) => onceHere(fights, (a, b) => startDuel(a, b, true, trial), 'duel')(A, B),
+          startDuel: onceHere(fights, (a, b) => startDuel(a, b, true), 'duel'),
           turnEvil: onceHere(fights, me => turnEvil(me, true), 'evil'),
           setModeOf: (id, mode, how) => chosenModes?.setOf(id, mode, how) ?? false,
           setBusy: (id, on) => setBusy(companion(id), on), leave, hold, drop, startShower, moreSnow, stopSnow,
@@ -2005,8 +2005,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       inspect: { all, cast, state, get mode() { return modeEvents ? modeOf() : null; }, props, free, keepsGoing, weatherLevel: () => (started ? weather.level() : 'still'), weatherChoice: () => weather.chosen(),
         ...(!import.meta.companionsEmbed && { clocks, weatherCounts: () => weather.counts(), inForce: weather.inForce, modeOf: id => chosenModes?.of(id) ?? null,
           behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) }),
-        // whyNot(id, what, { mode, screen }): why it doesn't do that by itself, for a menu (why-not.js). Not where there are no modes.
-        ...(!import.meta.companionsEmbed && import.meta.companionsModes !== false && { whyNot: createWhyNot({ all, isReady, snowsIn: weather.snowsIn }) }) },
+        // What a menu asks about the modes, whyNot and its like (why-not.js). Not where there are no modes.
+        ...(!import.meta.companionsEmbed && import.meta.companionsModes !== false && createWhyNot({ all, isReady, snowsIn: weather.snowsIn })) },
     };
   } catch (e) {
     release();

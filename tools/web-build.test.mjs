@@ -24,8 +24,7 @@ import { FULL } from './lib/hostile-designs.mjs';
 // places far off are reached in steps, with nothing of that in it.)
 // (Everybody helps with the large snowballs, from wherever they are: the snow weighs 163,084 bytes with Node 24. A fight that somebody asks for can name its
 // blow: some 60 bytes more in the fights.)
-// (Who wins is settled at the bow and counted at the impact: some 300 bytes more in the fights, and engine/who-wins.js in the script, some 800.)
-const FIGHTS_MOST = 34450, SNOW_MOST = 163400;
+const FIGHTS_MOST = 34050, SNOW_MOST = 163400;
 const SCRIPT_MOST = 122400;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)

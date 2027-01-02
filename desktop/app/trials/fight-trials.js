@@ -9,7 +9,7 @@ import { lessFlashing } from '../../engine/less-flashing.js';
 import { trips } from '../../engine/mode-trips.js';
 import { onItsWay } from '../../engine/mode-steps.js';
 import { roomier } from '../../engine/spread.js';
-import { directing, ending, equip, place } from './fight-direct.js';
+import { directing, equip, place } from './fight-direct.js';
 import { settled } from './fight-choices.js';
 
 const FLASHES = ['big', 'friend', 'together'];
@@ -60,7 +60,7 @@ export function createFightTrials(runtime) {
       });
       const offEnd = runtime.on('destroy', own.end);
       now = own;
-      runtime.commands.startDuel(left, right, ending(c));
+      runtime.commands.startDuel(left, right);
     });
   }
   return { start, stop };

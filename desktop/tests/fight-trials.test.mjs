@@ -86,8 +86,8 @@ const THINGS = [
   [{ left: SKIN, right: OTHER, do: 'armor', by: 'right' }, used(OTHER)], [{ left: SKIN, right: 'bit', do: 'drink', by: 'left', which: 'high' }, used(SKIN)], [{ left: SKIN, right: OTHER, do: 'charm', by: 'left' }, used(SKIN)],
   [{ left: SKIN, right: OTHER, do: 'beds', brings: 'dynamite', covers: 'wool' }, D => !!D.beds],
   [{ left: SKIN, right: OTHER, do: 'beds', brings: 'fall' }, D => D.beds?.told?.some(e => ['fell', 'saved'].includes(e.what)), 60000],
-  [{ left: 'zeus', right: 'duck', do: 'friend', by: 'right', third: 'ghost', end: 'blow' }, D => D.help?.me.design.id === 'ghost'],
-  ...[['apollo', 'cerberus', 'artemis', 'twins'], ['aphrodite', 'zeus', 'ares', 'lovers']].map(([left, right, third, which]) => [{ left, right, third, do: 'together', which }, D => D.help?.me.design.id === third]),
+  [{ left: 'zeus', right: 'duck', do: 'friend', by: 'right', third: 'ghost', winner: 'right' }, D => D.help?.me.design.id === 'ghost'],
+  ...[['apollo', 'cerberus', 'artemis', 'twins'], ['aphrodite', 'zeus', 'ares', 'lovers'], ['bit', 'zeus', 'byte', 'bits']].map(([left, right, third, which]) => [{ left, right, third, do: 'together', which }, D => D.help?.me.design.id === third]),
 ];
 for (const [k, [c, came, most = 12000]] of THINGS.entries()) test(`it comes, soon, and leaves nothing behind: ${c.do} ${c.which ?? c.brings ?? c.end ?? ''} (${c.left}, ${c.right})`, async () => {
   for (const mode of [['ambient', 'relaxed'], ['lively', 'wild']][k % 2]) {
@@ -128,22 +128,15 @@ test('two that are asked for at once: the second one counts, and nothing of the 
   assert.deepEqual([now(), w.errors], [before, []]);
 });
 
-for (const [c, how] of [[{ do: 'friend', by: 'right', third: 'ghost', end: 'big' }, { wins: 4, help: true, big: true }], [{ do: 'friend', by: 'right', third: 'ghost', end: 'blow' }, { wins: 4, help: true, big: false }],
-  [{ do: 'fight', end: 'chance' }, { wins: 7 }], [{ do: 'fight', end: 'three' }, { wins: 3 }], [{ do: 'fight', end: 'big' }, { help: false, big: true }], [{ do: 'fight', end: 'blow' }, { help: false, big: false }]]) {
-  test(`a fight somebody asked for goes as it was asked for and isn't counted: ${c.do}, ${c.end}`, async () => {
-    const kept = new Map([['gods.wins', '7']]), written = [];
-    const w = await desk(['zeus', 'duck', 'ghost'], { storage: { get: key => kept.get(key) ?? null, set: (key, value) => { written.push(key); kept.set(key, value); } } });
-    assert.deepEqual(await answerOf(createFightTrials(w.runtime).start({ left: 'zeus', right: 'duck', ...c })), { ok: true });
-    const D = duelOn(), { favor } = D;
-    for (const [key, value] of Object.entries(how)) assert.equal(favor[key], value, key);
-    await w.until(() => !duelOn());
-    await w.play(200);
-    assert.equal(D.result.winner?.design.id, 'zeus');
-    if ('big' in how) assert.equal(D.ultra?.by.design.id, how.big ? 'zeus' : undefined);
-    assert.equal(kept.get('gods.wins'), '7');
-    assert.deepEqual(written.filter(key => key.startsWith('gods.')), []);
-  });
-}
+test('a fight somebody asked for does not count: the wins of the gods stay as they are saved', async () => {
+  const kept = new Map([['gods.wins', '7']]), written = [];
+  const w = await desk(['zeus', 'duck', 'ghost'], { storage: { get: key => kept.get(key) ?? null, set: (key, value) => { written.push(key); kept.set(key, value); } } });
+  assert.deepEqual(await answerOf(createFightTrials(w.runtime).start({ left: 'zeus', right: 'duck', do: 'friend', by: 'right', third: 'ghost', winner: 'right' })), { ok: true });
+  await w.until(() => !duelOn());
+  await w.play(200);
+  assert.equal(kept.get('gods.wins'), '7');
+  assert.ok(!written.includes('gods.wins'));
+});
 
 test('with less flashing there are no big attacks to start, and without a window nobody falls off one', async () => {
   let w = await desk(['zeus', 'hades', 'clawd', SKIN, 'bit'], { alive: false }), trials = createFightTrials(w.runtime);

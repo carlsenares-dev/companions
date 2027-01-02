@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { closeSync, mkdtempSync, openSync, realpathSync, rmSync, statSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -13,6 +14,7 @@ const runner = fileURLToPath(new URL('./recording/runner.mjs', import.meta.url))
 const help = `node tools/recording.mjs [--scene <name>] [--out <file>]
 node tools/recording.mjs --compare <file>
 node tools/recording.mjs --before <commit> [--scene <name>] [--web-records]
+node tools/recording.mjs --digest [--scene <name>] [--seconds <n>]
 node tools/recording.mjs --list
 
 Record ten pretend minutes per scene, at 30 frames per second. Repeat --scene
@@ -22,6 +24,9 @@ Without --out the recording goes to standard output and timings to standard erro
 --before extracts app sources from a local Git commit and runs the same scenes
 against both trees. A difference exits with status 1.
 --web-records gives the current tree the website's lightweight action records.
+--digest prints a line for every ten seconds of a scene in place of the recording:
+what was there as a hash, and the random numbers drawn so far. Two trees that
+aren't in one checkout are compared by these lines.
 
 Scenes
 ${Object.keys(scenes).join('\n')}`;
@@ -44,6 +49,19 @@ export function capture({ tree = root, names, seconds, file, override = null, qu
     }
     if (!quiet) process.stderr.write(`Total ${elapsed(started)}s\n`);
   } finally { if (file) closeSync(fd); }
+}
+// What one scene looks like in ten seconds each: [second it starts at, hash, random numbers so far].
+export function digests(name, seconds, { tree = root, override = null } = {}) {
+  const result = spawnSync(process.execPath, [runner, realpathSync(tree), name, String(seconds), '1', ...(override ? [override.path, override.file] : [])], {
+    env: { ...process.env, TZ: 'UTC', LANG: 'C', LC_ALL: 'C', RECORD_WEB_RECORDS: '', RECORD_DIGEST: '1' }, encoding: 'utf8', maxBuffer: 1 << 26 });
+  if (result.status !== 0) throw new Error(`${name} failed (${result.signal ?? result.status})\n${result.stderr}`);
+  const rows = result.stdout.trimEnd().split('\n').map(line => JSON.parse(line)), tens = [];
+  for (let at = 0; at < rows.length; at += 10) {
+    const part = rows.slice(at, at + 10), hash = createHash('sha256');
+    for (const row of part) hash.update(row[2]);
+    tens.push([at, hash.digest('hex').slice(0, 16), part.at(-1)[3]]);
+  }
+  return { tens, seen: result.stderr.trim() };
 }
 const elapsed = start => (Number(process.hrtime.bigint() - start) / 1e9).toFixed(2);
 const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
@@ -73,7 +91,7 @@ async function main() {
   const { values } = parseArgs({ options: {
     scene: { type: 'string', multiple: true }, seconds: { type: 'string' }, out: { type: 'string' },
     compare: { type: 'string' }, before: { type: 'string' }, list: { type: 'boolean' }, help: { type: 'boolean' },
-    'web-records': { type: 'boolean' },
+    'web-records': { type: 'boolean' }, digest: { type: 'boolean' },
   } });
   if (values.help || values.list) return console.log(help);
   if (values.before && values.compare) throw new Error('Choose either --before or --compare');
@@ -85,6 +103,18 @@ async function main() {
   if (values.compare && values.out) {
     const before = statSync(values.compare), now = statSync(values.out, { throwIfNoEntry: false });
     if (before.dev === now?.dev && before.ino === now.ino) throw new Error('Use a different output file for the new recording');
+  }
+  if (values.digest) {
+    if (values.before || values.compare || values.out) throw new Error('--digest goes with --scene and --seconds alone');
+    for (const name of names) {
+      const start = process.hrtime.bigint();
+      let tens, seen;
+      try { ({ tens, seen } = digests(name, seconds)); }
+      catch (error) { console.log(error.message); process.exitCode = 1; continue; }
+      for (const [at, hash, draws] of tens) console.log(`digest ${name} ${at} ${hash} ${draws}`);
+      process.stderr.write(`${seen}\n${name} took ${elapsed(start)}s\n`);
+    }
+    return;
   }
   const webRecords = values['web-records'];
   if (!values.before && !values.compare) return capture({ names, seconds, file: values.out, webRecords });
