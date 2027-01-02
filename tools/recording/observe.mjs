@@ -10,8 +10,9 @@ const entries = [
   call('engine/stage.js', 'drawBack', 'propBack', 'args[0]'),
   call('engine/stage.js', 'drawInFront', 'propFront', 'args[0]'),
   ...['nap', 'sleep', 'pestFight', 'swordAttack', 'happyHop', 'lookAround', 'wave', 'clicked', 'sunglasses',
-    'think', 'chairBreak', 'spawnBabies', 'shuffle', 'goHome', 'comeOut'].map(name =>
+    'think', 'chairBreak', 'shuffle', 'goHome', 'comeOut'].map(name =>
     call('engine/acts.js', name, 'action', `'ability', '${name}', args[0]${name === 'pestFight' ? ', args[2]' : ''}`)),
+  call('engine/babies.js', 'spawnBabies', 'action', "'ability', 'spawnBabies', args[0]"),
   ...['duel', 'ultraOnce', 'turnEvil', 'hunt'].map(name =>
     call('engine/fights.js', name, 'action', `'ability', '${name}', args[0], args[1]?.me?.design.id`)),
   ...['party', 'danceAlong', 'dance'].map(name =>

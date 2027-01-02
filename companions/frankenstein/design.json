@@ -255,6 +255,7 @@
     }
   },
   "outfits": ["head"],
+  "fight": { "with": { "zeus": "wholestorm" } },
   "moves": {
     "walk": "unevensteps",
     "travel": ["sewover", "loosequilt"],

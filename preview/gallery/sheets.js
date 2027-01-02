@@ -2870,6 +2870,13 @@ const STRIPS = [
   togetherStrip({ id: 'eclipse-close', title: 'Eclipse up close', pair: ['artemis', 'apollo'], stand: 'across', foe: 'bit',
     S: 3, w: 208, h: 90, frames: 28, wrap: 4,
     about: 'Artemis and Apollo bring the eclipse down on Bit.' }),
+  togetherStrip({ id: 'wholestorm', title: 'The whole storm', pair: ['frankenstein', 'zeus'], foe: 'ares', S: 2, w: 210, h: 130, frames: 30,
+    about: 'Zeus calls a storm and three bolts go into the Monster\'s seams. With each of them he is bigger and wider awake. Then he takes the whole cloud in both hands and brings it down on Ares. He looks at his hands.' }),
+  { ...togetherStrip({ id: 'wholestorm-close', title: 'The whole storm, up close', pair: ['frankenstein', 'zeus'], foe: 'cthulhu',
+    S: 3, w: 152, h: 96, frames: 30, sky: '#1E1F24',
+    about: 'The same with little room and a big opponent, from the other side.' }),
+    rows: ds => [{ design: ds.frankenstein, label: 'The Monster\nand Zeus', start: ['floor', 88],
+      with: [{ design: ds.zeus, start: ['floor', 130] }, { design: ds.cthulhu, start: ['floor', 34] }] }] },
   // Athena and Ares, the old rivals (abilities/rivals.js): a bout with no winner, or only a glare.
   { ...DUEL, id: 'rivals', title: 'Athena and Ares', S: 2, w: 150, h: 60, start: ['floor', 40], cast: ['athena', 'ares'],
     about: 'When Athena finds Ares on screen she calls him out. Mostly they spar: a thrust each way, spear against shield, then both at once with a great clang that throws them apart. Neither wins: their spears cross in a grudging salute, and they turn their backs and walk off. Now and then they only glare at each other and turn their backs.',

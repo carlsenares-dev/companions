@@ -10,6 +10,7 @@
 //   6. The more the gods win in a row, the more often somebody comes to help the other one. With a god beaten that begins again.
 //   7. What counts is the blow or the attack that strikes: without one, whatever the reason, nobody has won; after it nothing changes it.
 //   8. Two gods are even, and so are a god and Clawd (gods-finish.js).
+//      (Zeus comes for Frankenstein's Monster: they have an attack of two. He is the only god who comes for one who isn't.)
 //   9. Before all of this: an arrow that has made peace, and then Ares, who comes for Aphrodite. He can turn it, and that isn't counted.
 //  10. Two who aren't gods are even, too, but for those who could stand up to one (strong), who beat the others more often (ODDS.strong).
 import { hash } from './core.js';
@@ -20,7 +21,7 @@ export const ODDS = {
   pair: 0.5,                              // two who have an attack of their own do it, whatever the count, when both are here
   big: 0.5,                               // a god ends it with its big attack, if its last win wasn't by that
   together: 1 / 3,                        // ... and another god comes for it, where the two have one together
-  strong: 0.5,                            // one who could stand up to a god beats one who couldn't (0.5: even)
+  strong: 0.75,                           // one who could stand up to a god beats one who couldn't (0.5: even)
 };
 
 // What becomes of a big attack on a god, in 100: it hits, the god dodges it, blocks it, or sends it back. That follows from who the god is: those with
