@@ -150,8 +150,8 @@ test('An armless look gives each hand its own row beside the painted outline', (
   });
   const rig = draw(d, { variant: 'tucked', armL: 'up', armR: 'hold' });
   squares(rig, []);
-  // Both outlines are inset one cell at the respective shoulder rows.
-  assert.deepEqual(rig.hand, { L: [-2, -4], R: [1, -2] });
+  // Both outlines are inset one cell at the respective shoulder rows, but not right above and below: what it holds is beside those, too.
+  assert.deepEqual({ ...rig.hand }, { L: [-3, -4], R: [2, -2] });
 });
 
 test('The near grip follows arm identity, and a move can replace it', () => {

@@ -22,7 +22,9 @@ import { FULL } from './lib/hostile-designs.mjs';
 // (With the snowball that bursts on the glass, engine/weather/glass.js, the snow weighs 161,275 bytes with Node 26, and 162,210 with Node 24, which packs a little less tightly.)
 // (The fights' file also names what it takes from other files, and those names change with them: 33,699 bytes with Node 26 and 33,902 with Node 24 since
 // places far off are reached in steps, with nothing of that in it.)
-const FIGHTS_MOST = 33950, SNOW_MOST = 162900;
+// (Everybody helps with the large snowballs, from wherever they are: the snow weighs 163,084 bytes with Node 24. A fight that somebody asks for can name its
+// blow: some 60 bytes more in the fights.)
+const FIGHTS_MOST = 34050, SNOW_MOST = 163400;
 const SCRIPT_MOST = 122400;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
@@ -127,7 +129,7 @@ test('the script knows every companion by name and group, in the order of the li
   assert.deepEqual(CATALOG, await Promise.all(ids.map(async id => { const { name, group = 'Others' } = await read(id); return { id, name, group }; })));
   const there = new Set(await readdir(path.join(folder, 'companions')));
   for (const [name, file] of Object.entries(FILES)) assert.ok(file.startsWith(name + '-') && there.has(file), file);
-  for (const name of [...ids, 'designs', 'menu', 'colors', 'modes', 'fights', 'together', 'sky', 'pests', 'pointer', 'made', 'directed', 'snow', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+  for (const name of [...ids, 'designs', 'menu', 'colors', 'modes', 'fights', 'together', 'sky', 'sunglasses', 'pests', 'pointer', 'made', 'directed', 'snow', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
   const fileSize = async file => gzipSync(await readFile(path.join(folder, 'companions', file)), { level: 9 }).length;
   const pointerSize = await fileSize(FILES.pointer);
   const helpers = [...there].find(name => /^pointer-moves-[A-Z0-9]{8}\.js$/.test(name));

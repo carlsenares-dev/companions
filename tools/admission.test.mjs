@@ -91,7 +91,7 @@ test('a refused thought leaves the pose alone and Show me can still play it', as
   const { think } = await import('../engine/acts.js');
   const w = await live(['clawd', 'bit'], { options: { mode: 'ambient' } });
   t.after(async () => { await w.close(); assert.deepEqual(w.errors, []); });
-  const me = w.me('bit'), friend = w.me('clawd');
+  const me = w.me('clawd'), friend = w.me('bit');
   await w.until(() => me.idle && friend.idle);
   const g = { me, n: me.gen };
   assert.equal(records.admit(me, 'think')?.size, 'small');
@@ -107,7 +107,7 @@ test('a refused thought leaves the pose alone and Show me can still play it', as
     assert.deepEqual(me.pose, pose);
   }
   let result;
-  w.runtime.showMe.play('bit', 'think').then(answer => { result = answer; });
+  w.runtime.showMe.play('clawd', 'think').then(answer => { result = answer; });
   await w.until(() => me.think, 5000);
   assert.equal(records.doing(me).asked, true);
   assert.equal(me.pose.eyes, 'up');

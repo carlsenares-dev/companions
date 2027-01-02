@@ -42,7 +42,7 @@
     "keep": ["g", "G", "f", "c", "m", "P"],
     "opacity": {"A": 0.72, "a": 0.78, "C": 0.88, "t": 0.8, "u": 0.8},
     "eyes": {"style": "bead", "at": [[3, 4], [8, 4]], "color": "#35204F"},
-    "arms": {"style": "none", "row": 8},
+    "arms": {"style": "none", "row": 8, "at": 2},
     "legs": {"style": "none", "length": 3},
     "bob": [1, 1680],
     "head": {"cols": [3, 9], "top": 0},

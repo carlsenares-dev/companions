@@ -3,7 +3,7 @@
 // stuck in the ground), and where the tip of one held in the hand is. Not an ability itself.
 
 import { env, density, wait, animate, clamp, lerp, easeOut, easeInOut } from '../core.js';
-import { blit, bounds } from '../pixels.js';
+import { blit, bounds, square } from '../pixels.js';
 import { itemArt } from '../rig.js';
 import { props } from '../stage.js';
 import { handPoint } from '../companion.js';
@@ -46,6 +46,12 @@ export function drawTurned(px, x, y, s, angle, look, now) {
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(spare, (b.c0 - 0.5) * s, (b.r0 - 0.5) * s, w, h);
   ctx.restore();
+}
+
+// Those pixels as squares counted from its feet, where drawTurned puts them: what takes clicks while it lies there (`me.lies`).
+export function turnedSquares(me, px, x, y, angle) {
+  const cos = Math.cos(angle), sin = Math.sin(angle), from = (at, feet) => (at - feet) / me.s - 0.5;
+  return px.map(([c, r, tag, ink]) => square(Math.round(from(x, me.x) + c * cos - r * sin), Math.round(from(y, me.y) + c * sin + r * cos), tag, ink));
 }
 
 // The screen angle of what its right hand grips (pose.grip with pose.wrist), which turns with the

@@ -39,8 +39,9 @@ const MOVES = {
   coffee: ['steamballoon'],
   ferris: ['alwayssideways'],
   pinocchio: ['birdnose', 'fibs', 'nosepoke', 'noseride'],
+  'don-quixote': ['bigbook', 'dulcinea', 'helmettest', 'lanceround', 'smallgiant', 'windmill'],
   sherlock: ['burningglass', 'deduce', 'footprints', 'threepipes', 'threeyears', 'violin'],
-  dracula: ['enterfreely', 'facedown', 'nightmusic', 'noglass', 'supper'],
+  dracula: ['enterfreely', 'facedown', 'nightmusic', 'noglass'],
   frankenstein: ['learnswords', 'patpat', 'sewover', 'wrongstitch'],
   scream: ['blownaway', 'inthepainting', 'jarscream', 'recoil', 'silentscream'],
   snake: ['boxedin', 'framed', 'rightangles', 'tailbite'],
@@ -51,14 +52,12 @@ const MOVES = {
   'lucky-cat': ['kobancall', 'kobanrepair', 'kobanroll', 'kobanslide'],
   'robin-hood': ['robinbush', 'robingold', 'robinrope', 'robinshare', 'robinshots'],
   'red-hood': ['baddisguise', 'bigeyes', 'wolfgulp', 'wolfride'],
-  unread: ['inboxzero'],
-  snail: ['snailrace'],
-  dino: ['littlemeteor'],
+  'puss-in-boots': ['bagtrap', 'bootsfirst', 'bootshine', 'carabas', 'claimsit', 'ogremouse'],
 };
 // Those that also have a way of going with a friend.
-const TOGETHER = ['allmad', 'attachment', 'bigeyes', 'dinnerserved', 'fallin', 'fibs', 'filefriend', 'footprints', 'foxscarf', 'framed', 'goodasnew', 'greatfall', 'handalong', 'herald', 'jarscream', 'kobancall',
+const TOGETHER = ['allmad', 'attachment', 'bigeyes', 'carabas', 'dinnerserved', 'fallin', 'fibs', 'filefriend', 'footprints', 'foxscarf', 'framed', 'goodasnew', 'greatfall', 'handalong', 'herald', 'jarscream', 'kobancall',
   'landahoy', 'learnswords', 'littlehelpers', 'mayi', 'minefield', 'monapaints', 'monastill', 'monastolen', 'multicursor', 'newrole', 'nextdoor', 'nightmusic', 'nobodyatall', 'noglass', 'notaask', 'oldonecall',
-  'oldonetap', 'paysextra', 'pipette', 'remotecontrol', 'robinshare', 'sharedbuds', 'silentscream', 'stopwatch', 'straighten', 'supper', 'violin', 'walnut', 'wireseat'];
+  'oldonetap', 'paysextra', 'pipette', 'remotecontrol', 'robinshare', 'sharedbuds', 'silentscream', 'stopwatch', 'straighten', 'violin', 'walnut', 'wireseat'];
 // What a move puts down on the window, or holds there: its kind.
 const THINGS = { attachment: 'bigclip', forgood: 'binthing', stopwatch: 'stillDust' };
 const FRAME = 16, LATE = 300;                             // ms: a frame, and how long somebody may be late

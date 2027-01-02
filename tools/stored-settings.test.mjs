@@ -23,25 +23,25 @@ afterEach(closeLeft);
 for (const host of [browser, app, website]) test(`an edit leaves newer choices beside it, until that choice is made again (${host().name})`, async () => {
   const future = { trail: { colors: ['ice', 'gold'] }, ['__proto__']: { size: 2 }, block: 'glass', skin: 'sunset', size: 4, activity: 'swift',
     outfit: { body: 'cape', head: 'halo', feet: 'skates' }, parachute: { color: 'sunset', pattern: 'stars', trim: 3 },
-    paint: { B: false, p: 'sometimes' }, does: { skate: false, think: 'often', chair: false }, plays: { swim: WALK, walk: 'skip', sleep: WALK } };
+    paint: { B: false, p: 'sometimes' }, does: { skate: false, poppixel: 'often', colorcycle: false }, plays: { swim: WALK, walk: 'skip', sleep: WALK } };
   const events = { races: true, parties: 'weekends', evil: false };
   const disk = host({ [BIT]: JSON.stringify(future), events: JSON.stringify(events) });
   const first = await open(disk, page), rt = first.runtime;
-  assert.deepEqual(rt.getCompanion('bit'), { ...defaults, paint: { B: false }, does: { chair: false }, plays: { sleep: WALK },
+  assert.deepEqual(rt.getCompanion('bit'), { ...defaults, paint: { B: false }, does: { colorcycle: false }, plays: { sleep: WALK },
     outfit: { body: 'none', head: 'halo' }, parachute: { color: 'match', pattern: 'stars' } }, 'its hat and its pattern are chosen, and aren\'t here');
   assert.deepEqual(rt.getOptions().events, { evil: false });
   rt.setCompanion('bit', { outfit: { head: 'crown' }, parachute: { color: 'gold' } });
-  rt.setCompanion('bit', { does: { lounge: false }, plays: { fly: WALK } });
+  rt.setCompanion('bit', { does: { minibits: false }, plays: { fly: WALK } });
   rt.setOptions({ events: { bugs: false } });
   await first.close();
   assert.deepEqual(read(disk), { ...future, outfit: { ...future.outfit, head: 'crown' }, parachute: { ...future.parachute, color: 'gold' },
-    does: { skate: false, think: 'often', lounge: false }, plays: { swim: WALK, walk: 'skip', fly: WALK } });
+    does: { skate: false, poppixel: 'often', minibits: false }, plays: { swim: WALK, walk: 'skip', fly: WALK } });
   assert.deepEqual(read(disk, 'events'), { races: true, parties: 'weekends', bugs: false });
 
   const second = await open(disk, page);
-  assert.deepEqual(second.runtime.getCompanion('bit').does, { lounge: false });
+  assert.deepEqual(second.runtime.getCompanion('bit').does, { minibits: false });
   second.runtime.setCompanion('bit', { skin: 'original', size: 0, activity: null, paint: {}, parachute: { pattern: 'plain' },
-    does: { think: true }, plays: { walk: WALK } });
+    does: { poppixel: true }, plays: { walk: WALK } });
   second.runtime.setOptions({ events: { parties: false } });
   await second.close();
   assert.deepEqual(read(disk), { ...future, ...defaults, paint: { p: 'sometimes' }, outfit: { ...future.outfit, head: 'crown' },
@@ -78,19 +78,19 @@ for (const host of [browser, app, website]) test(`of single squares only a drawi
 });
 
 test('two tabs of a website keep each other\'s choices and those of a newer version', async () => {
-  const both = { skin: 'gold', trail: 'ice', outfit: { head: 'halo', feet: 'skates' }, does: { skate: false, think: 'often' }, plays: { swim: WALK } };
+  const both = { skin: 'gold', trail: 'ice', outfit: { head: 'halo', feet: 'skates' }, does: { skate: false, poppixel: 'often' }, plays: { swim: WALK } };
   const disk = website({ [BIT]: JSON.stringify(both), events: '{"races":true}' }), { runtime } = await open(disk, page);
   const other = { ...both, skin: 'red', outfit: { head: 'halo', body: 'cape', feet: 'skates' }, does: { ...both.does, drip: false }, plays: { swim: WALK, walk: WALK } };
   disk.kept.set(BIT, JSON.stringify(other));
   disk.kept.set('events', '{"races":true,"parties":false}');
-  runtime.setCompanion('bit', { size: 1, does: { ...runtime.getCompanion('bit').does, chair: false }, plays: { sleep: WALK } });
+  runtime.setCompanion('bit', { size: 1, does: { ...runtime.getCompanion('bit').does, colorcycle: false }, plays: { sleep: WALK } });
   runtime.setOptions({ events: { bugs: false } });
   // (Nobody chose a color or a parachute: that there is a place for them says nothing.)
   const kept = () => { const { paint, parachute, ...rest } = read(disk); assert.deepEqual([paint, parachute], [{}, {}]); return rest; };
-  assert.deepEqual(kept(), { ...other, size: 1, does: { ...other.does, chair: false }, plays: { ...other.plays, sleep: WALK } });
+  assert.deepEqual(kept(), { ...other, size: 1, does: { ...other.does, colorcycle: false }, plays: { ...other.plays, sleep: WALK } });
   assert.deepEqual(read(disk, 'events'), { races: true, parties: false, bugs: false });
   // What is chosen again counts, also when this tab showed it all the time.
-  runtime.setCompanion('bit', { skin: 'gold', outfit: { head: 'none' }, does: { think: true }, plays: {} });
+  runtime.setCompanion('bit', { skin: 'gold', outfit: { head: 'none' }, does: { poppixel: true }, plays: {} });
   assert.deepEqual(kept(), { ...other, size: 1, skin: 'gold', outfit: { ...other.outfit, head: 'none' }, does: { skate: false, drip: false }, plays: { swim: WALK, walk: WALK } });
   runtime.setOptions({ events: {} });
   assert.deepEqual(read(disk, 'events'), { races: true, parties: false });
@@ -105,9 +105,9 @@ test('two tabs of a website keep each other\'s choices and those of a newer vers
 test('a website whose record is no record, or too long, saves all that is chosen', async () => {
   for (const [text, was] of [['[]', {}], ['{', {}], [JSON.stringify({ skin: 'gold', newer: 'x'.repeat(20000) }), { skin: 'gold' }], ['{"outfit":"cape","does":[1]}', {}]]) {
     const disk = website({ [BIT]: text }), { runtime, close } = await open(disk, page);
-    runtime.setCompanion('bit', { size: 1, outfit: { head: 'crown' }, does: { chair: false } });
+    runtime.setCompanion('bit', { size: 1, outfit: { head: 'crown' }, does: { colorcycle: false } });
     const { size, skin = 'original', outfit, does } = read(disk);
-    assert.deepEqual([size, skin, outfit, does], [1, was.skin ?? 'original', { head: 'crown', body: 'none' }, { chair: false }], text.slice(0, 40));
+    assert.deepEqual([size, skin, outfit, does], [1, was.skin ?? 'original', { head: 'crown', body: 'none' }, { colorcycle: false }], text.slice(0, 40));
     await close();
   }
 });
@@ -161,7 +161,7 @@ test('a switch edit as the moves arrive keeps the attack the menu could not see'
 });
 
 for (const host of [browser, app, website]) test(`a bed only a companion's own way of sleeping has stays switched on (${host().name})`, async () => {
-  for (const [id, more] of [['kitsune', { 'party.host': true }], ['wolpertinger', { think: false }]]) {
+  for (const [id, more] of [['kitsune', { 'party.host': true }], ['wolpertinger', { graze: false }]]) {
     const key = `companion.${id}`, disk = host({ [key]: JSON.stringify({ does: { bed: true, ...more } }) });
     const { runtime, waiting, me, sent, close } = await open(disk, { all: [id], here: [] });
     const design = runtime.ready([id], { moves: false });

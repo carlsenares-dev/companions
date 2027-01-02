@@ -1,7 +1,7 @@
 // The shared way down (engine/abilities/letdown.js) in a world that changes meanwhile, or that has no good edge to step off at.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startLive } from './live-runtime.mjs';
+import { design, startLive } from './live-runtime.mjs';
 import { designs, ways } from './lib/ways-down.mjs';
 import { fallDown, travelTo } from '../engine/travel.js';
 import { discoverLedges, FLOOR } from '../engine/world.js';
@@ -11,7 +11,7 @@ import { unseen } from '../engine/cover.js';
 const some = (...ids) => ids.filter(id => ways[id]);
 const surface = (id, y, x1 = 150, x2 = 1050) => ({ id, kind: 'edge', ownerId: id, x1, x2, y, sit: false });
 async function world(id, surfaces, play, { occluders } = {}) {
-  const live = await startLive({ designs: { [id]: designs[id] }, options: { gatherings: 'never', alive: false, companions: [id] }, surfaces, occluders });
+  const live = await startLive({ designs: { [id]: designs[id] ?? design(id) }, options: { gatherings: 'never', alive: false, companions: [id] }, surfaces, occluders });
   if (occluders) live.screen.layered = true;
   try {
     const me = live.all[id];
@@ -32,14 +32,14 @@ for (const id of some('lull', 'clock', 'ferris', 'floppy', 'clawd')) test(id + '
   }));
 
 // A trip from a window down to the floor, looked at every frame. How long it walked along the window first, in its own pixels.
-async function trip(id, { x1 = 0, x2 = 1200, from, to, occluders, look }) {
+async function trip(id, { x1 = 0, x2 = 1200, from, to, occluders, look, way = ways[id] }) {
   let walked = 0;
   await world(id, [surface('top', 300, x1, x2), ...(occluders ? [surface('front', 240, 600, 1150)] : [])], async (live, me) => {
     let going = false, done = false;
     live.runtime.commands.run(me, async g => {
       arrive(me, { ledge: discoverLedges().find(l => l.id === 'top'), dx: from - x1, rest: 'stand' });
       going = true;
-      await travelTo({ ledge: FLOOR, dx: to, rest: 'stand' }, g, ways[id]);
+      await travelTo({ ledge: FLOOR, dx: to, rest: 'stand' }, g, way);
       done = true;
     });
     for (let k = 0; k < 1800 && !done; k++) {
@@ -66,6 +66,15 @@ for (const id of some('clawd', 'excel', 'lull', 'duck')) test(id + ' steps off w
   let hidden = 0;
   await trip(id, { x1: 100, x2: 1100, from: 400, to: 800, occluders, look(me) { if (unseen(me)) hidden++; } });
   assert.ok(hidden <= 6, hidden + ' frames out of sight');
+});
+
+// (flutter.js and leapdown.js have courses of their own.) To a spot beside the window, and to one under it.
+for (const [id, way] of [['chicken', 'flutter'], ['neko', 'leapdown']]) test(`${id} goes down over the end of the window (${way}), not through it`, { skip: process.env.ONLY && 'only some' }, async () => {
+  for (const to of [900, 620]) {
+    let over = null;
+    await trip(id, { x1: 300, x2: 700, from: 600, to, way, look(me) { if (over === null && me.y > 300 + 2 * me.s) over = me.x; } });
+    assert.ok(over > 700, `to ${to}: it went under the window's top at ${Math.round(over)}, and that ends at 700`);
+  }
 });
 
 test('no long walk to an edge first', async () => {

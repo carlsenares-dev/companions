@@ -82,7 +82,12 @@ const CASES = [['byte', 'ice', [2, 0]], ['medusa', 'mosaic', [5, 7]], ['nessie',
   ['jack-o-lantern', 'original', [1, 5], ['lowcandle']], ['jellyfish', 'original', [5, 2], ['heartpulse']],
   ['qubit', 'original', [5, 4], ['slowswirl']], ['sheep', 'original', [5, 6, 'side'], ['tinycloud']],
   ['octopus', 'original', [0, 11], ['spillnoodles']], ['teams', 'original', [5, 1], ['quietchat']],
-  ['wolpertinger', 'original', [1, 0], ['antlershine']]];
+  ['wolpertinger', 'original', [1, 0], ['antlershine']],
+  ['don-quixote', 'original', [8, 1], ['helmettest', 'sleep']], ['don-quixote', 'original', [5, 1, 'side'], ['dulcinea']],
+  // (His hat in his hand, his boots without him, and the one he sleeps in.)
+  ['puss-in-boots', 'original', [6, 3, 'side'], ['carabas']], ['puss-in-boots', 'original', [2, 1, 'legSide.1'], ['bootsfirst', 'sleep']], ['puss-in-boots', 'original', [6, 14, 'front.nap'], ['sleep']],
+  // (Turned over, all of it is the other way up, with its paint.)
+  ['hourglass', 'original', [4, 1]], ['hourglass', 'original', [1, 11], ['walk', 'sandstream', 'runsout']]];
 const ids = JSON.parse(fs.readFileSync(new URL('../companions/index.json', import.meta.url))), { WHO } = process.env;
 if (WHO) CASES.splice(0, Infinity, ...(WHO === 'all' ? ids.filter(id => load(id).body.art) : WHO.split(',')).map(id => [id, 'original', null]));
 // In these the paint is gone for a while: another letter is shown there (a bit that is off, a light in another color),

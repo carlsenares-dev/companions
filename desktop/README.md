@@ -580,7 +580,7 @@ Known limits of what is kept:
   companion offers the Accessibility permission once, a few minutes later (On macOS, below).
   After the hint, and once also for who has had the app before, one of them says that some animations contain flashing light and
   that "Less flashing" is in Settings (`panel::FLASHING_NOTICE`, `app/notice.js`): when somebody is at the computer, in a bubble with a
-  button, "Got it", that stays until somebody clicks it, or anywhere on the bubble or on whoever says it. That click does nothing else, and it
+  button, "Close", that stays until somebody clicks it, or anywhere on the bubble or on whoever says it. That click does nothing else, and it
   alone is remembered (`desktop.flashingTold`). If the companion is picked up, loses its window or leaves the screen before, the next one that is
   free says it: on the primary monitor, or on another one while nobody is there (`State::says_notice` in `overlay/mod.rs`). The offer and the weather's hint about snowballs wait for it during its first minute; then they come from another companion.
 - **Monitors coming and going.** When a monitor is added or removed or changes position or scale,

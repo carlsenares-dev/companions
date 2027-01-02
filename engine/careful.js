@@ -1,7 +1,7 @@
-// What only two fields of a design's body need: "fit": "careful" (a drawing resized without losing its
-// thin lines) and "hanging" (parts that hang from it and swing). Few of the companions here use them,
-// companions people make can. rig.js calls what's exported here; where a design has neither field that
-// is one early return.
+// What only three fields of a design's body need: "fit": "careful" (a drawing resized without losing its
+// thin lines), "hanging" (parts that hang from it and swing) and "neck" (where its head turns). Few of the
+// companions here use them, companions people make can. rig.js calls what's exported here; where a design has
+// none of the fields that is one early return, or no call at all.
 //
 // The website's script goes without all this: web/build.mjs puts empty functions in place of this module
 // (WITHOUT_CARE), and the file of a companion with one of the fields (carefulFields) brings it along.
@@ -9,10 +9,10 @@
 import { clamp } from './core.js';
 import { eyeSize, square } from './pixels.js';
 
-// Which of the two fields a design has, in its body, a side view or a skin with drawings of its own.
+// Which of the three fields a design has, in its body, a side view or a skin with drawings of its own.
 export function carefulFields({ body, skins = {} }) {
-  const parts = [body, ...Object.values(skins).map(skin => skin.body)].flatMap(b => [b, b?.side, b?.side?.left]).filter(Boolean);
-  return [parts.some(b => b.fit === 'careful') && '"fit": "careful"', parts.some(b => b.hanging) && '"hanging"'].filter(Boolean);
+  const parts = [body, ...Object.values(skins).map(skin => skin.body)].flatMap(b => [b, b?.side, b?.side?.left]).filter(Boolean), looks = parts.flatMap(b => [b, ...Object.values(b.variants ?? {})]);
+  return [parts.some(b => b.fit === 'careful') && '"fit": "careful"', parts.some(b => b.hanging) && '"hanging"', looks.some(b => b.neck) && '"neck"'].filter(Boolean);
 }
 
 // ---------- resizing with care ----------
@@ -225,4 +225,34 @@ export function hangingLimbs(body, { profile, W, H, bw, bh, places: to }, p, now
 export function widestTurn({ w, n, pivot, widest }) {
   const a = Math.min(Math.abs(widest), Math.atan2(n, w / 2)), out = Math.cos(a) * w / 2 + Math.sin(a) * n;
   return { left: out - pivot[0], right: out + pivot[0], up: Math.sin(Math.min(Math.abs(widest), Math.PI / 2)) * w / 2 - pivot[1] };
+}
+
+// ---------- a head that turns at the neck ----------
+// Its neck in the side view: where its head is (areas [left, right, bottom]: those columns,
+// from above the drawing down to that row), the joint the head turns around, and how far it
+// turns (degrees) and drops (rows) at a full nod. A front drawing can have one too ("neck" in
+// its body), to tilt its head to one side or the other (pose.nod 1 or -1: a dog that wonders).
+// to: where the squares of its drawing went; tall: how much taller than drawn it is.
+export const neckOf = ({ head, pivot, turn, drop }, to, tall) => ({ areas: head.map(to.area), pivot: to.point(pivot), turn: turn * Math.PI / 180, drop: drop * tall });
+
+// The head, turned at the neck by p.nod (0..1): every pixel in the head's areas (with whatever
+// sits on it) and its hat leaves the body and becomes one block that turns around the joint and
+// drops. (What lies too far out, isNear in rig.js, stays where it is: beside a small look of a large body, something its skin adds
+// can be thousands of pixels away, and the canvas a block is drawn on would be as large.)
+// Tipped up (less than 0) it lifts off the body at the front of its neck. So there the neck's lowest two rows stay with the body, too.
+const NECK = 2;
+export function headLimb(out, isNear, hatPx, neck, nod, L0, top) {
+  const inHead = q => isNear(q) && (hatPx.has(q) || neck.areas.some(([c0, c1, r1]) => q[0] >= L0 + c0 && q[0] <= L0 + c1 && q[1] <= top + r1));
+  const head = out.filter(inHead);
+  if (!head.length) return null;
+  const rest = out.filter(q => !inHead(q));
+  out.length = 0; out.push(...rest);
+  if (nod < 0) {
+    const under = new Set(rest.map(q => q[0] + ',' + q[1]));
+    out.push(...head.filter(([c, r]) => neck.areas.some(([c0, c1, r1]) => c >= L0 + c0 && c <= L0 + c1 && r <= top + r1 && r > top + r1 - NECK && under.has(c + ',' + (top + r1 + 1)))));
+  }
+  const cs = head.map(q => q[0]), rs = head.map(q => q[1]), c0 = Math.min(...cs), r0 = Math.min(...rs);
+  const jx = L0 + neck.pivot[0], jy = top + neck.pivot[1];
+  return { kind: 'head', w: Math.max(...cs) - c0 + 1, n: Math.max(...rs) - r0 + 1, px: head.map(([c, r, t, ink]) => square(c - c0, r - r0, t, ink)),
+    pivot: [jx, jy + nod * neck.drop], ox: c0 - jx, oy: r0 - jy, angle: nod * neck.turn, layer: 'front' };
 }
