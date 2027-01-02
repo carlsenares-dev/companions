@@ -7,8 +7,7 @@ import { admit, open, handOn } from '../../engine/records.js';
 
 export const skins = ['gardener', 'keeper', 'courier', 'knight'].map(testDesign);
 await loadAbilities(skins);
-// (One that says itself where there's room has no entry in the table, and is measured in a test of its own: playerfishing.test.mjs.)
-export const smallIdles = skins[0].moves.idle.filter(id => [ability(id).size].flat().includes('small') && !ability(id).room);
+export const smallIdles = skins[0].moves.idle.filter(id => [ability(id).size].flat().includes('small'));
 const apart = { playerbows: 22, playerswap: 29, playercake: 35 };
 
 const { findOne } = await import('../../engine/abilities/playerpockets.js');

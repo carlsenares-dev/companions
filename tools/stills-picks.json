@@ -106,7 +106,7 @@
     "kitsune": { "pests:bug": 3.1 },
     "kasa-obake": { "licksurprise": 2.5, "umbrelladrift": 0.7 },
     "baku": { "spareparts": 5.2 },
-    "wolpertinger": { "flutter": 1.5, "bed": 7.0 },
+    "wolpertinger": { "flutter": 1.5 },
     "ratatoskr": { "worldtree": 2.1, "brushglide": 1.6 },
     "heinzel": { "pointer": 2.9, "nap": 4.3 },
     "frog": { "nap": 10.1, "pests:bug": 3.1 },

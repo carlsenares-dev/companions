@@ -806,7 +806,7 @@ it made itself (it leaves a `.companions-build` file in it).
 The script's first line names it. The bundle holds only this repository's code: esbuild is a build
 tool, and nothing of another package goes in.
 
-The engine's code for `"fit": "careful"`, `"hanging"` and `"neck"` (`engine/careful.js`) stays out of the script: few companions
+The engine's code for `"fit": "careful"`, `"hanging"`, `"neck"` and a clock's `"hands"` (`engine/careful.js`) stays out of the script: few companions
 use these fields. The script has empty functions in its place (`WITHOUT_CARE` in `parts.mjs`), and the file of a companion
 with one of them brings the code along, as does the one for the companions a page brings itself.
 
@@ -879,7 +879,7 @@ later), so a visitor who has none never loads them. Where they can't be had, a c
 and the choice stays saved.
 
 The companions a page brings itself (`addDesign`) have `made-<hash>.js`: the check of a design (`engine/made-file.js`, `engine/design-check.js`),
-what a player skin's plan adds, the code for `"fit": "careful"`, `"hanging"` and `"neck"`, and the four ways to travel above. Each move they can have
+what a player skin's plan adds, the code for `"fit": "careful"`, `"hanging"`, `"neck"` and `"hands"`, and the four ways to travel above. Each move they can have
 (`engine/made-moves.js`, and those of the plans) is a file of its own next to it, `made-<move>-<hash>.js`, loaded for the companion that uses
 it unless one on the page has brought it already. They are built apart from the other companions' files. Built together, those would be split into
 more files, and every page would load a few more of them (33 for a companion on average instead of 28, and 6% more bytes).

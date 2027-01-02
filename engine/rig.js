@@ -18,14 +18,13 @@
 // above the surface are negative.
 
 import { clamp, hash } from './core.js';
-import { dialTurns } from './clock.js';
-import { mirror, linePx, square } from './pixels.js';
+import { mirror, square } from './pixels.js';
 import { behindShown, inked, keyShown } from './ink.js';
 import { drawOutfit } from './outfits.js';
 import { ITEMS } from './props.js';
 import { armsInView, differ, liftOf, nearColumn, rowOfArm, rowsOut, soleArm } from './arms.js';
 import { painted, placesOn } from './block-shape.js';
-import { carefulFit, carefulSquare, hangingLimbs, headLimb, neckOf, widestTurn } from './careful.js';
+import { carefulFit, carefulSquare, clockHands, hangingLimbs, headLimb, neckOf, widestTurn } from './careful.js';
 import { pictureFor } from './plays-here.js';
 
 // How far its box goes (companion.js) and how much of it is drawn on a canvas of its own to be put down turned, whatever
@@ -266,7 +265,7 @@ export function buildCompanion(design, p, now) {
   }
   const swings = hanging.map(limb => ({ px: limb.px, ...widestTurn(mirrored ? mirrorLimb(limb) : limb) }));
   // All its pixels in one list (turned limbs roughly), for its size and for where to grab it.
-  const px = layers.flatMap(layer => (layer.px ? layer.px : approxCells(layer.limb)));
+  const px = squaresOf(layers);
   // Where somebody without arms holds a thing: as close to its left or its right as it goes without lying over anything that is drawn
   // of it at the heights the thing takes up (its legs, a wider row, its ears). Worked out when somebody asks, which is rare.
   const besideAll = which => {
@@ -442,12 +441,7 @@ function artBody(design, p, bw, bh, now) {
   // A clock's hands on its face (not on a side drawing of its own), showing the real time.
   // (On a picture of a play they are as long as ever, whatever its size, and go with the body.)
   const [dialW, dialH] = moved ? [W, H] : [body.art[0].length, body.art.length];
-  if (body.hands && !profile) {
-    const turns = p.handTurns ?? dialTurns(p.time ?? ask(now, () => Math.floor(Date.now() / 1000) * 1000));
-    // (Mirrored with the whole drawing they would tell another time. So they turn the other way before that.)
-    const shown = isMirrored(body, p) ? turns.map(turn => -turn) : turns;
-    px.push(...clockHands({ ...body.hands, at: byBody(body.hands.at) }, bw / dialW, bh / dialH, slide, fit, shown));
-  }
+  if (body.hands && !profile) px.push(...clockHands({ ...body.hands, at: byBody(body.hands.at) }, bw / dialW, bh / dialH, slide, fit, isMirrored(body, p), p.handTurns ?? p.time ?? ask(now, () => Math.floor(Date.now() / 1000) * 1000)));
   const to = fit?.places || evenPlaces(bw, bh, W, H);
   const eyeCell = ([c, r]) => [to.eye(c, slide), to.row(r)];
   const eyes = sized?.eyes || eyeAt.map(eyeCell);
@@ -496,21 +490,7 @@ function artBody(design, p, bw, bh, now) {
   // A look with all of that in its drawing says "hanging": false: then neither what hangs behind the body nor
   // its parts that swing (careful.js) are drawn beside it.
   const hangs = worn?.hanging !== false, { word, list } = behindShown(body, viewOf(body, profile), name || '');
-  const behind = p.behindTurns ? [] : drawings(list, beside, word), behindLimbs = [];
-  if (p.behindTurns) {
-    for (const [i, part] of list.entries()) {
-      const [c, r, rows] = part, turn = p.behindTurns[i];
-      const x = beside(c), y = to.row(r);
-      if (!turn?.angle) {
-        behind.push(...drawings([part], beside, word, i));
-        continue;
-      }
-      const inks = grids?.[`${word}.${i}`], n = rows.length, w = Math.max(...rows.map(row => row.length)), px = [];
-      for (let k = 0; k < n; k++) for (let j = 0; j < rows[k].length; j++) limbSquare(px, j, k, rows, inks, k, rows[k].length, false);
-      const pivot = [beside(turn.at[0]), to.row(turn.at[1])];
-      behindLimbs.push({ w, n, px, pivot, ox: x - pivot[0], oy: y - pivot[1], angle: turn.angle, layer: 'back' });
-    }
-  }
+  const { behind, behindLimbs } = p.behindTurns?.({ list, drawings, beside, row: to.row, word, grids, limbSquare }) ?? { behind: drawings(list, beside, word), behindLimbs: [] };
   // Splayed legs (a crab's): the row of their hips, and each leg's length (see legLimbs).
   const splayAt = profile ? profile.splay : body.legs?.splay;
   const splay = splayAt && { hip: to.row(splayAt.hip), reach: splayAt.reach };
@@ -564,24 +544,6 @@ const leftSides = new WeakMap();
 function leftSide(side) {
   if (!leftSides.has(side)) leftSides.set(side, { ...side, behind: undefined, sized: undefined, variants: undefined, hanging: undefined, ...side.left });
   return leftSides.get(side);
-}
-
-// A clock's hands ("hands": { "at": [col, row], "letter", "hour", "minute" } in its body): they
-// turn around the hub at [col, row] of its drawing with the real time of day, the hour hand
-// `hour` and the minute hand `minute` of its pixels long, drawn in palette letter `letter` as
-// part of the body (so its eyes and clothes go over them). kx, ky: how much the drawing is
-// resized; shift: how far its face slides when it's squeezed turning; fit: where its squares went, if
-// it's resized with care. The two hands can also be posed separately.
-function clockHands({ at: [c, r], letter, hour, minute }, kx, ky, shift, fit, [hourTurn, minuteTurn]) {
-  const cx = (c + 0.5) * kx - 0.5 + shift, cy = (r + 0.5) * ky - 0.5, tag = '@' + letter;
-  // The pixel at dx, dy from the hub.
-  const at = (dx, dy) => (fit ? [fit.cols.at(c + dx) + shift, fit.rows.at(r + dy)] : [cx + dx * kx, cy + dy * ky]).map(Math.round), hub = at(0, 0);
-  const px = [[...hub, tag]];
-  for (const [turn, length] of [[hourTurn, hour], [minuteTurn, minute]]) {
-    const a = turn * 2 * Math.PI;
-    px.push(...linePx(...hub, ...at(Math.sin(a) * length, -Math.cos(a) * length), tag));
-  }
-  return px;
 }
 
 // A look with the moving cells of its idle animation taken from the frame (see artBody): the
@@ -871,6 +833,8 @@ function exactCells(limb) {
   if (Math.abs(q - Math.round(q)) > 1e-6) return null;
   return approxCells(limb);
 }
+// All squares of these layers, those of a turned limb roughly where it is.
+export const squaresOf = layers => layers.flatMap(layer => layer.px ?? approxCells(layer.limb));
 function approxCells(limb) {
   return limb.px.map(q => { const at = cellAt(limb, q[0] + 0.5 + limb.ox, q[1] + 0.5 + limb.oy); return square(at[0], at[1], q[2], q[3]); });
 }

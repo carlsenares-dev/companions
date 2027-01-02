@@ -65,7 +65,7 @@ const version = (await fs.readFile(path.join(WEB, 'embed.js'), 'utf8')).match(/e
 if (version !== pkg.version) { console.error(`embed.js says version ${version}, package.json ${pkg.version}.`); process.exit(1); }
 
 const licenseTexts = licenses();                 // (stops here when one is missing)
-// Three fields of a design need code of their own (engine/careful.js), and few companions have one of them: the script has
+// Four fields of a design need code of their own (engine/careful.js), and few companions have one of them: the script has
 // WITHOUT_CARE instead (web/parts.mjs).
 const CARE = 'engine/careful.js';
 // What the snow of a page brings (web/snow.js), and what of it the script has something in its place for that passes on to it.

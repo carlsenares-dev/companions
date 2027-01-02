@@ -2,6 +2,7 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { app, browser, closeLeft, open } from './lib/events-outside.mjs';
+import { design } from './live-runtime.mjs';
 import { namespaced } from '../web/storage.js';
 import { can } from '../engine/catalog.js';
 import { choose } from '../engine/paint.js';
@@ -19,6 +20,8 @@ function website(before = {}) {
 const defaults = { skin: 'original', paint: {}, outfit: { body: 'none', head: 'none' }, size: 0, activity: null,
   parachute: { color: 'match', pattern: 'plain' }, plays: {}, does: {} };
 afterEach(closeLeft);
+// A player's figure is who has a bed in its own way of sleeping. Others stand in for it, as if they slept like that, with the bed off as they come.
+const inBed = id => { const its = design(id); return { ...its, moves: { ...its.moves, sleep: 'playerbed' }, does: { bed: false } }; };
 
 for (const host of [browser, app, website]) test(`an edit leaves newer choices beside it, until that choice is made again (${host().name})`, async () => {
   const future = { trail: { colors: ['ice', 'gold'] }, ['__proto__']: { size: 2 }, block: 'glass', skin: 'sunset', size: 4, activity: 'swift',
@@ -163,10 +166,10 @@ test('a switch edit as the moves arrive keeps the attack the menu could not see'
 for (const host of [browser, app, website]) test(`a bed only a companion's own way of sleeping has stays switched on (${host().name})`, async () => {
   for (const [id, more] of [['kitsune', { 'party.host': true }], ['wolpertinger', { graze: false }]]) {
     const key = `companion.${id}`, disk = host({ [key]: JSON.stringify({ does: { bed: true, ...more } }) });
-    const { runtime, waiting, me, sent, close } = await open(disk, { all: [id], here: [] });
-    const design = runtime.ready([id], { moves: false });
+    const { runtime, waiting, me, sent, close } = await open(disk, { all: [id], here: [], designOf: inBed });
+    const drawing = runtime.ready([id], { moves: false });
     waiting.shift().arrive();
-    await design;
+    await drawing;
     assert.deepEqual(runtime.getCompanion(id).does, more, `${id}: nobody can tell yet`);
     runtime.setCompanion(id, { skin: 'gold' });
     const moves = runtime.ready([id]);

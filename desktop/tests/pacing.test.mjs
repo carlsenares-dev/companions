@@ -332,6 +332,12 @@ test('moving skins, parties and effects keep it active', () => {
   assert.equal(w.at(10000), 'still');
   me.veil = rig => rig.layers;
   assert.equal(w.at(10500), 'active', 'an action draws it in a way of its own');
+  me.sleeping = true;
+  assert.equal(w.at(10600), 'active', 'asleep too');
+  me.veil.paced = true;
+  assert.equal(w.at(10900), 'still', 'unless a sleeper has something that says when it moves');
+  me.sleeping = false;
+  assert.equal(w.at(10950), 'active');
   me.veil = null;
   flying = 'active';
   assert.equal(w.at(11000), 'active', 'sparks');

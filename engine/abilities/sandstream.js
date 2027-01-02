@@ -49,7 +49,7 @@ function lengthOf([a, b, c]) {
 
 export default {
   label: 'Runs upward',
-  size: 'small',
+  size: 'medium',
   async travel(spot, g0, start) {
     const g = hurried(g0), me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

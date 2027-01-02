@@ -91,6 +91,23 @@
       ]
     ],
     "variants": {
+      "nest": {
+        "art": [
+          ".A.........A.",
+          ".AA.......AA.",
+          "..A.......A..",
+          "..aA.....Aa..",
+          "...LFLLLFL...",
+          "..LFFFFpppf..",
+          ".LFFFFFppppf.",
+          ".FFFFFFppppf.",
+          ".FFFCCNCCzzf.",
+          ".FBCCCMCCCBf.",
+          "..fCMTMTMCf..",
+          "...fCMMMCf..."
+        ],
+        "behind": []
+      },
       "flap": {
         "behind": [
           [
@@ -266,10 +283,9 @@
     "travel": ["bunnyhop", "flutter"],
     "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "attack": "horncharge",
-    "sleep": "curlup",
+    "sleep": "grassnap",
     "idle": ["camerashy", "graze", "binky", "antlershine"]
   },
-  "does": { "bed": false },
   "skins": {
     "black": {
       "eyes": { "white": "#2A2A30" }
@@ -356,6 +372,23 @@
       "body": {
         "behind": [],
         "variants": {
+          "nest": {
+            "art": [
+              ".A.........A.",
+              ".AA.......AA.",
+              "..A.......A..",
+              "..aA.....Aa..",
+              "...LFLLLFL...",
+              "..LFFFFpppf..",
+              ".LFFFFFppppf.",
+              ".FFFFFFppppf.",
+              ".FFFCCNCCzzf.",
+              ".FBCCCMCCCBf.",
+              "..fCMTMTMCf..",
+              "...fCMMMCf..."
+            ],
+            "behind": []
+          },
           "flap": { "behind": [] },
           "flapUp": { "behind": [] }
         },

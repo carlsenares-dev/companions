@@ -4,6 +4,7 @@ import { props } from '../stage.js';
 import { strike } from './catposes.js';
 import { screenShift } from './endsof.js';
 import { cloud } from './cloud.js';
+import { turnedBehind } from './turnedbehind.js';
 
 const COLORS = ['#FFFFFF', '#ECF3FF', '#CBD9FA', '#A4B5E4'];
 
@@ -41,10 +42,10 @@ export default {
       me.rot = 0;
       Object.assign(p, { armL: 'none', armR: 'none', eyes: 'closed', blink: false });
       await animate(6750, g, t => {
-        p.behindTurns = [
+        p.behindTurns = turnedBehind([
           { at: [3, 8], angle: 0.52 * Math.sin(6 * Math.PI * t) },
           { at: [5, 7], angle: 0.42 * Math.sin(6 * Math.PI * t + 0.8) * Math.sin(Math.PI * t) },
-        ];
+        ]);
       });
       await wait(550, g);
       p.eyes = 'center';

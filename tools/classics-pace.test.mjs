@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { makeStage, ability, loadAbilities, hooks } from './lib/pretend-stage.mjs';
 
 const { gatherings } = await import('../engine/activity.js');
-const WITH_FRIENDS = { 'cheshire-cat': ['allmad'], 'white-rabbit': ['fallin', 'herald'], 'humpty-dumpty': ['greatfall', 'paysextra'], pinocchio: ['fibs'], nutcracker: ['walnut'], sherlock: ['footprints', 'violin'], dracula: ['noglass', 'nightmusic'],
+const WITH_FRIENDS = { 'cheshire-cat': ['allmad'], 'white-rabbit': ['fallin', 'herald'], 'humpty-dumpty': ['greatfall', 'paysextra'], pinocchio: ['fibs'], nutcracker: ['walnut'], sherlock: ['footprints', 'violin'], dracula: ['noglass', 'nightmusic', 'supper'],
   frankenstein: ['learnswords'], scream: ['silentscream', 'jarscream'], snake: ['framed'], mine: ['minefield', 'nextdoor'],
   cthulhu: ['oldonecall', 'oldonetap'], 'mona-lisa': ['monapaints', 'monastill', 'monastolen'], 'nota-bot': ['notaask'], 'robin-hood': ['robinshare'], 'don-quixote': ['dulcinea'], 'red-hood': ['bigeyes'], 'puss-in-boots': ['carabas'],
   'lucky-cat': ['kobancall'] };
