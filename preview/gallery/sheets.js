@@ -222,8 +222,6 @@ import { sentOut } from '../../engine/abilities/littlehelpers.js';
 import { asking } from '../../engine/abilities/mayi.js';
 import { peekaboo } from '../../engine/abilities/nobodyatall.js';
 import { watching } from '../../engine/abilities/lookintoit.js';
-import { turned } from '../../engine/abilities/runsout.js';
-import { early } from '../../engine/abilities/earlyforonce.js';
 import { lookingFor } from '../../engine/abilities/findpip.js';
 import { saved } from '../../engine/abilities/savepoint.js';
 import { speakerPixels, standPixels } from '../../engine/party-props.js';
@@ -277,6 +275,7 @@ import { trial as tartTrial } from '../../engine/abilities/herald.js';
 import { fall as humptyFalls } from '../../engine/abilities/greatfall.js';
 import { lesson as aWordPaid } from '../../engine/abilities/paysextra.js';
 import { share as robinShares } from '../../engine/abilities/robinshare.js';
+import { declares } from '../../engine/abilities/dulcinea.js';
 import { looks as redLooks } from '../../engine/abilities/bigeyes.js';
 import { guess } from '../../engine/abilities/fiftyfifty.js';
 import { neighbors } from '../../engine/abilities/nextdoor.js';
@@ -3692,34 +3691,6 @@ const STRIPS = [
   { ...ACT, id: 'lull-sleep', title: 'Lull cools down', S: 4, w: 34, h: 32, frames: 20, wrap: 10, start: ['floor', 16], cast: ['lull'],
     about: 'Its light goes out and everything sinks. Now and then a dream comes loose. Then the light flickers on.',
     rows: ds => [{ design: ds.lull, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 14000, bed: false }) },
-  // Trickle, an hourglass (abilities/runningsand.js, endoverend.js, sandstream.js, quicksand.js, timeoff.js, runsout.js, stuckgrain.js, earlyforonce.js, grainbygrain.js).
-  { ...ACT, id: 'hourglass-walk', title: 'Trickle walks', S: 3, w: 84, h: 28, frames: 20, wrap: 5, start: ['floor', 12], cast: ['hourglass'],
-    about: 'Over its own edge, flat on its side and up on its head. Its face slips through the neck and is on top again, and so is the sand.',
-    rows: ds => [{ design: ds.hourglass, label: '' }], run: (g, w) => travelTo(floorSpot(70, w), g, 'walk') },
-  { ...ACT, id: 'hourglass-stream', title: 'Trickle runs off, upward', S: 3, w: 84, h: 66, frames: 20, wrap: 5, start: ['floor', 16], blocks: [[44, 82, 22]], cast: ['hourglass'],
-    about: 'Its lid comes apart first, and all of it goes up as a thin stream of sand. Up there it runs in again, from the bottom up.',
-    rows: ds => [{ design: ds.hourglass, label: '' }], run: (g, w) => travelTo(blockSpot(0, 62, w), g, 'sandstream') },
-  { ...ACT, id: 'hourglass-runsout', title: "Trickle's sand runs out", S: 4, w: 62, h: 46, frames: 30, wrap: 6, start: ['floor', 34], longest: 30000, cast: ['hourglass', 'bit'],
-    about: 'Time flies, until the last grain is through. Then it hangs there, and the ball too. A friend turns it over, and all of it goes backwards.',
-    rows: ds => [{ design: ds.hourglass, label: `With\n${ds.bit.name}`, with: [{ design: ds.bit, start: ['floor', 9] }] }, { design: ds.hourglass, label: 'Alone' }],
-    run: (g, w, [friend]) => (friend ? turned([g, friend]) : ability('runsout').idle(g)) },
-  { ...ACT, id: 'hourglass-stuck', title: 'Trickle: one grain too big', S: 5, w: 24, h: 26, frames: 30, wrap: 10, start: ['floor', 12], longest: 30000, cast: ['hourglass'],
-    about: 'It knocks, it shakes, it goes and has a look, it pushes. Pop. And then there is a purple one.',
-    rows: ds => [{ design: ds.hourglass, label: '' }], run: g => ability('stuckgrain').idle(g) },
-  { ...ACT, id: 'hourglass-early', title: 'Early for once', S: 3, w: 104, h: 42, frames: 40, wrap: 5, start: ['floor', 14], longest: 40000, cast: ['hourglass', 'white-rabbit'],
-    about: 'He is late, and off he runs. It turns over, and he runs all the way back. Now he has time, and no idea what one does with it. Without him there is a leaf.',
-    rows: ds => [{ design: ds.hourglass, label: `With\n${ds['white-rabbit'].name}`, with: [{ design: ds['white-rabbit'], start: ['floor', 36] }] }, { design: ds.hourglass, label: 'Alone' }],
-    run: (g, w, [friend]) => (friend ? early([g, friend]) : ability('earlyforonce').idle(g)) },
-  { ...ACT, id: 'hourglass-grains', title: 'Trickle watches the last grains', S: 5, w: 24, h: 26, frames: 30, wrap: 10, start: ['floor', 12], longest: 30000, cast: ['hourglass'],
-    about: 'Each has a color of its own and runs down over the last one. The last of them waits until it shuts its eyes.',
-    rows: ds => [{ design: ds.hourglass, label: '' }], run: g => ability('grainbygrain').idle(g) },
-  { ...ACT, id: 'hourglass-bug', title: 'Trickle puts a bug in order', S: 4, w: 66, h: 42, frames: 28, wrap: 7, start: ['floor', 16], longest: 30000, cast: ['hourglass'],
-    about: 'It comes down over the bug and turns itself over. The bug sinks in the sand, and out of the neck it comes sorted by color.',
-    rows: ds => [{ design: ds.hourglass, label: '' }],
-    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('quicksand').attack(g, mite); } } },
-  { ...ACT, id: 'hourglass-sleep', title: 'Trickle takes time off', S: 4, w: 34, h: 38, frames: 20, wrap: 10, start: ['floor', 17], cast: ['hourglass'],
-    about: 'On its side the sand lies still, so no time goes by, and the z’s stay where they are. When it gets up they go on.',
-    rows: ds => [{ design: ds.hourglass, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 9000, bed: false }) },
   // Clawd, who wants to help with all its heart (abilities/noodling.js, headfull.js, littlehelpers.js, todosteps.js, mayi.js).
   { ...ACT, id: 'clawd-noodling', title: 'Clawd thinks very, very hard', S: 4, w: 46, h: 38, frames: 40, wrap: 10, start: ['floor', 23], longest: 40000, cast: ['clawd'],
     about: 'Its body does what the word over its head says. Then it has it: one tiny step to the side, and one back. Now and then it takes all its colors to get there.',
@@ -4501,6 +4472,33 @@ const STRIPS = [
   { ...ACT, id: 'robin-sleep', title: 'Robin Hood asleep', S: 4, w: 48, h: 36, frames: 40, wrap: 8, start: ['floor', 24], cast: ['robin-hood'],
     about: 'Nobody would look for him there. The feather goes up and down.',
     rows: ds => [{ design: ds['robin-hood'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 11000, bed: false }) },
+  // Don Quixote (abilities/quixoteparts.js, droopinglance.js, windmill.js, lanceround.js, vigil.js, helmettest.js, smallgiant.js, dulcinea.js, bigbook.js).
+  { ...ACT, id: 'quixote-windmill', title: 'Don Quixote charges a windmill', S: 3, w: 104, h: 84, frames: 36, wrap: 6, start: ['floor', 26], blocks: [[66, 102, 36]], cast: ['don-quixote'],
+    about: 'A giant, clearly. It picks him up and sets him down one window higher. Won.',
+    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 86, w), g, 'windmill') },
+  { ...ACT, id: 'quixote-walk', title: 'Don Quixote on his way', S: 3, w: 92, h: 34, frames: 20, wrap: 5, start: ['floor', 12], cast: ['don-quixote'],
+    about: 'The lance is too long. It sinks, it bumps, up with it again.',
+    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: (g, w) => travelTo(floorSpot(74, w), g, 'walk') },
+  { ...ACT, id: 'quixote-pest', title: 'Don Quixote and a pest', S: 3, w: 88, h: 34, frames: 30, wrap: 6, start: ['floor', 20], cast: ['don-quixote'],
+    about: 'He charges past it and looks for it. The lance comes round after him.',
+    rows: ds => [{ design: ds['don-quixote'], label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('lanceround').attack(g, mite); } } },
+  { ...ACT, id: 'quixote-helmet', title: 'Don Quixote tests his helmet', S: 4, w: 64, h: 36, frames: 30, wrap: 6, start: ['floor', 26], cast: ['don-quixote'],
+    about: 'One blow, one dent. The second blow he thinks over.',
+    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: g => ability('helmettest').idle(g) },
+  { ...ACT, id: 'quixote-giant', title: 'Don Quixote and a small giant', S: 3, w: 92, h: 42, frames: 30, wrap: 6, start: ['floor', 18], cast: ['don-quixote'],
+    about: 'The lance sticks in the ground and lifts him over. The pinwheel turns on.',
+    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: g => ability('smallgiant').idle(g) },
+  { ...ACT, id: 'quixote-lady', title: 'Don Quixote and his lady', S: 4, w: 78, h: 42, frames: 30, wrap: 6, start: ['floor', 20], cast: ['don-quixote', 'duck'],
+    about: 'Today it is the duck. He doesn\'t wait for an answer.',
+    rows: ds => [{ design: ds['don-quixote'], label: 'With a\nfriend', with: [{ design: ds.duck, start: ['floor', 58] }] }, { design: ds['don-quixote'], label: 'Alone' }],
+    run: (g, w, friends) => declares([g, ...friends]) },
+  { ...ACT, id: 'quixote-book', title: 'Don Quixote reads', S: 5, w: 40, h: 32, frames: 30, wrap: 6, start: ['floor', 19], cast: ['don-quixote'],
+    about: 'The golden knight on the cover loses every time. Then he looks at the nearest window.',
+    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: g => ability('bigbook').idle(g) },
+  { ...ACT, id: 'quixote-sleep', title: 'Don Quixote keeps watch', S: 4, w: 44, h: 38, frames: 30, wrap: 6, start: ['floor', 20], cast: ['don-quixote'],
+    about: 'Over his weapons, all night, standing up. He snores.',
+    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 11000, bed: false }) },
   // Red Riding Hood (abilities/wolfparts.js, baddisguise.js, bigeyes.js, wolfride.js, wolfgulp.js, wolfpillow.js).
   { ...ACT, id: 'red-disguises', title: 'Red Riding Hood and the bad disguises', S: 3, w: 76, h: 40, frames: 56, wrap: 8, start: ['floor', 26], longest: 45000, cast: ['red-hood', 'duck', 'bit'],
     about: 'Her grandmother, somebody else, a tree. She knows every time. Trees like cake, too.',
@@ -4708,8 +4706,8 @@ function moreTravelStrips(design) {
 }
 
 // A row for each thing of its own it does now and then while it rests (the capybara grazing). Some need more room than one of its size has in its rows (a tower of
-// boxes, a game's obstacles): so many times as large a world.
-const ROOMY = { onemorebox: 2, dinogame: 2 };
+// boxes, a game's obstacles, a pinwheel to leap over): so many times as large a world.
+const ROOMY = { onemorebox: 2, dinogame: 2, smallgiant: 2 };
 const idleStrips = design => ownIdle(design).filter(name => ability(name)?.idle).map(name => ({
   ...ACT, id: `idle-${name}`, title: ability(name).label, about: 'Something of its own it does now and then.', w: 44, frames: 8, roomy: ROOMY[name],
   hangs: () => !!ability(name).hangs, run: g => ability(name).idle(g),
@@ -4791,6 +4789,10 @@ async function movesSheet(design) {
     // Duke's pointed head and surfboard need room below the timestamps and inside the frame.
     if (design.id === 'duke' && id === 'travel-up') return { ...row, start: ['floor', 12], blocks: [[30, 62, 20]] };
     if (design.id === 'duke' && id === 'travel-down') return { ...row, start: [0, 12], blocks: [[2, 26, 20]] };
+    // Don Quixote runs on past the bug, and his windmill and the lance need headroom at either elevated end.
+    if (design.id === 'don-quixote' && id === 'bug') return { ...row, roomy: 2 };
+    if (design.id === 'don-quixote' && id === 'travel-up') return { ...row, blocks: [[30, 62, 24]] };
+    if (design.id === 'don-quixote' && id === 'travel-down') return { ...row, blocks: [[2, 26, 16]] };
     return row;
   };
   const strips = [...MOVES.map(rowFor),
