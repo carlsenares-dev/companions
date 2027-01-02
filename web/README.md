@@ -912,7 +912,7 @@ and keep cleanup safe.
 
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
 shares and each language) and fails on any esbuild warning, when the script exceeds 122.4 kB gzip,
-when the designs come to more than 300 kB gzip, or when one file of them has more than 45 kB. All three limits are
+when the designs come to more than 300 kB gzip, or when one file of them has more than 45 kB with what it imports. All three limits are
 fixed. (The script's was 120 kB until December 2026. What falls and what stands on something that moves is the
 same code on a page and on a desktop, and with windows that shake companions off it came to 120.3 kB. What only a desktop needs of that is
 left out: `LEFT_OUT` in `build.mjs`. So is what the runtime does only for the apps, wherever the code asks for `import.meta.companionsEmbed`. Without the jetpack and the other three it is 118.3 kB.)
@@ -932,7 +932,8 @@ The 300 kB are reached after some 35 more. The whole opening is the menu and the
 trips one after the other, of 150 ms on the slow line and 40 ms on the other. The menu's texts in another language add 67 to 93 kB, half a second at the most. What the browser needs
 to read and draw it all isn't counted. In one file the designs were 238.2 kB, 0.03 s less at 1.6 Mbit/s.
 
-One file is what the first picture of a group costs: 45 kB are 0.2 s at 1.6 Mbit/s. The largest has 33.3 kB.
+The first picture of a group costs one file and what that imports, where no other part has brought it yet: 45 kB are 0.2 s at 1.6 Mbit/s.
+The most is 38.6 kB, for the Originals (31.9 kB by itself). The largest by itself has 33.3 kB.
 
 The version is in two places
 that must agree: `VERSION` in `embed.js` and `version` in `package.json`.

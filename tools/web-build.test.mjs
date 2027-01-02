@@ -24,7 +24,9 @@ import { FULL } from './lib/hostile-designs.mjs';
 // (With the snowball that bursts on the glass, engine/weather/glass.js, the snow weighs 161,275 bytes with Node 26, and 162,210 with Node 24, which packs a little less tightly.)
 // (The fights' file also names what it takes from other files, and those names change with them: 33,699 bytes with Node 26 and 33,902 with Node 24 since
 // places far off are reached in steps, with nothing of that in it.)
-const FIGHTS_MOST = 33950, SNOW_MOST = 162900;
+// (Everybody helps with the large snowballs, from wherever they are: the snow weighs 163,084 bytes with Node 24. A fight that somebody asks for can name its
+// blow: some 60 bytes more in the fights.)
+const FIGHTS_MOST = 34050, SNOW_MOST = 163400;
 const SCRIPT_MOST = 122400;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
@@ -247,6 +249,29 @@ test('the files with the designs have a new address when one of them changes, an
   assert.notEqual(lettersIn([wren]), lettersIn([{ ...wren, about: 'Another text' }]));
   const noise = Array.from({ length: 1600 }, (_, i) => createHash('sha256').update(String(i)).digest('base64')).join('');
   assert.throws(() => buildWith(t, [{ ...wren, about: noise }], ['bit', 'wren']), /designs of Critters \(wren to wren\) is over budget/);
+  // What a file imports counts, too: this one is within the limit by itself, and not with the code for a companion drawn with care.
+  const careful = { ...await own('almost'), id: 'wren', name: 'Wren', group: 'Critters', about: noise.slice(0, 52000) };
+  const alone = gzipSync(JSON.stringify(careful), { level: 9 }).length;
+  assert.ok(alone > 40000 && alone < 44000, `${alone} bytes by itself`);
+  assert.throws(() => buildWith(t, [careful], ['bit', 'wren']), /designs of Critters \(wren to wren\) is over budget by .* with what it shares/);
+});
+
+test('the build stops when a design has another id than its folder, is in two of the files with designs or in none, or a file has no size', async t => {
+  const wren = { ...JSON.parse(await readFile(path.join(ROOT, 'companions/bit/design.json'), 'utf8')), id: 'wren', name: 'Wren', group: 'Critters' };
+  const build = change => buildWith(t, [wren], ['bit', 'wren'], change);
+  // (A line of the build in the copy of the repository, written wrong.)
+  const wrong = (file, line, instead) => tree => {
+    const at = path.join(tree, file), text = readFileSync(at, 'utf8');
+    assert.equal(text.split(line).length, 2, `${file} has the line once: ${line}`);
+    writeFileSync(at, text.replace(line, () => instead));
+  };
+  assert.throws(() => build(tree => writeFileSync(path.join(tree, 'companions/wren/design.json'), JSON.stringify({ ...wren, id: 'robin' }))), /companions\/wren\/design\.json has the id robin/);
+  const line = 'ids: Object.keys(designs), source', inFiles = ids => wrong('web/parts.mjs', line, `ids: ${ids}, source`);
+  assert.throws(() => build(inFiles("[...Object.keys(designs), 'bit']")), /The design of bit is in 2 of the files with designs/);
+  assert.throws(() => build(inFiles("Object.keys(designs).filter(id => id !== 'wren')")), /The design of wren is in 0 of the files with designs/);
+  assert.throws(() => build(wrong('web/build.mjs', 'const rel = sameLetters(path.relative(partsDir, path.resolve(file)).split(path.sep).join(\'/\'));', 'const rel = path.relative(partsDir, path.resolve(file)).split(path.sep).join(\'/\');')),
+    /The build wrote no file called designs-\d-[A-Z0-9]{8}\.js, so its size can't be counted/);
+  assert.equal(build(null).files.filter(file => file.startsWith('designs-')).length, 2, 'as it is, it builds');
 });
 
 test('the table of the attacks\' times says the same once it is packed', async () => {

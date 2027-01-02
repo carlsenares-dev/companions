@@ -18,6 +18,7 @@ export const ABILITIES = path.join(ROOT, 'engine/abilities');
 // has none (LEFT_OUT in web/build.mjs), and what they need would load with it for nothing.
 async function readDesign(id, { snow = false } = {}) {
   const design = JSON.parse(await fs.readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8'));
+  if (design.id !== id) throw new Error(`companions/${id}/design.json has the id ${design.id}: it has to be the folder's name, as in companions/index.json.`);
   if (!snow) delete design.moves?.weather;
   return design;
 }
@@ -119,6 +120,12 @@ export function designFiles(designs, most = DESIGNS_IN_ONE) {
     }
   }
   return files.map(({ group, designs }) => ({ group, ids: Object.keys(designs), source: designsSource(designs) }));
+}
+// The number of the file with this one's design, for a script that asks for just that file. So it has to be in one, and in no other.
+export function fileWith(id, files) {
+  const those = files.flatMap(({ ids }, n) => (ids.includes(id) ? [n] : []));
+  if (those.length !== 1) throw new Error(`The design of ${id} is in ${those.length} of the files with designs, and has to be in exactly one (designFiles in web/parts.mjs).`);
+  return those[0];
 }
 
 // For the companions a page brings itself (web/made.js): the entry, which brings engine/careful.js along for those with one

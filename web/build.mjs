@@ -29,13 +29,13 @@ import { WEATHER_PLAYS } from '../engine/weather-options.js';
 import { LICENSES, licenses } from '../tools/licenses.mjs';
 import { airborne, ownTravel } from '../engine/catalog.js';
 import { packedTimes } from './packed-times.mjs';
-import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, WITHOUT_SHAKE, companionIds, companionParts, designFiles, languageParts, madeParts } from './parts.mjs';
+import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, WITHOUT_SHAKE, companionIds, companionParts, designFiles, fileWith, languageParts, madeParts } from './parts.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
 const BUDGET = 122400;                          // bytes of gzip for the script, however many companions (why it is that: web/README.md)
 // (GitHub's Node 24 packs it about 0.8 kB larger than Node 26 does: what counts is what it says there.)
-// The designs, bytes of gzip: all of them come when the settings first open, and 300 kB take a second and a half at 1.6 Mbit/s. One file is
-// what the first picture of a group costs. (The numbers behind both: web/README.md.)
+// The designs, bytes of gzip: all of them come when the settings first open, and 300 kB take a second and a half at 1.6 Mbit/s. One file, with
+// what it imports, is what the first picture of a group costs. (The numbers behind both: web/README.md.)
 const DESIGNS_BUDGET = 300 * 1000, DESIGNS_FILE_BUDGET = 45 * 1000;
 const PARTS = 'companions';                      // the folder next to the script
 const MARK = '.companions-build';                // in that folder: it is ours to empty on the next build
@@ -421,13 +421,12 @@ for (const [file, o] of parts.flatMap(part => Object.entries(part.metafile.outpu
 // It is written as one text, a row per companion: id, name, number of the file with its design (GROUPS has the group of each), the
 // letters in its own file's name. (As objects, with the files in a list of their own, it was a tenth of the script's minified size.) The
 // other parts follow, name and letters.
-const designsOf = id => inFiles.findIndex(file => file.ids.includes(id));
 const lettersOf = name => files[name].match(/^(.*)-([A-Z0-9]{8})\.js$/)?.[1] === name ? files[name].slice(-11, -3) : null;
 const table = rows => rows.map(row => {
   if (row.some(cell => cell === null || /[,;]/.test(cell))) throw new Error(`This doesn't fit into the script's table: ${row.join(' | ')} (web/build.mjs).`);
   return row.join(',');
 }).join(';');
-const catalog = table(ids.map(id => [id, designs[id].name, designsOf(id), lettersOf(id)]));
+const catalog = table(ids.map(id => [id, designs[id].name, fileWith(id, inFiles), lettersOf(id)]));
 const others = table(Object.keys(files).filter(name => name !== 'pointer-moves' && !ids.includes(name) && !name.startsWith(DESIGNS_PART)).map(name => [name, lettersOf(name)]));
 const modules = [...taken.keys()].sort();
 // The files take the same objects and functions for the whole run. Only modules with
@@ -567,7 +566,12 @@ await fs.writeFile(path.join(path.dirname(out), LICENSES), licenseTexts);
 const gz = contents => zlib.gzipSync(contents, { level: 9 }).length;
 const sizeOf = new Map(partFiles.filter(f => f.path.endsWith('.js')).map(f => [path.relative(partsDir, f.path).split(path.sep).join('/'), gz(f.contents)]));
 const closure = (file, seen = new Set()) => { if (seen.has(file)) return seen; seen.add(file); for (const i of imports[file] || []) closure(i, seen); return seen; };
-const partSize = (...names) => [...names.reduce((seen, name) => closure(files[name], seen), new Set())].reduce((n, f) => n + (sizeOf.get(f) || 0), 0);
+// (One without a size would count as nothing, and its budget would never stop it.)
+function sizeOfFile(file) {
+  if (!sizeOf.has(file)) throw new Error(`The build wrote no file called ${file}, so its size can't be counted (web/build.mjs).`);
+  return sizeOf.get(file);
+}
+const partSize = (...names) => [...names.reduce((seen, name) => closure(files[name], seen), new Set())].reduce((n, file) => n + sizeOfFile(file), 0);
 const kB = n => (n / 1000).toFixed(1).padStart(6) + ' kB';
 const rel = file => path.relative(process.cwd(), file);
 const js = script.outputFiles.find(f => f.path === out), scriptGz = gz(js.contents);
@@ -579,12 +583,12 @@ if (BUDGET - scriptGz < 100) {
   for (const [file, { bytesInOutput }] of largest.slice(0, 12)) console.log(bytesInOutput, file);
 }
 const designsGz = partSize(...inFiles.map((file, n) => DESIGNS_PART + n));
-const designsEach = inFiles.map(({ group, ids }, n) => ({ group, ids, size: sizeOf.get(files[DESIGNS_PART + n]) })).sort((a, b) => b.size - a.size);
+const designsEach = inFiles.map(({ group, ids }, n) => ({ group, ids, size: partSize(DESIGNS_PART + n) })).sort((a, b) => b.size - a.size);
 const each = ids.map(id => [id, partSize(id)]).sort((a, b) => b[1] - a[1]);
 console.log(`${ids.length} companions: ${ids.length === index.length ? 'all of them' : ids.join(', ')}`);
 console.log(`${rel(out)}  minified ${kB(js.contents.length)}  gzip ${kB(scriptGz)}  (budget ${kB(BUDGET).trim()})`);
 console.log(`${rel(partsDir)}/  ${sizeOf.size} files; one companion ${kB(each.at(-1)[1]).trim()} to ${kB(each[0][1]).trim()} (${each[0][0]}) with what it shares`);
-console.log(`the designs ${kB(designsGz).trim()} gzip (budget ${kB(DESIGNS_BUDGET).trim()}) in ${inFiles.length} files of up to ${kB(designsEach[0].size).trim()} (budget ${kB(DESIGNS_FILE_BUDGET).trim()}), all loaded when the settings open`);
+console.log(`the designs ${kB(designsGz).trim()} gzip (budget ${kB(DESIGNS_BUDGET).trim()}) in ${inFiles.length} files, one of them up to ${kB(designsEach[0].size).trim()} with what it shares (${designsEach[0].group}; budget ${kB(DESIGNS_FILE_BUDGET).trim()}), all loaded when the settings open`);
 console.log(`the settings sheet and its menu ${kB(partSize('menu')).trim()} gzip, loaded when the visitor reaches for the settings`);
 console.log(`the still pictures of their moves ${kB([...pictures.values()].reduce((n, file) => n + file.length, 0)).trim()} for all of them, one companion's loaded with its tab Moves`);
 console.log(`the colors a person chose ${kB(partSize('colors')).trim()} gzip, loaded with a companion that has some`);
@@ -606,6 +610,6 @@ if (designsGz > DESIGNS_BUDGET) {
   process.exit(1);
 }
 for (const { group, ids, size } of designsEach) if (size > DESIGNS_FILE_BUDGET) {
-  console.error(`The file with the designs of ${group} (${ids[0]} to ${ids.at(-1)}) is over budget by ${kB(size - DESIGNS_FILE_BUDGET).trim()}: one of them is very large, or DESIGNS_IN_ONE in web/parts.mjs is.`);
+  console.error(`The file with the designs of ${group} (${ids[0]} to ${ids.at(-1)}) is over budget by ${kB(size - DESIGNS_FILE_BUDGET).trim()} with what it shares: one of them is very large, or DESIGNS_IN_ONE in web/parts.mjs is.`);
   process.exit(1);
 }

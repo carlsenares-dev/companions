@@ -62,6 +62,22 @@ function draw(id) {
   if (pick) Companions.drawPortrait(pick.canvas, id);
 }
 
+// The pictures need every design, and those take longest: the list shows at once, its pictures a
+// moment later (those on the page could be drawn now, but all at once looks calmer). A card whose design
+// can't be had stays empty, and the design is asked for again when somebody next uses the list.
+let isMissing = false;
+async function bringPictures() {
+  isMissing = false;
+  let failed = null;
+  try { await Companions.load(); } catch (e) { failed = e; }
+  for (const id of picks.keys()) {
+    try { draw(id); } catch (e) { failed ??= e; }
+  }
+  isMissing = failed !== null;
+  if (isMissing) console.warn(failed.message);
+}
+const askAgain = () => { if (isMissing) bringPictures(); };
+
 function card(design) {
   const canvas = el('canvas');
   const dpr = Math.min(3, Math.max(1, Math.round(globalThis.devicePixelRatio || 1)));
@@ -89,9 +105,7 @@ function build() {
     const grid = el('div', 'grid', ...designs.filter(d => d.group === group).map(card));
     return el('section', 'group', el('h3', '', group), grid);
   }));
-  // The pictures need every design, and those take longest: the list shows at once, its pictures a
-  // moment later (those on the page could be drawn now, but all at once looks calmer).
-  Companions.load().then(() => { for (const id of picks.keys()) draw(id); }).catch(e => console.warn(e.message));
+  bringPictures();
   count.textContent = `All ${designs.length} companions`;
   off.hidden = true;
   filter();
@@ -115,12 +129,13 @@ if (!Companions) {
 } else {
   for (const node of document.querySelectorAll('[data-version]')) node.textContent = Companions.version;
   find.addEventListener('input', filter);
+  find.addEventListener('focusin', askAgain);
   forget.addEventListener('click', async () => {
     setReady(false);
     try { await Companions.reset(); } catch (e) { console.error(e); notRunning(); }
   });
   Companions.on('change', change => {
-    if (change.type === 'onScreen') mark(change.id, change.on);
+    if (change.type === 'onScreen') { mark(change.id, change.on); askAgain(); }
     else if (change.type === 'failed') mark(change.id, false);
     else if (change.type === 'companion') draw(change.id);
   });

@@ -3,7 +3,7 @@ desktop/app/notice.js run commands.run f1be7e016a9b
 desktop/app/overlay.js run commands.run 8311ba2f9b1f
 desktop/app/overlay.js firstWords firstWords( 4884059e12b2
 desktop/app/overlay.js firstWords firstWords( 4884059e12b2
-desktop/app/overlay.js play showMe.play 04ac795c687e
+desktop/app/overlay.js play showMe.play 5b6ea6ce16a7
 desktop/app/overlay.js leave commands.leave 5db2782c69bf
 desktop/app/overlay.js run commands.run 860d43610edf
 desktop/app/overlay.js hold commands.hold 931ee7e92940
@@ -12,6 +12,11 @@ desktop/app/overlay.js enter commands.enter 857e9ae82217
 desktop/app/overlay.js remove commands.remove 9c2a95b39700
 desktop/app/overlay.js setMode commands.setMode 163df086dbcf
 desktop/app/store.js setModeOf commands.setModeOf 2c1af9b59a90
+desktop/app/trials/fight-direct.js help admit( 3ab528bffd66
+desktop/app/trials/fight-trials.js run commands.run 1813a59f6e65
+desktop/app/trials/fight-trials.js scene commands.run 10fad11e7185
+desktop/app/trials/fight-trials.js startDuel commands.startDuel eccc5c4c6ce5
+desktop/app/trials/fight-trials.js run commands.run a03d12895795
 engine/abilities/afteryou.js afteryou may 987a94a44dfb
 engine/abilities/alarm.js alarm o.sleeping 407fa25c9689
 engine/abilities/alarm.js alarm bystander( 2ce2b6e1911f
