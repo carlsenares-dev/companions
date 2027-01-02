@@ -5,10 +5,14 @@
 //   {"kind":"ready","ms":2100,"title":"Everyone"}           the page that is open at the start, since the window began to load
 //   {"kind":"answered","id":"bee","ms":480,"drawn":130}     drawn: when the page was there and drawn, before all else it did
 //   {"kind":"answered","id":"bee","ms":null,"why":"..."}    not within a minute
+// And a click on Everyone gives the page work for two seconds without a break, half a second later (opening.mjs: who else
+// stands still meanwhile?):
+//   {"kind":"busy","ms":2000}                               when it is done
 (() => {
   const HELD_UP = 100;   // ms: a click that waits no longer than this feels answered at once
   const CALM = 1000;     // ms without being held up: what a click set off is over then
   const LIMIT = 60000;
+  const WORKS = 2000;
   const { invoke } = window.__TAURI__.core, log = entry => invoke('debug_log', { entry }).catch(() => {});
   const title = () => document.querySelector('.page h1')?.textContent ?? null;
   // (Everyone at the start, with their pictures in the list; and a companion's page, with it in its skins.)
@@ -40,5 +44,8 @@
     if (!entry) return;
     const from = performance.now(), name = entry.querySelector('.name').title;
     settles(from, () => isOpen(name), found => log({ kind: 'answered', id: entry.dataset.focus.slice('roster:'.length), ...found }));
+  }, { capture: true });
+  addEventListener('click', event => {
+    if (event.target.closest?.('[data-focus="everyone"]')) setTimeout(() => { for (const end = performance.now() + WORKS; performance.now() < end;); log({ kind: 'busy', ms: WORKS }); }, 500);
   }, { capture: true });
 })();

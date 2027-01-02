@@ -118,6 +118,11 @@ test('in the page: the time runs from the click until the page is drawn and noth
   await settings.evaluate(`addEventListener('click', () => setTimeout(() => { for (const end = performance.now() + 400; performance.now() < end;); }, 700)); 0`);
   const held = await click(other);
   assert.ok(held.ms >= 1100 && held.ms > held.drawn, JSON.stringify(held));
+  // A click on Everyone gives it work for two seconds without a break, in which nothing else has a turn (live/opening.mjs).
+  await settings.evaluate(`window.longest = 0; { let last = performance.now(); setInterval(() => { const now = performance.now(); longest = Math.max(longest, now - last); last = now; }, 10); } 0`);
+  settings.send({ type: 'byHand', does: 'press', on: 'everyone' });
+  assert.equal((await line(e => e.kind === 'busy')).ms, 2000);
+  await settings.until('longest >= 2000', 'nothing else had a turn');
   assert.deepEqual(app.errors, []);
   await app.close();
 });

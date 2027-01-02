@@ -1416,8 +1416,8 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       await fall(on, own);
       return on.join(', ');
     });
-    // On macOS each window's page has a process of its own, which goes on for as long as anything in the app holds the page.
-    // On Windows all pages of the app may share one, which stays and gives memory back late: there it must not add up.
+    // The page of the settings window has a process of its own, which goes on for as long as anything in the app holds the page. On
+    // Windows the overlays share theirs, and the browser process is there for all of them: what stays there must not add up.
     if (system === 'Windows') await check('a settings window that is opened and closed again and again takes no more memory each time', async () => {
       if (isOpen()) throw new NotTested('the one before is still open');
       const used = () => app.processes({ closely: true }).reduce((sum, p) => sum + (p.memory ?? 0), 0) / 1e6, at = used(), left = [];
@@ -1446,13 +1446,15 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       if (more > most) throw new Error(said);
       return said;
     });
-    if (system === 'macOS') await check('when the settings window is closed, the process of its page ends, and gives its memory back', async () => {
+    // (In the overlays' process, which has one thread, nobody would move while the settings window's page starts or works.)
+    await check('when the settings window is closed, the process of its page ends, and gives its memory back', async () => {
       if (isOpen()) throw new NotTested('the one before is still open');
       const pages = options => app.processes(options).filter(p => p.kind === 'page'), mb = list => `${u(list.reduce((sum, p) => sum + (p.memory ?? 0), 0) / 1e6)} MB`;
       const others = pages().map(p => p.key), its = list => list.filter(p => !others.includes(p.key));
       await openSettings();
       await sleep(3000);                     // (its page has drawn everything)
       const had = its(pages({ closely: true }));
+      if (!had.length && system === 'Windows') throw new Error("its page has no process of its own: it is in the overlays'");
       if (!had.length) throw new NotTested('the system names no process of its own for its page');
       await closeSettings();
       const from = now(), took = () => `${u((now() - from) / 1000)} s after it closed`;

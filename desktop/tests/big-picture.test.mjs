@@ -50,7 +50,7 @@ test('the frame has nothing of the app’s, and reaches nothing but the app’s 
   assert.deepEqual(await settings.evaluate(`[...new Set(${INSIDE}.performance.getEntriesByType('resource').map(({ name }) => new URL(name).origin))]`), [server.base]);
   // The way the app is asked, and any other address: from inside neither gets out.
   const reaches = address => settings.evaluate(`${INSIDE}.fetch(${JSON.stringify(address)}, { mode: 'no-cors' }).then(() => 'there', error => error.name)`);
-  for (const address of ['http://ipc.localhost/set_hidden', 'ipc://localhost/set_hidden', `${elsewhere.base}/README.md`]) assert.equal(await reaches(address), 'TypeError', address);
+  for (const address of ['http://ipc.localhost/set_hidden', 'https://ipc.localhost/set_hidden', 'ipc://localhost/set_hidden', `${elsewhere.base}/README.md`]) assert.equal(await reaches(address), 'TypeError', address);
   assert.equal(await reaches(`${server.base}/maker/scene.html`), 'there');
   assert.deepEqual(app.asked.slice(length).filter(({ command }) => command === 'set_hidden'), []);
 });

@@ -854,7 +854,8 @@ little changed, so it saves by drawing fewer frames (`app/pacing.js`):
 - Hiding everyone, a locked screen, sleep, the display turning off and full screen in front stop
   drawing altogether; an overlay with nobody on it draws nothing. Webviews with nothing to show
   are asked to use little memory, the network service runs inside WebView2's browser process and
-  all windows share one renderer (`BROWSER_ARGS` in `lib.rs`).
+  the overlays of all monitors share one renderer (`BROWSER_ARGS` in `lib.rs`). The settings window's page has one of its own
+  while it is open, since a renderer has one thread for all its pages: in theirs nobody would move while it starts.
 
 ## What companions stand on
 
@@ -1995,9 +1996,9 @@ checks from the debug log where the companions are: that one gets onto a window,
 falls when it closes, the same with the settings window, that every body stays wholly on the screen
 near its top, under a window that covers it and in full screen, that Show me makes a companion travel
 every general way, that one finds a window by itself, that nobody is ever drawn off the screen for
-long, what the app uses at rest, and that it quits cleanly. On macOS, where the page of the settings
-window has a process of its own, that process has to end within 30 seconds after the window is closed,
-and the check says how much memory it had. On Windows, where all pages may share one process, the window is opened and closed once,
+long, what the app uses at rest, and that it quits cleanly. The page of the settings window has to have
+a process of its own (on Windows without one it fails), which has to end within 30 seconds after the window is closed,
+and the check says how much memory it had. On Windows, where the browser's own process stays, the window is also opened and closed once,
 then five more times after a minute. Over the next two minutes the memory must come down to at most 25 MB above what remained after the first
 closing. The settled difference in completed runs with these timings was 0 to 25 MB. On those samples a uniform increase above
 5 MB per close would always cross the limit, and 5 MB can still pass. The readings between closings vary too much to resolve
@@ -2204,6 +2205,15 @@ into the run's summary. The commits need the live test's commands (`COMPANIONS_D
 clicked, and `tests/live/answers-page.js` measures in the page: it is put into the two checkouts only, so the
 app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app and in a headless browser.
 
+The same run first measures whether the companions stand still while the window opens (`tests/live/opening.mjs`, with
+`tests/live-opening.test.mjs`): the longest time between two frames of an overlay, with five companions on the screen that are
+kept awake. In each of four rounds, with a fresh start for each state, that is while nothing opens, while the window opens, while it
+opens again with a click on App settings at once, and while its page has work for two seconds without a break: whoever shares
+a thread with it gets no frame then. It also says how long its page takes to start, and how much memory all the app's processes
+have without the window and with it. What the system loads for the very first time on a computer (the letters of other
+writing systems, say) makes the first start of all the slowest, and only one of the two states can have that one: a second run
+with `before` and `after` swapped gives it to the other.
+
 ### The long run
 
 Whether the app is after hours still as small, as quick and as lively as in its first minutes: `tests/live/long.mjs`
@@ -2230,10 +2240,9 @@ and whether somebody gets stuck in one.
 
 **What would make the comparison lie,** and what is done about it:
 - Pages free memory late: theirs goes up for minutes and comes down at once, and a settings window that was closed
-  leaves something behind for a while (in the page process it shares with the overlay on Windows; on macOS its page has
-  a process of its own, gone within a minute in every run so far). So only the quiet stretches are compared, each from
-  two minutes after the last thing that happened, by its median, and only the processes that are there in all of them.
-  The others are counted, and shown with their memory.
+  leaves something behind for a while (its page has a process of its own, on macOS gone within a minute in every run so
+  far). So only the quiet stretches are compared, each from two minutes after the last thing that happened, by its
+  median, and only the processes that are there in all of them. The others are counted, and shown with their memory.
 - Each line of a text is a place of its own for the companions, and has a new name after every scroll. Whatever keeps
   something for each of them grows only while a text is scrolled, and only where the app sees its lines, which is up to
   the system (a Mac has to be told to let it, under Accessibility, and a runner's isn't). So the report says how many
