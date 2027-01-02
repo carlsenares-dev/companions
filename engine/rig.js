@@ -267,7 +267,7 @@ export function buildCompanion(design, p, now) {
   }
   const swings = hanging.map(limb => ({ px: limb.px, ...widestTurn(mirrored ? mirrorLimb(limb) : limb) }));
   // All its pixels in one list (turned limbs roughly), for its size and for where to grab it.
-  const px = squaresOf(layers);
+  const px = layers.flatMap(layer => (layer.px ? layer.px : approxCells(layer.limb)));
   return { px, layers, hand, top, bottom, L0, R0, hatTop: Math.min(top, hatTop), seatTop: Math.min(top, clothed.seat ?? hatTop),   // (seatTop: where something sits on its head)
     ar: clothed.ar,             // (ar: the row its clothes begin on)
     ...(alone && { holder }),   // (holder: where it has one arm, the hand that holds what's in its hand)
@@ -860,8 +860,6 @@ function exactCells(limb) {
   if (Math.abs(q - Math.round(q)) > 1e-6) return null;
   return approxCells(limb);
 }
-// All squares of these layers, those of a turned limb roughly where it is.
-export const squaresOf = layers => layers.flatMap(layer => layer.px ?? approxCells(layer.limb));
 function approxCells(limb) {
   return limb.px.map(q => { const at = cellAt(limb, q[0] + 0.5 + limb.ox, q[1] + 0.5 + limb.oy); return square(at[0], at[1], q[2], q[3]); });
 }

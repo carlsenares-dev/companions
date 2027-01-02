@@ -261,6 +261,7 @@ import { shave } from '../../engine/abilities/noglass.js';
 import { words } from '../../engine/abilities/learnswords.js';
 import { frame } from '../../engine/abilities/framed.js';
 import { music as nightMusic } from '../../engine/abilities/nightmusic.js';
+import { dine } from '../../engine/abilities/supper.js';
 import { scene as tellFibs } from '../../engine/abilities/fibs.js';
 import { onTheTrail } from '../../engine/abilities/footprints.js';
 import { concert } from '../../engine/abilities/violin.js';
@@ -3049,6 +3050,10 @@ const STRIPS = [
       arrive(g.me, blockSpot(1, 13, w));
       return travelTo(floorSpot(50, w), g, 'wallclimb');
     } },
+  // Its race against nobody (abilities/snailrace.js).
+  { ...ACT, id: 'snail-race', title: 'Dewdrop runs a race', S: 3, w: 56, h: 30, frames: 50, wrap: 10, start: ['floor', 25], longest: 30000, cast: ['snail'],
+    about: 'A number, a line, a flag. It gives everything, and a snail\'s length later it has won.',
+    rows: ds => [{ design: ds.snail, label: '' }, { design: ds.snail, label: 'The other way\nround', scene: { blocks: [[0, 55, 4]], start: [0, 30] } }], run: g => ability('snailrace').idle(g) },
   // The sloth's ride on a friend's head (abilities/piggyback.js, the ride in hitchhike.js).
   { ...DUEL, id: 'sloth-ride', title: 'Poco hitches a ride', S: 3, w: 150, h: 56, frames: 12, wrap: 6, start: ['floor', 24], cast: ['sloth', 'capybara'],
     about: 'Poco the sloth is slow, so now and then, to get somewhere a long way off, it holds up its arms to a friend like a little one asking to be carried ("Up?"). The friend comes over and crouches, Poco floats up onto its head in its slow-motion hop, sits there with its legs dangling and dozes off all the way, and floats down beside its friend at the other end.',
@@ -3070,6 +3075,10 @@ const STRIPS = [
       ...['birthday', 'fossil', 'cactus'].map(key => ({ design: ds.dino, label: ds.dino.skins[key].label, setup: me => { me.look = lookFor(me.design, key); me.stripPlay = { crash: false }; } })),
       { design: ds.dino, label: 'Beaten in\na duel', setup: me => { me.stripPlay = { beaten: true }; } }],
     run: (g, w, [other]) => (other ? dinoTogether(g, other, g.me.stripPlay) : g.me.stripPlay.beaten ? dinoGameOver(g) : dinoGame(g, g.me.stripPlay)) },
+  // Its falling stars (abilities/littlemeteor.js).
+  { ...ACT, id: 'dino-meteor', title: 'Dino and the little meteor', S: 3, w: 46, h: 54, frames: 60, wrap: 12, start: ['floor', 15], longest: 30000, cast: ['dino'],
+    about: 'A falling star, how lovely. Then it remembers.',
+    rows: ds => [{ design: ds.dino, label: '' }, { design: ds.dino, label: 'At the end of\na window', scene: { blocks: [[0, 42, 4]], start: [0, 28] } }], run: g => ability('littlemeteor').idle(g) },
   // The Android robot and Tux, old friends (abilities/highfive.js).
   { ...DUEL, id: 'android-tux', title: 'The Android robot and Tux', S: 3, w: 100, h: 40, start: ['floor', 26], cast: ['android', 'tux'],
     about: 'Android runs on Linux, so the Android robot and Tux are old friends. When it finds Tux on screen, it calls him over: Tux comes up beside it, they face each other and jump for a high five, stars bursting between their hands, then both turn to you with a hand up. Now and then they just wave to each other from where they are, and a heart floats up between them.',
@@ -3396,6 +3405,9 @@ const STRIPS = [
     about: 'Its number creeps up, faster and faster, and then it breathes out, three times, and there is nothing left but a smile. Or it lets them hop under a rug, one by one, and one comes out again.',
     rows: ds => [['A deep\nbreath', 'deepbreath'], ['Under\nthe rug', 'undertherug']].map(([label, move]) => ({ design: ds.unread, label, setup: me => { me.stripMove = move; } })),
     run: g => ability(g.me.stripMove).idle(g) },
+  { ...ACT, id: 'unread-inbox', title: 'Unread at inbox zero', S: 3, w: 56, h: 50, frames: 50, wrap: 10, start: ['floor', 26], longest: 30000, cast: ['unread'],
+    about: 'A letter it opens is one less. At 0 it doesn\'t know what to do with itself, until one more comes.',
+    rows: ds => [{ design: ds.unread, label: '' }, { design: ds.unread, label: 'At the end of\na window', scene: { blocks: [[0, 52, 4]], start: [0, 33] } }], run: g => ability('inboxzero').idle(g) },
   { ...ACT, id: 'unread-corner', title: 'Unread at the top right corner', S: 3, w: 80, h: 48, frames: 21, wrap: 7, start: ['floor', 62], cast: ['unread', 'clawd', 'mail'],
     about: 'That is where a badge belongs. It hops up onto a friend and sits there, its number goes up, and with every pat from the friend it goes down again.',
     rows: ds => ['mail', 'clawd'].map(id => ({ design: ds.unread, label: `On\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 26] }] })),
@@ -4119,7 +4131,7 @@ const STRIPS = [
   { ...ACT, id: 'cheshire-sleep', title: 'The Cheshire Cat asleep', S: 4, w: 30, h: 28, frames: 20, wrap: 10, start: ['floor', 16], cast: ['cheshire-cat'],
     about: 'Only the grin is left, and breathes.',
     rows: ds => [{ design: ds['cheshire-cat'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 6000, bed: false }) },
-  // Dracula (abilities/facedown.js, enterfreely.js, noglass.js, nightmusic.js, boxofearth.js).
+  // Dracula (abilities/facedown.js, enterfreely.js, noglass.js, nightmusic.js, supper.js, boxofearth.js).
   { ...ACT, id: 'dracula-wall', title: 'Dracula crawls down the wall', S: 3, w: 60, h: 100, frames: 24, wrap: 12, start: [0, 14], blocks: [[2, 26, 74]], cast: ['dracula'],
     about: 'Face down, his cloak spread out. On the way he looks round.',
     rows: ds => [{ design: ds.dracula, label: '' }], run: (g, w) => travelTo(floorSpot(44, w), g, 'facedown') },
@@ -4135,6 +4147,11 @@ const STRIPS = [
     about: 'What music they make.',
     rows: ds => [{ design: ds.dracula, label: 'Alone' }, { design: ds.dracula, label: `With\n${ds.bit.name}`, with: [{ design: ds.bit, start: ['floor', 40] }] }],
     run: (g, w, [friend]) => nightMusic(friend ? [g, friend] : [g]) },
+  { ...ACT, id: 'dracula-supper', title: 'Dracula lays the table', S: 3, w: 70, h: 32, frames: 48, wrap: 8, start: ['floor', 18], longest: 40000, cast: ['dracula', 'bit', 'chicken'],
+    about: 'He has dined already, and doesn\'t sup.',
+    rows: ds => [{ design: ds.dracula, label: 'Alone' }, { design: ds.dracula, label: `With\n${ds.bit.name}`, with: [{ design: ds.bit, start: ['floor', 48] }] },
+      { design: ds.dracula, label: `With\n${ds.chicken.name}`, scene: { start: ['floor', 54] }, with: [{ design: ds.chicken, start: ['floor', 20] }] }],
+    run: (g, w, [friend]) => dine(friend ? [g, friend] : [g]) },
   { ...ACT, id: 'dracula-sleep', title: 'Dracula in his box of earth', S: 4, w: 44, h: 32, frames: 30, wrap: 10, start: ['floor', 20], cast: ['dracula'],
     about: 'His moustache doesn\'t quite fit in.',
     rows: ds => [{ design: ds.dracula, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 6000, bed: false }) },
@@ -4761,8 +4778,6 @@ async function movesSheet(design) {
     // Duke's pointed head and surfboard need room below the timestamps and inside the frame.
     if (design.id === 'duke' && id === 'travel-up') return { ...row, start: ['floor', 12], blocks: [[30, 62, 20]] };
     if (design.id === 'duke' && id === 'travel-down') return { ...row, start: [0, 12], blocks: [[2, 26, 20]] };
-    // Anansi spins his web only where it has room to both sides and over him.
-    if (design.id === 'anansi' && id === 'nap') return { ...row, start: ['floor', 22], h: 36 };
     return row;
   };
   const strips = [...MOVES.map(rowFor),
@@ -4853,6 +4868,12 @@ async function kobanProof() {
   return sheet;
 }
 
+// A strip's companions in the order of companions/index.json, as the whole gallery has them (who isn't in it yet comes last).
+async function castInOrder(ids) {
+  const order = await (await fetch(new URL('../../companions/index.json', import.meta.url))).json(), at = id => (order.indexOf(id) + 1 || order.length + 1);
+  return loadDesigns([...ids].sort((a, b) => at(a) - at(b)));
+}
+
 export async function buildPreviewSheets(ids, onProgress = () => {}, attacks = null) {
   const strips = [...STRIPS, danceMadeStrip, ...momentStrips, fightMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
   const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-glass': snowGlassSheet, 'snow-at-you': snowAtYouSheet, 'snow-play': snowPlaySheet, 'snow-shown': snowShownSheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
@@ -4861,7 +4882,7 @@ export async function buildPreviewSheets(ids, onProgress = () => {}, attacks = n
   const add = async make => { const s = await make(); sheets.push(s); await onProgress(s); };
   for (const id of ids) if (shared[id]) await add(async () => shared[id](await loadDesigns()));
   for (const strip of strips) {
-    const ds = strip.cast ? await loadDesigns(strip.cast === 'all' ? null : strip.cast) : plain(await loadDesigns(Object.keys(REFERENCE)));
+    const ds = strip.cast ? await (strip.cast === 'all' ? loadDesigns() : castInOrder(strip.cast)) : plain(await loadDesigns(Object.keys(REFERENCE)));
     if (attacks && strip.id === 'duel-attacks') await add(() => selectedAttacks(strip, ds, attacks));
     else await add(() => stripSheet(strip, ds, `${strip.id}.png`));
   }
@@ -4876,7 +4897,7 @@ export async function buildPreviewSheets(ids, onProgress = () => {}, attacks = n
     await add(async () => ({ ...await movesSheet(design), file: `${design.id}/moves.png` }));
     for (const id of ['walk', 'sleep']) await add(async () => stripSheet(zoomed(STRIPS.find(s => s.id === id), zoomFor(design)), one, `${design.id}/${id}.png`));
     for (const strip of STRIPS.filter(s => s.previewFor === design.id)) {
-      await add(async () => stripSheet(strip, await loadDesigns(strip.cast), `${design.id}/${strip.id}.png`));
+      await add(async () => stripSheet(strip, await castInOrder(strip.cast), `${design.id}/${strip.id}.png`));
     }
     if (design.id === 'lucky-cat') await add(kobanProof);
   }

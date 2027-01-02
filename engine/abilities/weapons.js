@@ -33,9 +33,12 @@ const spare = document.createElement('canvas'), spareCtx = spare.getContext('2d'
 export function drawTurned(px, x, y, s, angle, look, now) {
   if (!px.length) return;
   const b = bounds(px), w = (b.c1 - b.c0 + 1) * s, h = (b.r1 - b.r0 + 1) * s, dpr = density();
-  spare.width = Math.ceil(w * dpr); spare.height = Math.ceil(h * dpr);
+  const across = Math.ceil(w * dpr), down = Math.ceil(h * dpr);
+  if (spare.width !== across) spare.width = across;                // (set anew, even to the same size, a canvas starts from nothing)
+  if (spare.height !== down) spare.height = down;
+  spareCtx.setTransform(1, 0, 0, 1, 0, 0);
+  spareCtx.clearRect(0, 0, across, down);
   spareCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  spareCtx.clearRect(0, 0, w, h);
   blit(px, -b.c0 * s, -b.r0 * s, s, now, look, null, spareCtx);
   const ctx = env.ctx;
   ctx.save();

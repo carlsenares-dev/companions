@@ -366,7 +366,7 @@ Optional in `design.json`:
   - `"travel"`: its own ways of travelling far, like `["burrow"]` or `["foxfirewarp"]`. They become switches in its settings and take the place of the general ways (jetpack, grappling hook, wormhole, sky windows, parachute): only a companion without a way of its own has those. One somebody made keeps them as switches; they start switched off once it has a way of its own.
   - `"no"`: things it never does, which then don't show in its menu at all: ways it can't travel (`["jetpack", "hook", "wormhole", "parachute"]` for Mallow) and anything from the catalog that doesn't suit it (`"lean"` for animals).
   - `"attack"`: what it does when a pest (a bug or a glitch) turns up: `"sword"` (the default) or an ability, like `"banhammer"` or `"pounce"`. It's also how it fights in a duel.
-  - `"sleep"`: `"bed"`, `"sit"` (dozes off where it is, the default without a bed) or an ability, like `"tailfan"`.
+  - `"sleep"`: `"bed"`, `"sit"` (dozes off where it is, the default without a bed) or an ability, like `"curlup"`.
   - `"hop"`: an ability for its hops, short ones and happy ones too (Bit's squishy `"bounce"`, Neko's `"nekoleap"`).
   - `"always"`: an ability with a `swap(me)`: letters of its drawing drawn as others, asked for in every frame, whatever it's doing (the Mona Lisa's `"monaeyes"`, which follow the pointer), or with a `patch(me)`, squares laid over it the same way (the opening of the goldfish's bowl, `"bowlroll"`, which goes round in the glass as the bowl turns).
   - `"goo"`: the colors of the goo that flies when it lands from a bounce, letters of its palette or `"main"`, taking turns (RGB's `["g", "main"]`; its main color if not given).
