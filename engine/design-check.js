@@ -304,7 +304,7 @@ const LIMB_ART = drawing(8, 16, { ours: [10, 17] });                            
 const LEG_ART = either(LIMB_ART, list(LIMB_ART, 12, 1));                         // one for all legs, or one for each
 const EYES = object({
   at: needMade(EYE_PLACES), style: oneOf(['pupil', 'block', 'bead', 'notch', 'none']), w: whole(1, 6), h: whole(1, 6),
-  color: solid, white: eyeTint, iris: eyeTint, lid: eyeTint, glow: either(only('E'), eyeTint), closed: part(SWAP), wide: part(value => (isKey(value) ? value : WRONG)), shades: solid,
+  color: solid, white: eyeTint, iris: eyeTint, lid: eyeTint, glow: either(only('E'), eyeTint), closed: part(SWAP), wide: part(value => (isKey(value) ? value : WRONG)),
   gaze: part(object({ left: SWAP, right: SWAP })), lenses: part(row(row(COL, ROW), row(COL, ROW))), look: oneOf(['middle', 'in', 'out']),
 });
 // One arm, and one that differs from the other: "right", and "side" for the painted side view (arms.js).

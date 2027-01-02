@@ -344,14 +344,6 @@ export async function hopTo(target, g, toScale = g.me.s, { ownHop = false, landi
   }
   return hopArc(target, g, toScale, { landing });
 }
-// A hop into something to ride in (c; inside: true) or out of it. Its front is in front of whoever is in it (c.inside) and behind
-// whoever isn't: that changes at the top of the hop, when they're over its rim.
-export async function stepOver(g, c, inside, target, toScale) {
-  const me = g.me;
-  let high = 0;
-  await hopTo(() => { if (me.jump < high) c.inside = inside; high = me.jump; return target(); }, g, toScale);
-  c.inside = inside;
-}
 async function hopArc(target, g, toScale, { frame = null, landing = null }) {
   const me = g.me, p = me.pose;
   if (!frame) pulse(me, 'squash');

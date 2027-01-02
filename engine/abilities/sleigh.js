@@ -9,7 +9,7 @@
 import { clockNow } from '../clock.js';
 import { env, density, clamp, lerp, rand, pick, chance, wait, animate, easeOut } from '../core.js';
 import { setShape, snapShape, spotPoint, spotScale, handPoint } from '../companion.js';
-import { stepOver } from '../travel.js';
+import { hopTo } from '../travel.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import { mixHex } from '../color.js';
@@ -102,11 +102,11 @@ function strap(a, b, s, color, { every = 0, other = null, sag = 0, phase = 0 } =
   }
 }
 
-// The sleigh as a prop, in front of Santa while he's in it, its team before it in harness, the reins in
+// The sleigh as a prop, in front of Santa sitting in it, its team before it in harness, the reins in
 // his hand, its bells jingling, stardust off its runners.
 function sleighProp(me, x, y, dir) {
-  const c = { kind: 'sleigh', owner: me, x, y, s: me.s, dir, pitch: 0, phase: 0, alpha: 0, last: null, inside: false, rider: null, nextNote: 0 };
-  const paint = now => {
+  const c = { kind: 'sleigh', owner: me, x, y, s: me.s, dir, pitch: 0, phase: 0, alpha: 0, last: null, rider: null, nextNote: 0 };
+  c.drawFront = now => {
     const dt = c.last === null ? 0 : Math.min(0.05, (now - c.last) / 1000), s = c.s;
     c.last = now;
     c.phase += dt * 14;
@@ -115,8 +115,6 @@ function sleighProp(me, x, y, dir) {
     strap(pointAt(c, FRONT[0], FRONT[1]), onReindeer(c, 1, 11, 10), s, LEATHER, { every: 4, other: BELL[1], sag: 1.5, phase: c.phase });
     if (c.rider) strap(handPoint(c.rider, 'R'), onReindeer(c, 1, 14, 6), s, REIN, { sag: 2 });
   };
-  c.draw = now => { if (!c.inside) paint(now); };
-  c.drawFront = now => { if (c.inside) paint(now); };
   props.add(c);
   return c;
 }
@@ -147,7 +145,7 @@ function magic(c, n = 16) {
 async function board(g, c) {
   const me = g.me, p = me.pose;
   setShape(me, 'side', 'side', c.dir);
-  await stepOver(g, c, true, () => ({ x: c.x, y: c.y }));
+  await hopTo(() => ({ x: c.x, y: c.y }), g);
   setShape(me, 'side', 'side', c.dir);                       // (a hop lands facing you)
   snapShape(me);
   Object.assign(p, { sit: true, legs: 'none', armR: 'hold', grip: EMPTY, eyes: c.dir > 0 ? 'right' : 'left' });   // (his legs inside it, the reins in his hand)
@@ -175,7 +173,7 @@ async function alight(g, c, spot) {
   const me = g.me;
   Object.assign(me.pose, { sit: false, legs: 'stand', armR: 'side', grip: null });
   c.rider = null;
-  await stepOver(g, c, false, () => spotPoint(me, spot), spotScale(me, spot));
+  await hopTo(() => spotPoint(me, spot), g, spotScale(me, spot));
 }
 
 export default {

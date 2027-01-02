@@ -300,10 +300,10 @@
     "walk": "pumpkinhop",
     "hop": "pumpkinhop",
     "travel": ["vinedrop", "pumpkinroll", "batlift"],
-    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
+    "no": ["lean"],
     "attack": "seedspit",
     "sleep": "candleout",
-    "idle": ["carve", "gutter", "batvisit", "spookoff", "lowcandle"],
+    "idle": ["carve", "gutter", "batvisit", "spookoff"],
     "weather": ["snowmelt"]
   },
   "evil": {

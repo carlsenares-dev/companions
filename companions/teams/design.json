@@ -70,8 +70,7 @@
     "travel": ["teamsjoin", "reactionlift"],
     "attack": "teamsmute",
     "sleep": "teamspresence",
-    "idle": ["teamscall", "teamshand", "teamsreact", "teamsmute", "teamspresence", "quietchat"],
-    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
+    "idle": ["teamscall", "teamshand", "teamsreact", "teamsmute", "teamspresence"]
   },
   "evil": {
     "eyes": { "white": "#FFD8E3", "iris": "#F23D65" },
