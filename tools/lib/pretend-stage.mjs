@@ -11,7 +11,7 @@ globalThis.window ??= { devicePixelRatio: 1 };
 const { env, startRun, Cancelled, clamp } = await import('../../engine/core.js');
 const { useClock } = await import('../../engine/clock.js');
 const { makeCompanion, drawWhole, morph, snapShape, spotPoint, spotScale, cast, resetPose, applyRest } = await import('../../engine/companion.js');
-const { initWorld, refreshWorld, discoverLedges, FLOOR, surfaceBelow } = await import('../../engine/world.js');
+const { initWorld, refreshWorld, discoverLedges, discoverUndersides, FLOOR, surfaceBelow } = await import('../../engine/world.js');
 const { arrive, fallDown } = await import('../../engine/travel.js');
 const { props, clearProps, drawStage, drawStageFront } = await import('../../engine/stage.js');
 const { hooks } = await import('../../engine/acts.js');
@@ -25,6 +25,7 @@ let began = 0;                  // (each stage begins an hour after the last: wh
 
 // windows: [{ id, x1, x2, rise, foot, sit }] in companion pixels at scale s (rise: how high its top is above the floor;
 // sit false: only for standing, like a website's line of text; more: what else its surface says, in screen pixels: { room }).
+// (under: somebody can hang from its bottom edge, which is `foot` above the floor: add(design, 'under:' + id, x, { rest: 'hang' }).)
 // ceiling: where the screen begins, in screen pixels.
 // rest: the stretches of the floor nothing passes under, [[x1, x2], ...] in companion pixels (a page's; else all of it).
 // canvas: what it is drawn on, where that isn't only measured (LoggedCanvas in logged-canvas.mjs).
@@ -39,8 +40,9 @@ export function makeStage({ seed = 'a', s = 4, w = 300, h = 160, windows = [], r
   const wins = windows.map(q => ({ foot: 0, ...q })), floor = () => env.H - 6 * s, errors = [];
   initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H }, ceiling, floor: { y: floor(), x1: 0, x2: env.W, ...(rest && { rest: rest.map(q => q.map(x => x * s)) }) },
     surfaces: wins.map(q => ({ id: q.id, ownerId: 'win:' + q.id, kind: q.kind || 'edge', x1: q.x1 * s, x2: q.x2 * s, y: floor() - q.rise * s, ...(q.sit === false && { sit: false }), ...q.more })),
+    undersides: wins.filter(q => q.under).map(q => ({ id: 'under:' + q.id, ownerId: 'win:' + q.id, x1: q.x1 * s, x2: q.x2 * s, y: floor() - q.foot * s })),
     occluders: wins.map((q, i) => ({ id: 'win:' + q.id, l: q.x1 * s, r: q.x2 * s, t: floor() - q.rise * s, b: floor() - q.foot * s, z: i + 1 })) }) });
-  const ledge = name => (name === 'floor' ? FLOOR : discoverLedges().find(l => l.id === name));
+  const ledge = name => (name === 'floor' ? FLOOR : [...discoverLedges(), ...discoverUndersides()].find(l => l.id === name));
 
   function settle(me) {
     if (me.moving && me.dest && spotPoint(me, me.dest)) arrive(me, me.dest);

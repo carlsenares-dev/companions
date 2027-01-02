@@ -1,7 +1,7 @@
-// The places at which a duel (engine/fights.js) asks for something of its own, one set of them for all that it can have at once: the duel of two
-// player skins with their beds (playerbedfight.js), what each of them has with it, armor, a drink or a charm (playerextras.js), and what two rivals
-// have with each other, whoever they are (rivalry in engine/fight-help.js). Whatever has something to say there joins as a part, and is asked in the
-// order of PARTS. Where nothing joins, a duel has none of this. Not an ability itself.
+// The places at which a duel (engine/fights.js) asks for something of its own, one set of them for all that two player skins can have in it at
+// once: the duel with their beds (playerbedfight.js) and what each of them has with it, armor, a drink or a charm (playerextras.js). Whatever
+// has something to say there joins as a part, and is asked in the order of PARTS. Where nothing joins, a duel has none of this. Not an ability
+// itself.
 //
 // A part has any of these:
 //   bows      (g, foe, next)   the beginning of one of the two. next(g, foe) is what would come without this part: the other part's, and the bow
@@ -18,7 +18,7 @@
 
 import { props } from '../stage.js';
 
-const PARTS = ['beds', 'extras', 'rivals'];
+const PARTS = ['beds', 'extras'];
 
 // The part `name` of this duel from now on (null: no part any more).
 export function joins(D, name, part) { (D.parts ?? opens(D))[name] = part; }
