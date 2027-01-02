@@ -16,7 +16,7 @@ import { MODES_IN_FORCE, SAVED_MODES, modesCount, modesIn } from '../engine/save
 import { screenSize } from '../engine/setting-values.js';
 
 export const KEYS = { size: 'desktop.size', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp',
-  bigAttacksOver: 'desktop.bigAttacksOver', keepFree: 'desktop.places.keepFree', lessFlashing: 'desktop.lessFlashing' };
+  bigAttacksOver: 'desktop.bigAttacksOver', keepFree: 'desktop.places.keepFree', lessFlashing: 'desktop.lessFlashing', updatesByItself: 'desktop.updatesByItself' };
 // The app's size until one is chosen (a saved size always wins).
 export const DEFAULT_SIZE = 3;
 const MEMBERSHIP = 'onScreen';
@@ -454,6 +454,12 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     storage.set(KEYS.lessFlashing, String(Boolean(on)));
   }
 
+  // Whether the app looks for updates by itself. On until switched off. (The app follows the saved value: src-tauri/src/updater/turns.rs.)
+  const updatesByItself = () => cache.get(KEYS.updatesByItself) !== 'false';
+  function setUpdatesByItself(on) {
+    storage.set(KEYS.updatesByItself, String(Boolean(on)));
+  }
+
   // Whether nobody stays over text and controls (`keepFree` in the overlays' world). Off until somebody switches it on.
   const keepFree = () => cache.get(KEYS.keepFree) === 'true';
   function setKeepFree(on) {
@@ -533,6 +539,6 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   return {
     // (values: every setting as it is saved, text by key, also those nobody here knows. What is saved for the modes isn't among them.)
     storage, saved, values: () => Object.fromEntries(cache), bind, apply, confirm, allSent, refused, underWay, get: storage.get, set: storage.set, ownMode, setOwnMode, onOwnMode, looks, savedModes: () => ({ is: { ...modes.is }, rev: modes.rev }), hearModes, opensSettings, setOpensSettings, opens,
-    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, lessFlashing, setLessFlashing: chooseLessFlashing, keepFree, setKeepFree, placeOn, setPlace, windowOn, setWindowOn, appOn, setAppOn, pageOn, setPageOn, setApp, listsOf, setLists, apps,
+    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, lessFlashing, setLessFlashing: chooseLessFlashing, updatesByItself, setUpdatesByItself, keepFree, setKeepFree, placeOn, setPlace, windowOn, setWindowOn, appOn, setAppOn, pageOn, setPageOn, setApp, listsOf, setLists, apps,
   };
 }

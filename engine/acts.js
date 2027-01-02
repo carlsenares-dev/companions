@@ -1,6 +1,6 @@
 // What a companion does on its own: choosing spots, little gimmicks, the deck chair, sleeping,
-// fighting pests (bugs and glitches: pestkinds.js), baby crabs, being picked up and writing
-// a reply. Playing with others (file basketball, the party) is in together.js.
+// fighting pests (bugs and glitches: pestkinds.js), being picked up and writing
+// a reply. Its babies are in babies.js. Playing with others (file basketball, the party) is in together.js.
 // Every action takes a run token g; g.me is the companion it moves.
 
 import { admit, during, cleans } from './records.js';
@@ -9,12 +9,12 @@ import { modeOf, modesAvailable } from './modes.js';
 import { losesRoll, quietOne, naps } from './mode-rules.js';
 import { clockNow, later } from './clock.js';
 import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted, isCurrent } from './core.js';
-import { arrive, baseOf, roomIn, setShape, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, makeCompanion, morph, liftOf } from './companion.js';
+import { arrive, baseOf, roomIn, setShape, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, liftOf } from './companion.js';
 import { freeBeside, closestIn, roomAround, stays } from './apart.js';
 import { CHAIR_SEAT, BED } from './props.js';
 import { activityOf } from './activity.js';
 import { travelTo, tripUnit, hopTo, fallDown, hopStop } from './travel.js';
-import { discoverLedges, discoverWalls, inHops, visibleOn, surfaceBelow, FLOOR, FLOOR_WEIGHT, floorY, castleLeft, castleDoorX, windowList, home, writing,
+import { discoverLedges, discoverWalls, inHops, visibleOn, FLOOR, FLOOR_WEIGHT, floorY, castleLeft, castleDoorX, windowList, home, writing,
   floorFree, floorStretches, restsOnFloor, busyIn, wallOf } from './world.js';
 import { props } from './stage.js';
 import * as fx from './particles.js';
@@ -33,6 +33,8 @@ import { hiddenOn, unseen } from './cover.js';
 import { clear, goesFrom } from './keep-free.js';
 import { keepsFree } from './occupied.js';
 import { wander, aloft, canWander } from './wander.js';
+import { spawnBabies, updateBabies } from './babies.js';
+export { spawnBabies, updateBabies };
 export { hooks, killMite, miteTo };   // the attacks (abilities/) finish and move a pest with these
 
 // ---------- choosing a spot ----------
@@ -46,6 +48,8 @@ export { hooks, killMite, miteTo };   // the attacks (abilities/) finish and mov
 // `only: 'text'` or `only: 'lean'` asks for that kind of spot whatever its switch says (a Show me:
 // runtime/showme.js); otherwise text and walls are only for those that sit on text and lean.
 // With lean: false the host excludes walls up front, before any are looked for.
+// `part` ([from, to]): only where its middle is between these two. `again: false`: as the world was at its last look
+// (both for engine/mode-trips.js, which looks beside the windows right after it looked everywhere).
 export function chooseSpot(me, options = {}) {
   const { near = null } = options, list = roomiest(findSpots(me, options));
   if (near) {
@@ -62,8 +66,8 @@ function anyOf(me, list, likes = roomAround(me)) {
 export const roomiest = list => { const free = list.filter(c => !c.tight); return free.length ? free : list; };
 // All it chooses from: one place on every surface and wall there is for it ({ spot, w, x, y, tight }: `w`
 // how much it likes it, `tight` where it would be close to another one), with the same options.
-export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null, apart, lean = true, standing = false } = {}) {
-  const ledges = discoverLedges(), wins = windowList(), cands = [];   // (in this order: discoverLedges has the world look again)
+export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null, apart, lean = true, standing = false, part = null, again = true } = {}) {
+  const ledges = discoverLedges({ again }), wins = windowList(), cands = [];   // (in this order: discoverLedges has the world look again)
   const besides = freeBeside(me, { least: apart }), likes = near ? null : roomAround(me);
   for (const l of only === 'lean' ? [] : ledges) {
     if (l.kind === 'pill' || (only && l.kind !== only) || !filter(l)) continue;
@@ -76,7 +80,7 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
     if (hi < lo || g.y < 9 * s || g.y > env.H) continue;
     const seat = seatX(me, g, own);
     if (seat !== null) lo = hi = seat;
-    const at = placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides, likes });
+    const at = placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides, likes, part });
     if (!at) continue;
     const rest = standing || l === FLOOR || airborne(me.design) ? 'stand' : l.kind === 'text' ? 'sit'
       : l.id.endsWith(':top') ? (chance(0.6) ? 'sit' : 'stand') : chance(0.18) && can(me, 'lounge') ? 'lounge' : 'sit';
@@ -111,8 +115,9 @@ const LOOKS = 4;               // so many places anywhere on a surface, while ot
 // (A seat, or the point closest to `near`, is one place. Standing: whether it sits there is decided when it comes to rest,
 // applyRest.) Only on a stretch too short for the whole body may the last try go partly off the screen. Where the world keeps
 // text and controls free, it looks only where nothing is: at every gap there is (clear in keep-free.js).
-function placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides, likes }) {
-  const stretches = stretchesOf(l, lo, hi, half);
+function placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides, likes, part }) {
+  const all = stretchesOf(l, lo, hi, half);
+  const stretches = !import.meta.companionsEmbed && part ? all.map(([a, b]) => [Math.max(a, part[0]), Math.min(b, part[1])]).filter(([a, b]) => a <= b) : all;
   for (const body of [bodyAt(me, 0, g.y, own), null]) {
     const free = last => stretches.flatMap(([a, b]) => clear(me, l, g.y, own, ...restOnScreen(me, own, a, b, half, last))).flatMap(([a, b]) => besides(a, b, g.y, s, body));
     let pieces = lo < hi ? free(false) : null;
@@ -580,137 +585,6 @@ async function swordAttack(g, mite) {
   }
   Object.assign(p, { hold: null, [key]: 'side' });
   if (turns) setShape(me, 'normal', 'front');
-}
-
-// ---------- baby crabs ----------
-// They always stand on something. While the parent walks they trail behind it on the same
-// surface; while it rests they wait beside it. When it lands somewhere else they hop over, or
-// fly over with tiny jetpacks if it's far. While it's in the air (carried, falling, flying, in
-// a wormhole) they stay put and watch. After a while they fly off for good.
-
-// Where the parent stands right now, or null while it's in the air.
-function parentGround(me, now) {
-  if (me.held || me.chute > 0 || me.pose.pack || me.alpha < 0.95 || me.atHome || me.jump > 0.5) return null;
-  if (me.anchor && !me.moving) return { ledge: baseOf(me.anchor), x: me.x };
-  const k = me.babyCache || (me.babyCache = { next: 0, ledge: null });
-  if (now > k.next) {
-    k.next = now + 150;
-    const below = surfaceBelow(me.x, me.y - 2);
-    k.ledge = below && Math.abs(below.g.y - me.y) < 3 ? below.ledge : null;
-  }
-  return k.ledge ? { ledge: k.ledge, x: me.x } : null;
-}
-
-// A baby's place next to the parent on its surface.
-function babySlot(me, i, ps) {
-  const g = ps.ledge.geom();
-  if (!g) return null;
-  const s = me.s;
-  const dx = me.moving ? -(me.lastDir || 1) * (11 + 8 * i) * s          // in a line behind it
-    : (i % 2 ? 1 : -1) * (12 + 7 * Math.floor(i / 2)) * s;              // beside it, on both sides
-  for (const x of [ps.x + dx, ps.x - dx]) if (x > g.x1 + 4 * s && x < g.x2 - 4 * s) return { ledge: ps.ledge, dx: x - g.x1 };
-  return null;
-}
-
-function startTrip(b, to, now, fly) {
-  const c = b.c, g = to.ledge.geom();
-  if (!g) return;
-  const dist = Math.hypot(g.x1 + to.dx - c.x, g.y - c.y);
-  b.trip = { from: { x: c.x, y: c.y }, to, t0: now, fly,
-    dur: fly ? clamp(dist / 160, 0.9, 2.4) * 1000 : clamp(dist * 3, 300, 520),
-    height: fly ? 30 * c.s : clamp(dist * 0.3, 3 * c.s, 12 * c.s) };
-  if (fly) {
-    Object.assign(c.pose, { pack: 'jetNew', flame: 1 });
-    c.target = { ...c.shapes.side, view: 'side', face: Math.sign(g.x1 + to.dx - c.x) || 1 };
-  }
-}
-
-export function updateBabies(me, now) {
-  if (me.lastX !== undefined && Math.abs(me.x - me.lastX) > 0.5) me.lastDir = Math.sign(me.x - me.lastX);
-  me.lastX = me.x;
-  const babies = me.babies;
-  if (!babies.length) return;
-  const ps = parentGround(me, now);
-  for (let i = babies.length - 1; i >= 0; i--) {
-    const b = babies[i], c = b.c;
-    morph(c, now);
-    c.pose.eyes = me.x < c.x - 4 ? 'left' : me.x > c.x + 4 ? 'right' : 'up';
-    if (b.leaving) {                                       // off for good, with tiny jetpacks
-      const t = (now - b.leaving.t0) / 1000, L = b.leaving;
-      if (t > 0.35) {
-        c.target = { ...c.shapes.side, view: 'side', face: L.dir };
-        c.pose.flame = 3;
-        const tt = t - 0.35;
-        c.x = L.x0 + L.dir * 90 * c.s * tt * tt; c.y = L.y0 - 70 * c.s * tt;
-      }
-      if (c.y < -40 || c.x < -60 || c.x > env.W + 60 || t > 5) babies.splice(i, 1);
-      continue;
-    }
-    if (now > b.leaveAt && !b.trip) {
-      b.leaving = { t0: now, x0: c.x, y0: c.y, dir: chance(0.5) ? 1 : -1 };
-      Object.assign(c.pose, { pack: 'jetNew', flame: 1 });   // the engine sputters
-      continue;
-    }
-    if (b.trip) {                                          // hopping or flying to a new surface
-      const T = b.trip, t = Math.min(1, (now - T.t0) / T.dur), g = T.to.ledge.geom();
-      const end = g ? { x: g.x1 + T.to.dx, y: g.y } : T.from;
-      if (T.fly) c.pose.flame = t < 0.15 ? 1 : t < 0.8 ? 3 : 2;
-      c.x = lerp(T.from.x, end.x, t); c.y = lerp(T.from.y, end.y, t) - 4 * T.height * t * (1 - t);
-      c.pose.legs = 'walkB';
-      if (t >= 1) {
-        b.ledge = T.to.ledge; b.dx = T.to.dx; b.trip = null;
-        Object.assign(c.pose, { pack: null, flame: 0, legs: 'stand' });
-        c.target = { ...c.shapes.normal, view: 'front', face: 1 };
-      }
-      continue;
-    }
-    const g = b.ledge?.geom();
-    if (!g || !clearsTop(c, b.ledge, c.s)) {               // its surface went away, or up too close to the top of the screen: down to what's below
-      const below = surfaceBelow(c.x, c.y + 1, undefined, undefined, l => clearsTop(c, l, c.s)), bw = below.g.x2 - below.g.x1;
-      startTrip(b, { ledge: below.ledge, dx: clamp(c.x - below.g.x1, 4 * c.s, Math.max(4 * c.s, bw - 4 * c.s)) }, now, false);
-      continue;
-    }
-    c.x = g.x1 + b.dx; c.y = g.y;
-    const slot = ps && babySlot(me, i, ps);
-    let walking = false;
-    if (slot && slot.ledge.id === b.ledge.id) {
-      const dt = Math.min(0.1, (now - (b.lastT || now)) / 1000), d = slot.dx - b.dx;
-      walking = Math.abs(d) > 0.5;
-      b.dx += Math.sign(d) * Math.min(Math.abs(d), 80 * dt);
-      c.x = g.x1 + b.dx;
-    } else if (slot) {
-      const sg = slot.ledge.geom(), dist = Math.hypot(sg.x1 + slot.dx - c.x, sg.y - c.y);
-      startTrip(b, slot, now, dist > 40 * c.s || sg.y < c.y - 14 * c.s);
-    }
-    b.lastT = now;
-    c.pose.legs = walking && Math.floor(now / 110 + i) % 2 ? 'walkB' : 'walkA';
-    const beat = hooks.beat?.(now);                       // at a party they bounce to the music
-    if (beat && !walking) { c.jump = 1.4 * c.s * Math.sin(Math.PI * beat.f); continue; }
-    if (!walking && now > (b.nextHop || 0)) { b.nextHop = now + rand(1500, 4000); b.hopT = now; }
-    const ht = (now - (b.hopT || 0)) / 260;
-    c.jump = !walking && ht < 1 ? 4 * 2 * c.s * ht * (1 - ht) : 0;
-  }
-}
-
-// (Its switch is asked before: nextThings, or a Show me that plays it whatever the switch says.)
-export async function spawnBabies(g) {
-  const me = g.me;
-  if (me.babies.length || !me.anchor || !me.design.babies) return;
-  const s = me.s, n = 2 + Math.floor(Math.random() * 3), ledge = baseOf(me.anchor), lg = ledge.geom();
-  if (!lg) return;
-  Object.assign(me.pose, { armL: 'up', armR: 'up', eyes: 'closed' });
-  for (let k = 0; k < 3; k++) fx.heart(me.x + rand(-5, 5) * s, me.y - 8 * s, s);
-  await wait(400, g);
-  for (let i = 0; i < n; i++) {
-    const c = makeCompanion(me.design, Math.max(env.S > 2 ? 2 : 1, Math.round(env.S / 2)));
-    c.look = me.look;
-    c.x = clamp(me.x + (i % 2 ? 1 : -1) * 4 * s, lg.x1 + 4 * s, lg.x2 - 4 * s); c.y = lg.y;
-    fx.puff(c.x, c.y - 2 * s, c.s);
-    fx.heart(c.x, c.y - 6 * s, c.s);
-    me.babies.push({ c, ledge, event: g.event, dx: c.x - lg.x1, leaveAt: clockNow() + rand(24000, 38000) + i * 900 });
-    await wait(280, g);
-  }
-  Object.assign(me.pose, { armL: 'side', armR: 'side', eyes: 'center' });
 }
 
 // ---------- being picked up ----------

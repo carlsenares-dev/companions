@@ -155,6 +155,8 @@ test('the rows of the events and the sizes: Epic needs Fights and is left out wi
   assert.deepEqual(MODE_SIZES.map(size => off(ares, 'lively', size)), [true, true, true, true]);
   assert.equal(off(bit, 'lively', 'epic'), 'nobody');
   assert.equal(off(bit, 'ambient', 'epic'), 'nobody', 'also where it is off');
+  const peaceful = menuWith({ designs: { bit: OURS.bit }, saved: { 'modes.lively': JSON.stringify({ on: { fights: false } }) } });
+  assert.equal(off(peaceful, 'lively', 'epic'), 'nobody', 'and with Fights off: switching them on would bring nothing');
   assert.equal(off(menuWith({ designs: { bit: OURS.bit }, seen: [] }), 'lively', 'epic'), true, 'with nobody there every size can be chosen');
   assert.equal(off(bit, 'lively', 'snow'), true);
   assert.equal(off(ares, 'ambient', 'epic'), false, 'off itself it is a switch');
@@ -646,4 +648,17 @@ test('only where it is saved, the runtime goes by it and it is in force', () => 
   assert.equal(changeable({ runtime, modes: { ...modes, change: undefined, saved: undefined } }), false);
   assert.equal(changeable({ runtime: { inspect: { all: {} } }, modes }), false);
   assert.equal(changeable({ runtime, modes: { ...modes, saved: () => ({ is: {}, rev: 0 }) } }), false, 'not before the old switches were taken over');
+});
+
+test('a reset has an Undo of its own: only that step goes back, and it is over once something it set is another', async () => {
+  const it = menuWith({ saved: { 'modes.lively': '{"on":{"fights":false}}' } }), { does } = it, can = () => does.canUndoOf('reset', 'lively');
+  assert.equal(can(), false);
+  await reset(does, 'lively', 'Reset');
+  await pressEvent(does, 'wild', { name: 'fights' }, false);
+  assert.ok(can());
+  await does.undoOf('reset', 'lively');
+  assert.deepEqual([it.saved(), can()], [{ 'modes.lively': '{"on":{"fights":false}}', 'modes.wild': '{"on":{"fights":false}}' }, false]);
+  await reset(does, 'lively', 'Reset');
+  await pressEvent(does, 'lively', { name: 'fights' }, true);
+  assert.equal(can(), false);
 });

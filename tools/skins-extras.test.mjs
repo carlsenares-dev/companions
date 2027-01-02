@@ -12,6 +12,8 @@ import { testDesign } from './skin/test-design.mjs';
 
 const { duelOn } = await import('../engine/duel.js'), { loadAbilities, ability } = await import('../engine/abilities.js'), { props } = await import('../engine/stage.js');
 const { watch } = await import('../engine/fights.js'), { env } = await import('../engine/core.js'), { applySettings } = await import('../engine/settings.js');
+const { rollFor } = await import('./lib/rolls.mjs');
+const { ODDS } = await import('../engine/who-wins.js');
 const { DRAWN, drawn } = await import('../engine/abilities/playerextras.js'), { LASTS, SIP } = await import('../engine/abilities/playerdrink.js');
 const { wornNow } = await import('../engine/outfits.js'), { SETS } = await import('../engine/abilities/playerarmorsets.js'), { dress, ownSet } = await import('../engine/abilities/playerarmor.js'), { barred } = await import('../engine/abilities/playergiantfight.js');
 const [gardener, keeper, knight] = ['gardener', 'keeper', 'knight'].map(testDesign);
@@ -25,9 +27,11 @@ const OWN = ['weapon', 'cup', 'charm', 'charmrays', 'charmburst', 'parts', 'armo
 
 // A duel of a skin with that beside its weapons, and of another one (`with`: [who, what that one has]), up to where it has begun. go(q) then
 // plays on; q: { world, A, B, D, f, o, tell, over() }. hits: how many are left of each of them.
-async function fight(extra, { me = gardener.id, with: [other, its] = ['clawd', null], seed = 'extras', screen = BIG, late = false, at = [0.34, 0.65], hits = null, setup = null, canvas }, go) {
-  const usual = { ...DRAWN }, world = await live([me, other], { ...screen, seed, canvas, options: { gatherings: 'never' } });
+// strong: how often a skin beats somebody ordinary (who-wins.js). Even here, where a test doesn't say it.
+async function fight(extra, { me = gardener.id, with: [other, its] = ['clawd', null], seed = 'extras', screen = BIG, late = false, at = [0.34, 0.65], hits = null, setup = null, canvas, strong = 0.5 }, go) {
+  const usual = { ...DRAWN }, odds = ODDS.strong, world = await live([me, other], { ...screen, seed, canvas, options: { gatherings: 'never' } });
   Object.assign(DRAWN, { id: { [me]: extra, [other]: its }, late });
+  ODDS.strong = strong;
   try {
     const A = world.me(me), B = world.me(other);
     world.place(me, 'window', at[0] * screen.width); world.place(other, 'window', at[1] * screen.width);
@@ -41,7 +45,7 @@ async function fight(extra, { me = gardener.id, with: [other, its] = ['clawd', n
     // (Neither has a last resort but where the test gives it one.)
     f.ultra = o.ultra = null;
     return await go(q);
-  } finally { Object.assign(DRAWN, usual); await world.close(); }
+  } finally { Object.assign(DRAWN, usual); ODDS.strong = odds; await world.close(); }
 }
 // Nothing of it is left on them or on the screen, and each stands there as it did before.
 async function settled({ world, A, B }, says) {
@@ -727,7 +731,7 @@ test('the charm: a last stand comes before it, and so does what a god or a frien
   await fight('charm', { seed: 'favored' }, async q => {
     const { world, A, B, D, f } = q;
     await world.until(() => D.support && f.act, 20000);
-    D.favor = { god: B, winner: A, lastHit: false, wins: 0, roll: 1 };
+    D.favor = { god: B, winner: A, lastHit: false };
     f.hp = 0.25; still(f);
     await world.until(() => D.favor.lastHit || q.tell.used || q.over(), 60000);
     assert.deepEqual([D.favor.lastHit, q.tell.used], [true, false]);
@@ -738,7 +742,7 @@ test('the charm: a last stand comes before it, and so does what a god or a frien
   try {
     const A = friends.me(gardener.id), B = friends.me('ares'), { random } = Math;
     friends.place(gardener.id, 'floor', 740); friends.place('ares', 'floor', 930); friends.place('bit', 'floor', 310); await friends.play(250);
-    Math.random = () => 0.5;
+    Math.random = () => rollFor({ help: true, big: false }, { wins: 4, god: 'ares' });
     friends.runtime.commands.startDuel(A, B);
     await friends.until(() => duelOn(), 5000);
     Math.random = random;
@@ -748,7 +752,7 @@ test('the charm: a last stand comes before it, and so does what a god or a frien
     await friends.until(() => Number.isFinite(D.endAt), 9000);
     for (const f of D.f.values()) f.hp = 3;
     await friends.until(() => { worn += [...props].some(p => /charm/.test(p.kind)); if (D.help?.hit) came ??= D.help.me; return D.over && !duelOn(); }, 90000);
-    assert.deepEqual([came?.design.id, worn, D.f.get(A).kit.extra, D.result.winner], ['bit', 0, { id: 'charm', used: false }, A], 'Bit helps it, not a charm');
+    assert.deepEqual([came?.design.id, worn, D.f.get(A).kit.extra, D.result.winner], ['bit', 0, { id: 'charm', used: false }, B], 'Bit helps it, not a charm');
     assert.deepEqual(friends.errors.map(String), []);
   } finally { Object.assign(DRAWN, its); await friends.close(); }
   const world = await live([gardener.id, 'ares'], { ...BIG, seed: 'a god', options: { gatherings: 'never' } }), usual = { ...DRAWN };
@@ -763,6 +767,29 @@ test('the charm: a last stand comes before it, and so does what a god or a frien
   } finally { Object.assign(DRAWN, usual); await world.close(); }
 });
 
+test('the charm: where a skin is to win anyway it breaks in the place of a last hit that would not count, once, and the skin still wins; where it is to lose it has none', async () => {
+  for (const [k, other] of ['dino', 'duck', 'terminal'].entries()) await fight('charm', { seed: `to win:${k}`, with: [other, null], strong: 1 }, async q => {
+    const { world, A, D, f, o } = q;
+    assert.equal(D.favor.winner, A);
+    assert.ok([...props].some(p => p.kind === 'charm' && p.me === A), 'at its neck');
+    // (The other one lasts until it has struck it.)
+    await world.until(() => D.endAt < Infinity, 5000);
+    f.hp = 0.25; still(f); o.hp = o.max = 60; D.endAt = Infinity;
+    const { broke, down, bursts } = await breaks(q);
+    assert.deepEqual([broke, down, bursts, f.hp, D.favor.lastHit], [true, false, 1, 1, false], other);
+    f.hp = Math.min(f.hp, 0.25); o.hp = 3; D.endAt = world.now + 20000;
+    await world.until(q.over, 60000);
+    assert.equal(D.result.winner, A, `${other} doesn't beat it`);
+    await settled(q, `to win: ${other}`);
+  });
+  await fight('charm', { seed: 'to lose', with: ['duck', null], strong: 0 }, async q => {
+    assert.equal(q.D.favor.winner, q.B);
+    assert.ok(![...props].some(p => p.kind === 'charm'));
+    await q.world.until(q.over, 90000);
+    assert.equal(q.D.result.winner, q.B);
+    await settled(q, 'to lose');
+  });
+});
 test('the charm: once it is broken the other one has the first go', async () => {
   let first = 0, all = 0;
   for (let k = 0; k < 8; k++) await fight('charm', { seed: `whose turn:${k}`, with: [['dino', 'terminal', 'fox', 'duck'][k % 4], null], hits: [0.25, 4] }, async q => {

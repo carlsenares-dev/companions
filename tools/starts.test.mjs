@@ -78,7 +78,7 @@ for (const [name, path, from, to] of [
   ['a bed for another sleeper', 'engine/abilities/playerbed.js', "during(g, { id: 'giveBed', turn: true }, () => give(g, bed, other), [other])", 'give(g, bed, other)'],
   ['a delayed bubble', 'engine/abilities/latereply.js', " || !effect(me, 'lateReply')", ''],
   ['a party without its host record', 'runtime/index.js', "event(host, 'party.host')", 'undefined'],
-  ['a departure without asking', 'runtime/index.js', "const departure = admit(me, plan.size ?", ''],
+  ['a departure without asking', 'runtime/index.js', 'const departure = what && admit(me, what, [], null)', 'const departure = what'],
   ['an assigned wake request', 'engine/acts.js', 'export const SLEEP_AFTER =', 'Object.assign(o, { wakeRequest: true });\nexport const SLEEP_AFTER ='],
   ['a glance without asking', 'engine/abilities/playerfirework.js', " && bystander(o, 'look')", ''],
   ['a direct spectator pose', 'engine/abilities/quake.js', '  const shaken', "  for (const o of cast) o.pose.eyes = 'wide';\n  const shaken"],

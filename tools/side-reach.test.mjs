@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { designs, live } from './lib/live.mjs';
 import { testDesign } from './skin/test-design.mjs';
 import { findSpots } from '../engine/acts.js';
-import { arrive, drawCompanion, reachOf, snapShape, standHere } from '../engine/companion.js';
+import { arrive, drawCompanion, reachOf, rigOf, snapShape, standHere } from '../engine/companion.js';
+import { bounds } from '../engine/pixels.js';
 import { spotUnder, travelTo } from '../engine/travel.js';
 import { discoverLedges, FLOOR } from '../engine/world.js';
 import { idleFitsRoom } from '../engine/idle-room.js';
@@ -263,6 +264,22 @@ test('Bit melts as wide as there is room, and no further than the edge of the sc
     await w.play(12000, 50);
   }
   assert.equal(Math.max(...wide.values()), 21, 'with room it goes all the way');
+});
+
+// What somebody carries at its side ends where its feet do: a bow a square longer would stick in the window it stands on.
+// (Ares's spear does, by one square: every throw and every blow of his is measured with it as it is.)
+test('nobody who just stands there is drawn lower than its feet', async t => {
+  const low = [], all = Object.keys(designs);
+  for (let i = 0; i < all.length; i += 40) {
+    const some = all.slice(i, i + 40), w = await desk(t, some);
+    for (const id of some) for (const view of ['front', 'side']) {
+      const me = w.me(id);
+      me.view = view;
+      if (bounds(rigOf(me, 0).px).r1 >= 0) low.push(`${id}, ${view}`);
+    }
+    await w.close();
+  }
+  assert.deepEqual(low, ['ares, front']);
 });
 
 test('three minutes of life starting at both screen edges', async t => {

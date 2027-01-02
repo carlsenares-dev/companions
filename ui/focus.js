@@ -2,7 +2,8 @@
 // has a key (data-focus) that finds it again after a drawing:
 //   data-focus    what this control is called, also when it's another element the next time
 //   data-opener   on a small menu: the key of what opened it, where the focus goes when it closes
-//   data-else     on something that is only there for a while: the key of who has the focus afterwards
+//   data-else     on something that is only there for a while: the key of who has the focus afterwards. Where that one goes with it, whoever
+//                 that one names, and so on
 //
 //   const focus = createFocus({ root, container, … })
 //   const after = focus.before(); …draw…; after();      a drawing keeps the focus, and the caret in what is being written
@@ -33,10 +34,16 @@ export function createFocus({ root, container, redraw, leaveOut = () => false, o
   };
   const has = node => !!node?.isConnected && container.contains(node) && isSeen(node);
   const keyOf = node => inside(node, '[data-focus]')?.dataset.focus;
+  // Who has the focus after it, one after the other, as long as the next one names somebody.
+  function heirsOf(node) {
+    const keys = [];
+    for (let at = node, key; (key = inside(at, '.pop')?.dataset.opener ?? inside(at, '[data-else]')?.dataset.else) && !keys.includes(key); at = control(key)) keys.push(key);
+    return keys;
+  }
 
   function before() {
-    const now = focused(), at = leaveOut(now) ? null : now, key = keyOf(at), opener = inside(at, '.pop')?.dataset.opener ?? inside(at, '[data-else]')?.dataset.else;
-    const group = control(opener)?.closest('section');
+    const now = focused(), at = leaveOut(now) ? null : now, key = keyOf(at), heirs = heirsOf(at);
+    const group = control(heirs[0])?.closest('section');
     const caret = at?.matches?.('input[type="text"]') ? [at.selectionStart, at.selectionEnd] : null;
     const had = container.contains(at) || (gone && isFree());
     return () => {
@@ -44,7 +51,7 @@ export function createFocus({ root, container, redraw, leaveOut = () => false, o
       const was = isOurs && !isOver && under ? (has(under.node) ? under.node : control(under.key)) : null;
       const kept = asked ?? (has(at) ? at : control(key) ?? was);
       const inGroup = () => group?.isConnected && [...group.querySelectorAll('[data-focus]')].find(isSeen);
-      const next = kept ?? control(opener) ?? (had ? instead.map(control).find(Boolean) ?? (inGroup() || otherwise(instead)) : null);
+      const next = kept ?? heirs.map(control).find(Boolean) ?? (had ? instead.map(control).find(Boolean) ?? (inGroup() || otherwise(instead)) : null);
       if (next && next !== focused()) { next.focus({ preventScroll: true }); if (keyOf(next) !== key) put = { node: next }; }
       if (asked) reveal(asked.closest('.answer') ?? asked); else if (next && !kept) reveal(next);   // (the page may have been scrolled past it)
       if (caret && next === at) at.setSelectionRange(...caret);

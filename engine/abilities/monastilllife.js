@@ -10,6 +10,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { placeOn } from './footing.js';
 import { groundOf } from './weapons.js';
+import { besideIt, itself } from './heavyblow.js';
 import { pictureProp, FRAME, UNDER } from './monaparts.js';
 
 export default {
@@ -21,7 +22,8 @@ export default {
     // Large enough for who is to go in: one in a duel can be larger than she is.
     const wide = mite.foe ? Math.max(mite.foe.shapes.normal.bw, mite.foe.shapes.normal.bh + mite.foe.shapes.normal.leg) * mite.foe.s / s + 2 : 0;
     const big = Math.max(s, Math.ceil(s * wide / (FRAME - 2)));
-    const aim = placeOn(mite.ledge ?? (me.anchor && baseOf(me.anchor)), mite.foe?.x ?? mite.x, groundOf(mite));
+    const o = mite.foe && itself(mite), there = placeOn(mite.ledge ?? (me.anchor && baseOf(me.anchor)), mite.foe?.x ?? mite.x, groundOf(mite));
+    const aim = () => { const q = there(); return { x: besideIt(mite, o, q.x, FRAME * big, FRAME * big), y: q.y }; };
     const at = () => {
       const a = { x: me.x, y: me.y - UNDER * s }, b = aim(), u = k - back;
       return { x: lerp(a.x, b.x - big / 2, u), y: lerp(a.y, b.y, u) - 26 * s * u * (1 - u), s: Math.round(lerp(s, big, u)) };

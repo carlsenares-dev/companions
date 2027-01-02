@@ -1,6 +1,7 @@
 // Starts at once, on a real screen, what companions otherwise do by chance: one certain thing in a fight (fight-choices.js), and setting out
 // for a roomier place in the calm modes. Each answers { ok: true } once it has begun, or { ok: false, why, who }, `who` being the one it is about:
-//   'absent'      isn't on this screen      'busy'  held, asleep, at home, in a fight of its own, or in the middle of something with others
+//   'absent'      couldn't come here        'elsewhere'  is on another monitor's screen
+//   'busy'        held, asleep, at home, in a fight of its own, or in the middle of something with others
 //   'impossible'  these two can't do that   'flashing'  not with less flashing     'window'  no window has a free side with a long way down
 //   'mode'        not in this mode          'room'  nobody has a roomier place just now
 import { can } from '../../engine/catalog.js';
@@ -9,7 +10,7 @@ import { lessFlashing } from '../../engine/less-flashing.js';
 import { trips } from '../../engine/mode-trips.js';
 import { onItsWay } from '../../engine/mode-steps.js';
 import { roomier } from '../../engine/spread.js';
-import { directing, equip, place } from './fight-direct.js';
+import { directing, ending, equip, place } from './fight-direct.js';
 import { settled } from './fight-choices.js';
 
 const FLASHES = ['big', 'friend', 'together'];
@@ -18,7 +19,7 @@ const no = (why, who = null) => ({ ok: false, why, who });
 
 export function createFightTrials(runtime) {
   const { all, cast } = runtime.inspect;
-  let now = null;                                          // the one that is going on: { members, end }
+  let now = null, turns = 0;                               // the one that is going on: { members, end }; how often one was asked for
 
   const here = id => cast.includes(all[id]);
   const away = me => me.held || me.sleeping || me.atHome || me.alpha < 0.5 || (dueling(me) && !now?.members.includes(me));
@@ -31,14 +32,20 @@ export function createFightTrials(runtime) {
     for (const me of members) if (cast.includes(me) && (dueling(me) || !begun)) runtime.commands.run(me, async () => {});
   }
 
-  async function start(wanted) {
-    const ids = [wanted.left, wanted.right, wanted.third].filter(Boolean);
-    for (const id of ids) if (!here(id)) return no('absent', id);
+  // Whoever isn't here comes for it as a guest (invite in runtime/README.md) and goes again when it is over, ends early or can't begin.
+  // elsewhere: who is on another monitor's screen, and so doesn't come.
+  async function start(wanted, elsewhere = []) {
+    const ids = [wanted.left, wanted.right, wanted.third].filter(Boolean), far = ids.find(id => elsewhere.includes(id)), turn = ++turns;
+    if (far) return no('elsewhere', far);
+    for (const id of ids) if (!runtime.isReady(id)) {
+      try { await runtime.ready([id]); } catch { return no('absent', id); }
+      if (turn !== turns) return no('busy', id);           // (asked again meanwhile: that one counts)
+    }
     // (Only what was chosen, with who is here: nothing is put right any more.)
     const c = settled(Object.fromEntries(ids.map(id => [id, all[id].design])), wanted);
     if (['do', 'left', 'right', 'third', 'by', 'which'].some(key => (wanted[key] ?? null) !== null && wanted[key] !== c[key]) || (c.third && !ids.includes(c.third))) return no('impossible');
-    if (lessFlashing() && FLASHES.includes(c.do)) return no('flashing');
-    const members = ids.map(id => all[id]), tired = members.find(away);
+    if (lessFlashing() && (FLASHES.includes(c.do) || (c.do === 'fight' && c.end === 'big'))) return no('flashing');
+    const members = ids.map(id => all[id]), tired = members.find(me => cast.includes(me) && away(me));
     if (tired) return no('busy', tired.design.id);
     const other = duelOn() && !duelOn().fighters.some(me => members.includes(me) || now?.members.includes(me)) && duelOn().fighters[0];
     if (other) return no('busy', other.design.id);
@@ -46,11 +53,13 @@ export function createFightTrials(runtime) {
     if (unwilling) return no('impossible', unwilling.design.id);
     stop();
 
-    if (!place(c, all, cast)) return no('window');
+    // (A guest of the one before is asked again, and then stays for this one.)
+    const guests = ids.filter(id => runtime.commands.invite(id)), bye = () => guests.forEach(id => runtime.commands.seeOff(id)), missing = ids.find(id => !here(id));
+    if (missing || !place(c, all, cast)) { bye(); return missing ? no('absent', missing) : no('window'); }
     const [left, right] = members, back = equip(c, all), each = directing(c, all, runtime.commands.run);
     return new Promise(answer => {
       let D = null, from = null;
-      const own = { members, begun: false, end: () => { offFrame(); offEnd(); back(); if (now === own) now = null; answer(no('busy', (members.find(me => !runtime.inspect.free(me)) ?? left).design.id)); } };   // (an answer that was given stays)
+      const own = { members, begun: false, end: () => { offFrame(); offEnd(); back(); bye(); if (now === own) now = null; answer(no('busy', (members.find(me => !runtime.inspect.free(me)) ?? left).design.id)); } };   // (an answer that was given stays)
       const offFrame = runtime.on('frame', at => {
         from ??= at;
         const live = duelOn();
@@ -60,7 +69,7 @@ export function createFightTrials(runtime) {
       });
       const offEnd = runtime.on('destroy', own.end);
       now = own;
-      runtime.commands.startDuel(left, right);
+      runtime.commands.startDuel(left, right, ending(c));
     });
   }
   return { start, stop };

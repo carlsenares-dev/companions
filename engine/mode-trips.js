@@ -8,12 +8,12 @@ import { doing } from './records.js';
 import { ability } from './abilities.js';
 import { can, walkStyle, readyTravel, forEveryone } from './catalog.js';
 import { hooks } from './hooks.js';
-import { arrive, spotPoint, spotScale, baseOf, cast } from './companion.js';
-import { FLOOR, newName, floorStretches, castleLeft, planRoute, windowList } from './world.js';
+import { arrive, bodyAt, spotPoint, spotScale, baseOf, cast } from './companion.js';
+import { FLOOR, newName, floorStretches, castleLeft, planRoute } from './world.js';
 import { allowed, fallDown, hopStop, waysFor, openSky, wormholeEnds, travelTo } from './travel.js';
 import { findSpots } from './acts.js';
 import { freeBeside } from './apart.js';
-import { showsWholeAt, unseen } from './cover.js';
+import { coversOn, showsWholeAt, unseen } from './cover.js';
 import { isPlayName } from './plays-here.js';
 import { breath, far, onItsWay, pull, quietWay, setOut, step, takesSteps, underway, waits, wayOf } from './mode-steps.js';
 import { glance, watch } from './spread.js';
@@ -164,22 +164,27 @@ function rescueWays(p) {
   return ways.sort((a, b) => a.rank - b.rank);
 }
 
-// Out from under a window on its own surface: the closest place beside one
-// of the windows over it, as findSpots looks at a single point near it and
-// leaves the surface out when a window covers that. Only a few steps are
-// quieter than another way to something close, so not any farther.
-const ASIDE = 300;
+// Out from under the windows that cover it on its own surface: the closest
+// place beside them with room for all of it, or none. Null where they leave
+// it that room already. Only a few steps are quieter than another way to
+// something close, so not any farther.
+const ASIDE = 300, GAP = 3;
 function besideWindows(me, near, apart) {
   const own = me.anchor && baseOf(me.anchor), y = own?.geom()?.y;
-  if (y === undefined) return [];
-  const s = spotScale(me, { ledge: own }), edges = windowList().filter(w => w.t <= y + 1 && w.b > y - 7 * s)
-    .flatMap(w => [w.l - 8 * s - 1, w.r + 8 * s]).filter(x => points(Math.abs(x - me.x)) <= ASIDE)
-    .sort((a, b) => Math.abs(a - near.x) - Math.abs(b - near.x));
-  for (const x of edges) {
-    const [found] = findSpots(me, { near: { x, y }, filter: l => l.id === own.id, apart, lean: false, standing: true });
-    if (found && points(Math.abs(found.x - me.x)) <= ASIDE) return [found];
+  if (y === undefined) return null;
+  const s = spotScale(me, { ledge: own }), body = bodyAt(me, 0, y, s), half = Math.max(body.r, 8 * s);   // (8: where visibleOn looks)
+  let free = [[-Infinity, Infinity]];
+  for (const w of coversOn(me, own)) {
+    if (w.t > y + 1 || w.b <= Math.min(body.t, y - 7 * s)) continue;
+    const l = w.l - GAP * env.unit - half, r = w.r + GAP * env.unit + half;
+    free = free.flatMap(([a, b]) => [[a, Math.min(b, l)], [Math.max(a, r), b]].filter(([p, q]) => p <= q));
   }
-  return [];
+  if (free.some(([a, b]) => me.x >= a && me.x <= b)) return null;
+  // All of it also on the screen. (The world has just had a look at its windows: compare.)
+  const lo = Math.max(me.x - ASIDE * env.unit, half), hi = Math.min(me.x + ASIDE * env.unit, env.W - half), to = c => Math.abs(c.x - near.x);
+  return free.map(([a, b]) => [Math.max(a, lo), Math.min(b, hi)]).filter(([a, b]) => a <= b)
+    .flatMap(part => findSpots(me, { near: { x: near.x, y }, filter: l => l.id === own.id, apart, lean: false, standing: true, part, again: false }))
+    .sort((a, b) => to(a) - to(b)).slice(0, 1);
 }
 
 // One comparison across all places. Keep the alternatives so a recording
@@ -192,14 +197,16 @@ function compare(me, reason, near = me, skip) {
     // on this surface. Only a lost attempt needs another surface.
     const spots = reason === 'over' && !skip ? [{ spot: near }] :
       findSpots(me, { near: reason === 'over' ? me : near ?? me, filter, apart, standing: true });
-    if (reason === 'moveOn' && !spots.some(c => baseOf(c.spot).id === (me.anchor && baseOf(me.anchor).id))) spots.push(...besideWindows(me, near ?? me, apart));
-    for (const candidate of spots) {
+    // (Any other place of its own surface, farther away or without that room, is for when there is nothing else.)
+    const beside = reason === 'moveOn' || reason === 'sight' ? besideWindows(me, near ?? me, apart) : null;
+    const last = c => beside && !beside.includes(c) && baseOf(c.spot).id === baseOf(me.anchor).id;
+    for (const candidate of beside ? [...spots, ...beside] : spots) {
       const spot = place(me, candidate.spot);
       if (!spot || spot.ledge.id === skip?.ledge.id) continue;
       const p = path(me, spot, me.anchor);
       if (!p || p.direct <= 2 && me.anchor && baseOf(spot) === baseOf(me.anchor)) continue;
       if (reason === 'sight' && !showsWholeAt(me, spot)) continue;
-      for (const way of rescueWays(p)) choices.push({ ...way, spot, direct: p.direct });
+      for (const way of rescueWays(p)) choices.push({ ...way, ...(last(candidate) && { rank: 8 }), spot, direct: p.direct });
     }
     if (choices.length) break;
   }
@@ -448,4 +455,4 @@ function bumble(me, distance) {
 }
 
 export const trips = { note, quiet, go, land, room, place, plan, calmly: bumble, recolor, substitute, friends, rescue, compare,
-  approach, edgeLeg, floorTime, off, due, back, breath, far, glance, pull, step, takesSteps, underway };
+  approach, edgeLeg, floorTime, off, due, back, breath, far, glance, pull, step, takesSteps, underway, onItsWay };

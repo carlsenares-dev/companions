@@ -67,7 +67,8 @@ const TOGETHER = /^(basketball|party|dance)\./;          // ... and what needs e
 // free(me), joins(me, asker), emit, intoSight (sight.js). source: showme-play.js itself, or a function that brings it (later.js, comesLater).
 export function createShowMe(rt, source) {
   const plays = comesLater(source, 'no moves to show');
-  let player = null;                      // what plays them, once the first is played
+  let player = null;                      // what plays them, once the first is played (or a guest of the host's leaves as a visitor does)
+  const thePlayer = () => (player ??= plays.code.createPlayer({ ...rt, sessions, skyWindowsFit, file }));
   const sessions = new Map();             // companion -> the Show me it is in (the one it's of, or a partner)
 
   // ---------- what there is to show ----------
@@ -140,7 +141,7 @@ export function createShowMe(rt, source) {
   const partFor = (key, me) => (FIGHTS.has((me ? roleOf(me, key) : ROLES[key]) ?? key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
     : key === 'skywindows' || ability(key)?.part === 'sky' ? sky : key === 'pointer' ? pointerPlay : onPest(key, me) ? pests : null);
 
-  async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step, ended, wake } = {}, pending) {
+  async function perform(id, key, { with: chosen = null, what = null, ultra = null, elsewhere = [], puff, step, ended, wake } = {}, pending) {
     const turn = rt.nextTurn();
     if (rt.destroyed()) return no('paused');
     if (!rt.known(id)) throw new Error('Unknown companion: ' + id);
@@ -179,14 +180,13 @@ export function createShowMe(rt, source) {
     if (pending?.over) return no('replaced');
     wake?.();
     if (!rt.started()) return no('paused');
-    player ??= plays.code.createPlayer({ ...rt, sessions, skyWindowsFit, file });
-    return player.play({ me, partner, key, what, turn, puff, step, ended, pending });
+    return thePlayer().play({ me, partner, key, what, ultra, turn, puff, step, ended, pending });
   }
 
   return {
     api: { list, partners, partner: (id, key) => partnerOf(rt.companion(id), key), play, run, bring: plays.bring },
     of: me => sessions.get(me) || null,                    // the Show me a companion is in, if any
-    leave: g => player.leave(g),                           // (a visitor is only here because one played)
+    leave: g => thePlayer().leave(g),                      // (a visitor is only here because one played, or in an app that has this from the start)
     frame(now) { player?.frame(now); },
     dispose() { loading.abort(); player?.dispose(); sessions.clear(); },
   };

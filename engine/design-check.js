@@ -482,7 +482,7 @@ function shapes(value, c) {
   return object({ normal: need(same(art)), side: need(side?.art ? same(turned) : near(art)),
     ...Object.fromEntries([...all(SHAPES.front, art), ...all(SHAPES.side, turned)]), sideLie: core(near(turned)) })(value, c);
 }
-// A piece of the shared clothes a design has: as everybody has it (true), or drawn for it alone (ownPiece in outfits.js).
+// A piece of the shared clothes a design has: as everybody has it (true), or drawn for it alone (ownPiece in clothes.js).
 const LINE = value => (typeof value === 'string' && /^[A-Za-z.]{1,64}$/.test(value) ? value : WRONG), LINES = list(LINE, 48, 1), PLACED = row(whole(-24, 24), whole(-24, 48), LINES);
 const WORN = object({ on: need(LINES), over: PLACED, behind: PLACED });
 const PIECE = either(only(true), object({ arms: LINE, legs: LINE, give: whole(0, 47), front: need(WORN), side: WORN }));

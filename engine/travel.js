@@ -444,7 +444,7 @@ export async function fallDown(g, { dropped = false, byHand = false, inLeap = nu
   // A window can vanish during entry. Any remaining descent stays quiet too.
   const entry = !import.meta.companionsEmbed && trips?.quiet(me) && doing(me)?.id === 'enter';
   const way = thrown ? 'thrown' : (inLeap && (import.meta.companionsEmbed || home || !inLeap.out)) || entry ? 'fall' : h > (ability(long)?.down ? 4 : 30) * s ? long : 'fall';
-  if (h > 1 || thrown) { spot = await comeDown(way, spot, g, undefined, { x, y: gg.y }, { pace, thrown, inLeap }); if (!spot) return; }
+  if (h > 1 || thrown) { spot = await comeDown(way, spot, g, undefined, { x, y: gg.y }, { pace, thrown, inLeap, byHand }); if (!spot) return; }
   else if (h < -1) {                                         // up onto it
     const x0 = me.x, y0 = me.y;
     await animate(120, g, t => { const end = spotPoint(me, spot) || { x, y: gg.y }; me.x = lerp(x0, end.x, t); me.y = lerp(y0, end.y, t); });
@@ -469,14 +469,15 @@ function homeOf(on, x, feet) {
 //          So it is when a way laid out once, as it began, leaps to where that is now, or is `down` on it and goes on past it
 //   from   on a trip that it set out on itself, the surface it left (null: none); undefined when it just fell
 //   first, seen   the surfaces as it began and at the last look (surface -> geometry); feet, side, last: how high its feet were at that look, how far right, and when
+//   byHand  a person let go of it there
 //   pace, thrown, inLeap  how fast it goes down as it begins, how it was thrown off, and the jump it falls out of (fallDown). `on`: a throw that is over in the air: it falls on from there at that pace
 const GLIDE = 60, LEAP = 1000, ASIDE = 400;                    // its pixels per second
 
 // Comes down to a place that was at `last` ({ x, y }) a moment ago, and may be gone since: it falls on from there then. Gives where the caller lets it
 // rest (the same object when nothing came in between), or null when it rests somewhere else already.
-async function comeDown(way, goal, g, from, last, { pace = 0, thrown = null, inLeap = null } = {}) {
+async function comeDown(way, goal, g, from, last, { pace = 0, thrown = null, inLeap = null, byHand = false } = {}) {
   const me = g.me, spot = me.dest = { ...goal }, own = !FALLS[way], at = spotPoint(me, spot) ?? last, seen = edgesNow(me);
-  const fall = me.fall = { g, own, spot, x: at.x, at, from, first: seen, seen, feet: me.y - me.jump, side: me.x, last: clockNow(), down: false, cut: false, pace, thrown, inLeap, on: null };
+  const fall = me.fall = { g, own, spot, x: at.x, at, from, first: seen, seen, feet: me.y - me.jump, side: me.x, last: clockNow(), down: false, cut: false, pace, thrown, inLeap, byHand, on: null };
   try {
     if (own) await ownTrip(way, spot, stoppable(g, () => fall.cut), from);
     else await FALLS[way](spot, g);
