@@ -81,6 +81,18 @@ which things come. The rule stands there in ten lines. In short:
 - Two who aren't gods are even, but for those who could stand up to one (Clawd, Medusa, Cthulhu, the player skins): they beat the others three times
   in four (`ODDS.strong`; at 0.5 nothing would be settled for them).
 
+**Two rivals** can have something in a duel that happens with nobody else: `"rivals": { "<id>": "<ability>" }` in the `fight` of one of the two designs, and in
+that ability `rivalry: { ms, play(g, gFoe, hit) }` (`g`: the one whose design names it; `ms`: how long it takes). It comes once at the most, in about half of their duels
+(`startDuel(a, b, { rivals: true })`: in each that has room for it), in the middle, when both have hits left, neither is doing anything, nobody helps and no big attack is on, and they
+stand on the same surface with `apart` between them (12 pixels at screen size if it doesn't say); `room(me, foe)` can say "not now". The duel gets back the time. `hit(who, at)` is its
+blow, for either of them: the first one costs a hit unless it is that one's last, any other only looks like it (false). So who wins stays as it was settled. Afterwards, and as soon as one of
+them leaves, both are as they were before: a scene only takes its own things away, in a `finally`. One that takes 3 seconds longer than it says is broken off.
+
+**Who comes along to an attack of two:** `also: ['<id>', ...]` beside `play` in its `together`. Up to two of those come who are free, a friend of one of the two (`engine/friends.js`)
+and have a place beside them, gods only with a god. They set off with the friend, and `play(g, gF, targets, strike, others)` gets their runs in the order of `also`, without those who couldn't
+come: it has to work with none. One that leaves is itself again at once, and the attack goes on without it: wait for `g`, never for one of the others, and ask `isCurrent` before touching
+one. Both doors are in `engine/fight-help.js`; `tools/duel-doors.test.mjs` has an example of each.
+
 Ares and Aphrodite, Apollo and Artemis, and Cupid and Aphrodite never begin a fight with each other, nor does one of them go for the
 other as an evil one (`mayBegin` in `engine/duel.js`, which is there before the fights are). Whoever asks for such a duel gets it. A Show me of a whole duel follows the rule, but it isn't counted and nobody
 comes by chance. A big attack shown by itself always hits. With help, too, the winner and the loser do what somebody drew
