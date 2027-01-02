@@ -21,10 +21,10 @@ const { play } = await import('../app/trials/play.js');
 const { createTrials } = await import('../app/trials/part.js');
 
 test('what was chosen gets through in 64 characters, also with the longest words and ids', () => {
-  const most = { do: 'twelve-signs', by: 'right', which: 'twelve-signs', brings: null, covers: null, end: null, winner: 'right', third: 'my-abcdefghijkl' };
+  const most = { do: 'twelve-signs', by: 'right', which: 'twelve-signs', brings: null, covers: null, end: null, third: 'my-abcdefghijkl' };
   assert.ok(pack(most).length <= 64, `${pack(most).length}`);
   assert.deepEqual(unpack(pack(most)), most);
-  const beds = { do: 'beds', by: null, which: null, brings: 'twelve-signs', covers: 'twelve-signs', end: 'twelve-signs', winner: 'left', third: null };
+  const beds = { do: 'beds', by: null, which: null, brings: 'twelve-signs', covers: 'twelve-signs', end: 'twelve-signs', third: null };
   assert.ok(pack(beds).length <= 64, `${pack(beds).length}`);
   assert.deepEqual(unpack(pack(beds)), beds);
 });

@@ -194,6 +194,7 @@ test('a guest lowered in front of its own window leaves clicks to that window', 
 test('both friends ride until landing and Byte still helps Bit up', async () => {
   const { live } = await import('./lib/live.mjs');
   const { duelOn } = await import('../engine/duel.js');
+  const { rollFor } = await import('./lib/rolls.mjs');
   const world = await live(['persephone', 'bit', 'byte'], { storage: new Map([['gods.wins', '4']]), options: { gatherings: 'never' } });
   try {
     const [A, B, H] = ['persephone', 'bit', 'byte'].map(world.me);
@@ -202,7 +203,7 @@ test('both friends ride until landing and Byte still helps Bit up', async () => 
     world.place('byte', 'floor', 310);
     await world.play(250);
     const random = Math.random;
-    Math.random = () => .5001;
+    Math.random = () => rollFor({ pair: null, help: true, big: true }, { wins: 4, god: 'persephone' });
     world.runtime.commands.startDuel(A, B);
     await world.until(duelOn, 2000);
     Math.random = random;
