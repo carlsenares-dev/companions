@@ -33,16 +33,12 @@ export function catapultProp(owner, { kind, at, dir }) {
   const tones = { ...shades(kind.colors.man.twig), r: kind.big.rope }, disc = discsFor(kind);
   const it = { kind: 'catapult', owner, at, dir, has: {}, hand: { x: 0, y: -20 }, angle: LIES, sunk: 0, balls: [], x: at().x, y: at().y };
   const place = (x, y) => { const q = at(); return { x: q.x + dir * x * env.S, y: q.y + y * env.S }; };
-  it.arc = far => {
-    const up = (5 + (it.hand.over ?? 0)) * 4 * far * (1 - far);
-    return [lerp(it.hand.x, 0, far), lerp(it.hand.y + 6, 0, far) - up];
-  };
   function piece(ctx, name) {
     const far = it.has[name];
     if (far == null) return;
     ctx.save();
     // (On its way it goes in a low arc, and turns upright as it comes down.)
-    if (far < 1) { ctx.translate(...it.arc(far)); ctx.rotate(-0.35 * (1 - far)); }
+    if (far < 1) { const up = (5 + (it.hand.over ?? 0)) * 4 * far * (1 - far); ctx.translate(lerp(it.hand.x, 0, far), lerp(it.hand.y + 6, 0, far) - up); ctx.rotate(-0.35 * (1 - far)); }
     if (name === 'arm') { ctx.translate(...PIVOT); ctx.scale(-1, 1); ctx.rotate(-it.angle); }
     for (const [x, y, w, h, k] of DRAWN[name]) { ctx.fillStyle = tones[k]; ctx.fillRect(x, y, w, h); }
     ctx.restore();

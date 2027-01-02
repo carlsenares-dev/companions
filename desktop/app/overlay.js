@@ -434,7 +434,8 @@ async function showMe(event) {
   update();
   let result;
   try {
-    result = await runtime.showMe.play(id, key, { with: partner ?? null, what: what ?? null, elsewhere });
+    // (Only a test version has the part for trying things, and only that asks for one: has-trials.js.)
+    result = key === 'trial' ? await (await import('./trials/play.js')).play(runtime, event) : await runtime.showMe.play(id, key, { with: partner ?? null, what: what ?? null, elsewhere });
   } catch (e) {
     report(e);
   } finally {

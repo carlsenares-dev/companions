@@ -22,14 +22,12 @@ await part('Everyone', async () => {
   await until(() => checked('mode:ambient'), 'the toolbar changes the menu');
   check('focus returns to the row', me.focus(), !me.on('stay') && me.focus().startsWith('mode:'));
   check('parties keep their switch', row('parties'), row('parties').includes('Not in Ambient') && !me.on('event:parties').hasAttribute('aria-disabled'));
-  check('Ambient starts without snow or pointer play', row('snow'), me.runtime.inspect.inForce().kind === 'off' && !me.on('weather.fold') && !checked('event:pointer'));
-  // (The last one in the list: times of one's own.)
-  await me.click('weather'); me.key('End'); me.d.activeElement.click();
-  await until(() => me.on('weather.every'), 'times of its own');
+  check('Ambient starts without snow or pointer play', row('snow'), !checked('weather') && !checked('event:pointer'));
+  await me.click('weather');
   await me.click('event:pointer');
-  check('Ambient has every choice for snow', row('snow'), me.runtime.getOptions().weather.calm === 'snow' && ['weather.fold', 'weather.every', 'weather.lasts', 'weather.stop'].every(me.on));
+  check('Ambient has no schedule', row('snow'), checked('weather') && !me.on('weather.fold') && !me.on('weather.every') && !!me.on('weather.stop'));
   await me.click('mode:relaxed');
-  check('Relaxed has the same menu for it', row('snow'), toolbar.value === 'relaxed' && me.on('weather').hasAttribute('aria-haspopup') && me.runtime.getOptions().pointer.calm === 'on');
+  check('ordinary snow has a menu again', row('snow'), toolbar.value === 'relaxed' && me.on('weather').hasAttribute('aria-haspopup') && me.runtime.getOptions().pointer.calm === 'on');
 });
 me.close();
 return JSON.stringify(results);

@@ -755,17 +755,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       return recruit(me, others, script, alone, what);
     };
 
-    // A requested scene with independent parts. A hit can keep a place until the reaction ends.
-    if (!import.meta.companionsEmbed) acts.hooks.snowRun = (me, script) => {
-      if (strikes.reacts(me)) return 'hit';
-      if (me.held || gesture.holds(me)) return 'held';
-      if (!reachable(me) || unseen(me) || dueling(me) || answers(me) || !own(me) || showMe.of(me)
-        || mainBusy(me) || explicit(me) || inGroup(me)) return false;
-      for (let r = doing(me); r; r = r.outer) if (r.asked || r.runs.size > 1 || r.event) return false;
-      return !script || run(me, { id: 'bigSnow', snow: true, asked: true }, script);
-    };
-    acts.hooks.handBusy = gesture.busy;
-
     // Some who lay down together (gs, the run tokens of their meeting) sleep on, each by itself from now on: in a nap run of
     // its own that goes on where it lies, with its own wake-up signal, and that something else ends for it alone.
     // how(me): as nap in acts.js has it.
@@ -1250,7 +1239,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // other things. Answers with the companion's id or { thing: id }: only a companion can go to another screen. With `over`
     // the press is used up and nothing is in the hand (things.js).
     function press(pointerId, pt, button = 0) {
-      if (gesture.busy() || acts.hooks.weather?.onGlass?.()) return false;
+      if (gesture.busy()) return false;                        // one at a time: nobody is asked
       const inFront = things.press(pointerId, pt, true, button);
       if (inFront) return inFront;
       const me = hit(pt);
@@ -2017,7 +2006,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     unguardOwn?.();
     unguardOwn = null;
     cast.length = 0; props.clear(); fx.clear();
-    for (const name of ['makeRoom', 'playWith', 'partOver', 'takeAlong', 'snowRun', 'handBusy', 'napApart', 'joins', 'intoSight', 'hideAway', 'backAgain', 'paintCame', 'lostTrip']) delete acts.hooks[name];
+    for (const name of ['makeRoom', 'playWith', 'partOver', 'takeAlong', 'napApart', 'joins', 'intoSight', 'hideAway', 'backAgain', 'paintCame', 'lostTrip']) delete acts.hooks[name];
     finish?.();
     useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
     if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
