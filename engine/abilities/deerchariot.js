@@ -15,9 +15,9 @@ import { setShape, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
 import { blit, linePx } from '../pixels.js';
 import { mixHex } from '../color.js';
+import { hopTo } from '../travel.js';
 import * as fx from '../particles.js';
 import { drawTurned } from './weapons.js';
-import { stepOver } from './aboard.js';
 import { ride, roughLength } from './chariot.js';
 import { drawDeer, deerColors, deerPoint } from './deer.js';
 import { moonOf, flare, motes } from './moonlight.js';
@@ -118,12 +118,12 @@ function sparkle(c) {
   }
 }
 
-// The chariot as a prop: the team and pole behind everyone, the car and wheel in front of her while she's in it. It
+// The chariot as a prop: the team and pole behind everyone, the car and wheel in front of her. It
 // gallops all the time it's there (faster with `speed`), the hinds' legs and the wheel going round.
 function chariotProp(me, x, y, dir) {
   const colors = deerColors(me);
   const c = { kind: 'deerchariot', owner: me, x, y, s: me.s, dir, pitch: 0, phase: 0, turn: 0, speed: 1, look: me.look, alpha: 0, last: null,
-    reins: false, inside: false, colors, far: Object.fromEntries(Object.entries(colors).map(([k, v]) => [k, mixHex(v, 0.78)])),
+    reins: false, colors, far: Object.fromEntries(Object.entries(colors).map(([k, v]) => [k, mixHex(v, 0.78)])),
     light: moonOf(me), gold: colors.G };
   c.draw = now => {
     const dt = c.last === null ? 0 : Math.min(0.05, (now - c.last) / 1000);
@@ -131,9 +131,8 @@ function chariotProp(me, x, y, dir) {
     c.phase += dt * 15 * c.speed; c.turn += dt * 9 * c.speed;
     if (dt > 0 && c.alpha > 0.3) sparkle(c);
     place(c, now, true);
-    if (!c.inside) place(c, now, false);
   };
-  c.drawFront = now => { if (c.inside) place(c, now, false); };
+  c.drawFront = now => place(c, now, false);
   props.add(c);
   return c;
 }
@@ -162,7 +161,7 @@ export default {
       p.armL = 'side'; p.eyes = dir > 0 ? 'right' : 'left';
       // Aboard, the golden reins in her hands.
       setShape(me, 'side', 'side', dir);
-      await stepOver(g, c, true, () => ({ x: c.x, y: c.y }));
+      await hopTo(() => ({ x: c.x, y: c.y }), g);
       setShape(me, 'side', 'side', dir);
       me.moving = true;
       c.reins = true;
@@ -178,7 +177,7 @@ export default {
       me.bob = 0; me.rot = 0;
       c.reins = false;
       // Down onto the spot.
-      await stepOver(g, c, false, () => spotPoint(me, spot), spotScale(me, spot));
+      await hopTo(() => spotPoint(me, spot), g, spotScale(me, spot));
       // The chariot gallops off up into the sky and fades into moonlight.
       const off = { x: c.x, y: c.y }, away = c.dir;
       c.speed = 1.6;

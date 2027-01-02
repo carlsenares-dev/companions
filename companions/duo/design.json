@@ -222,10 +222,10 @@
   "moves": {
     "walk": "strut",
     "travel": ["owlflight", "owlglide"],
-    "no": ["parachute", "lounge", "lean", "sunglasses", "chair", "think"],
+    "no": ["parachute"],
     "attack": "outofhearts",
     "sleep": "onelegnap",
-    "idle": ["lesson", "streak", "greetings", "nudge", "owlturn"]
+    "idle": ["lesson", "streak", "greetings", "nudge"]
   },
   "evil": { "eyes": { "white": "#FFD6D6", "iris": "#5E0000" }, "colors": { "W": "#FF3B30" } },
   "skins": {

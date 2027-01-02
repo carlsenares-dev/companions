@@ -16,7 +16,7 @@ export default {
     async fallAsleep(g) {
       const me = g.me, col = colorsOf(me);
       setShape(me, 'normal', 'front');
-      me.pose.eyes = 'closed'; me.pose.sit = true; me.pose.legs = 'none';     // (its feet are in the notebook)
+      me.pose.eyes = 'closed'; me.pose.sit = true;
       const vault = { kind: 'obsidianvault', redraw: 'still', owner: me, shut: 0, dim: 0, drawFront() {
         const s = me.s, ctx = env.ctx, x = Math.round(me.x - 7 * s), y = Math.round(me.y - 7 * s), w = Math.round(14 * s * vault.shut);
         ctx.fillStyle = '#D8CDE6'; ctx.fillRect(x, y + 5 * s, 14 * s, 2 * s);
@@ -41,7 +41,7 @@ export default {
         await animate(420, g, t => { vault.shut = 1 - t; vault.dim = 0.6 * (1 - t); });
         fx.star(me.x + 2 * me.s, (me.bbox?.t ?? me.y - 17 * me.s) - me.s, 450);
       } finally {
-        props.delete(vault); naps.delete(me); endDrawing(me); me.pose.sit = false; me.pose.legs = 'stand';
+        props.delete(vault); naps.delete(me); endDrawing(me); me.pose.sit = false;
       }
     }
   }

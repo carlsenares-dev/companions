@@ -31,7 +31,7 @@ const reachOf = (id, { plan }) => Object.fromEntries([plan, id].filter(key => ID
 
 // What engine/rig.js uses of engine/careful.js, for the few designs with one of its fields. A file with such a design
 // brings it along as `care`, for a script that goes without (web/build.mjs).
-export const CARE_USES = ['carefulFit', 'carefulSquare', 'hangingLimbs', 'headLimb', 'neckOf', 'widestTurn'];
+export const CARE_USES = ['carefulFit', 'carefulSquare', 'hangingLimbs', 'widestTurn'];
 // What such a script has in place of engine/careful.js: empty functions, which draw every design without those fields as ever.
 // takeCare() puts what a file brings in their place.
 export const WITHOUT_CARE = `export let ${CARE_USES.map(name => `${name} = () => ${name === 'hangingLimbs' ? '[]' : 'null'}`).join(', ')};
