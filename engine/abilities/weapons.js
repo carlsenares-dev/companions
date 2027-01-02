@@ -2,7 +2,7 @@
 // shield): their pixels in the companion's skin, drawn turned at any angle (a spear in flight, one
 // stuck in the ground), and where the tip of one held in the hand is. Not an ability itself.
 
-import { env, density, wait, animate, clamp, lerp, easeOut, easeInOut } from '../core.js';
+import { env, density, wait, animate, clamp, lerp, easeOut, easeInOut, putSince } from '../core.js';
 import { blit, bounds, square } from '../pixels.js';
 import { itemArt } from '../rig.js';
 import { props } from '../stage.js';
@@ -97,9 +97,23 @@ export async function shove(g, x, ms, ease = t => t, fn = () => {}) {
   me.moving = true;
   try {
     await animate(ms, g, t => { const q = base?.geom(); if (!left()) { me.x = lerp(x0 + off(q), to(q), ease(t)); if (q) me.y = q.y; } fn(t); });
-  } finally { me.moving = false; }
-  const q = base?.geom();
-  if (q && me.anchor && !left()) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+  } finally {
+    me.moving = false;
+    // (Cut off as well: where it got to is its place. Not where somebody has put it meanwhile.)
+    const q = base?.geom();
+    if (q && me.anchor && !left() && !putSince(g)) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+  }
+}
+
+// The side of the other one in a duel that somebody going `dir` gets to first, as it is drawn (screen x). A pest's is where it is.
+export const nearSide = (mite, dir) => { const box = mite.foe?.bbox; return box ? (dir > 0 ? box.l : box.r) : mite.x; };
+// A wind-up or a swing (fn, from 0 to 1, over ms) with a step up to the other one in a duel, as far as what strikes, `reach` pixels in
+// front of its middle as it lands, needs to get to its body: never back, and no further than a blow up close counts from anyway (12 pixels).
+// For a pest not at all: that comes by itself. (Somebody who has hopped back from it is just out of that: a little short of where that one
+// stood, then.)
+export function stepUp(g, mite, dir, reach, ms, fn = () => {}, ease = easeOut) {
+  const me = g.me, x0 = me.x, x = () => { const to = nearSide(mite, dir) - dir * (reach + (mite.mode === 'off' ? 6 : 0)) * me.s; return x0 + dir * clamp(dir * (to - x0), 0, 12 * env.S); };
+  return mite.foe ? shove(g, x, ms, ease, fn) : animate(ms, g, fn);
 }
 
 // The surface a pest is on (its ledge), or in a duel the one the other companion stands on (its
@@ -112,6 +126,9 @@ export function onSurfaceOf(mite, x, margin = 0) {
   const q = ledgeOf(mite)?.geom();
   return q ? clamp(x, q.x1 + margin, q.x2 - margin) : x;
 }
+// How far back whoever gets out of an attack's way lands (dodge() in fights.js), in screen pixels: what comes up behind it stands further off than
+// that, so that nobody hops into it. (A pest doesn't hop.)
+export const hopBack = mite => (mite.foe ? (mite.close ? 20 : 11) * env.S : 0);
 // A place on a pest's surface at x that stays put on it (a window can move): its x and y now.
 export function pinned(mite, x) {
   const ledge = ledgeOf(mite), q = ledge?.geom(), dx = q ? x - q.x1 : 0, y0 = groundOf(mite);

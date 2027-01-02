@@ -11,15 +11,15 @@
   "pointer": {"at":9,"of":"89755861"},
   "party.join": {"at":10,"of":"47885666"},
   "party.host": {"at":11,"of":"47885666"},
-  "attack.slowswipe.swipe": {"at":12,"of":"42aa5bf7"},
-  "attack.slowswipe.yawn": {"at":13,"of":"42aa5bf7"},
+  "attack.slowswipe.swipe": {"at":12,"of":"8b5ce595"},
+  "attack.slowswipe.yawn": {"at":13,"of":"8b5ce595"},
   "fight.duel": {"at":14,"of":"a58dbd81"},
   "lounge": {"at":15,"of":"8d39b8fa"},
   "text": {"at":16,"of":"f6f4bf4a"},
   "sunglasses": {"at":17,"of":"5b824c63"},
   "chair": {"at":18,"of":"d8c56bb4"},
   "think": {"at":19,"of":"47885666"},
-  "pests:bug": {"at":20,"of":"869420c2"},
+  "pests:bug": {"at":20,"of":"ec1797c2"},
   "fight.evil": {"at":21,"of":"631075a5"},
   "weather": {"at":22,"of":"89755861"}
 }

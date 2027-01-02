@@ -316,16 +316,16 @@ export function createPlayer(rt) {
     return STEPS[key];
   }
 
-  // Which of its last resorts is shown: the one that was asked for, else one after the other, the first one first.
-  function nextUltra(me, asked) {
-    const all = readyUltras(me.design), next = all.includes(asked) ? asked : all[(all.indexOf(lastUltra.get(me)) + 1) % all.length];
+  // Which of its last resorts is shown: one after the other, the first one first.
+  function nextUltra(me) {
+    const all = readyUltras(me.design), next = all[(all.indexOf(lastUltra.get(me)) + 1) % all.length];
     lastUltra.set(me, next);
     return next;
   }
 
   // Starts it: its runs (the runtime's), with the partner where it has one. `own`: the host's own version of a move that one
   // does alone.
-  function start(me, key, partner, own, ultra) {
+  function start(me, key, partner, own) {
     const both = script => async (gA, gB) => {
       await asOne(tokens => Promise.all(tokens.map(out)))([gA, gB]);
       if (isCurrent(gA) && isCurrent(gB)) await script(gA, gB);
@@ -334,7 +334,7 @@ export function createPlayer(rt) {
       case 'home': return rt.run(me, async g => { await intoSight(g); await acts.goHome(g); });
       case 'out': return rt.run(me, async g => { if (!g.me.atHome) await acts.goHome(g); await acts.comeOut(g); });
       case 'fight.duel': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB, { shown: true, beds: false })));   // (that has a key of its own)
-      case 'fight.ultra': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.ultraOnce(gA, gB, { ultra: nextUltra(me, ultra) })));
+      case 'fight.ultra': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.ultraOnce(gA, gB, { ultra: nextUltra(me) })));
       // (What they do there can be a file of its own: they wait a moment for it, and without it nothing comes of this.)
       case 'fight.beds': return rt.runDuel(me, partner, both(async (gA, gB) => {
         const here = await Promise.race([Promise.resolve(ability(attackStyle(me.design)).beds()).catch(() => null), wait(PARTNER_WAIT, gA)]);
@@ -396,8 +396,8 @@ export function createPlayer(rt) {
   // Whether one that was named for the snow plays along: who plays in it and joins in with others, wherever it is.
   const joinsInSnow = o => possible(o.design, 'weather') && !keepsStill(o) && !rt.visiting(o) && !o.evil;
   // One that is asked for, once everything it needs is here (showme.js): { me, partner (its id, or null), key, what (the
-  // snow's), ultra (which last resort), turn, puff, step, ended }. Answers as play() there does, or with a bare false when one of them isn't there any more.
-  async function play({ me, partner: partnerId, key, what = null, ultra = null, turn, puff = false, step = null, ended = () => false, pending }) {
+  // snow's), turn, puff, step, ended }. Answers as play() there does, or with a bare false when one of them isn't there any more.
+  async function play({ me, partner: partnerId, key, what = null, turn, puff = false, step = null, ended = () => false, pending }) {
     const { id } = me.design;
     if (key === 'weather') {
       snow ??= await rt.file(rt.weather());
@@ -439,7 +439,7 @@ export function createPlayer(rt) {
     session.snows = key === 'weather' ? rt.letItSnow() : null;
     let finished;
     try {
-      const begin = () => start(me, key, partner, step, ultra);
+      const begin = () => start(me, key, partner, step);
       if (pending) pending.start(begin); else begin();
       finished = await frameUntil(over(session), LONGEST);
     } finally { session.snows?.over(); }

@@ -113,7 +113,7 @@ const spikes = {
       setShape(me, 'normal', 'front');
       await flight;
       await line.close(g);
-    } catch (e) { brokenOff(g, foe, dir); throw e; } finally {
+    } catch (e) { brokenOff(g); throw e; } finally {
       props.delete(field);
       atRest(g, line);
     }
@@ -242,7 +242,7 @@ const enter = {
       props.delete(key);
       await flies;
       await wait(120, g);
-    } catch (e) { brokenOff(g, foe, dir); throw e; } finally {
+    } catch (e) { brokenOff(g); throw e; } finally {
       props.delete(key); props.delete(board);
       atRest(g, line);
       if (base?.geom()) me.x = restingX(me, base, me.x);
@@ -378,7 +378,7 @@ const ram = {
       p.armL = p.armR = 'side'; p.eyes = looks(dir);
       await (flight ?? wait(260, g));
       await wait(60, g);
-    } catch (e) { brokenOff(g, foe, dir); throw e; } finally {
+    } catch (e) { brokenOff(g); throw e; } finally {
       props.delete(train);
       atRest(g, line);
     }

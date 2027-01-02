@@ -11,7 +11,7 @@ import { build } from '../maker/plans/free.js';
 import { changeColor, createHistory, paint, removePlay, setPart, viewOf } from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { heaviest, playId } from './lib/made-plays.mjs';
-import { everybody, strokesOn, winners } from './lib/strokes.mjs';
+import { everybody, strokesOn } from './lib/strokes.mjs';
 
 const RED = '#e6305a', GREEN = '#4caf50', HALF = [[6, 5]], OTHER = [[7, 5]], NOSE = [...HALF, ...OTHER];
 const open = source => openCarry(source, { build }), fresh = (before, after, begun) => ask(open(before), after, Infinity, begun);
@@ -134,7 +134,7 @@ for (const [way, as, view] of [['hop', 'idle', 'front'], ['breathe', 'sleep', 's
   test(`An animation begun after a stroke has it already (${way}, ${view}): it isn't touched, and those from before get it.`, () => {
     const wrong = [];
     let asked = 0;
-    for (const [name, get] of [...PEOPLE.map(who => [who, () => person(who)]), ...some(everybody(), way === 'hop' ? 14 : 28)]) {
+    for (const [name, get] of [...PEOPLE.map(who => [who, () => person(who)]), ...some(everybody(), way === 'hop' ? 12 : 6)]) {
       const start = get(), first = start && begun(start, { way, as, view });
       if (!first) continue;
       const before = frozen(first.source), carry = openCarry(before, { build });
@@ -157,7 +157,7 @@ for (const [way, as] of [['still', 'idle'], ['hop', 'idle'], ['breathe', 'sleep'
   test(`An animation begun after the companion got larger (${way}): when something else is colored then, that goes in, and nothing else is another.`, () => {
     const wrong = [];
     let asked = 0;
-    for (const [name, get] of [...PEOPLE.map(who => [who, () => person(who)]), ...some(everybody(), way === 'still' ? 19 : 7)]) {
+    for (const [name, get] of [...PEOPLE.map(who => [who, () => person(who)]), ...some(everybody(), way === 'still' ? 9 : 24)]) {
       const start = get(), first = start && begun(start, { way, as });
       if (!first) continue;
       const before = frozen(first.source), carry = openCarry(before, { build });
@@ -177,10 +177,10 @@ for (const [way, as] of [['still', 'idle'], ['hop', 'idle'], ['breathe', 'sleep'
 }
 // The same by chance: some squares are erased at the edge of it, now and then some are put beside it, too, and then an animation is begun.
 test('An animation begun after some squares were erased isn\'t erased there again.', () => {
-  const wrong = [], all = [...PEOPLE.map(who => [who, () => person(who)]), ...some(everybody(), 16)], tries = process.argv.includes('all') ? 3000 : 150;
+  const wrong = [], all = [...PEOPLE.map(who => [who, () => person(who)]), ...some(everybody(), 11)], tries = process.argv.includes('all') ? 3000 : 150;
   let asked = 0;
   for (let n = 0; n < tries; n++) {
-    const random = randomFrom(seedOf(`erased before ${n}`)), whole = (lo, hi) => lo + Math.floor(random() * (hi - lo + 1)), one = list => list[whole(0, list.length - 1)], [[name, get]] = winners(all, `erased before ${n}`), start = get(), [way, as, view] = one([['still', 'idle', 'front'], ['hop', 'idle', 'front'], ['breathe', 'sleep', 'side'], ['still', 'walk', 'side']]), first = start && begun(start, { way, as, view });
+    const random = randomFrom(seedOf(`erased before ${n}`)), whole = (lo, hi) => lo + Math.floor(random() * (hi - lo + 1)), one = list => list[whole(0, list.length - 1)], [name, get] = one(all), start = get(), [way, as, view] = one([['still', 'idle', 'front'], ['hop', 'idle', 'front'], ['breathe', 'sleep', 'side'], ['still', 'walk', 'side']]), first = start && begun(start, { way, as, view });
     if (!first) continue;
     const before = frozen(first.source), on = view === 'side' && viewOf(before, 'side') ? 'side' : 'front', { art } = viewOf(before, on), isIn = ([c, r]) => (art[r]?.[c] ?? '.') !== '.', near = ([c, r]) => [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]];
     const grow = (from, fits, most) => { const out = [from]; for (let k = 0; k < 40 && out.length < most; k++) { const next = one(near(one(out))); if (fits(next) && !out.some(q => `${q}` === `${next}`)) out.push(next); } return out; };

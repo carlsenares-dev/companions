@@ -11,7 +11,7 @@ import { env, wait, animate, lerp, clamp, rand, pick, easeOut, easeInOut } from 
 import { setShape, pointOf, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { shove, onSurface } from './weapons.js';
+import { shove, onSurface, nearSide } from './weapons.js';
 import { tumble } from './knockback.js';
 import { grab, homeOf, isFlat, put, sizeOf, stuckIn } from './caught.js';
 
@@ -25,9 +25,11 @@ export default {
     setShape(me, 'side', 'side', dir);
     await wait(260, g);
     p.eyes = dir > 0 ? 'right' : 'left';
-    const near = onSurface(me, mite.x - dir * (REACH + 7) * s);
+    // (In a duel its nose comes right up to the other.)
+    const nose = mite.foe && me.bbox ? (dir > 0 ? me.bbox.r - me.x : me.x - me.bbox.l) + s : 0;
+    const near = onSurface(me, nose ? nearSide(mite, dir) - dir * nose : mite.x - dir * (REACH + 7) * s);
     if (Math.abs(near - me.x) > s) await shove(g, near, (mite.foe ? clamp(Math.abs(near - me.x) / (70 * s), 0.12, 0.5) : clamp(Math.abs(near - me.x) / (22 * s), 0.25, 1.1)) * 1000);
-    await wait(mite.foe ? 200 : 280, g);
+    await wait(mite.foe ? 80 : 280, g);
     // Open wide, and in it goes.
     p.variant = 'open';
     const from = { x: mite.x, y: mite.y, s: mite.s };

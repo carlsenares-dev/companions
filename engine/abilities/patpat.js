@@ -15,9 +15,11 @@ import * as fx from '../particles.js';
 import { restingX } from './anybody.js';
 import { goAlong } from './goalong.js';
 import { placeOn } from './footing.js';
+import { stepUp } from './weapons.js';
 import { flowerProp } from './sewparts.js';
 
 // Over it, on its back, and the last time.
+const HAND = 6;                  // so far in front of his middle his hand comes down (his pixels)
 const OVER = [2.7, 0.08], ON = [1.95, 0.2], HIGH = [3, -0.08], DOWN = [0.95, 0.3];
 
 export default {
@@ -40,7 +42,8 @@ export default {
       flurry(g, mite, 170, 0.5);
       const soft = quick ? 2 : 4;
       for (let k = 0; k < soft; k++) {
-        await arm(OVER, quick ? 90 : 240);
+        // (In a duel he goes up to the other for it.)
+        await (quick ? Promise.all([arm(OVER, 90), stepUp(g, mite, dir, HAND, 90)]) : arm(OVER, 240));
         await arm(ON, quick ? 70 : 170);
         if (quick) { mite.hit = 1; await wait(30, g); mite.hit = 0; continue; }
         mite.hit = 0;

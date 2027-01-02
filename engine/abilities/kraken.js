@@ -12,7 +12,8 @@ import { env, wait, animate, lerp, clamp, rand, easeOut, easeInOut } from '../co
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { killMite } from '../acts.js';
-import { groundOf, onSurfaceOf, pinned } from './weapons.js';
+import { groundOf, hopBack, onSurfaceOf, pinned } from './weapons.js';
+import { itself, missed } from './heavyblow.js';
 import { waterOf, pool, bubbles, splash, bezier, farSide } from './water.js';
 
 const SKIN = { K: '#8A2F5E', k: '#5A1B3E', d: '#3A0F28', L: '#B4528A', S: '#F4C9DA', Y: '#FFD54A', y: '#E09A1A', P: '#120810' };
@@ -37,7 +38,7 @@ export default {
     const me = g.me, s = me.s, water = waterOf(me), away = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe;
     const ground = () => groundOf(mite);
     // Where it comes up: beyond the pest on its surface (and there it stays).
-    const hole = pinned(mite, onSurfaceOf(mite, farSide(mite, away) + away * 13 * s, RIM * s));
+    const hole = pinned(mite, onSurfaceOf(mite, farSide(mite, away) + away * ((duel ? 17 : 13) * s + hopBack(mite)), RIM * s));
     const depth = pool(me, hole().x, hole().y, water, { r: 0, look: 'dark' });
     if (props.has(mite)) { props.delete(mite); props.add(mite); }   // (a pest over the water, under the arm that coils round it)
     // What shows of it (all in its pixels from the hole's middle, up is negative): its head's rise,
@@ -115,7 +116,9 @@ export default {
         await wait(500, g);
       }
       // One lashes over and coils round the pest...
-      const grab = k.arms[2], at = () => ({ x: (mite.x - hole().x) / s, y: (mite.y - 1.5 * s - hole().y) / s });
+      const grab = k.arms[2], o = mite.foe && itself(mite);
+      // (One that has hopped back lands before it: over that one's head goes the arm then, and coils round nothing.)
+      const at = () => ({ x: (mite.x - hole().x) / s, y: ((missed(mite, o) && o.bbox ? Math.min(mite.y, o.bbox.t - 6 * s) : mite.y) - 1.5 * s - hole().y) / s });
       const reach = { ...grab.tip };
       await animate(duel ? 260 : 380, g, t => { const q = at(), e = easeInOut(t); grab.tip = { x: lerp(reach.x, q.x, e), y: lerp(reach.y, q.y, e) - Math.sin(Math.PI * e) * 8 }; });
       grab.hold = at;
