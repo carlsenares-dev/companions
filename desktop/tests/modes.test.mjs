@@ -225,9 +225,11 @@ test('clicks in the menu reach both overlays and the store, and the menu follows
   await everywhere(pages, 'ambient');
   await marked('mode:ambient');
   await click('weather');
+  await settings.evaluate(`[...document.querySelectorAll('.pop button')].find(button => button.textContent.includes('Often')).click()`);
+  await settings.until('!!' + control('weather.fold'), 'every choice for snow');
   await click('event:pointer');
   for (const win of pages) await win.until(`${runtime}.inspect.inForce().kind === 'snow' && ${runtime}.getOptions().pointer.calm === 'on'`);
-  assert.deepEqual([kept.store.weather, kept.store['weather.calm'], kept.store['pointer.calm']], ['off', 'snow', 'on']);
+  assert.deepEqual([kept.store.weather, kept.store['weather.calm'], kept.store['weather.often'], kept.store['pointer.calm']], ['off', 'snow', 'often', 'on']);
   app.chooseMode('wild');
   await marked('mode:wild');
   await click('stay');
@@ -238,7 +240,7 @@ test('clicks in the menu reach both overlays and the store, and the menu follows
   app.wildIsOver();
   await marked('mode:ambient');
   await marked('event:pointer');
-  await marked('weather');
+  await settings.until(control('weather') + '?.textContent.includes("Often")', 'the snow is as it was');
   await settings.evaluate('__companions.panel.choose("bit")');
   await click('tab:moves');
   await click('mode');

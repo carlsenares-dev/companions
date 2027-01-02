@@ -224,10 +224,10 @@
   "moves": {
     "walk": "handwalk",
     "travel": ["tailpull", "palmseat"],
-    "no": ["lean"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "attack": "tailflick",
     "sleep": "handheld",
-    "idle": ["tailears", "pooldip"],
+    "idle": ["tailears", "pooldip", "tailpat"],
     "pace": 1.05
   },
   "skins": {

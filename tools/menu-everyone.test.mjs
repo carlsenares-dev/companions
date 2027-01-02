@@ -706,7 +706,7 @@ test('a host’s rows of every kind', async t => {
   assert.deepEqual(every(tree(), props => 'data-section' in props).map(({ props }) => props['data-section']), ['locked', 'version', 'apps', 'mail', 'own']);
 });
 
-test('Ambient has separate switches, shared snow times and the ordinary pointer veto', async t => {
+test('Ambient has its own choice whether it snows, every other choice for snow as everywhere, and the ordinary pointer veto', async t => {
   const { runtime, does, press, now, on, place, saved, choose } = await begin(t, { ids: ['bit'], options: { mode: 'lively', snowByMode: true } });
   t.after(() => place.end());
   does.modes = { now: () => ({ mode: runtime.inspect.mode, chosen: true }) };
@@ -719,14 +719,19 @@ test('Ambient has separate switches, shared snow times and the ordinary pointer 
   assert.match(on('weather')['aria-label'], /Rarely/);
   runtime.setOptions({ weather: { kind: 'off', often: '30/5', started: 100, more: 2 } });
   mode('ambient');
-  assert.ok(!isOn(on('weather')) && !isOn(on('event:pointer')));
-  press('weather');
-  assert.ok(isOn(on('weather')));
+  assert.match(on('weather')['aria-label'], /Off/);
+  assert.ok(!on('weather.fold') && !isOn(on('event:pointer')));
+  choose('weather', 'Custom');
   assert.equal(saved.get('weather.calm'), 'snow');
   assert.equal(now().weather.kind, 'off');
-  assert.equal(on('weather.every'), undefined);
-  assert.equal(on('weather.fold'), undefined);
-  assert.ok(on('weather.stop'));
+  assert.ok(on('weather.every') && on('weather.lasts') && on('weather.stop'));
+  press('weather.fold');
+  for (const row of ['piles:fast', 'bottom', 'overFull', 'balls', 'atYou:off']) assert.ok(on(`weather.${row}`), row);
+  press('weather.atYou:small');
+  assert.equal(runtime.inspect.inForce().atYou, 'small', 'and it counts there');
+  await does.undo();
+  assert.equal(now().weather.atYou, 'all');
+  press('weather.fold');
   const started = now().weather.started;
   mode('lively');
   await does.undo();

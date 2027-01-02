@@ -41,6 +41,7 @@ const SHAPES = {
   cup: ['A.A', 'AAA', '.v.', '.V.'],
   sprig: ['O..', 'VO.', 'V..'],
   bud: ['A', 'V'],
+  perch: ['..OO..OO.OO..', '.IOOAACAAOOI.', 'vvAAAAAAAAvvv', '..VVvVVvVV...', '....VVvVV....', '.....VVv.....'],
 };
 export const KINDS = ['star', 'cup', 'star', 'sprig', 'cup', 'bud'];
 const cellsOf = Object.fromEntries(Object.entries(SHAPES).map(([k, rows]) => [k, rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - Math.floor(row.length / 2), r - rows.length, ch]])))]));

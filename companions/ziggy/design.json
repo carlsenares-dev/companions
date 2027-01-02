@@ -453,12 +453,13 @@
       "scramble",
       "leapdown"
     ],
-    "no": ["lean"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "attack": "tailslam",
     "sleep": "sunbeamnap",
     "idle": [
       "sitdown",
-      "lettuce"
+      "lettuce",
+      "warmpatch"
     ]
   },
   "skins": {

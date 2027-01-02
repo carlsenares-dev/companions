@@ -34,8 +34,8 @@ R...R
 
 // One line of code: its characters' colors (null for a space), indented, a few words long; now
 // and then a comment, all in green.
-function codeLine(indent) {
-  const line = Array(indent).fill(null), room = W - TEXT - 1;
+function codeLine(indent, width = W) {
+  const line = Array(indent).fill(null), room = width - TEXT - 1;
   if (chance(0.15)) { for (let i = 0, n = 6 + Math.floor(rand(0, 6)); i < n && line.length < room; i++) line.push(COMMENT); return line; }
   for (let w = 0, n = 2 + Math.floor(rand(0, 3)); w < n && line.length < room - 2; w++) {
     const color = pick(SYNTAX);
@@ -46,17 +46,31 @@ function codeLine(indent) {
 }
 
 // The editor over its head: `typed` characters shown so far, `open` how far it has popped up (0..1).
-function editor(me) {
-  const lines = Array.from({ length: LINES }, (_, i) => codeLine(i === 0 || chance(0.4) ? 0 : 2));
+export function editor(me, { compact = false } = {}) {
+  const width = compact ? 14 : W, height = compact ? 11 : H, count = compact ? 4 : LINES;
+  const lines = Array.from({ length: count }, (_, i) => codeLine(i === 0 || chance(0.4) ? 0 : 2, width));
   const ed = { kind: 'editor', owner: me, lines, typed: 0, open: 0, squiggle: false, drawFront(now) {
     if (ed.open <= 0) return;
-    const k = Math.max(1, Math.round(me.s * 0.5)), ctx = env.ctx, h = Math.max(1, Math.round(H * ed.open));
-    const x0 = Math.round(me.x + me.s - (W / 2) * k), y0 = Math.round((me.bbox ? me.bbox.t : me.y - 14 * me.s) - me.s - h * k);
+    const k = compact ? me.s : Math.max(1, Math.round(me.s * 0.5)), ctx = env.ctx, h = Math.max(1, Math.round(height * ed.open));
+    const top = (me.bbox ? me.bbox.t : me.y - 14 * me.s) - me.s - h * k;
+    const x0 = Math.round(compact ? Math.max(0, Math.min(env.W - width * k, me.x - 7 * k)) : me.x + me.s - (width / 2) * k);
+    const y0 = Math.round(compact && top < 0 ? Math.max(0, me.y - h * k) : top);
     const box = (c, r, w, hh, color) => { ctx.fillStyle = color; ctx.fillRect(x0 + c * k, y0 + r * k, w * k, hh * k); };
-    box(0, 0, W, h, BG);
-    if (ed.open < 1) return;
-    box(0, 0, W, 2, TITLE);
-    box(0, H - 1, W, 1, STATUS);
+    box(0, 0, width, h, BG);
+    if (!compact && ed.open < 1) return;
+    box(0, 0, width, 2, TITLE);
+    box(0, h - 1, width, 1, STATUS);
+    if (compact) {
+      lines.forEach((line, i) => {
+        const r = 2 + 2 * i, hidden = Math.max(0, Math.min(1, ed.fold - (count - 1 - i)));
+        if (r >= h - 1) return;
+        const n = Math.round((1 - hidden) * line.length);
+        box(1, r, 1, 1, GUTTER);
+        for (let c = 0; c < n; c++) if (line[c]) box(TEXT + c, r, 1, 1, line[c]);
+        if (hidden >= 1) box(TEXT, r, 2, 1, GUTTER);
+      });
+      return;
+    }
     let left = ed.typed, cursor = null;
     lines.forEach((line, i) => {
       const r = 3 + 2 * i;
@@ -69,6 +83,11 @@ function editor(me) {
     });
     if (cursor && Math.floor(now / 400) % 2 === 0) box(cursor[0], cursor[1] - 0.5, 0.5, 2, CURSOR);
   } };
+  if (compact) {
+    ed.fold = 0;
+    ed.draw = ed.drawFront;
+    delete ed.drawFront;
+  }
   props.add(ed);
   return ed;
 }

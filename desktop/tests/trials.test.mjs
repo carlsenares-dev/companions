@@ -1,6 +1,5 @@
 // The part for trying things in a test version (app/trials/): what was chosen gets through the app whole, whoever is needed
 // comes on the screen first, and what couldn't be done is said. The fights themselves stand in here.
-import './as-staged.mjs';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
@@ -12,7 +11,8 @@ const STANDS_IN = {
     export const createModeTrials = () => ({ spread: async () => { heard.push('spread'); return { ok: false, why: 'mode' }; } });`,
 };
 registerHooks({
-  resolve: (specifier, context, next) => (Object.keys(STANDS_IN).some(file => specifier.endsWith(file)) ? { url: new URL(specifier, context.parentURL).href, format: 'module', shortCircuit: true } : next(specifier, context)),
+  // (In the app the menu's folder is beside app/, here it is beside desktop/: scripts/stage.mjs.)
+  resolve: (specifier, context, next) => (specifier.startsWith('../../ui/') ? next(`../${specifier}`, context) : Object.keys(STANDS_IN).some(file => specifier.endsWith(file)) ? { url: new URL(specifier, context.parentURL).href, format: 'module', shortCircuit: true } : next(specifier, context)),
   load: (url, context, next) => { const file = Object.keys(STANDS_IN).find(one => url.endsWith(one)); return file ? { format: 'module', source: STANDS_IN[file], shortCircuit: true } : next(url, context); },
 });
 const { pack, unpack } = await import('../app/trials/choice.js');

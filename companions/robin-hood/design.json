@@ -430,8 +430,9 @@
   "idle": [
    "robinshare",
    "robinbush",
-   "robingold"
+   "robingold", "hatnap"
   ],
+  "no": ["lounge", "sunglasses", "chair", "think"],
   "pointer": "robinbush"
  },
  "outfits": [
