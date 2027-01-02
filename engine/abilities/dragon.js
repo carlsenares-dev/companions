@@ -13,8 +13,7 @@ import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { killMite } from '../acts.js';
 import { fireOf, burning, pillar } from './fire.js';
-import { groundOf, hopBack, onSurfaceOf, pinned } from './weapons.js';
-import { farSide } from './water.js';
+import { groundOf, onSurfaceOf, pinned } from './weapons.js';
 import { slam } from './warleap.js';
 
 const SCALES = { D: '#2F6B4F', d: '#1E4A37', e: '#143326', J: '#5FA07A', j: '#8CC49C', Y: '#FFD54A', y: '#C98A12', K: '#1E0F0C', W: '#FFFFFF', M: '#8A1A22', L: '#E8D9A8', l: '#C9B27A' };
@@ -84,7 +83,7 @@ export default {
     const ground = () => groundOf(mite);
     const target = () => ({ x: mite.x, y: Math.min(ground(), mite.y - 1.5 * s) });
     // Where it comes up: beyond the pest on its surface (and there it stays), facing back at it.
-    const hole = pinned(mite, onSurfaceOf(mite, duel ? farSide(mite, away) + away * (hopBack(mite) + 6 * s) : mite.x + away * 16 * s, 4 * s));
+    const hole = pinned(mite, onSurfaceOf(mite, mite.x + away * 16 * s, 4 * s));
     const face = () => Math.sign(mite.x - hole().x) || -away;
     let head = null, look = 'shut', sway = 0;
     // Its body from deep in the hole up to its head, swaying; only what's above the ground shows.

@@ -10,6 +10,7 @@ import { env, wait, animate, clamp, lerp, rand, pick, easeOut, easeInOut } from 
 import { setShape, spotPoint, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
+import { tailBehind } from './climb.js';
 import { bezier } from './water.js';
 
 const CANE = { light: '#A9D672', mid: '#7FBF57', dark: '#4C8F45' };
@@ -88,11 +89,12 @@ async function climbAndBend(spot, g) {
   fx.burst(foot.x, foot.y, s, DUST, 7, 6, 0, 320);
   await animate(420, g, t => { cane.grown = easeOut(t); });
   p.eyes = 'center';
-  // Up it goes, in quick pulls.
+  // A spring onto it, as high as its rear and its tail need to be clear of the ground, and up it goes, in quick pulls.
   me.rotAround = 'feet';
   p.legs = 'walk';
-  await animate(160, g, t => { me.x = lerp(x0, foot.x, t); me.rot = -face * Math.PI / 2 * easeOut(t); me.y = y0 - 4 * s * t; });
-  const u0 = 4 / (h * 1.0), pulls = Math.max(4, Math.round(h / 5));
+  const u0 = (me.shapes.side.bw / 2 + tailBehind(me)) / (h * 1.1), on = cane.at(u0);
+  await animate(240, g, t => { me.x = lerp(x0, on.x, t); me.rot = -face * Math.PI / 2 * easeInOut(t); me.y = lerp(y0, on.y, easeOut(t)); });
+  const pulls = Math.max(4, Math.round(h / 5));
   await animate(pulls * 130, g, t => {
     const k = t * pulls, f = Math.floor(k), u = lerp(u0, 0.96, Math.min(1, (f + easeInOut(k - f)) / pulls));
     p.stride = k * Math.PI;

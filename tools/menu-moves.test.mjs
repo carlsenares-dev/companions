@@ -57,11 +57,12 @@ test('every switch of every companion is on the page once, and every move can be
   assert.ok(runtime.showMe.list('bit').some(({ key }) => key === 'home') && runtime.showMe.list('bit').some(({ key }) => key === 'weather'), 'with everything a host can have');
 
   // (The same words say it when one is missing, twice, or somebody else's.)
-  const bit = runtime.inspect.all.bit, shows = runtime.showMe.list('bit').map(({ key }) => key), without = (group, id) => movesOf(runtime, bit).map(one => (one.key === group ? { ...one, rows: one.rows.filter(row => row.id !== id) } : one));
-  assert.match(wrongIn(bit, without('basics', 'lounge'), shows).join('\n'), /lounge is nowhere[^]*nothing on the page plays lounge/);
+  const bit = runtime.inspect.all.bit, shows = runtime.showMe.list('bit').map(({ key }) => key), without = (me, group, id) => movesOf(runtime, me).map(one => (one.key === group ? { ...one, rows: one.rows.filter(row => row.id !== id) } : one));
+  const { clawd } = runtime.inspect.all;
+  assert.match(wrongIn(clawd, without(clawd, 'basics', 'lounge'), runtime.showMe.list('clawd').map(({ key }) => key)).join('\n'), /lounge is nowhere[^]*nothing on the page plays lounge/);
   assert.match(wrongIn(bit, [...movesOf(runtime, bit), movesOf(runtime, bit)[2]], shows).join('\n'), /is there twice/);
   assert.match(wrongIn(bit, movesOf(runtime, bit), [...shows, 'handstand']).join('\n'), /nothing on the page plays handstand/);
-  assert.match(wrongIn(runtime.inspect.all.clawd, movesOf(runtime, bit), shows).join('\n'), /is no switch of its/);
+  assert.match(wrongIn(clawd, movesOf(runtime, bit), shows).join('\n'), /is no switch of its/);
 });
 
 test('what has no switch any more is what the engine says has none', () => {
@@ -214,7 +215,7 @@ test('the names beside a group are of the moves its count is about, also those t
   const said = key => ['what', 'count'].map(name => textOf(every(on(tree(), `moves:${key}`), isClass(name))[0]));
   const holds = () => { for (const key of ['travel', 'free', 'dances', 'attacks']) { const [names, count] = said(key); assert.equal(names.split(', ').length, Number(count.split(' ')[0]), `${key}: ${names}, ${count}`); } };
   holds();
-  assert.deepEqual(said('attacks'), ['Tick off, Last to-do, Thinking star, Fights others, Ultracode', '5 of 5']);
+  assert.deepEqual(said('attacks'), ['Sword swing, Fights others, Ultracode', '3 of 3']);
   const [before, all] = said('free')[1].split(' of ').map(Number);
   press(tree(), 'moves:free');
   press(tree(), 'does:babies');
@@ -257,8 +258,8 @@ test('one attack is always left, and says why it can’t be switched off', async
 });
 
 test('its only attack, how it walks and how it sleeps have nothing to switch', async t => {
-  const { tree } = await begin(t, ['chrome']), checks = every(tree(), props => props.role === 'checkbox').map(node => node.props['data-focus']);
-  assert.equal(attackMoves(designs.chrome).length, 0);
+  const { tree } = await begin(t, ['clawd']), checks = every(tree(), props => props.role === 'checkbox').map(node => node.props['data-focus']);
+  assert.equal(attackMoves(designs.clawd).length, 0);
   assert.ok(checks.length > 5 && !checks.some(focus => ['does:walk', 'does:sleep', 'does:attack'].includes(focus)));
   assert.equal(on(tree(), 'show:attack:pests:bug').tag, 'button');
 });
@@ -391,13 +392,13 @@ test('a press on one switch leaves the others alone, whatever they are', async t
 });
 
 test('temporary choices leave the saved switches alone until clicked', async t => {
-  const { runtime, tree, place, does_ } = await begin(t, ['bit'], 'bit', { saved: { 'companion.bit': JSON.stringify({ activity: 'calm', does: { think: false } }) } });
+  const { runtime, tree, place, does_ } = await begin(t, ['duck'], 'duck', { saved: { 'companion.duck': JSON.stringify({ activity: 'calm', does: { think: false } }) } });
   place.fold('moves:basics', true);
   const seen = () => ['think', 'chair'].map(id => isOn(tree(), `does:${id}`));
   assert.deepEqual(seen(), [false, true]);
-  runtime.forNow('bit', { activity: 'still', does: { think: true, chair: false } });
+  runtime.forNow('duck', { activity: 'still', does: { think: true, chair: false } });
   assert.deepEqual(seen(), [false, true]);
-  const effective = () => ['think', 'chair'].map(id => can(runtime.inspect.all.bit, id));
+  const effective = () => ['think', 'chair'].map(id => can(runtime.inspect.all.duck, id));
   assert.deepEqual(effective(), [true, false]);
   assert.deepEqual(every(tree(), isClass('note')).map(textOf), []);
   press(tree(), 'does:chair');
@@ -411,7 +412,7 @@ test('temporary choices leave the saved switches alone until clicked', async t =
   runtime.setOptions({ events: { parties: true } });
   assert.equal(isOn(tree(), 'does:party.host'), true);
   press(tree(), 'does:party.host');
-  assert.deepEqual([can(runtime.inspect.all.bit, 'party.host'), does_()], [false, { 'party.host': false }]);
+  assert.deepEqual([can(runtime.inspect.all.duck, 'party.host'), does_()], [false, { 'party.host': false }]);
   press(tree(), 'does:party.host');
-  assert.deepEqual([can(runtime.inspect.all.bit, 'party.host'), does_()], [true, {}]);
+  assert.deepEqual([can(runtime.inspect.all.duck, 'party.host'), does_()], [true, {}]);
 });

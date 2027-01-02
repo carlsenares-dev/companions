@@ -14,7 +14,7 @@ import { setShape, pulse, handPoint } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { miteTo } from '../acts.js';
-import { hopBack, pinned, onSurfaceOf } from './weapons.js';
+import { pinned, onSurfaceOf } from './weapons.js';
 import { bloomOf, petals, blitRaw } from './blossoms.js';
 import { grab, homeOf, inside, sizeOf, throwOut, upToEyes } from './caught.js';
 
@@ -89,7 +89,7 @@ export default {
     const duel = !!mite.foe, g = duel ? paced(g0, 0.6) : g0;
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, colors = bloomOf(me);
     const wide = duel ? Math.ceil(sizeOf(mite.foe).w / 2 * mite.s / s) : 0;       // (the other one: half of it, her pixels)
-    const at = pinned(mite, onSurfaceOf(mite, duel ? mite.foe.x + dir * ((wide + 6) * s + hopBack(mite)) : mite.x + dir * 8 * s, 4 * s));      // where the narcissus comes up, past the pest
+    const at = pinned(mite, onSurfaceOf(mite, duel ? mite.foe.x + dir * (wide + 7) * s : mite.x + dir * 8 * s, 4 * s));      // where the narcissus comes up, past the pest
     let hole = null;                                                                 // where the earth opens: under the pest, once it's come
     const flower = { kind: 'narcissus', owner: me, alpha: 1, grow: 0, shed: false, draw(now) {
       const q = at(), shown = Math.ceil(FLOWER.length * flower.grow), sway = Math.round(Math.sin(now / 400) * 0.6 * flower.grow);

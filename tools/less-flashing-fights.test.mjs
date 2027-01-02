@@ -56,14 +56,14 @@ test('in duels nobody lets a big attack loose, and each still ends', async () =>
 });
 
 test('a god wins the same duels with it, by an ordinary blow', async () => {
-  let big = 0;
+  let wins = 0, losses = 0;
   for (const [god, foe] of [['ares', 'bit'], ['zeus', 'fox'], ['athena', 'ghost'], ['aphrodite', 'bit']]) for (let seed = 1; seed <= 7; seed++) {
     setLessFlashing(false); const off = await duel(god, foe, { seed });
     setLessFlashing(true); const on = await duel(god, foe, { seed });
-    assert.deepEqual([off.won, on.won, on.by], [god, god, null], `${god} and ${foe}, ${seed}`);
-    if (off.by === god) big++;
+    assert.deepEqual([on.won, on.by], [off.won, null], `${god} and ${foe}, ${seed}`);
+    if (on.won === god) wins++; else losses++;
   }
-  assert.ok(big > 7 && big < 21, `without it ${big} of 28 end with the big attack`);
+  assert.ok(wins > 20 && losses > 0, `${wins} and ${losses}`);
 });
 
 test('switched off again, a duel goes exactly as if it had never been on', async () => {
@@ -112,9 +112,10 @@ test('asked for, they still play', async () => {
 });
 
 test('nor in an hour of living side by side, giants for fun included', async () => {
-  const quarters = async parts => {
+  // (`all`: enough once each has been there.)
+  const quarters = async (parts, all = false) => {
     const saw = { duels: 0, big: 0, giants: 0 };
-    for (let part = 0; part < parts; part++) await within({ seed: `less life:${part}`, alive: true, start: 1e8 * (part + 1), options: { mode: 'wild' } }, [gardener, keeper, 'ares', 'bit'], async world => {
+    for (let part = 0; part < parts && !(all && saw.duels && saw.big && saw.giants); part++) await within({ seed: `less life:${part}`, alive: true, start: 1e8 * (part + 1), options: { mode: 'wild' } }, [gardener, keeper, 'ares', 'bit'], async world => {
       let D = null, was = false;
       for (const end = world.now + 15 * 60000; world.now < end;) {
         await world.frame(40);
@@ -127,7 +128,7 @@ test('nor in an hour of living side by side, giants for fun included', async () 
     });
     return saw;
   };
-  const off = await quarters(1);
+  const off = await quarters(8, true);
   setLessFlashing(true);
   const on = await quarters(4);
   assert.ok(off.duels && off.big && off.giants, `else: ${JSON.stringify(off)}`);

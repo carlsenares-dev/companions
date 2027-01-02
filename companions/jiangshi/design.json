@@ -216,10 +216,10 @@
     "walk": "stiffhop",
     "travel": ["stiffhop", "spellslip"],
     "hop": "stiffhop",
-    "no": ["lean", "lounge", "chair"],
+    "no": ["lean", "lounge", "chair", "sunglasses", "think"],
     "attack": "sealslap",
     "sleep": "stiffnap",
-    "idle": ["holdbreath", "paperslip", "doorsill"]
+    "idle": ["holdbreath", "paperslip", "doorsill", "armssink"]
   },
   "skins": {
     "porcelain": {

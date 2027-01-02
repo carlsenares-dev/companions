@@ -4,9 +4,9 @@
 // along what it is on, a nap in a corner, a cushion fort, a place a page asks for. What puts somebody down without looking
 // (a fall, a game cut short, a window moved with somebody on it) is put right afterwards: createLooks() sees two that rest
 // over each other, and one of them steps aside.
-import { clockNow, later } from './clock.js';
-import { env, clamp } from './core.js';
-import { baseOf, cast, bodyAt, spotPoint, spotScale, takesPlace } from './companion.js';
+import { clockNow } from './clock.js';
+import { env } from './core.js';
+import { cast, bodyAt, spotPoint, spotScale, takesPlace } from './companion.js';
 import { unseen } from './cover.js';
 import { props } from './stage.js';
 
@@ -78,41 +78,6 @@ export const closestIn = (free, x) => free.reduce((best, [a, b]) => {
   return best === null || Math.abs(at - x) < Math.abs(best - x) ? at : best;
 }, null);
 
-// ---------- coming down together ----------
-const SOON = 1000;             // ms: a fall that begins later than this has nothing to do with it any more
-let parted = [];               // the two that it was for last, until both of them rest beside each other
-// What these two did together is broken off (a duel whose window closes, somebody picks one of them up): up in the air, or with nothing under
-// them any more, they would come down at one and the same place. Whoever falls comes down beside the other: on the side it is on, or on the far
-// one where there is no room for it, and where nobody else stands, if there is such a place. Of each only the fall that comes of this counts, not
-// where it goes later. (Where neither falls and they end up over each other, one is asked to step aside at the next look.)
-export function comeDownApart(a, b) {
-  parted = [a, b];
-  const until = clockNow() + SOON, way = Math.sign(b.x - a.x) || 1, fell = new Set(), landed = new Set(), sides = new Map();
-  const falling = me => {
-    if (me.fall) fell.add(me); else if (me.anchor && fell.has(me)) landed.add(me);
-    return !!me.fall && !!me.dest && !landed.has(me);
-  };
-  const look = () => {
-    if (a.held || b.held) return;
-    const first = falling(a), second = falling(b);
-    if (!first && !second && clockNow() > until) return;
-    later(look, 16);
-    if (first) beside(a, b, -way); else if (second) beside(b, a, way);
-  };
-  const beside = (me, o, side) => {
-    const on = baseOf(me.dest).geom();
-    if (!on) return;
-    const x = o.fall?.x ?? (o.dest && spotPoint(o, o.dest)?.x) ?? o.x, { s } = me, body = bodyAt(me, 0, on.y), half = Math.max(9 * s, body.r);
-    const lo = Math.max(on.x1, 0) + half, hi = Math.min(on.x2, env.W) - half, air = { over: -2, passing: false };
-    if (!(lo < hi)) return;
-    if (!sides.has(me)) sides.set(me, Math.abs(me.x - x) > half ? Math.sign(me.x - x) : side);
-    const free = [{ ...air }, { ...air, but: cast.filter(q => q !== o) }].map(how => freeBeside(me, how)(lo, hi, on.y, s, body)).find(places => places.length);
-    const its = free?.map(([from, to]) => clamp(me.fall.x, from, to)).sort((p, q) => Math.abs(p - me.fall.x) - Math.abs(q - me.fall.x));
-    me.fall.x = its?.find(at => Math.sign(at - x) === sides.get(me)) ?? its?.[0] ?? (sides.get(me) > 0 ? hi : lo);
-  };
-  look();
-}
-
 // ---------- over each other ----------
 const EVERY = 700;             // ms between two looks at everybody
 const LOOKS = 3;               // looks in a row that find two over each other before one is asked to go
@@ -147,14 +112,13 @@ export function createLooks(canGo) {
     [before, found] = [found, before];
     found.clear();
     for (const me of cast) me.aside = false;
-    if (parted.length && parted.every(rests) && !over(...parted)) parted = [];
     for (let i = 1; i < cast.length; i++) {
       const b = cast[i];
       if (!rests(b)) continue;                                 // (known at once, so nobody else has to be looked at)
       for (let j = 0; j < i; j++) {
         const a = cast[j];
         if (!over(a, b)) continue;
-        const pair = `${a.design.id} ${b.design.id}`, looks = Math.max(before.get(pair) ?? 0, parted.includes(a) && parted.includes(b) ? LOOKS - 1 : 0) + 1;
+        const pair = `${a.design.id} ${b.design.id}`, looks = (before.get(pair) ?? 0) + 1;
         found.set(pair, looks);
         if (looks < LOOKS || a.aside || b.aside) continue;
         const [canA, canB] = [a, b].map(me => (now < me.staysUntil ? 0 : canGo(me)));

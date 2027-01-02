@@ -3,7 +3,7 @@
 // stuck in the ground), and where the tip of one held in the hand is. Not an ability itself.
 
 import { env, density, wait, animate, clamp, lerp, easeOut, easeInOut } from '../core.js';
-import { blit, bounds } from '../pixels.js';
+import { blit, bounds, square } from '../pixels.js';
 import { itemArt } from '../rig.js';
 import { props } from '../stage.js';
 import { handPoint } from '../companion.js';
@@ -33,9 +33,12 @@ const spare = document.createElement('canvas'), spareCtx = spare.getContext('2d'
 export function drawTurned(px, x, y, s, angle, look, now) {
   if (!px.length) return;
   const b = bounds(px), w = (b.c1 - b.c0 + 1) * s, h = (b.r1 - b.r0 + 1) * s, dpr = density();
-  spare.width = Math.ceil(w * dpr); spare.height = Math.ceil(h * dpr);
+  const across = Math.ceil(w * dpr), down = Math.ceil(h * dpr);
+  if (spare.width !== across) spare.width = across;                // (set anew, even to the same size, a canvas starts from nothing)
+  if (spare.height !== down) spare.height = down;
+  spareCtx.setTransform(1, 0, 0, 1, 0, 0);
+  spareCtx.clearRect(0, 0, across, down);
   spareCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  spareCtx.clearRect(0, 0, w, h);
   blit(px, -b.c0 * s, -b.r0 * s, s, now, look, null, spareCtx);
   const ctx = env.ctx;
   ctx.save();
@@ -43,6 +46,12 @@ export function drawTurned(px, x, y, s, angle, look, now) {
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(spare, (b.c0 - 0.5) * s, (b.r0 - 0.5) * s, w, h);
   ctx.restore();
+}
+
+// Those pixels as squares counted from its feet, where drawTurned puts them: what takes clicks while it lies there (`me.lies`).
+export function turnedSquares(me, px, x, y, angle) {
+  const cos = Math.cos(angle), sin = Math.sin(angle), from = (at, feet) => (at - feet) / me.s - 0.5;
+  return px.map(([c, r, tag, ink]) => square(Math.round(from(x, me.x) + c * cos - r * sin), Math.round(from(y, me.y) + c * sin + r * cos), tag, ink));
 }
 
 // The screen angle of what its right hand grips (pose.grip with pose.wrist), which turns with the
@@ -93,17 +102,6 @@ export async function shove(g, x, ms, ease = t => t, fn = () => {}) {
   if (q && me.anchor && !left()) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
 }
 
-// The side of the other one in a duel that somebody going `dir` gets to first, as it is drawn (screen x). A pest's is where it is.
-export const nearSide = (mite, dir) => { const box = mite.foe?.bbox; return box ? (dir > 0 ? box.l : box.r) : mite.x; };
-// A wind-up or a swing (fn, from 0 to 1, over ms) with a step up to the other one in a duel, as far as what strikes, `reach` pixels in
-// front of its middle as it lands, needs to get to its body: never back, and no further than a blow up close counts from anyway (12 pixels).
-// For a pest not at all: that comes by itself. (Somebody who has hopped back from it is just out of that: a little short of where that one
-// stood, then.)
-export function stepUp(g, mite, dir, reach, ms, fn = () => {}, ease = easeOut) {
-  const me = g.me, x0 = me.x, x = () => { const to = nearSide(mite, dir) - dir * (reach + (mite.mode === 'off' ? 6 : 0)) * me.s; return x0 + dir * clamp(dir * (to - x0), 0, 12 * env.S); };
-  return mite.foe ? shove(g, x, ms, ease, fn) : animate(ms, g, fn);
-}
-
 // The surface a pest is on (its ledge), or in a duel the one the other companion stands on (its
 // stand-in has none, see fights.js); null in the air.
 export const ledgeOf = mite => mite.ledge || (mite.foe?.anchor ? baseOf(mite.foe.anchor) : null);
@@ -114,9 +112,6 @@ export function onSurfaceOf(mite, x, margin = 0) {
   const q = ledgeOf(mite)?.geom();
   return q ? clamp(x, q.x1 + margin, q.x2 - margin) : x;
 }
-// How far back whoever gets out of an attack's way lands (dodge() in fights.js), in screen pixels: what comes up behind it stands further off than
-// that, so that nobody hops into it. (A pest doesn't hop.)
-export const hopBack = mite => (mite.foe ? (mite.close ? 20 : 11) * env.S : 0);
 // A place on a pest's surface at x that stays put on it (a window can move): its x and y now.
 export function pinned(mite, x) {
   const ledge = ledgeOf(mite), q = ledge?.geom(), dx = q ? x - q.x1 : 0, y0 = groundOf(mite);

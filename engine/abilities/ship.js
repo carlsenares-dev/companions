@@ -22,7 +22,6 @@ import { blit } from '../pixels.js';
 import { PARTY_COLORS } from '../game-art.js';
 import * as fx from '../particles.js';
 import { eyeRows, grab, peeking, put, sizeOf, throwOut } from './caught.js';
-import { besideIt, itself } from './heavyblow.js';
 import { groundOf } from './weapons.js';
 
 const FULL = [9, 5];             // a container's size once it unfolds, in its pixels
@@ -143,8 +142,7 @@ async function shipOther(g, mite) {
   let lift, eyes, full;
   try {
     lift = await liftOff(g, 180);
-    const { box } = lift, W = w + 4, H = h - legs + 2, o = itself(mite);
-    const over = up => ({ x: besideIt(mite, o, mite.foe.x, W * k, H * k), y: groundOf(mite) - (legs + up) * k });
+    const { box } = lift, W = w + 4, H = h - legs + 2, over = up => ({ x: mite.foe.x, y: groundOf(mite) - (legs + up) * k });
     p.eyes = dir > 0 ? 'right' : 'left';
     await fly(g, box, () => over(h + 2), 400, 5, [W * k / s, H * k / s]);
     // (From here on it's as big as the other one, in that one's pixels, with its slot.)
@@ -154,8 +152,8 @@ async function shipOther(g, mite) {
       blit([...crate(W, H, 0), ...(box.slot ? Array.from({ length: (to - from + 3) * (W - 2) }, (_, i) => [1 - Math.floor(W / 2) + i % (W - 2), row(from) + 2 * legs - 1 + Math.floor(i / (W - 2)), '#1E2A30']) : [])], box.x, box.y, k, now, me.look);
     } };
     props.add(full);
-    const x0 = box.x, y0 = box.y;
-    await animate(110, g, t => { const to = over(0); box.x = lerp(x0, to.x, t); box.y = lerp(y0, to.y, t * t); });
+    const y0 = box.y;
+    await animate(110, g, t => { const to = over(0); box.x = to.x; box.y = lerp(y0, to.y, t * t); });
     fx.burst(box.x, box.y, k, DUST, 12, 9, 20, 380);
     if (!grab(mite)) { await animate(260, g, t => { box.alpha = 1 - t; }); return; }
     box.slot = true;

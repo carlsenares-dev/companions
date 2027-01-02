@@ -192,7 +192,7 @@ for (const [what, id, key, how, saw] of [
   ['a walk', 'bit', 'near', {}, ({ moved }) => moved > 200],
   ['a way of its own', 'bit', 'scatter', {}, ({ moved, up }) => moved > 60 || up > 60],
   ['a nap', 'bit', 'nap', {}, () => true],
-  ['the deck chair', 'bit', 'lounge', {}, ({ up }) => up > 20],
+  ['the deck chair', 'duck', 'lounge', {}, ({ up }) => up > 20],
   ['an attack', 'bit', 'attack', {}, ({ bug }) => bug],
   ['a duel', 'bit', 'fight.duel', {}, ({ others }) => others.has('chrome')],
   ['something with a friend', 'fox', 'tailtap', {}, ({ others }) => others.has('bit')],

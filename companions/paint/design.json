@@ -62,7 +62,8 @@
   "moves": {
     "attack": "splash",
     "sleep": "dream",
-    "idle": ["paintover", "rainbow", "onegap", "paintsback", "pipette"],
+    "idle": ["paintover", "rainbow", "onegap", "paintsback", "pipette", "paintsunset"],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"],
     "travel": ["paintdoor", "wetpaint"]
   },
   "outfits": ["head", "body"],

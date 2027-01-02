@@ -9,7 +9,7 @@
 
 import { clockNow } from '../clock.js';
 import { env, clamp, lerp, rand, pick, wait, animate, easeOut } from '../core.js';
-import { baseOf, setShape, pulse, spotPoint, spotScale } from '../companion.js';
+import { setShape, pulse, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { startle } from './warcry.js';
@@ -20,13 +20,10 @@ const DUST = ['#EDE7DF', '#D8CFC2', '#C4B9AA'];
 const RUBBLE = ['#8C7B6B', '#6E5F51', '#A89584'];
 const CRACK = '#3E3229';
 
-// Whether what `me` stood on when it struck is gone (a window that closes): what the blow did to that ground goes with it.
-const groundGone = me => { const ledge = me.anchor && baseOf(me.anchor); return () => !!ledge && !ledge.geom(); };
-
 // Cracks in the surface at (x, y): jagged lines out both ways, `power` times as long, each with a
 // branch down into it, fading after a while.
 function cracks(me, x, y, power, aboveFloor) {
-  const s = me.s, t0 = clockNow(), cells = [], gone = groundGone(me);
+  const s = me.s, t0 = clockNow(), cells = [];
   for (const side of [-1, 1]) {
     let r = 0;
     const n = Math.round(rand(6, 8) * power);
@@ -38,7 +35,6 @@ function cracks(me, x, y, power, aboveFloor) {
   }
   const life = 1800 * Math.sqrt(power), thick = Math.max(1, Math.round(s * (power > 1.5 ? 0.8 : 0.5)));
   const prop = { kind: 'cracks', owner: me, aboveFloor, alpha: 1, draw(now) {
-    if (gone()) { props.delete(prop); return; }
     const k = clamp((now - t0) / life, 0, 1), ctx = env.ctx;
     ctx.globalAlpha = (1 - k * k) * 0.8;
     ctx.fillStyle = CRACK;
@@ -52,11 +48,11 @@ function cracks(me, x, y, power, aboveFloor) {
 // A flat ring of dust spreading out from (x, y), `reach` of its pixels wide, after `delay` ms: a
 // white edge with dust inside it, so it shows on light and dark alike.
 function shockwave(me, x, y, reach, delay, aboveFloor) {
-  const s = me.s, t0 = clockNow() + delay, gone = groundGone(me);
+  const s = me.s, t0 = clockNow() + delay;
   const prop = { kind: 'shockwave', owner: me, aboveFloor, alpha: 1, draw(now) {
     const t = (now - t0) / (420 + reach * 5), ctx = env.ctx;
-    if (t >= 1 || gone()) { props.delete(prop); return; }
     if (t < 0) return;
+    if (t >= 1) { props.delete(prop); return; }
     const n = Math.round(reach * 1.3);
     ctx.globalAlpha = 0.85 * (1 - t);
     [['#FFFFFF', 0], [DUST[2], 1.5]].forEach(([color, inset]) => {

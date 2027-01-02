@@ -13,7 +13,8 @@
 //   node tools/fights/count.mjs --tell a.log b.log                    what several of these found, together
 //   node tools/fights/count.mjs --who                                 which plain blows each companion has (engine/blows.js)
 //   node tools/fights/count.mjs --streak 500 [--friend]               one count across three gods against Bit, optionally with Byte
-//   node tools/fights/count.mjs --together 500                        two gods with an attack of the two together, and each fight again without it: who wins is the same
+//   node tools/fights/count.mjs --together 500 --case A              compare both runs of each seed with the same three on screen
+//   node tools/fights/count.mjs --together 500 --case B              the same comparison with two gods able to pair up
 // Every fight is printed as a line of its own ("@fight {...}"), what they come to at the end.
 import { readFileSync, readdirSync } from 'node:fs';
 
@@ -100,7 +101,7 @@ async function fight({ live }, { duelOn }, { rangeOf }, { randomFrom, seedOf }, 
       r.kit = kit.moves.filter(m => m.later).map(m => m.id).sort().join('+') || 'none'; r.hits = {};
       // (What it had beside those, whether it made use of it, and who else settled the fight.)
       if (kit.extra) Object.assign(r, { extra: kit.extra.id ?? 'none', used: kit.extra.used });
-      r.settled = D.help ? 'a helper' : D.favor?.god ? 'a god' : null;
+      r.settled = D.help ? 'a helper' : D.favor ? 'a god' : null;
       for (const [at, one] of seen) if (one.by === me.design.id) count(r.hits, at.id, one.hit); else if (at.way === 'block') count(r.hits, 'cushions held up', !!at.missed);
     }
     if (storage) Object.assign(r, { before: D?.favor?.wins, after: storage.get('gods.wins'), helped: !!D?.help, landed: !!D?.help?.hit });
@@ -111,30 +112,32 @@ async function fight({ live }, { duelOn }, { rangeOf }, { randomFrom, seedOf }, 
   return r;
 }
 
-// A god and another one with an attack of the two together, and the same fights without it: who wins is the same.
-async function compareTogether(tools, from, count) {
+async function compareTogether(tools, kind, from, count) {
   const [{ designs }] = tools, { registerAbilities } = tools[5];
   const { hopWithFriend, name, withAttack } = await import('../lib/together-attack.mjs');
   const { wait } = await import('../../engine/core.js');
-  const original = [designs.bit, designs.byte], start = [['gods.wins', '0']];
+  const original = [designs.bit, designs.byte];
   const ultra = 'plainultra';
   const asGod = design => ({ ...design, fight: { ...design.fight, ultra, god: true } });
-  const [bit, byte] = original.map(asGod), friend = 'byte';
+  const cast = kind === 'B' ? original.map(asGod) : original;
+  const [bit, byte] = cast, friend = 'byte';
   registerAbilities({ [name]: hopWithFriend({ stand: 'across' }), [ultra]: { async ultra(g, targets, strike) {
     await wait(160, g);
     for (const target of targets) strike(target);
   } } });
-  const on = { width: W, height: H, size: S, surfaces: [], occluders: [], at: [820, 1040].map(x => ['floor', x]) };
-  const storage = [new Map(start), new Map(start)];
+  const first = kind === 'A' ? [820, 1010] : [820, 1040];
+  const on = { width: W, height: H, size: S, surfaces: [], occluders: [], at: first.map(x => ['floor', x]) };
+  const storage = [new Map([[ 'gods.wins', kind === 'A' ? '4' : '0' ]]), new Map([[ 'gods.wins', kind === 'A' ? '4' : '0' ]])];
   const part = option('part', 1), of = option('of', 1);
   let paired = 0, tried = 0, differences = 0;
   try {
     designs.byte = byte;
     for (let i = part - 1; i < count; i += of) {
+      const [a, b] = kind === 'A' ? [GODS[i % 3], 'bit'] : ['bit', 'cat'];
       const seed = from + i, both = [];
       for (const [j, store] of storage.entries()) {
         designs.bit = j ? { ...bit, fight: { ...bit.fight, with: {} } } : withAttack(bit, friend);
-        both.push(await fight(...tools, 'bit', 'cat', seed, { on, brief: true, storage: store, friend, friendAt: 1220 }));
+        both.push(await fight(...tools, a, b, seed, { on, brief: true, storage: store, friend, friendAt: kind === 'A' ? 630 : 1220 }));
       }
       const [onPair, offPair] = both;
       tried++;
@@ -145,7 +148,7 @@ async function compareTogether(tools, from, count) {
       }
     }
   } finally { [designs.bit, designs.byte] = original; }
-  console.log(`${tried} seeds compared, ${paired} paired attacks, ${differences} differences`);
+  console.log(`Case ${kind}: ${tried} seeds compared, ${paired} paired attacks, ${differences} differences`);
   if (!paired || differences) process.exitCode = 1;
 }
 
@@ -197,7 +200,7 @@ function tellGods(l) {
     for (const god of GODS) {
       const its = l.filter(r => r.gods === among && (r.a === god || r.b === god));
       tellOne(god, its, god);
-      if (!among) for (const kind of ['ordinary', 'strong', 'godmode']) {
+      if (!among) for (const kind of ['ordinary', 'daring', 'godmode']) {
         tellOne(`  ${kind}`, its.filter(r => r.opponentKind === kind), god);
       }
     }
@@ -273,7 +276,11 @@ else {
   const tools = await Promise.all(['../lib/live.mjs', '../../engine/duel.js', '../../engine/fights.js', '../../preview/gallery/random.js', './squares.mjs', '../../engine/abilities.js', '../../engine/catalog.js'].map(f => import(f)));
   if (WHO) { await who(...tools); process.exit(0); }
   const [{ ids, designs }, , , { randomFrom, seedOf }] = tools, from = option('from', 0), rnd = randomFrom(seedOf(`pairs:${from}`)), jobs = [], fights = [];
-  if (option('together', 0)) await compareTogether(tools, from, option('together', 0));
+  if (option('together', 0)) {
+    const kind = arg('case') ?? 'A';
+    if (!['A', 'B'].includes(kind)) throw new Error('Choose case A or B');
+    await compareTogether(tools, kind, from, option('together', 0));
+  }
   if (option('streak', 0)) {
     const storage = new Map(), friend = args.includes('--friend') ? 'byte' : null;
     const on = { width: W, height: H, size: S, surfaces: [], occluders: [], at: [['floor', 820], ['floor', 1210]] };
@@ -292,8 +299,8 @@ else {
   if (option('gods', 0) || option('among', 0)) {
     const only = arg('god'), gods = only ? GODS.filter(id => id === only) : GODS;
     if (!gods.length) throw new Error(`Unknown god: ${only}`);
-    // Include all who could stand up to one, and Clawd. Use the same ordinary opponents for each god and each part.
-    const { isStrong } = await import('../../engine/who-wins.js'), kindOf = id => (designs[id].fight?.godmode ? 'godmode' : isStrong({ design: designs[id] }) ? 'strong' : 'ordinary');
+    // Include every daring opponent and Clawd. Use the same ordinary opponents for each god and each part.
+    const kindOf = id => designs[id].fight?.godmode ? 'godmode' : designs[id].fight?.daring !== undefined ? 'daring' : 'ordinary';
     const by = randomFrom(seedOf('others')), sample = ids.filter(id => !GODS.includes(id)).map(id => [by(), id]).sort(([p], [q]) => p - q).map(([, id]) => id);
     const fixed = sample.filter(id => kindOf(id) !== 'ordinary');
     const others = [...fixed, ...sample.filter(id => kindOf(id) === 'ordinary')].slice(0, 40), all = [];
