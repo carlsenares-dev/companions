@@ -74,7 +74,7 @@ test('the settings window gets what makes a companion from a skin, a drawing or 
   const folders = ['editor', 'app-icon'], isIn = folder => file => file.startsWith(`${folder}/`);
   for (const folder of folders) assert.deepEqual(files.filter(isIn(folder)).sort(), readdirSync(resolve(desktop, '../maker', folder)).map(name => `${folder}/${name}`).sort());
   assert.ok(files.includes('editor/editor.js') && files.includes('app-icon/index.js'));
-  assert.deepEqual(files.filter(file => !folders.some(folder => isIn(folder)(file))).sort(), ['animation-still.js', 'animations-in-drawing.js', 'arms.js', 'arrow.js', 'carry-plays.js', 'choices.js', 'coloring.js', 'companions.js', 'copy.js', 'drafts-with-companion.js', 'drafts.js', 'drawing-marks.js', 'edges.js', 'file-name.js', 'film-moves.js', 'film-page.js', 'film-worker.js', 'film.js', 'flashes.js', 'frame-link.js', 'guess.js', 'hat-rows.js', 'join-plays.js', 'kept-things.js', 'objects.json', 'opened.js', 'own-animations.js', 'own-blocks.js', 'own-colors.js', 'own-hats.js', 'own-objects.js', 'own-scenes.js', 'own-skins.js', 'picture-file.js', 'picture-part.js', 'picture-reader.js', 'picture-worker.js', 'picture.js', 'plans/free.js', 'plans/player.js', 'plans/plays.js', 'plans/skins.js', 'plans/with-skins.js', 'ready-actions.js', 'room.js', 'scene-check.js', 'scene-keys.js', 'scene-link.js', 'scene-moves.js', 'scene-show.js', 'scene-still.js', 'scene-world.js', 'scene.css', 'scene.html', 'scene.js', 'scenes-in-list.js', 'shades.js', 'shapes.json', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js',
+  assert.deepEqual(files.filter(file => !folders.some(folder => isIn(folder)(file))).sort(), ['animation-still.js', 'animations-in-drawing.js', 'arms.js', 'arrow.js', 'carry-plays.js', 'choices.js', 'coloring.js', 'companions.js', 'copy.js', 'drafts-with-companion.js', 'drafts.js', 'drawing-marks.js', 'edges.js', 'file-name.js', 'film-moves.js', 'film-page.js', 'film-worker.js', 'film.js', 'flashes.js', 'frame-link.js', 'guess.js', 'hat-rows.js', 'join-plays.js', 'kept-things.js', 'objects.json', 'opened.js', 'own-animations.js', 'own-blocks.js', 'own-colors.js', 'own-hats.js', 'own-objects.js', 'own-scenes.js', 'own-skins.js', 'own-time.js', 'picture-file.js', 'picture-part.js', 'picture-reader.js', 'picture-worker.js', 'picture.js', 'plans/free.js', 'plans/player.js', 'plans/plays.js', 'plans/skins.js', 'plans/with-skins.js', 'ready-actions.js', 'record-cut.js', 'record.js', 'room.js', 'scene-check.js', 'scene-keys.js', 'scene-link.js', 'scene-moves.js', 'scene-show.js', 'scene-still.js', 'scene-world.js', 'scene.css', 'scene.html', 'scene.js', 'scenes-in-list.js', 'shades.js', 'shapes.json', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js',
     'skins-in-drawing.js', 'source.js', 'stage-check.js', 'stage-link.js', 'stage-lock.js', 'stage-loop.js', 'stage-name.js', 'stage-show.js', 'stage-world.js', 'stage.css', 'stage.html', 'stage.js', 'things-used.js', 'ways-seen.js']);
 });
 
@@ -96,6 +96,12 @@ test('the worker that films a companion\'s moves is there, with everything it im
   for (const file of ['maker/arrow.js', 'maker/film-page.js', 'maker/film.js', 'maker/film-moves.js', 'engine/companion.js', 'engine/design-check.js']) assert.ok(files.includes(file), file);
   // The moves come only when they're filmed.
   for (const id of Object.keys(MADE_MOVES)) if (existsSync(join(desktop, '../engine/abilities', `${id}.js`))) assert.ok(existsSync(join(out, 'engine/abilities', `${id}.js`)), id);
+});
+// What that worker loads only when somebody wants a whole move as pictures.
+test('what records a move is there, with everything it imports, the runtime and the menu\'s big picture with it', t => {
+  const files = neededBy(temp(t), 'maker/record.js');
+  for (const file of ['maker/scene-show.js', 'maker/own-time.js', 'runtime/index.js', 'runtime/showme-play.js', 'engine/weather/index.js']) assert.ok(files.includes(file), file);
+  assert.deepEqual(files.filter(file => /^(desktop|preview|tools)\//.test(file) || file.startsWith('..')), []);
 });
 test('the worker that makes companions of an app\'s icon is there, with everything it imports, and needs no page', t => {
   const files = neededBy(temp(t), 'maker/app-icon/worker.js');
