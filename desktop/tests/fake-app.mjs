@@ -102,7 +102,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     savedAs: [],                             // the texts that went into files of their own
     eventsLate: false,                       // the events of a change come after its answer
     rev: 0, revs: new Map(),                 // the number of the last change, and each companion's (made.rs)
-    failures: new Map(), cast: [], stays: 0,
+    failures: new Map(), cast: [], questions: 0,
     stayed: false, closing: null, quits: false, tickets: 0, shows: 0,
     settingsWrite: { rev: 0, failed: false },
     pages: 0, settingsPages: 0,              // each loading of a page has its number
@@ -118,7 +118,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
   // Who can be on screen: of what a person made, only the companions.
   const known = id => (id.startsWith('my-') ? kept.files.has(id) && !!KINDS[kindOf(kept.files.get(id))]?.onScreen : true);
   const member = id => app.cast.find(m => m.id === id);
-  const put = (id, monitor) => app.cast.push({ id, monitor, stay: ++app.stays });
+  const put = (id, monitor) => app.cast.push({ id, monitor });
   for (const id of kept.cast) if (known(id)) put(id, 0);
   const ids = () => app.cast.map(m => m.id);
   const changed = id => { app.revs.set(id, ++app.rev); return app.rev; };
@@ -173,6 +173,16 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
   }
   const overlays = event => [0, 1].map(i => [`overlay-${i}`, event]);
 
+  // Whether somebody is on any monitor (`inhabited` in src-tauri/src/overlay/mod.rs): each page that knows it otherwise hears of it.
+  const inhabited = () => !app.hidden && app.cast.some(m => !app.failures.has(m.id));
+  function tellInhabited(tell) {
+    const now = inhabited();
+    for (const [to, event] of overlays({ type: 'inhabited', inhabited: now })) {
+      const win = app.windows[to];
+      if (win?.ready && win.inhabited !== now) { win.inhabited = now; tell(to, event); }
+    }
+  }
+
   // ---------- what the commands do ----------
   function onScreen(id, on, tell, place = null) {
     const was = member(id);
@@ -184,6 +194,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       app.failures.delete(id);
       tell(`overlay-${was.monitor}`, { type: 'vanish', id });
     }
+    tellInhabited(tell);
     const screen = { rev: ++app.rev, companions: ids() };
     tell('settings', { type: 'cast', ...screen });
     const list = kept.cast.filter(one => ids().includes(one) || (one !== id && !known(one)));
@@ -285,6 +296,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       if (app.hidden === on) return;
       app.hidden = on;
       for (const [to, event] of overlays(on ? { type: 'pause' } : { type: 'resume', stretch: ++app.stretch })) tell(to, event);
+      tellInhabited(tell);
       tell('settings', { type: 'paused', on });
     },
     set_mode({ mode }, tell) {
@@ -405,7 +417,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
 
   // ---------- the overlays ----------
   // Whose page says the notice about flashing light (`says_notice` in src-tauri/src/overlay/mod.rs): the one that has it for as long
-  // as somebody is there, else the first with somebody. The app looks once a second whether that is another one now: app.look() does.
+  // as somebody is there, else the first with somebody. The app looks once a second whether that is another one now, and whether somebody
+  // is on any monitor: app.look() does.
   let noticeAt = null;
   const saysNotice = () => {
     if (!notice || kept.store['desktop.flashingTold'] || app.hidden) return null;
@@ -416,6 +429,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     const at = saysNotice();
     if (at !== noticeAt && at !== null) app.windows[`overlay-${at}`].send({ type: 'firstStart', hint: null, notice, offer: null, revisions: null });
     noticeAt = at;
+    tellInhabited(tellAll);
   };
   app.openOverlay = async i => {
     const label = `overlay-${i}`;
@@ -424,7 +438,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
         self.ready = true;
         const floor = { x1: 0, x2: SIZE.width, y: SIZE.height - 40, z: 9, weight: 0.4 };
         self.number = ++app.pages;
-        const config = { label, page: self.number, stretch: app.stretch, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, halvesCanvas: true, world: { viewport: { ...SIZE, dpr: app.pixels[i] }, floor, surfaces: [], occluders: [] },
+        self.inhabited = inhabited();
+        const config = { label, page: self.number, stretch: app.stretch, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), inhabited: self.inhabited, ...SIZE, halvesCanvas: true, world: { viewport: { ...SIZE, dpr: app.pixels[i] }, floor, surfaces: [], occluders: [] },
           made: listing(shown), clickOpensByDefault: ['bit'],
           ...(i === 0 && { hint: kept.store['desktop.hinted'] ? null : hint, offer: app.offerShown ? null : app.offer }), notice: saysNotice() === i ? notice : null,
           debug: { log: true, freeze: frozen }, store: withoutModes(kept.store), savedModes: app.savedModes, power: 'mains', paused: app.hidden, ...(modes && { mode: modeNow() }) };
@@ -458,9 +473,13 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
         app.failures.set(args.id, { text: args.text, last: args.last });
         app.windows.settings?.send({ type: 'failed', ...args });
       }
-      if (command === 'wandered' && m?.stay === args.stay && m.monitor === i && args.gone) {
-        m.monitor = 1 - i;
-        tell(`overlay-${1 - i}`, { type: 'arrive', id: args.id, side: args.side === 'right' ? 'left' : 'right', at: 0.5 });
+      // (Nothing comes of an answer to another question than the one that is open.)
+      if (command === 'wandered' && m?.monitor === i && m.question === args.question && args.page === self.number) {
+        m.question = null;
+        if (args.gone) {
+          m.monitor = 1 - i;
+          tell(`overlay-${m.monitor}`, { type: 'arrive', id: args.id, side: i ? 'right' : 'left', at: 0.5 });
+        }
       }
       return commands[command]?.(args, tell, self.label) ?? null;
     }, app.pixels[i]);
@@ -473,10 +492,11 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     app.logged.push({ overlay, kind: 'show_me', t: performance.now(), id, key, with: null, ticket });
     app.windows[overlay].send({ type: 'showMe', ticket, id, key, with: null, elsewhere: ids().filter(one => member(one).monitor !== member(id).monitor) });
   };
-  // Asks one to go over to the other monitor.
-  app.wander = id => {
-    const { monitor, stay } = member(id);
-    app.windows[`overlay-${monitor}`].send({ type: 'wander', id, side: monitor ? 'left' : 'right', stay });
+  // Asks one to go over to the other monitor, `room`: to make room.
+  app.wander = (id, room = false) => {
+    const m = member(id);
+    m.question = ++app.questions;
+    app.windows[`overlay-${m.monitor}`].send({ type: 'wander', id, side: m.monitor ? 'left' : 'right', question: m.question, room });
   };
   app.where = async () => Promise.all([0, 1].map(i => app.windows[`overlay-${i}`].evaluate(`__companions.runtime.inspect.cast.map(c => c.design.id)`)));
   app.close = async () => { for (const win of Object.values(app.windows)) await win.close(); };

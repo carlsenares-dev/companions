@@ -1,6 +1,6 @@
 // The weather on this screen: what is chosen, and the one that makes it. The host brings the module (`load`); README.md
 // (Weather) says what that has to give. It's asked for once weather is wanted while the runtime runs with somebody on
-// screen, and only called for a frame with somebody on it. Whatever goes wrong in there ends the weather until the choice
+// screen, and only called for a frame with somebody on it, or on another screen of the host's. Whatever goes wrong in there ends the weather until the choice
 // changes, and costs the companions nothing.
 import { cast } from '../engine/companion.js';
 import { clamp } from '../engine/core.js';
@@ -17,6 +17,7 @@ const HINTED = 'weather.hinted';             // whether a person has thrown a sn
 // Thrown out of draw() when the weather failed, and is gone: the frame has to be drawn again without it.
 export const WEATHER_GONE = new Error('The weather failed.');
 const { heaps: clearsIn } = SNOW_TIMES.clearing;
+const SETTLES = 60000;                      // ms after a snowfall: until then the hills still take on their form (engine/weather/snow.js, hills)
 function timesOf(value) {
   const [, start, end] = /^(\d+(?:\.\d+)?)(?::(\d+(?:\.\d+)?))?$/.exec(String(value ?? '')) ?? [];
   const started = Number(start ?? 0), ended = Number(end ?? 0);
@@ -25,8 +26,8 @@ function timesOf(value) {
 
 // `things(failed)` opens a group of things that can be grabbed (things.js), `hittable(me, at)` and `strike(me, reaction, failed)`
 // are for what hits a companion (strike.js). `hinting()`: the host has a hint of its own to say. `dances()`: engine/together.js, with
-// what everybody dances, or null while that isn't here. `bigSnow` is the host's word on the big snowballs (README.md), null without. `failed(text)` hears that it ended with an error.
-export function createWeatherSlot({ controls, bigSnow = null, load, store, idle, resting, saving, hinting = () => false, dances = () => null, things, hittable, strike, failed: tell = () => {} }) {
+// what everybody dances, or null while that isn't here. `elsewhere()`: somebody is on another screen (README.md). `bigSnow` is the host's word on the big snowballs (README.md), null without. `failed(text)` hears that it ended with an error.
+export function createWeatherSlot({ controls, bigSnow = null, load, store, idle, resting, saving, hinting = () => false, dances = () => null, elsewhere = () => false, things, hittable, strike, failed: tell = () => {} }) {
   // As saved. A name this version doesn't know (a newer one's) stays saved and counts as the default.
   const saved = {};
   for (const field of Object.keys(KEYS)) saved[field] = store.get(KEYS[field]);
@@ -55,6 +56,8 @@ export function createWeatherSlot({ controls, bigSnow = null, load, store, idle,
   // A Show me borrows its snow until the last one ends.
   let shows = 0, since = null;
   const wanted = () => on() || shows > 0;
+  // Somebody is here, or on another screen of the same computer: then it snows here as well.
+  const somebody = () => cast.length > 0 || (!import.meta.companionsEmbed && elsewhere());
   function clears(wall, ended) {
     if (rules && shows) return false;
     if (rules?.clearing(wall)) return true;
@@ -76,7 +79,7 @@ export function createWeatherSlot({ controls, bigSnow = null, load, store, idle,
   let it = null, told = false;               // the one it made, and whether that knows the latest choice
   let grabs = null, wentOff = null;          // its things; and what was switched off since it was told, as options
   let toldEnd = 0, wasClearing = false;
-  let failed = false, stepped = null;        // stepped: the time of the frame it has stepped in
+  let failed = false, stepped = false;       // stepped: whether it has in the latest frame
   let choice = 0;                            // counts the changes of the choice
   let changed = null;                        // when it changed for the first time since the one it made was told (wall clock; null: it wasn't)
 
@@ -174,13 +177,14 @@ export function createWeatherSlot({ controls, bigSnow = null, load, store, idle,
   }
   // Each frame, once the world was read and before anybody moves.
   function step(now) {
-    if (it && !cast.length && !wanted()) end();        // (nobody sees it clear away; left as it is, it would count as going on until somebody comes)
+    stepped = false;
+    if (it && !somebody() && !wanted()) end();         // (nobody sees it clear away; left as it is, it would count as going on until somebody comes)
     else if (it && !cast.length) it.nobody?.();
-    if (!load || failed || !cast.length || !(it || wanted())) return;
+    if (!load || failed || !somebody() || !(it || wanted())) return;
     const wall = Date.now(), ended = endAt(wall), clearing = clears(wall, ended), newStop = ended > 0 && ended !== toldEnd;
     if (!it && clearing) return;
     if (!make) { if (!loading) bring(); return; }
-    stepped = now;
+    stepped = true;
     try {
       // When nobody saw it clear away, begin with a clean field. A new shower can have fallen in the meantime.
       if (!(rules && shows) && (rules?.melted(wall) || it && !clearing && (newStop || wasClearing) && ended > 0 && wall >= ended + clearsIn)) end();
@@ -202,14 +206,14 @@ export function createWeatherSlot({ controls, bigSnow = null, load, store, idle,
       if ((!wanted() || clearing) && it.over()) end();
     } catch (e) { fail(e); }
   }
-  // One of its layers: 'drawBehind', 'drawFeet' or 'drawFront'.
+  // One of its layers: 'drawBehind', 'drawFeet' or 'drawFront'. (A frame can be drawn again later, also while paused.)
   function draw(layer, now) {
-    if (!it || stepped !== now || !cast.length) return;
+    if (!it || !stepped || !somebody()) return;
     try { it[layer](now); } catch (e) { fail(e); throw WEATHER_GONE; }
   }
   // What the next frame needs, for a host that paces its frames.
   function level() {
-    if (!it || !cast.length) return 'still';
+    if (!it || !somebody()) return 'still';
     if (!told) return 'active';
     try { return it.level(); } catch (e) { fail(e); return 'active'; }   // (the next one, without it, comes soon)
   }
@@ -220,13 +224,13 @@ export function createWeatherSlot({ controls, bigSnow = null, load, store, idle,
   // A page job always supplies its own start. Only a host with settings
   // needs the commands and the distinction between an edit and a relay.
   const host = controls?.({ saved, options, inForce, endAt, set, tellAgain,
-    available: () => load, settle: start => { settling = start; }, follow: value => { rules = value; } });
+    available: () => load, somebody, level, made: () => it, due: () => !!load && !failed && (!!it || wanted()), settle: start => { settling = start; }, follow: value => { rules = value; } });
   const none = () => null;
   return { on, options, chosen, set, show, step, draw, level, counts, code, destroy,
-    ...(host ?? { begins: none, adds: none, stops: none }) };
+    ...(host ?? { begins: none, adds: none, stops: none, needs: none }) };
 }
 
-export function weatherControls({ saved, options, inForce, endAt, set, tellAgain, available, settle, follow }) {
+export function weatherControls({ saved, options, inForce, endAt, set, tellAgain, available, somebody, level, made, due, settle, follow }) {
   let rules;
   // Since when it snows, for a choice that begins a snowfall: from now on. Where it snows already, from now on without a break, it is the snowfall there is, with what somebody asked for in it.
   function startsAt(wall) {
@@ -256,10 +260,26 @@ export function weatherControls({ saved, options, inForce, endAt, set, tellAgain
   }
   const stops = () => {
     const wall = Date.now();
-    return available() && cast.length && snowToStop(inForce(wall), wall).canStop ? { ended: wall } : null;
+    return available() && somebody() && snowToStop(inForce(wall), wall).canStop ? { ended: wall } : null;
   };
+  // For a host that gives a screen with nobody on it only the frames it needs (also asked while it is paused): 'frames' while it snows and that is to be seen, or any of the snow changes; 'look' while what may lie there keeps
+  // still or it snows and nothing of that shows, so that a frame is due only once something around it is another; null: there is nothing of it. What it will do is known from the clock.
+  function needs() {
+    if (!due() || !somebody()) return null;
+    const wall = Date.now(), now = inForce(wall), it = made();
+    if (it && level() !== 'still') return 'frames';
+    if (!isWeather(now.kind)) return null;
+    const { lies, melts } = SNOW_TIMES.melting;
+    if (snowsUntil(wall, now.often, now.started, now.ended) > wall) return it?.brings?.() === false ? 'look' : 'frames';
+    const { last } = snowedBetween(wall - lies - melts, wall, now.often, now.started, now.ended), ago = last === null ? Infinity : wall - last;
+    if (!it) return last === null ? null : 'frames';
+    if (!it.any?.()) return last === null ? null : 'look';
+    return ago < SETTLES || ago >= lies ? 'frames' : 'look';
+  }
   return {
-    begins, adds, stops, inForce,
+    begins, adds, stops, needs, inForce,
+    // Whether any of it is to be seen, in the air or lying.
+    seen: () => !!made()?.any?.(),
     // Whether it may snow in that mode of the screen (null: in none). And null for an answer where there is no weather at all.
     snowsIn: mode => (available() ? isWeather(mode && rules ? rules.kind(null, mode) : saved.kind) : null),
     edit(next, wall) {
@@ -270,10 +290,11 @@ export function weatherControls({ saved, options, inForce, endAt, set, tellAgain
     follow(makeRules, stop) {
       rules = makeRules({ saved, options, inForce, snowsUntil, snowsAlways, snowedBetween, times: SNOW_TIMES, stop });
       follow(rules);
-      return mode => {
+      // mode: the screen's from now on. change(): changes the switches of the modes, `first` before there was any picture.
+      return (mode, change, first) => {
         const wall = Date.now();
-        rules.mode(mode, wall);
-        tellAgain(wall, endAt(wall));
+        if (first) rules.begin(change);
+        else if (rules.mode(mode, wall, change)) tellAgain(wall, endAt(wall));
       };
     },
   };

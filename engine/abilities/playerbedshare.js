@@ -6,7 +6,7 @@
 // so either can wake, or be taken away, by itself. The bed belongs to neither: it looks who still sleeps
 // in it. One that is left alone has the whole blanket, and with the last one it goes.
 
-import { modeOf } from '../modes.js';
+import { modeOf, screenMode } from '../modes.js';
 import { clockNow } from '../clock.js';
 import { env, animate, tick, wait, lerp, easeOut, easeInOut, stoppable } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
@@ -32,7 +32,7 @@ const TOGETHER = 4000;           // ms they sleep on at least once they both do
 // Not too big for it, and none that hovers: that one has no use for a bed. Nor one whose person has switched naps or beds off for it. Free, or just
 // going to sleep itself, and nobody has asked it yet.
 const small = ({ half, body, legs }) => half <= 9 && body + legs <= 22;
-const goes = (me, o) => o !== me && modeOf(o) !== 'wild' && o.anchor && small(sizeOn(me, o, baseOf(me.anchor))) && !airborne(o.design) && !o.evil && o.anchor.rest !== 'hang'
+const goes = (me, o) => o !== me && (modeOf(o) !== 'wild' || !import.meta.companionsEmbed && screenMode.verdict) && o.anchor && small(sizeOn(me, o, baseOf(me.anchor))) && !airborne(o.design) && !o.evil && o.anchor.rest !== 'hang'
   && Math.hypot(o.x - me.x, o.y - me.y) <= NEAR * me.s && can(o, 'nap') && !(possible(o.design, 'bed') && !can(o, 'bed'))
   && !bedOf(o) && !booked(o) && (o.napping ? !o.sleeping : !!hooks.joins?.(o, me));
 // Where it waits until there's room for it, beyond the end of the bed as that will be: its middle, from the bed's x.

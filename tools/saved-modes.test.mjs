@@ -82,8 +82,9 @@ test('the runtime gets all of it in one, without what cannot be read', () => {
     'modes.all': '{"wild":{"does:jetpack":false}}', 'modes.of.bit': '{"wild":{"idle:juggle":true}}', 'modes.of.my-aaaaaaaaaaaa': '{}', 'modes.of.fox': '[]', 'modes.of': '{"x":1}', 'activity': '{}',
   }), {
     ambient: { on: { snow: true }, its: {} }, 'own-1': { on: {} }, all: { wild: { 'does:jetpack': false } },
-    of: { bit: { wild: { 'idle:juggle': true } }, 'my-aaaaaaaaaaaa': {} },
+    of: { bit: { wild: { 'idle:juggle': true } }, 'my-aaaaaaaaaaaa': {} }, taken: true,
   });
+  assert.equal('taken' in modesIn({ 'modes.ambient': '{"on":{"snow":true}}' }), false, 'the settings from before it count');
 });
 
 test('it counts where it is in force and the settings from before were taken over', () => {

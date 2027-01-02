@@ -13,6 +13,7 @@
 // `world.screen` while it runs to close a window or resize the screen. What goes wrong inside a run
 // (the runtime logs it and lives on) is collected in `world.errors`. So is any change to what somebody was
 // drawn with (`me.rig`): it is kept for the next frame, so here it's frozen.
+// With MODES_IN_FORCE=1 before the command a person could change the modes (engine/saved-modes.js) and hasn't: any test once more with that.
 import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { randomFrom, seedOf } from '../../preview/gallery/random.js';
@@ -73,6 +74,7 @@ export const WINDOW = { id: 'window', kind: 'edge', x1: 100, x2: 1500, y: 500 };
 // These companions on a screen, not living a life of their own (alive: false) unless asked to. `host`: an input or parts of a
 // world in the place of these here. `weather`: what a host brings for it. `storage`: its storage ({ get, set }), else none.
 // `layered`: its windows lie over each other, and over whoever is on them (engine/cover.js). `canvas`: another one, that keeps what is painted (PaintedCanvas in ../live-runtime.mjs).
+// `host.bind(runtime)`: what a host does with it before it starts.
 // `start`: what the clock begins with (later than the last world's end, where a move keeps the time of the whole page's last one).
 export async function live(companionsHere, { surfaces = [WINDOW], occluders = [], floor = {}, home = null, width = 1600, height = 900, size = 4, alive = false, seed = 'live', weather = null, storage = null, start = 100000, options = {}, host = {}, layered = false, canvas = new Canvas(), restingPointer = false } = {}) {
   const real = { random: Math.random, error: console.error, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
@@ -179,6 +181,8 @@ export async function live(companionsHere, { surfaces = [WINDOW], occluders = []
       options: { size, alive, companions: companionsHere, language: 'en', ...options },
     });
     world.runtime = runtime;
+    if (process.env.MODES_IN_FORCE) runtime.setModes?.({ taken: true }, { inForce: true });
+    host.bind?.(runtime);
     runtime.start();
   } catch (e) { await world.close(); throw e; }
   return world;

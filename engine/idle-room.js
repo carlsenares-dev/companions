@@ -7,7 +7,7 @@ import { FARTHEST } from './rig.js';
 import { baseOf } from './travel.js';
 import { unseen } from './cover.js';
 import { hatAside, hatHeight } from './outfits.js';
-import { modeOf } from './modes.js';
+import { modeOf, screenMode } from './modes.js';
 import { ability } from './abilities.js';
 
 export function idleFitsRoom(me, id) {
@@ -19,8 +19,8 @@ export function idleFitsRoom(me, id) {
   if (!q) return true;
   // (Companions made from a plan share its entry: their bodies all have its measures.)
   const whole = (IDLE_REACH[me.design.plan] || IDLE_REACH[me.design.id])?.[id];
-  // In Ambient an animation with a calm way does that one, which mostly takes far less room.
-  const reach = (modeOf(me) === 'ambient' && whole?.small) || whole;
+  // In Ambient an animation with a calm way does that one, which mostly takes far less room. (Not where a person lets it grow there.)
+  const reach = (modeOf(me) === 'ambient' && !(!import.meta.companionsEmbed && screenMode.verdict?.mayGrow(me, id)) && whole?.small) || whole;
   // Where room is given or windows cover it, it has to stay where it is.
   const limited = q.room != null;
   if (!reach) return !limited && !hidden;

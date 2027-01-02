@@ -153,6 +153,23 @@ test('when the window goes away (the settings window closed), whoever stood on i
   assert.ok(await d.until(() => standsOn(me) === 'floor', 15000));
 });
 
+test('a window is covered and then goes away: whoever stood on it lands, and doesn\'t set off again because of where it was before', async t => {
+  const covered = world([400, 280, 1100, 780], [300, 200, 1200, 900]), d = await desktop(t, ['bit'], world([400, 280, 1100, 780])), [me] = d.cast;
+  covered.occluders[1].z = 9;                              // (the larger one is in front)
+  await d.run(100);
+  seat(me, 700);
+  d.runtime.commands.run(me, g => wait(4000, g));          // (in the middle of something, so that it stays for now)
+  await d.run(66);
+  d.show(covered);
+  assert.equal(await d.until(() => me.lost, 1500), true, 'it knows that nobody sees it there');
+  assert.equal(standsOn(me), 'win:0:top');
+  d.show(JSON.parse(JSON.stringify(world([1000, 500, 1400, 900])).replaceAll('win:0', 'win:2')));      // (another window, so there is somewhere to go)
+  assert.equal(await d.until(() => me.y >= BOTTOM - 1, 5000), true, 'it fell to the floor');
+  const { x } = me;
+  await d.run(1500);
+  assert.deepEqual([me.x, standsOn(me)], [x, 'floor'], 'it stays where it landed: that place is a good one');
+});
+
 test('without a bar down there the very edge of the screen is the floor: they choose it, stand on it to the last pixel, and stay', async t => {
   const d = await desktop(t, ['bit', 'clawd', 'dino'], world(), { gatherings: 'never' });      // (nobody is asked to make room for a game on the way)
   await d.run(100);

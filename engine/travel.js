@@ -108,7 +108,7 @@ async function journey(spot, g, how, ownHop, checked, purpose) {
   }
   // A companion that can't walk goes its own way for everything; a flier flies instead of
   // hopping from surface to surface.
-  const style = walkStyle(me.design), own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
+  const style = walkStyle(me.design), own = itsWay(me);
   if (!checked?.choice && own && ((style === 'none' && (way === 'walk' || way === 'hop')) || ((style === 'none' || style === 'fly') && way.route))) way = own;
   trip.what.id = way.route ? 'route' : way.name ?? way;
   const record = open([g], trip);
@@ -164,6 +164,10 @@ export function goalOrShow(me, spot) {
   if (!at) me.alpha = 1;
   return at;
 }
+
+// Its own way, which whoever can't walk goes everywhere. (Like a walk that has no switch, a mode leaves it alone: only what is switched off for that
+// very way counts. So it is with how somebody comes down.)
+export const itsWay = me => readyTravel(me.design).find(w => can(me, w, true) && ability(w)?.travel);
 
 // The general ways and how likely each is, going up, down or across. The order is also the order
 // a companion prefers them in (generalWay).
@@ -311,7 +315,7 @@ async function hopAlong(ledge, goal, g) {
 
 // One that can't walk goes its own way even for a short move along its surface.
 async function blinkTo(ledge, goal, g) {
-  const me = g.me, own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
+  const me = g.me, own = itsWay(me);
   if (own) await ownTrip(own, { ledge, dx: goal, rest: 'stand' }, g);
   else { const geo = ledge.geom(); if (!geo) return false; me.x = geo.x1 + goal; }
   return true;
@@ -408,8 +412,8 @@ const restOn = (me, ledge) => (ledge === FLOOR || airborne(me.design) ? 'stand' 
 // How it comes down from high up: a way of its own that goes down, else a flier's own way, else the parachute.
 // `falling`: it is in the air already. Then none of its own, as many of those go up first.
 export function wayDown(me, falling = false) {
-  const ways = falling ? [] : readyTravel(me.design).filter(way => can(me, way));
-  return ways.find(way => ability(way)?.down) ?? (/^(fly|none)$/.test(walkStyle(me.design)) && ways.find(way => ability(way)?.travel) || (can(me, 'parachute') ? 'parachute' : 'fall'));
+  const ways = falling ? [] : readyTravel(me.design).filter(way => can(me, way, true));
+  return ways.find(way => ability(way)?.down) ?? (/^(fly|none)$/.test(walkStyle(me.design)) && ways.find(way => ability(way)?.travel) || (can(me, 'parachute', true) ? 'parachute' : 'fall'));
 }
 
 // `dropped`: it was let go of. What was aimed at is what is nearest to its feet: a surface across its

@@ -53,6 +53,7 @@ test('the runtime view leaves the original saved texts available for editing', (
     all: { ambient: { 'does:jetpack': false } },
     of: { 'future-companion': { 'own-morgen': { 'does:雪': false }, wild: { [FIGHTS]: true } } },
     'own-morgen': { on: { 'future-event': true }, later: [4] },
+    taken: true,
   });
   assert.deepEqual(saved, before);
 });

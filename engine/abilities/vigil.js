@@ -28,7 +28,7 @@ function keptBasin(me) { return Object.defineProperty(basinProp(me), 'hidden', {
 // It between his head (0) and the tip of the lance (1).
 function hangs({ lance, basin }, k) {
   basin.x = lerp(0, lance.x, k);
-  basin.y = lerp(-HEAD, lance.y - LONG + 2, k) - 4 * Math.sin(Math.PI * k);
+  basin.y = lerp(-HEAD, lance.y - LONG + 3, k) - 4 * Math.sin(Math.PI * k);
 }
 
 export default {

@@ -22,7 +22,7 @@ import { sameSurface } from '../abilities/company.js';
 import { fightBegins } from '../abilities/snowballfight.js';
 import { fightsWithin, snowFight } from './fight.js';
 import { isHidden, whileAllSeen } from './hidden.js';
-import { alone, bothHaveSnow, canCome, canLie, enough, friendFor, had, inIt, onItsOwn, showsAt, snowFor, soloPlay, standsInIt } from './moves.js';
+import { alone, bothHaveSnow, canCome, canLie, enough, friendFor, had, inIt, isAsked, onItsOwn, showsAt, snowFor, soloPlay, standsInIt } from './moves.js';
 
 const FAR = 1e6;                                          // (farther than any page is wide: more than all else that makes a place worse)
 
@@ -146,7 +146,7 @@ export function createGoingUp({ kind, lies, due, places, isParent, builds, build
   // (For two who were asked to nobody else joins in with them, but who is free steps aside all the same: no `me`.)
   const canGo = (o, me = null) => hooks.joins?.(o, me) ?? false;
   // (For the snowman, which there is once in a snowfall, also those that have just done something in the snow: where many are, that's nearly everybody.)
-  const joins = (o, me, man) => o !== me && can(o, 'weather') && !o.evil && (man || !had(o)) && canGo(o, me);
+  const joins = (o, me, man) => o !== me && can(o, 'weather', isAsked(me)) && !o.evil && (man || !had(o)) && canGo(o, me);
   const friendsOf = (me, man) => cast.filter(o => joins(o, me, man)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
 
   // What two could do now. (Not a snowman when there was no place for one just now.)

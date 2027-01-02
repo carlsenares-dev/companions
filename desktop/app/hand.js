@@ -97,6 +97,9 @@ export function createHand({ page, tell }) {
       held = { grab, turn, pointer: NATIVE, companion: id };
       if (!worked) over();
     },
+    // The grab of a companion that came here in the hand, if it is still in it: the app ends that one. (Of one that began here the app
+    // may not know yet, and the browser ends it.)
+    brought: () => (held?.pointer === NATIVE ? held.grab : null),
     // That companion isn't in the hand any more: it has another design now, or it stopped. The app hears it.
     lost(id) { if (held?.companion === id) over(); },
     // It went on to another monitor, in the hand (or was taken off the screen): the app knows.
