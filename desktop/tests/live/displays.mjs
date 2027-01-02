@@ -14,6 +14,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { freshFolder } from '../../../tools/lib/out-folder.mjs';
 import { readOptions, refuse } from '../../../tools/soak/options.mjs';
@@ -21,8 +22,8 @@ import { decodePng } from '../../../web/test/png.mjs';
 import { programOf, startApp } from './app.mjs';
 import { buildApp } from './built.mjs';
 import { allDesigns, castOf, designOf } from './cast.mjs';
+import { NotTested } from './driving.mjs';
 import { shareOf } from './log.mjs';
-import { openDisplays } from './other-displays.mjs';
 import { cardHere } from './painted.mjs';
 import { take, WINDOW } from './picture.mjs';
 import { reportFiles } from './reports.mjs';
@@ -34,6 +35,23 @@ const ROOT = path.resolve(import.meta.dirname, '../../..'), LONGEST = 20 * 60000
 const usage = 'node desktop/tests/live/displays.mjs [--app <a copy built for the live test>] [--note <text>] [--out <folder>]';
 const options = readOptions(usage, { app: 'path', note: 'text', out: 'path' }, process.argv.slice(2));
 if (process.platform !== 'darwin' || !lentOut()) refuse('This changes the displays of the whole Mac and uses its pointer: it runs only on a Mac that GitHub lends out.', usage);
+
+function openDisplays(tmp) {
+  const program = path.join(tmp, 'live-test-displays');
+  execFileSync('xcrun', ['swiftc', '-O', '-swift-version', '5', '-suppress-warnings', '-o', program, path.join(import.meta.dirname, 'displays.swift')], { stdio: 'inherit' });
+  return {
+    look: pid => JSON.parse(execFileSync(program, ['list', String(pid)], { encoding: 'utf8', timeout: 20000 })),
+    // (What was changed lasts as long as the program that did it.)
+    async change(...how) {
+      const child = spawn(program, how, { stdio: ['pipe', 'pipe', 'inherit'] }), gone = new Promise(resolve => child.once('close', resolve));
+      child.stdin.on('error', () => {});
+      const line = await Promise.race([new Promise(resolve => createInterface({ input: child.stdout }).once('line', resolve)), gone.then(() => null), sleep(20000, null, { ref: false })]);
+      const { error = null } = line ? JSON.parse(line) : { error: 'its helper said nothing' };
+      if (error) { child.kill('SIGKILL'); throw new NotTested(error); }
+      return async () => { child.stdin.end(); await Promise.race([gone, sleep(5000, null, { ref: false })]); child.kill('SIGKILL'); };
+    },
+  };
+}
 
 const out = freshFolder(options.out ?? path.join(ROOT, 'displays')), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'companions-displays-'));
 const colorsOf = id => Object.values(designOf(id).body.palette ?? {}).map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));

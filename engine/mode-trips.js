@@ -448,4 +448,4 @@ function bumble(me, distance) {
 }
 
 export const trips = { note, quiet, go, land, room, place, plan, calmly: bumble, recolor, substitute, friends, rescue, compare,
-  approach, edgeLeg, floorTime, off, due, back, breath, far, glance, pull, step, takesSteps, underway, onItsWay };
+  approach, edgeLeg, floorTime, off, due, back, breath, far, glance, pull, step, takesSteps, underway };

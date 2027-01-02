@@ -14,7 +14,7 @@ const END: u8 = 8;
 
 /// One window. Its native owner keeps this alive through the last style change.
 pub(super) struct Input {
-    pub id: isize,
+    id: isize,
     pub ignore: Arc<AtomicBool>,
 }
 
