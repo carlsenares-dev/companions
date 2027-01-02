@@ -31,7 +31,6 @@ const usesDynamite = brings => brings === 'dynamite' || brings === 'blastjump';
 
 // Two who do a big attack together, and whom they do it to. The first one fights, the second one comes.
 const COUPLES = [
-  { id: 'bits', who: ['bit', 'byte'], against: d => isGod(d), foe: 'zeus' },
   { id: 'twins', who: ['apollo', 'artemis'], against: d => !isMighty(d), foe: 'cerberus' },
   { id: 'lovers', who: ['aphrodite', 'ares'], against: () => true, foe: 'zeus' },
 ];

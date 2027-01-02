@@ -17,27 +17,13 @@ import { hash } from './core.js';
 export const ODDS = {
   help: [0, 0.15, 0.35, 0.6, 0.85],       // somebody comes to help, after so many wins of the gods in a row (the last one: and after any more)
   anybody: 3,                             // ... from so many on not only a friend, but whoever is watching
-  pair: 0.5,                              // two who have an attack of their own do it, whatever the count, when both are here
   big: 0.5,                               // a god ends it with its big attack, if its last win wasn't by that
   together: 1 / 3,                        // ... and another god comes for it, where the two have one together
   strong: 0.5,                            // one who could stand up to a god beats one who couldn't (0.5: even)
 };
 
-// What becomes of a big attack on a god, in 100: it hits, the god dodges it, blocks it, or sends it back. That follows from who the god is: those with
-// a shield (and Zeus, who catches it), the quick ones, and the others. One row for each kind of attack there is.
-const OUTCOMES = ['hits', 'dodged', 'blocked', 'returned'];
-const AGAINST = {
-  pair: { shield: [50, 5, 25, 20], quick: [50, 40, 10, 0], other: [50, 20, 30, 0] },
-};
-const KINDS = { ares: 'shield', athena: 'shield', zeus: 'shield', hermes: 'quick', artemis: 'quick', cupid: 'quick' };
-export function becomes(attack, god, draw) {
-  let left = 100 * draw;
-  return OUTCOMES.find((_, i) => (left -= AGAINST[attack][KINDS[god] ?? 'other'][i]) < 0) ?? OUTCOMES[0];
-}
-
-// What can end it besides the god itself, the first one first (fight-help.js: what each needs to be played). Of these only an attack that hits can be
-// seen so far: one that wouldn't doesn't begin, and the god ends it.
-export const ENDS = ['pair', 'help'];
+// What can end it besides the god itself, the first one first (fight-help.js: what each needs to be played).
+export const ENDS = ['help'];
 
 // ---------- who is who ----------
 const fightOf = me => me.design.fight ?? {};
@@ -57,7 +43,7 @@ export const mayHelp = (me, { friend, watches, wins }) => !isGod(me) && (friend 
 
 // ---------- at the bow ----------
 // A draw of its own for each thing, all from the one number a fighter has drawn anyway: so none of them takes a turn from the dice of the fight.
-const THINGS = ['big', 'help', 'together', 'strong', 'pair', 'against'];
+const THINGS = ['big', 'help', 'together', 'strong'];
 const drawn = (roll, thing) => hash(Math.floor(roll * 2 ** 31), THINGS.indexOf(thing) + 1);
 
 // How this one is settled: null where the two are even. rolls: the number each of them has drawn (0 to 1); wins: how many the gods have won in a row;
@@ -65,9 +51,8 @@ const drawn = (roll, thing) => hash(Math.floor(roll * 2 ** 31), THINGS.indexOf(t
 //   winner      who wins it, unless something strikes the god first
 //   god         the god in it, where there is one. Then also:
 //   big         it ends it with its big attack; together: and with another god
-//   pair        the other one and a friend who has an attack together with it do that: what becomes of it (OUTCOMES), or null
 //   help        somebody comes and saves the other one from the last blow
-// As it goes on: lastHit, it comes to the last exchange now; waits, somebody can still come to it; checked, nobody is asked any more.
+// As it goes on: lastHit, it comes to the last exchange now; checked, nobody else is asked for help any more.
 export function atTheBow(fighters, rolls, { wins = 0, bigLast = [], plan = {} } = {}) {
   const [a, b] = fighters, gods = fighters.filter(isGod);
   if (even(a, b)) return null;
@@ -76,7 +61,6 @@ export function atTheBow(fighters, rolls, { wins = 0, bigLast = [], plan = {} } 
     return { god, winner: god, wins, lastHit: false, checked: false,
       big: draw('big') < (bigLast.includes(god.design.id) ? 0 : ODDS.big),
       together: draw('together') < ODDS.together,
-      pair: draw('pair') < ODDS.pair ? becomes('pair', god.design.id, draw('against')) : null,
       help: draw('help') < ODDS.help[Math.min(wins, ODDS.help.length - 1)],
       ...plan };
   }

@@ -36,8 +36,8 @@ test('friends are built in, mutual and listed only once', async () => {
   assert.ok(!friendsOf('bee').includes('frog'));
 });
 
-// Somebody comes to help, and the god ends it with its big attack, or with a blow; or nobody comes. (Never as the two with an attack of their own.)
-const big = { pair: null, help: true, big: true, together: false }, blow = { ...big, big: false }, alone = { ...big, help: false };
+// Somebody comes to help, and the god ends it with its big attack, or with a blow; or nobody comes.
+const big = { help: true, big: true, together: false }, blow = { ...big, big: false }, alone = { ...big, help: false };
 const how = wants => (wants.big ? 'its big attack' : 'a blow');
 async function match({ wants = blow, storage = new Map([[wins, '4']]), pair = ['ares', 'bit'], extras = ['byte'], side = 1,
   on = 'floor', from = on, surfaces, shown = false, seed } = {}, check) {

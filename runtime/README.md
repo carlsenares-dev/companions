@@ -63,13 +63,9 @@ which things come. The rule stands there in ten lines. In short:
 - Everything is settled at the bow, each thing by a draw of its own: whether somebody comes to help (0%, 15%, 35%, 60% or 85%
   after zero, one, two, three or at least four wins of the gods in a row) and whether the god ends it with its big attack
   (one time in two, and never when its last win was by that) or with a blow.
-- Two who have an attack of their own (Bit and Byte: `with` in a design's `fight`) do that one time in two when both are there and have room for
-  it, whatever the count. What becomes of it follows from the god: it hits every other time; else the god dodges it, blocks it or sends it back. Those three can't be
-  seen yet: the attack isn't begun then, and the god ends it.
 - It comes to the last exchange at the blow that would decide it, or with the time up. The nearest free friend (`engine/friends.js`) with a way
   behind the god comes then, from three wins on also somebody who is watching. It saves the other one from that
   blow, strikes the god from behind, and helps its friend up at the end. It has a run of its own: when it leaves, the god ends it all the same.
-- Only an impact the attack itself reports (`strike`) beats a god. One that ends without it, because the friend leaves, say, or the window goes, hasn't hit.
 - A god whose big attack has no room, or isn't to be had with less flashing, ends it with a blow.
 - The result counts from the blow or the attack that strikes (`commit` in `engine/fights.js`, which writes the count, too). When one of
   the two leaves before that, nobody has won and the count stays. After it, it stands.

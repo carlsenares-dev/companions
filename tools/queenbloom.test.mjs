@@ -203,7 +203,7 @@ test('both friends ride until landing and Byte still helps Bit up', async () => 
     world.place('byte', 'floor', 310);
     await world.play(250);
     const random = Math.random;
-    Math.random = () => rollFor({ pair: null, help: true, big: true }, { wins: 4, god: 'persephone' });
+    Math.random = () => rollFor({ help: true, big: true }, { wins: 4, god: 'persephone' });
     world.runtime.commands.startDuel(A, B);
     await world.until(duelOn, 2000);
     Math.random = random;

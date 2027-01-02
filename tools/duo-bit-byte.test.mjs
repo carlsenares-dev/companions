@@ -11,7 +11,7 @@ import { props, drawStage } from '../engine/stage.js';
 import { loadAbilities, ability } from '../engine/abilities.js';
 import { OUTFITS } from '../engine/outfits.js';
 import { lookFor, skinsFor } from '../engine/skins.js';
-import { togetherOnce, watch } from '../engine/fights.js';
+import { togetherOnce } from '../engine/fights.js';
 import { goNear, hooks } from '../engine/acts.js';
 import { duelOn, bigAttack } from '../engine/duel.js';
 import { togetherOf } from '../engine/fight-help.js';
@@ -336,75 +336,3 @@ test('a tumble keeps other games out and a Show me starts with a fall', async ()
     assert.ok(answer.played);
   } });
 });
-
-// `evil`: who of them is.
-async function finish(fighter, helper, { evil = null, spectator = false } = {}) {
-  const storage = new Map([['gods.wins', '4']]);
-  const world = await live(['ares', fighter, helper, ...(spectator ? ['cat'] : [])], { storage, alive: !!evil, options: { gatherings: 'never' } });
-  try {
-    const [god, winner, friend] = ['ares', fighter, helper].map(world.me);
-    if (spectator) world.place('cat', 'floor', 1380);
-    for (const [me, x] of [[god, 740], [winner, 930], [friend, 310]]) world.place(me.design.id, 'floor', x);
-    await world.play(250);
-    if (evil) world.me(evil).evil = { until: Infinity, chased: new Set(), calmDown() {} };
-    world.runtime.commands.startDuel(god, winner);
-    await world.until(duelOn, 2000);
-    const D = duelOn();
-    D.favor.pair = 'hits';
-    await world.until(() => Number.isFinite(D.endAt), 6000);
-    const random = Math.random;
-    if (spectator) {
-      world.runtime.commands.run(world.me('cat'), g => watch(g, D));
-      // Include everyone watching in the choice at the start of unleash.
-      Math.random = () => !D.ultra && D.f.get(winner).doing === 'attacks together' ? 0 : random();
-    }
-    for (const f of D.f.values()) f.hp = 3;
-    D.endAt = world.now;
-    await world.until(scene, 10000);
-    Math.random = random;
-    assert.equal(D.help.me, friend);
-    assert.ok(D.help.hit);
-    await world.play(4750);
-    assert.ok(scene() && D.ultra.struck.has(god) && god.y < winner.y - 100 && Math.cos(god.rot) < -.95,
-      'the god took the blow before turning upside down');
-    await world.play(1020);
-    assert.equal(!!god.pose.sit, !evil);
-    assert.ok(god.pose.eyes === 'closed' && god.jump === 0);
-    if (evil) {
-      let sits = 0, seated = false;
-      await world.until(() => {
-        if (god.pose.sit && !seated) sits++;
-        seated = god.pose.sit;
-        return god.alpha === 0;
-      }, 6000);
-      assert.equal(sits, 1);
-      await world.until(() => D.result && !god.evil && god.alpha === 1, 12000);
-    } else {
-      await world.until(() => {
-        if (!D.result) assert.ok(god.pose.sit && !god.jump, 'stays seated until helped up');
-        if (!D.result && !D.ultra.on) assert.equal(god.tint?.('#336699') ?? '#336699', '#336699', 'no second hit flash during the cheers');
-        return D.result && winner.idle;
-      }, 20000);
-    }
-    assert.deepEqual(world.errors.map(String), []);
-    assert.equal(D.result.winner, winner);
-    assert.ok(D.result.assisted && (evil ? !D.met && !!D.result.ko === (evil === 'ares') : D.met) && !D.bowed);
-    assert.deepEqual([...D.ultra.struck].map(o => o.design.id), spectator ? ['ares', 'cat'] : ['ares']);
-    if (spectator) {
-      const cat = world.me('cat');
-      await world.until(() => cat.idle, 10000);
-      assert.ok(cat.anchor && cat.alpha === 1 && !cat.tint);
-      assert.deepEqual(world.errors.map(String), []);
-    }
-    assert.equal(storage.get('gods.wins'), '0');
-  } finally { await world.close(); }
-}
-
-test('Byte opens the guard for the real shared finish', () => finish('bit', 'byte'));
-test('Bit opens the guard for the real shared finish', () => finish('byte', 'bit'));
-test('the pair against an evil opponent makes it sit once before it pops', () => finish('bit', 'byte', { evil: 'ares' }));
-test('an evil one of the pair makes the opponent sit once before it pops', async () => {
-  await finish('bit', 'byte', { evil: 'bit' });
-  await finish('byte', 'bit', { evil: 'byte' });
-});
-test('a spectator struck by a flying zero recovers outside the two fighter runs', () => finish('bit', 'byte', { spectator: true }));

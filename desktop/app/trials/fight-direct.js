@@ -93,11 +93,11 @@ export function equip(c, all) {
 // Where a god meets one that isn't: { plan, wins } for the duel. What isn't in the plan is drawn as anywhere; the wins are only taken as given for this
 // one fight, and nothing of it is counted.
 export function ending(c) {
-  const alone = { pair: null, help: false, together: false }, by = { chance: {}, three: { wins: 3 }, big: { plan: { ...alone, big: true } }, blow: { plan: { ...alone, big: false } } };
+  const alone = { help: false, together: false }, by = { chance: {}, three: { wins: 3 }, big: { plan: { ...alone, big: true } }, blow: { plan: { ...alone, big: false } } };
   if (c.do === 'fight') return by[c.end] ?? {};
   if (c.do === 'big') return by.big;
-  if (c.do === 'friend') return { wins: 4, plan: { ...alone, help: true, big: c.end === 'big' } };
-  if (c.do === 'together') return { plan: { ...alone, big: true, together: true, pair: 'hits' } };
+  if (c.do === 'friend') return { wins: 4, plan: { help: true, together: false, big: c.end === 'big' } };
+  if (c.do === 'together') return { plan: { big: true, help: false, together: true } };
   return {};
 }
 
@@ -284,7 +284,7 @@ const friend = (c, D, { me, third }) => comes(D, me, D.favor.god, third, () => !
 
 function together(c, D, { sides, third }) {
   const { left, right } = sides, couple = coupleOf(c).id;
-  if (couple !== 'twins') return comes(D, left, right, third, () => !!D.help);
+  if (couple === 'lovers') return comes(D, left, right, third, () => !!D.help);
   D.f.get(left).hp = 0.5;
   return blowFor(D, left, right, third, { came: () => D.favor.lastHit || !!D.ultra, late: now => { D.endAt = now; } });
 }

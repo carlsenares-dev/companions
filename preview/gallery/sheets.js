@@ -2785,7 +2785,7 @@ const STRIPS = [
     async run(g, w, [foe, friend]) {
       friend.me.idle = true;
       let helping;
-      const fight = fights.duel(g, foe, { hits: [1, 1], area: pictureOf(w), ledges: () => [FLOOR], wins: 4, plan: { pair: null, help: true, big, together: false },
+      const fight = fights.duel(g, foe, { hits: [1, 1], area: pictureOf(w), ledges: () => [FLOOR], wins: 4, plan: { help: true, big, together: false },
         runHelper(me, action) { helping = action(friend); } });
       const D = fights.duelOn();
       while (!D.over) {

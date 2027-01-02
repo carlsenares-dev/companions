@@ -11,7 +11,7 @@ registerHooks({ load(url, context, next) {
 } });
 const { live, designs, ids } = await import('./lib/live.mjs');
 const { rollFor } = await import('./lib/rolls.mjs');
-const { ODDS, atTheBow, becomes, isStrong, mayBegin } = await import('../engine/who-wins.js');
+const { ODDS, atTheBow, isStrong, mayBegin } = await import('../engine/who-wins.js');
 const { duelOn } = await import('../engine/duel.js');
 const { screenMode } = await import('../engine/modes.js');
 const { props } = await import('../engine/stage.js');
@@ -28,25 +28,13 @@ test('each thing has the chance it should have, and none of them goes with anoth
     near(share(f => f.help), help, 0.01, `help after ${wins}`);
     near(share(f => f.big), 0.5, 0.01, 'the big attack');
     near(share(f => f.together), 1 / 3, 0.01, 'two gods');
-    near(share(f => f.pair), 0.5, 0.01, 'the attack of two');
-    for (const [a, b] of [['help', 'big'], ['help', 'together'], ['big', 'together'], ['pair', 'help'], ['pair', 'big']]) near(share(f => f[a] && f[b]), share(f => f[a]) * share(f => f[b]), 0.01, `${a} and ${b}`);
+    for (const [a, b] of [['help', 'big'], ['help', 'together'], ['big', 'together']]) near(share(f => f[a] && f[b]), share(f => f[a]) * share(f => f[b]), 0.01, `${a} and ${b}`);
     assert.ok(all.every(f => f.god === zeus && f.winner === zeus && f.wins === wins));
   }
   // (Not twice running. And whoever stands where makes no difference: it is the god's number.)
   for (const roll of rolls.slice(0, 2000)) {
     assert.equal(atTheBow([zeus, bit], [roll, 0.3], { bigLast: ['ares', 'zeus'] }).big, false);
     assert.deepEqual(atTheBow([bit, zeus], [0.9, roll], { wins: 4, bigLast: ['ares'] }), atTheBow([zeus, bit], [roll, 0.1], { wins: 4 }));
-  }
-});
-
-test('what becomes of an attack of two on a god follows from who the god is', () => {
-  const N = 40000, rows = { ares: [50, 5, 25, 20], athena: [50, 5, 25, 20], zeus: [50, 5, 25, 20], hermes: [50, 40, 10, 0], artemis: [50, 40, 10, 0], cupid: [50, 40, 10, 0] };
-  for (const god of GODS) {
-    const is = { hits: 0, dodged: 0, blocked: 0, returned: 0 }, wanted = rows[god] ?? [50, 20, 30, 0];
-    let begun = 0;
-    for (let i = 0; i < N; i++) { const { pair } = atTheBow([as(god), bit], [(i + 0.5) / N, 0.3]); if (pair) { begun++; is[pair]++; } }
-    Object.values(is).forEach((n, k) => near(n / begun, wanted[k] / 100, 0.015, `${god}, ${Object.keys(is)[k]}`));
-    assert.deepEqual([becomes('pair', god, 0), becomes('pair', god, 0.4999), becomes('pair', god, 0.9999)], ['hits', 'hits', wanted[3] ? 'returned' : 'blocked']);
   }
 });
 
@@ -150,12 +138,12 @@ test('an evil one goes for none of those, and has not chased them either; somebo
 
 // ---------- whole fights ----------
 // Two of them, and whoever else is there, from the bow to the end. during(world, D): called on every frame of it.
-async function fight(a, b, { wants = null, wins = 0, seed = 1, others = [], surfaces, on = surfaces?.[0].id ?? 'floor', friendOn = on, at = [620, 880], during = () => {}, after = () => {}, god = a, storage = new Map([['gods.wins', String(wins)]]) } = {}) {
+async function fight(a, b, { wants = null, wins = 0, seed = 1, others = [], surfaces, on = surfaces?.[0].id ?? 'floor', at = [620, 880], during = () => {}, after = () => {}, god = a, storage = new Map([['gods.wins', String(wins)]]) } = {}) {
   const all = [a, b, ...others], written = [];
   const store = { get: key => storage.get(key) ?? null, set(key, value) { written.push([key, value]); storage.set(key, value); } };
   const w = await live(all, { storage: store, seed: `${a}:${b}:${seed}`, ...(surfaces && { surfaces }), options: { gatherings: 'never' } });
   try {
-    all.forEach((id, i) => w.place(id, i > 1 ? friendOn : on, at[i] ?? 180 + 1240 * (i - 2)));
+    all.forEach((id, i) => w.place(id, on, at[i] ?? 180 + 1240 * (i - 2)));
     await w.play(300);
     const size = new Map(all.map(id => [id, w.me(id).s])), { random } = Math;
     if (wants) { const roll = rollFor(wants, { wins, god }); Math.random = () => roll; }
@@ -214,46 +202,21 @@ test('the chance of the strong ones, once it is another one: whoever is to win d
   } finally { ODDS.strong = 0.5; }
 });
 
-// Bit and Byte with the time up, each on the far side of the god from the other: what was settled about their attack, and what comes of it, from both
-// sides, for every kind of god, and also with no win of the gods before it.
 const timeUp = (w, D) => { if (D.endAt < Infinity) D.endAt = Math.min(D.endAt, w.now); };
-for (const [god, what] of [['zeus', 'hits'], ['zeus', 'dodged'], ['zeus', 'blocked'], ['zeus', 'returned'], ['hermes', 'hits'], ['hermes', 'dodged'], ['anubis', 'hits'], ['anubis', 'blocked']]) {
-  test(`the attack of Bit and Byte on ${god}: ${what}`, async () => {
-    for (const first of [true, false]) for (const wins of [0, 4]) {
-      const one = first ? 'bit' : 'byte', friend = first ? 'byte' : 'bit', hits = what === 'hits';
-      let began = false;
-      const { D, winner, struck, written } = await fight(...(first ? [one, god] : [god, one]), { wants: { pair: what, big: false }, god, wins, others: [friend], at: [740, 930, first ? 1360 : 310],
-        during(w, D) { timeUp(w, D); began ||= !!D.ultra?.friend; } });
-      assert.deepEqual([winner, struck, began, !!D.help], [hits ? one : god, hits, hits, hits], `${first}, ${wins}`);
-      assert.deepEqual(written, [hits ? '0' : String(wins + 1)]);
-      assert.ok(D.f.get(D.result.loser).hp === 0 && D.f.get(D.result.winner).hp > 0);
-    }
-  });
-}
-
-test('nobody has an attack of two alone: with the friend away, or asleep, the god wins', async () => {
-  for (const [others, asleep] of [[[], false], [['duck'], false], [['byte'], true]]) {
-    const { D, winner } = await fight('zeus', 'bit', { wants: { pair: 'hits', help: false }, others, during(w) { if (asleep) w.me('byte').sleeping = true; }, after(w) { if (asleep) w.me('byte').sleeping = false; } });
-    assert.deepEqual([winner, !!D.help], ['zeus', false]);
-  }
-});
-
 // A window closes as it comes to the end, or right after the impact. The one the two are on takes their place away: nobody has won then, unless somebody
-// had already. The one a friend is on takes the friend away. Any other one makes no difference.
+// had already. Any other one makes no difference.
 const edge = (id, x1, x2, y) => ({ id, kind: 'edge', x1, x2, y }), OWN = edge('own', 300, 1300, 560), OTHER = edge('other', 20, 260, 420);
-const AT_THE_END = D => D.favor?.ends, WON = D => D.won, CALLED = D => D.help?.booked;
-for (const [what, { which, moment, wants, winner: wanted, on = 'own', others = [], ...rest }] of Object.entries({
+const AT_THE_END = D => D.favor?.ends, WON = D => D.won;
+for (const [what, { which, moment, wants, winner: wanted }] of Object.entries({
   'their own, as it comes to the end, and a big attack was to come': { which: 'own', moment: AT_THE_END, wants: { big: true }, winner: null },
   'their own, as it comes to the end, and a blow was to come': { which: 'own', moment: AT_THE_END, wants: { big: false }, winner: null },
   'their own, right after the big attack has struck': { which: 'own', moment: WON, wants: { big: true }, winner: 'zeus' },
   'their own, right after the blow has struck': { which: 'own', moment: WON, wants: { big: false }, winner: 'zeus' },
   'another one, as it comes to the end, and a big attack was to come': { which: 'other', moment: AT_THE_END, wants: { big: true }, winner: 'zeus' },
   'another one, as it comes to the end, and a blow was to come': { which: 'other', moment: AT_THE_END, wants: { big: false }, winner: 'zeus' },
-  "the friend's, as it is called to the attack of the two": { which: 'other', moment: CALLED, wants: { pair: 'hits' }, winner: 'zeus', on: 'floor', others: ['byte'], friendOn: 'other', at: [560, 760, 140] },
-  "the friend's, right after the attack of the two has struck": { which: 'other', moment: WON, wants: { pair: 'hits' }, winner: 'bit', on: 'floor', others: ['byte'], friendOn: 'other', at: [560, 760, 140] },
 })) test(`a window closes: ${what}`, async () => {
   let gone = false;
-  const { winner, written } = await fight('zeus', 'bit', { wants: { help: false, ...(wants.pair ? {} : { pair: null, together: false }), ...wants }, surfaces: [OWN, OTHER], on, others, ...rest, during(w, D) {
+  const { winner, written } = await fight('zeus', 'bit', { wants: { help: false, together: false, ...wants }, surfaces: [OWN, OTHER], during(w, D) {
     timeUp(w, D);
     if (!gone && moment(D)) { gone = true; w.screen.surfaces.splice(w.screen.surfaces.findIndex(s => s.id === which), 1); }
   } });

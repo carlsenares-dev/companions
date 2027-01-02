@@ -332,7 +332,7 @@ function landed(D, A, B, S, fresh) {
   f.seen = S;
   if (counts || fresh) B.tint = litUp(B, !counts ? 110 : S.final || f.hp <= power ? 420 : 260);
   const comes = counts && f.hp <= power && fighterOf(D, A).hp > 0 && D.support?.askForHelp(D, B), last = f.stands && !D.gods && mayUnleash(D, f);
-  const kept = !last && (comes || D.favor?.winner === B || (D.favor?.god === A && (D.favor.waits || bigToCome(D))));
+  const kept = !last && (comes || D.favor?.winner === B || (D.favor?.god === A && bigToCome(D)));
   const decides = counts && !last && !kept && !D.gods && f.hp > 0 && f.hp <= power && !D.saves?.(B, S);
   if (counts || fresh) {
     const n = decides ? 2 : 1, at = S.at ?? S;                          // (a plain blow says where: on the head, at the feet)
@@ -928,7 +928,7 @@ async function attackIt(D, g) {
   if (m.odds) S.fate = chance(m.odds) ? 'hit' : 'out';
   if (deciding && S.fate === 'hit' && o.hp <= powerOf(m)) S.final = true;
   // (A god's last blow only comes where nothing else is to end it: it has come to the last exchange then.)
-  if (S.final && D.favor?.god === me && (D.support?.askForHelp(D) || D.favor.waits || bigToCome(D))) { D.favor.lastHit = true; return; }
+  if (S.final && D.favor?.god === me && (D.support?.askForHelp(D) || bigToCome(D))) { D.favor.lastHit = true; return; }
   if (S.final && mayUnleash(D, f) && chance(0.4)) { if (!D.gods) return unleash(D, g); D.gods.due = true; return; }
   if (!quick && !S.final && rangeOf(me) === 'near' && rangeOf(foe) === 'near' && !f.flies && !o.flies && o.doing === 'measures' && inReach(me, foe, DASH + 6) && chance(0.12)) return clash(D, g);
   await strike(D, g, m, S, quick ? 'quick' : S.final ? 'big' : null);
@@ -1143,7 +1143,7 @@ const bigToCome = D => !!D.favor?.big && !!D.support && !!hasBig(D, fighterOf(D,
 // Its ultra (an ability with ultra(g, targets, strike)): the other stands in awe, nothing else
 // lands, and it's aimed at the other, or now and then (1 in 3) at everyone watching too. The
 // ability calls strike(target) as its blast hits each one. True means the target took the blow
-// and goes down. An ultra that runs to its end delivers any strikes still due, except one on whoever is to win: that has only hit when it says so.
+// and goes down. An ultra that runs to its end delivers any strikes still due.
 // With `slips` the other gets out of its way when the ability asks, and it hits nobody (gods-finish.js).
 async function unleash(D, g, pair, slips) {
   D.undo?.(true);
@@ -1179,7 +1179,7 @@ async function unleash(D, g, pair, slips) {
     U.targets.forEach(o => pending.add(o));
     if (pair) await pair.play(g, U.targets, strike, stopped);
     else await ability(fighterOf(D, me).ultra).ultra(g, U.targets, strike, slips);
-    if (D.favor?.winner !== foe) pending.forEach(strike);
+    pending.forEach(strike);
   } finally {
     U.on = false;
     const down = D.support?.recover(D, U, pair, !D.live() || stopped());

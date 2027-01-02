@@ -2,7 +2,6 @@
 // give the same fights.
 //   node tools/fights/rule.mjs --gods 2000 [--from 0] [--part 1 --of 4]     a god against somebody who isn't one, with a friend of that one and one who
 //                                                                           watches, after zero to four wins of the gods in a row
-//   node tools/fights/rule.mjs --pair 650                                   Bit or Byte against a god, with the other one of the two there
 //   node tools/fights/rule.mjs --strong 600                                 those who could stand up to a god against the others, with ODDS.strong at 0.75
 //   node tools/fights/rule.mjs --tell a.log b.log                           what several of these found, together
 import { readFileSync } from 'node:fs';
@@ -52,15 +51,15 @@ function tell(every) {
     console.log(`A god against somebody who isn't one: ${gods.length}. The god beaten ${pct(lost.length, gods.length)}, without a big attack that hit it ${lost.filter(r => !byBig(r) && !r.rescue).length}, and with a hit but not beaten ${gods.filter(r => byBig(r) && r.winner === godOf(r)).length}`);
     console.log(`The count wrong after it: ${gods.filter(r => r.winner && !r.rescue && Number(r.after) !== (r.winner === godOf(r) ? r.wins + 1 : 0)).length}`);
     const of = (name, its, seen) => console.log(`  ${name}: settled in ${pct(its.length, gods.length)}, seen in ${pct(its.filter(seen).length, its.length)} of those`);
-    const sole = r => !r.plan.help && !(r.pair && r.plan.pair);
+    const sole = r => !r.plan.help && !r.plan.pair;
     of('the big attack, with nobody to help', gods.filter(r => sole(r) && r.plan.big), r => r.big?.by === godOf(r));
     of('a blow, with nobody to help', gods.filter(r => sole(r) && !r.plan.big), r => !r.big);
-    of('somebody comes to help', gods.filter(r => r.plan.help && !(r.pair && r.plan.pair)), r => r.hit);
-    for (let wins = 0; wins < ODDS.help.length; wins++) { const its = gods.filter(r => r.wins === wins); console.log(`  after ${wins}: help settled in ${pct(its.filter(r => r.plan.help).length, its.length)}, and somebody came in ${pct(its.filter(r => r.plan.help && r.came).length, its.filter(r => r.plan.help).length)} of those`); }
-    const pair = gods.filter(r => r.pair);
+    of('somebody comes to help', gods.filter(r => r.plan.help), r => r.hit);
+    for (let wins = 0; wins < ODDS.help.length; wins++) { const its = gods.filter(r => r.wins === wins); console.log(`  after ${wins}: help settled in ${pct(its.filter(r => r.plan.help).length, its.length)}, somebody came in ${pct(its.filter(r => r.came).length, its.length)}`); }
+    const pair = gods.filter(r => 'pair' in r.plan && r.came !== undefined && r.pair);
     if (pair.length) {
       console.log(`  two with an attack of their own there: ${pair.length}, settled to do it in ${pct(pair.filter(r => r.plan.pair).length, pair.length)}`);
-      for (const what of ['hits', 'dodged', 'blocked', 'returned']) { const its = pair.filter(r => r.plan.pair === what); console.log(`    ${what}: ${pct(its.length, pair.filter(r => r.plan.pair).length)}, the god beaten in ${pct(its.filter(r => r.winner && r.winner !== godOf(r)).length, its.length)} of those`); }
+      for (const what of ['hits', 'dodged', 'blocked', 'returned']) { const its = pair.filter(r => r.plan.pair === what); console.log(`    ${what}: ${pct(its.length, pair.filter(r => r.plan.pair).length)}, the god beaten in ${pct(its.filter(r => r.winner !== godOf(r)).length, its.length)} of those`); }
     }
   }
   if (others.length) {
@@ -77,10 +76,6 @@ else {
     const god = GODS[k % GODS.length], other = one(OTHERS.filter(id => !designs[id].fight?.godmode)), friends = friendsOf(other).filter(id => designs[id] && !GODS.includes(id) && id !== other);
     const friend = friends.length ? one(friends) : null, fan = one(ORDINARY.filter(id => id !== other && id !== friend));
     jobs.push([...(k % 2 ? [other, god] : [god, other]), k, Math.floor(k / GODS.length) % 5, [friend, fan].filter(Boolean), {}]);
-  }
-  for (let k = 0; k < option('pair'); k++) {
-    const god = GODS[k % GODS.length], [one, friend] = k % 4 < 2 ? ['bit', 'byte'] : ['byte', 'bit'];
-    jobs.push([...(k % 2 ? [one, god] : [god, one]), 20000 + k, Math.floor(k / GODS.length) % 5, [friend], { pair: true }]);
   }
   for (let k = 0; k < option('strong'); k++) { const strong = STRONG[k % STRONG.length], other = one(ORDINARY); jobs.push([...(k % 2 ? [other, strong] : [strong, other]), 50000 + k, 0, [], {}]); }
   if (option('strong')) ODDS.strong = 0.75;

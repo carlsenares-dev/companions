@@ -304,7 +304,7 @@ test('Bit and Byte land before sitting and Byte leaps back to help Bit up', asyn
     world.runtime.commands.startDuel(god, bit);
     await world.until(duelOn);
     const D = duelOn(), seated = new Set();
-    Object.assign(D.favor, { pair: null, help: true, big: true });
+    Object.assign(D.favor, { help: true, big: true });
     await world.until(() => Number.isFinite(D.endAt));
     D.endAt = world.now;
     let leapt = false;

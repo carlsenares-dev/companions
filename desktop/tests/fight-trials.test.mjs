@@ -87,7 +87,7 @@ const THINGS = [
   [{ left: SKIN, right: OTHER, do: 'beds', brings: 'dynamite', covers: 'wool' }, D => !!D.beds],
   [{ left: SKIN, right: OTHER, do: 'beds', brings: 'fall' }, D => D.beds?.told?.some(e => ['fell', 'saved'].includes(e.what)), 60000],
   [{ left: 'zeus', right: 'duck', do: 'friend', by: 'right', third: 'ghost', end: 'blow' }, D => D.help?.me.design.id === 'ghost'],
-  ...[['apollo', 'cerberus', 'artemis', 'twins'], ['aphrodite', 'zeus', 'ares', 'lovers'], ['bit', 'zeus', 'byte', 'bits']].map(([left, right, third, which]) => [{ left, right, third, do: 'together', which }, D => D.help?.me.design.id === third]),
+  ...[['apollo', 'cerberus', 'artemis', 'twins'], ['aphrodite', 'zeus', 'ares', 'lovers']].map(([left, right, third, which]) => [{ left, right, third, do: 'together', which }, D => D.help?.me.design.id === third]),
 ];
 for (const [k, [c, came, most = 12000]] of THINGS.entries()) test(`it comes, soon, and leaves nothing behind: ${c.do} ${c.which ?? c.brings ?? c.end ?? ''} (${c.left}, ${c.right})`, async () => {
   for (const mode of [['ambient', 'relaxed'], ['lively', 'wild']][k % 2]) {

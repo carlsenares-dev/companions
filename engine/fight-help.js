@@ -229,49 +229,39 @@ export default function helpers({
   }
 
   // Somebody comes into it at the blow that would decide it, or with the time up: Ares for Aphrodite when that blow is for her (target), else the first
-  // of what was settled at the bow that can really be played now (ENDS in who-wins.js). False when nobody does. Where there is only no way in for it at
-  // this moment it can still come (D.favor.waits), and nothing behind it in that order is taken for it, until they are asked for the last time (last).
-  function askForHelp(D, target, last = false) {
+  // of what was settled at the bow that can really be played now (ENDS in who-wins.js). False when nobody does.
+  function askForHelp(D, target) {
     const rescue = target?.design.id === 'aphrodite', f = D.favor;
     // (Ares goes before any other friend, also one who is on its way.)
     if (!D.runHelper || !D.live() || (D.help && (!rescue || D.help.rescue))) return false;
     if (!rescue && (!f?.god || f.checked)) return false;
     const god = rescue ? foeOf(D, target) : f.god, other = foeOf(D, god);
     const friends = rescue ? ['ares'] : friendsOf(other.design.id);
-    let waits = false;
-    const nearest = (wanted, fits = () => true) => {
+    let refused = false;
+    const nearest = wanted => {
       const options = [];
       for (const me of cast) {
         const friend = friends.includes(me.design.id), decision = available(D, me);
+        if (decision === null) refused = true;
         if (!decision || !wanted(me, friend)) continue;
         const route = wayIn(D, me, god);
         if (route) options.push({ me, decision, friend, distance: apart(me, other), room: route.room });
-        else waits = true;
       }
-      const one = options.sort((a, b) => b.friend - a.friend || a.distance - b.distance).find(fits);
-      waits ||= !one && options.length > 0;
-      return one;
+      return options.sort((a, b) => b.friend - a.friend || a.distance - b.distance)[0];
     };
-    // (With a way in for the friend, and room for the two of them together. Without that it helps as any friend does.)
-    const withMove = h => { h.move = togetherOf(other, h.me); return !!h.move && !!approach(D, h, other, god); };
-    // What there is of each: null when it can't be played now, and false when it is to be that, and doesn't strike: then nobody comes.
     const can = {
-      // (Not at Aphrodite while Ares can come to her.)
-      pair() {
-        const h = f.pair && !saves(D, god) && nearest((me, friend) => friend && togetherOf(other, me), withMove);
-        return h ? f.pair === 'hits' && h : null;
-      },
-      help: () => (f.help && nearest((me, friend) => mayHelp(me, { friend, watches: !!D.watchRuns?.get(me), wins: f.wins }))) || null,
+      help: () => f.help && nearest((me, friend) => mayHelp(me, { friend, watches: !!D.watchRuns?.get(me), wins: f.wins })),
     };
     let h = null;
     if (rescue) h = nearest((me, friend) => friend);
-    else for (const end of ENDS) if ((h = can[end]()) !== null || (waits && !last)) break;
-    if (!rescue) Object.assign(f, { checked: last || h !== null, waits: !last && h === null && waits });
+    else for (const end of ENDS) if ((h = can[end]())) break;
+    if (!rescue && (h || !refused)) f.checked = true;
     if (!h) return false;
     if (rescue) {
       if (D.help) D.help.closed = true;
       D.gods = null; D.favor = { god, winner: other, checked: true }; h.rescue = true;
-      if (!withMove(h)) h.move = null;
+      h.move = togetherOf(other, h.me);
+      if (h.move && !approach(D, h, other, god)) h.move = null;     // (no room for the two of them together: he helps as any friend does)
     }
     D.help = h;
     book(D, h);
@@ -361,7 +351,7 @@ export default function helpers({
     await ability(readyUltras(me.design)[0])?.shield?.(g);
     await sideBlow(D, g);
     if (!helping(D)) return;
-    if (D.favor.winner === god && !h.move) {
+    if (D.favor.winner === god) {
       // He shakes off the blow. The helper takes one step back, still on its feet.
       const x = me.x;
       pulse(god, 'stretch');
@@ -452,8 +442,6 @@ export default function helpers({
     const { god, winner } = D.favor, loser = foeOf(D, winner), f = fighterOf(D, loser);
     await both(...D.fighters.map(theirs(me => readyToFinish(D, me))));
     if (!D.live() || D.peace) return false;
-    // (Both are on their feet: now or never.)
-    if (!D.help && D.favor.god && !D.gods) askForHelp(D, null, true);
     Object.assign(D.favor, { lastHit: false, ends: !D.gods });      // (ends: nothing but the winner's own blow counts any more)
     D.rest = false;
     if (D.help) return helpedExchange(D);
@@ -497,17 +485,6 @@ export default function helpers({
     while (!h.g && h.booked && isCurrent(h.booked)) await tick(by);
     await withHelper(D, g => comeToHelp(D, g));
     if (!D.live() || D.peace) return false;
-    // (The two don't try it on Aphrodite while Ares can come to her.)
-    if (h.move && !saves(D, god)) {
-      const ended = await finishTogether(D, other, god);
-      if (ended || !D.live()) return ended;
-      if (winner === god) {
-        // It hasn't struck. Both stand again, wherever that has left them, and the god ends it.
-        await both(...D.fighters.map(theirs(me => readyToFinish(D, me))));
-        if (!D.live() || D.peace) return false;
-      }
-    }
-    h.move = null;
     if (winner === god) {
       const f = fighterOf(D, other), big = bigToCome(D);
       face(god, other);
@@ -550,6 +527,11 @@ export default function helpers({
       }
       await both(lies && happyHop(small, 1), withHelper(D, g => happyHop(g, 1)), wins(D, by, () => happyHop(by, 1)));
     } else {
+      // (The two don't try it on Aphrodite while Ares can come: he does before the last blow of one, and a friend would stand in his way.)
+      if (h.move && !saves(D, god)) {
+        const ended = await finishTogether(D, other, god);
+        if (ended || !D.live()) return ended;
+      }
       await perform(D, other, 'counter', g => lastCounter(D, g), true);
       if (!D.live() || fighterOf(D, god).hp > 0) return false;
       await knockout(D, fighterOf(D, god), wins(D, small, () => cheer(small, helping(D) ? h.me : god)), withHelper(D, g => { h.cheered = true; return cheer(g, other); }));

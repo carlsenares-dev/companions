@@ -487,7 +487,7 @@ for (const evil of [null, 'athena', 'zeus', 'helper']) {
       await world.play(250);
       const [me, ...others] = ids.map(world.me), [foe] = others;
       if (evil && !helper) world.me(evil).evil = { until: Infinity, chased: new Set() };
-      if (helper) Math.random = () => rollFor({ pair: null, help: true, big: true }, { wins: 4, god: 'athena' });
+      if (helper) Math.random = () => rollFor({ help: true, big: true }, { wins: 4, god: 'athena' });
       world.runtime.commands.startDuel(me, foe);
       await world.until(() => duelOn());
       Math.random = random;
