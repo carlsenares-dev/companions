@@ -515,9 +515,10 @@ export function createWeather(host, { createBig = null } = {}) {
     return flakes.on || falling() || gaze.busy() || pane === 'drift' ? 'drift' : 'still';
   }
 
-  // What there is of it, for a measurement: the flakes in the air (`brought`: those of a Show me among them), the heaps that show, how many pictures of heaps were made so far, and whether it's a big snowfall.
+  // What there is of it, for a measurement: the flakes in the air (`brought`: those of a Show me among them), the heaps that show, how high the highest of them is drawn (in the page's pixels), how many pictures of heaps were made so far, and whether it's a big snowfall.
+  const shown = () => (field ? [...field.heaps.values()].filter(({ strip }) => strip && !strip.bare) : []);
   const counts = () => ({ flakes: (flakes?.falling ?? 0) + more.count() + above.count(), brought: above.count(), strips: field?.drawn ?? 0,
-    heaps: field ? [...field.heaps.values()].filter(({ strip }) => strip && !strip.bare).length : 0, big: shower !== null && !!showerAt(wall, chosen.often, chosen.started, chosen.ended)?.heavy });
+    heaps: shown().length, high: Math.round(10 * (field?.S ?? 0) * Math.max(0, ...shown().map(({ strip: { fine, m } }) => Math.max(...fine) / m))) / 10, big: shower !== null && !!showerAt(wall, chosen.often, chosen.started, chosen.ended)?.heavy });
 
   // (`snows`: it does now, whether flakes are made for it or not; `falling`: some can be seen; `ball`: { state, x, y, r } of the snowball, or null; `cap`: the squares of snow on somebody; `snowmen`: all of them; `company`: how often somebody kept one company in each way, who does now and whose turn it is; `throws`: how many at each other, `teases`: how many at the pointer in this snowfall, `gifts`: how many were held out to the person, and what became of those that nobody took: endings.js. These only to look at.)
   // A window was shaken so much that whoever stood on it flew off (runtime/shake.js), and so does the snow that was still there.
@@ -534,8 +535,12 @@ export function createWeather(host, { createBig = null } = {}) {
   // Whether there is snow to play in where one is; for one that has no place yet, anywhere.
   const lies = me => (me.anchor ? hands.depthAt(baseOf(me.anchor), me.x) >= kind.playing.deep : counts().heaps > 0);
 
-  // Nobody is on the page any more: until somebody comes there are no steps, so what mustn't stay goes now.
+  // Whether anything of it is there to be seen: some that lies, falls or stands, or the ball.
+  const any = () => counts().heaps > 0 || falling() || anyClumps(clumps) || men.any() || !!ball?.now();
+  // Whether anything of a snowfall would show there just now: its flakes, or what comes to lie on an edge.
+  const brings = () => !field || !spared() || field.edges.length > 0;
+  // Nobody is on the page any more: until somebody comes there may be no steps, so what mustn't stay goes now.
   const nobody = () => big?.clear();
 
-  return { set, step, nobody, drawBehind, drawFeet, drawFront, level, over, counts, lies, destroy };
+  return { set, step, nobody, drawBehind, drawFeet, drawFront, level, over, counts, any, brings, lies, destroy };
 }

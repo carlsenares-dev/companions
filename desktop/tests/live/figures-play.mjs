@@ -7,25 +7,28 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { SETTINGS } from './day.mjs';
 import { writeWhole } from './figures-own.mjs';
-import { besideTheCompositor, bornAt, differs, evidenceIn, GLANCE, judged, LIMITS, lengthOf, NOT_WHOLE, reasonOf, ROWS, tableOf, TIMES, Told, UNWATCHED } from './figures-table.mjs';
+import { besideTheCompositor, bornAt, differs, evidenceIn, GLANCE, judged, LIMITS, lengthOf, NOT_WHOLE, reasonOf, ROWS, tableOf, TIMES, Told, UNWATCHED, waitFor } from './figures-table.mjs';
 import { Incomplete } from './processes.mjs';
 import { measuring } from './steps.mjs';
 
 const SECOND = 1000, LOOK = 2 * SECOND, FAR = 10 * 24 * 3600;   // (longer than any turn: nobody changes screens)
 
 // How the app is started for a row. Nobody takes part in anything else than what the row says: the mode is chosen already, so the app asks
-// nothing and doesn't follow the system's wish for less motion.
-export const startOf = row => ({
-  ids: row.screens.flat(), flags: row.asleep ? 'log,measure' : 'log,awake,measure',
-  settings: { ...SETTINGS, 'desktop.modesBegun': '1', mode: JSON.stringify({ mode: row.mode }), weather: row.weather },
+// nothing and doesn't follow the system's wish for less motion. `wall`: what time it is: where it is to snow it has done so since `snowed` before, without a break, and what fell
+// until now lies there when a page opens. (Also along the bottom of the screen: nobody knows whether there is a window.) Who is to sleep is told that nobody has been at the computer for an hour.
+export const startOf = (row, wall) => ({
+  ids: row.screens.flat(), flags: `log,${row.asleep ? 'away' : 'awake'},measure`, ...(row.unseen === 'dark' && { switchesPower: true }),
+  settings: { ...SETTINGS, 'desktop.modesBegun': '1', mode: JSON.stringify({ mode: row.mode }), ...(row.weather === 'snow' && { 'weather.started': String(wall - row.snowed), 'weather.often': 'always', 'weather.bottom': 'true' }), weather: row.weather },
   env: { COMPANIONS_DEBUG_COMPANIONS: row.screens.map(ids => ids.join()).join(';'), COMPANIONS_DEBUG_WANDER: String(FAR) },
 });
+// What makes that nobody can see them, once everybody was drawn.
+const GOES = { hidden: app => app.command({ do: 'pause' }), dark: app => app.power('display-off') };
 
 // startApp(options): app.mjs startApp() in a folder of its own for each start; windows: windows.mjs openHelper(); work: the work area; screens: how many there are; rest():
-// processes.mjs readingOf() without the app; clock { now(), sleep(ms) }; cores; perMs: ticks of the log's clock in a ms; speed(): how long the same piece of work takes
-// now; tell(text): what goes on.
-export function playing({ startApp, windows, work, screens = 1, rest, clock, cores, perMs, speed, tell = () => {} }) {
-  const { now, sleep } = clock, made = measuring({ startApp, windows, work, clock, times: TIMES });
+// processes.mjs readingOf() without the app; clock { now(), wall(): the time of day, sleep(ms) }; cores; perMs: ticks of the log's clock in a ms; speed(): how long the same piece of work takes
+// now; arriving: of the plan's times those until everybody is there (`arrive`, `settle`); tell(text): what goes on.
+export function playing({ startApp, windows, work, screens = 1, rest, clock, cores, perMs, speed, arriving = TIMES, tell = () => {} }) {
+  const { now, sleep, wall = Date.now } = clock, made = measuring({ startApp, windows, work, clock, times: arriving });
   const till = (time, age) => sleep(Math.max(0, age - time()));
 
   // ---------- one turn ----------
@@ -50,8 +53,9 @@ export function playing({ startApp, windows, work, screens = 1, rest, clock, cor
     const kinds = new Map(), ask = { helper: windows, kinds, screens };
     // (On Windows this takes a while, so before and after what is counted.)
     const learn = app => { try { for (const [key, kind] of app.kinds()) kinds.set(key, kind); } catch { /* then they are called "other" */ } };
-    const { entries, problems } = await made.live({}, { step: name, ...startOf(row) }, async (_, { time, alive, app }) => {
+    const { entries, problems } = await made.live({}, { step: name, ...startOf(row, wall()) }, async (_, { time, alive, app }) => {
       learn(app);
+      GOES[row.unseen]?.(app);
       await till(time, times.from);
       const readings = await count(() => app.reading(ask), time, times.from, times, alive);
       turn.readings = readings.map(({ sizes, ...r }) => r);
@@ -79,6 +83,17 @@ export function playing({ startApp, windows, work, screens = 1, rest, clock, cor
     await made.rate();
   }
 
+  // How fast the computer still is: the best of a few tries. For a moment after a program has ended everything takes longer, also on
+  // a computer that is not warm at all, and one that has really become slower has no good try.
+  async function pace() {
+    let best = speed();
+    for (let i = 1; i < 5; i++) {
+      await sleep(SECOND);
+      best = Math.min(best, speed());
+    }
+    return best;
+  }
+
   // figures-table.mjs has what there is in a turn. It comes back as a file would give it, so that what is said of it is the same then.
   async function turnOf({ block, place, row: id, attempt }, { rows, times }) {
     const row = rows[id], turn = { block, place, row: id, attempt, cores, readings: [], rates: [], memory: null, looks: [], log: null, speed: null, problems: [] }, before = made.rates.length;
@@ -86,7 +101,7 @@ export function playing({ startApp, windows, work, screens = 1, rest, clock, cor
     await windows.guard();
     try {
       if (row.screens) entries = await withTheApp(turn, row, `${block}-${place}-${attempt}`, times); else await withoutTheApp(turn, times);
-      turn.speed = speed();
+      turn.speed = await pace();
       await sleep(LOOK);   // (one more look after all that counts, or nobody knows how it ended)
     } finally { turn.looks = await windows.guarded(); }
     turn.rates = made.rates.slice(before).map(({ hz, why }) => (hz ? { hz } : { why: reasonOf(why) }));
@@ -101,7 +116,7 @@ export function playing({ startApp, windows, work, screens = 1, rest, clock, cor
   // The system takes its time over a program it has never seen, so the app is started and quit once. Then it is waited until the rest of the
   // computer does little and nobody touches it: { waited (ms), calm: whether it came to that }.
   async function prepare(row, times) {
-    await made.once({ step: 'once', flags: 'log,awake,measure', ...startOf(row) });
+    await made.once({ step: 'once', flags: 'log,awake,measure', ...startOf(row, wall()) });
     await made.rate();
     const begun = now();
     let since = begun, before = await read(rest);
@@ -125,7 +140,11 @@ export function playing({ startApp, windows, work, screens = 1, rest, clock, cor
     let repeated = 0;
     for (const { id, turns: order } of plan.blocks) {
       if (blocks[id]) continue;
-      const turns = [];
+      const turns = [], wait = waitFor({ turns: order }, times, wall());
+      if (wait) {
+        tell(`There would be a big snowfall meanwhile, more than usual: it begins in ${Math.ceil(wait / 60000)} min.`);
+        await sleep(wait);
+      }
       for (const [i, row] of order.entries()) for (let attempt = 1; ; attempt++) {
         const begun = now(), turn = await turnOf({ block: id, place: i + 1, row, attempt }, { rows, times });
         turns.push(turn);

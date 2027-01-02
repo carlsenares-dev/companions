@@ -2,17 +2,23 @@
 // compositor and the whole computer beside them, and the same without the app.
 //
 //   node desktop/tests/live/figures.mjs --app <Companions.app | companions.exe> --plan check --take-the-screen
-//   node desktop/tests/live/figures.mjs --app <Companions.app | companions.exe> --plan first [--out <folder>] --take-the-screen
+//   node desktop/tests/live/figures.mjs --app <Companions.app | companions.exe> --plan <one of them> [--out <folder>] --take-the-screen
 //
 // `check` says in about a minute what can be read on this computer and what is in the way, a line for each, and then
-// "ready" or "not ready, because ...". `first` has 5 companions and 20, in Lively without snow, each twice and in mirrored order
-// between two turns without the app: about 20 minutes, and up to 20 more when turns have to be played again, or 10 until the computer is calm.
+// "ready" or "not ready, because ...". The plans, each row of them twice and in mirrored order between two turns without the app:
+//   first      5 companions and 20, in Lively without snow                                                       about 20 minutes
+//   snow       5 in Lively: without snow, in a shower, after an hour of snow                                           35
+//   modes      5 in Ambient, Relaxed, Lively and Wild, without snow                                                    40
+//   screens    with two screens only: 5 and nobody, 5 and 5, and 5 and nobody while it snows                           40
+//   many       10 and 50 in Lively, and 20 in Wild while it snows                                                      45
+//   rest       5 in Lively: awake, asleep, hidden ("Hide everyone"), and while the app takes the screen for off        40
+// and up to 20 more when turns have to be played again, or 10 until the computer is calm. Each goes into a folder of its own.
 //
 // The app has to be built as for the live test (`--config tests/live/build.json`). Which commit it is from says --commit, or the file
 // built.json beside it ({ commit, sha256: of its program }, as figures-pack.mjs writes it).
 //   --out <folder>     where the results go. The same command again goes on there: blocks that were played to their end stay, the one that
 //                      was broken off begins anew. With another build, other screens or another state of the plug it stops instead
-//   --seconds <n>      turns with so many seconds counted instead of 120, to see whether everything works. That is no measurement
+//   --seconds <n>      turns with fewer seconds counted than the plan has, to see whether everything works. That is no measurement
 //
 // The folder gets table.md, results.json with every number the table is made of, and turns/ with each turn as soon as it is over. None
 // of it, and no line on the screen, has a name of a program, a window, a person or a folder in it. What the app itself writes goes to a temporary folder,
@@ -28,7 +34,7 @@ import { refuse } from '../../../tools/soak/options.mjs';
 import { programOf, startApp } from './app.mjs';
 import { clearUp, commitOf, isForTests, ownRun, TOOL } from './figures-own.mjs';
 import { playing, playInto, readJson, resultsIn } from './figures-play.mjs';
-import { aboutCheck, inTheWay, PLANS, reasonOf, releaseOf, ROWS, shortened, TIMES, Told } from './figures-table.mjs';
+import { aboutCheck, inTheWay, lengthOf, PLANS, reasonOf, releaseOf, ROWS, shortened, timesOf, Told } from './figures-table.mjs';
 import { instancesNow, readingOf } from './processes.mjs';
 import { begin, speed, system } from './unattended.mjs';
 import { HELPER, openHelper } from './windows.mjs';
@@ -53,7 +59,7 @@ process.on('uncaughtException', stop);
 process.on('unhandledRejection', stop);
 
 const { options, program, out, tmp } = begin({ name: TOOL, usage, takes: { plan: 'text', commit: 'commit', seconds: 'seconds' }, keep: true, told: reasonOf, programOf, leave: interrupted, clear: own.clear,
-  does: () => 'starts the app again and again for about 20 minutes, in which nobody may touch the computer' });
+  does: ({ plan }) => `starts the app again and again${PLANS[plan] ? ` for about ${Math.round(lengthOf(PLANS[plan], timesOf(PLANS[plan])) / 60000)} minutes` : ''}, in which nobody may touch the computer` });
 const checks = options.plan === 'check', plan = PLANS[checks ? 'first' : options.plan];
 if (!plan) refuse(`Which plan? check, or ${Object.keys(PLANS).join(', ')}.`, usage);
 
@@ -81,14 +87,14 @@ if (smart) console.log("· Windows' Smart App Control is on. Nothing here is sig
 const windows = await openHelper(tmp, { args: ['per-monitor'], quiet: true, ...(fs.existsSync(packed) && { program: packed }) });
 own.helper(windows);
 const look = await windows.look().catch(e => { throw new Told(`The helper that watches the computer did not start${smart ? ': Smart App Control may be the reason' : ''}. ${reasonOf(e)}`); });
-const times = options.seconds ? shortened(options.seconds) : TIMES;
+const times = options.seconds ? shortened(options.seconds, timesOf(plan)) : timesOf(plan);
 const product = () => { try { return execFileSync('sw_vers', ['-productVersion'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
 const setup = { system, release: releaseOf({ system, release: os.release(), version: os.version(), product: system === 'macOS' ? product() : null }), arch: os.arch(), chip: os.cpus()[0].model.trim(), cores: os.cpus().length, memory: os.totalmem(), screens: look.screens, power: { ac: look.power.ac, saver: look.power.saver },
   animations: look.animations, app: { sha256, commit }, plan: options.plan, rows: Object.fromEntries(plan.blocks.flatMap(b => b.turns).map(id => [id, ROWS[id]])), times };
 const asleep = await windows.awake();
 if (asleep) console.log(`· The screen may go off by itself: ${reasonOf(asleep)}.`);
 
-const player = playing({ startApp: own.start, windows, work: (await windows.screen()).work, screens: look.screens.length, rest: () => readingOf(null, { helper: windows }), clock: { now: () => performance.now(), sleep }, cores: setup.cores, perMs: look.perMs,
+const player = playing({ startApp: own.start, windows, work: (await windows.screen()).work, screens: look.screens.length, rest: () => readingOf(null, { helper: windows }), clock: { now: () => performance.now(), wall: Date.now, sleep }, arriving: times, cores: setup.cores, perMs: look.perMs,
   speed, tell });
 
 // ---------- check ----------

@@ -45,12 +45,14 @@ function block(folder, pid, on) {
 
 // `settings`: what its settings.json holds at the start (none: a first start). `made`: companions somebody made that are
 // there at the start ([{ id, file }]). `env`: more switches.
+// `switchesPower`: what COMPANIONS_DEBUG_POWER pretends comes from a file then, 'mains' at first, and the app's power(word) changes it while it runs.
 // `start`: 2 for the second start in the same folder, with what the first one left there; each has a log
 // and commands of its own.
-export function startApp({ program, folder, settings = null, made = [], env = {}, flags = 'log,awake', start = 1 }) {
+export function startApp({ program, folder, settings = null, made = [], env = {}, flags = 'log,awake', switchesPower = false, start = 1 }) {
   const own = name => path.join(folder, start > 1 ? name.replace(/(?=\.|$)/, `-${start}`) : name);
-  const config = path.join(folder, 'settings'), logFile = own('app.log'), commands = own('commands');
+  const config = path.join(folder, 'settings'), logFile = own('app.log'), commands = own('commands'), pretended = own('power.txt'), power = word => fs.writeFileSync(pretended, word);
   fs.mkdirSync(config, { recursive: true });
+  if (switchesPower) power('mains');
   if (settings) fs.writeFileSync(path.join(config, 'settings.json'), JSON.stringify({ version: 1, values: settings }));
   if (made.length) fs.mkdirSync(path.join(config, 'made'), { recursive: true });
   for (const { id, file } of made) fs.copyFileSync(file, path.join(config, 'made', `${id}.json`));
@@ -59,14 +61,14 @@ export function startApp({ program, folder, settings = null, made = [], env = {}
   const output = fs.openSync(own('output.txt'), 'w');
   const child = spawn(program, [], { stdio: ['ignore', output, output],
     env: { ...process.env, COMPANIONS_DEBUG: flags, COMPANIONS_DEBUG_LOG: logFile, COMPANIONS_DEBUG_CONFIG: config,
-      COMPANIONS_DEBUG_DO: commands, COMPANIONS_DEBUG_AX_SETTINGS: '0', COMPANIONS_DEBUG_POWER: 'mains',
+      COMPANIONS_DEBUG_DO: commands, COMPANIONS_DEBUG_AX_SETTINGS: '0', COMPANIONS_DEBUG_POWER: switchesPower ? pretended : 'mains',
       ...(!process.env.CI && { COMPANIONS_DEBUG_SOURCE: '0' }), ...env } });   // (no browser on a computer in use)
   fs.closeSync(output);
   // However this process ends, the app ends with it. (Only when it is killed outright does the app stay behind.)
   const along = () => child.kill('SIGKILL');
   process.prependOnceListener('exit', along);
   child.on('exit', () => process.off('exit', along));
-  const app = { child, log: new Log(logFile), config, folder, exit: null,
+  const app = { child, log: new Log(logFile), config, folder, exit: null, power,
     // Several at once are done one right after the other.
     command: (...what) => fs.appendFileSync(commands, what.map(one => JSON.stringify(one) + '\n').join('')),
     settings: () => JSON.parse(fs.readFileSync(path.join(config, 'settings.json'), 'utf8')).values,

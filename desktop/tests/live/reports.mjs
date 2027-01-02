@@ -10,13 +10,15 @@ function foldersOf({ system, env, home }) {
   return [env.ProgramData, env.LOCALAPPDATA].filter(Boolean).flatMap(base => ['ReportArchive', 'ReportQueue'].map(kind => path.join(base, 'Microsoft', 'Windows', 'WER', kind)));
 }
 
-// Those about `program` (its file) that were written after `since` (ms since 1970). A folder that can't be read has none.
-export function reportsAbout(program, since, { system = process.platform, env = process.env, home = os.homedir(), folders = foldersOf({ system, env, home }) } = {}) {
+// Those about `program` (its file) that were written after `since` (ms since 1970): where they are. A folder that can't be read has none.
+export function reportFiles(program, since, { system = process.platform, env = process.env, home = os.homedir(), folders = foldersOf({ system, env, home }) } = {}) {
   const name = path.basename(program).toLowerCase();
   const about = file => (system === 'darwin' ? file.startsWith(`${name}-`) || file.startsWith(`${name}_`) : /^[a-z]+_/.test(file) && file.slice(file.indexOf('_') + 1).startsWith(name));
   return folders.flatMap(folder => {
     try {
-      return fs.readdirSync(folder).filter(file => about(file.toLowerCase()) && (fs.statSync(path.join(folder, file), { throwIfNoEntry: false })?.mtimeMs ?? 0) >= since);
+      return fs.readdirSync(folder).filter(file => about(file.toLowerCase())).map(file => path.join(folder, file)).filter(file => (fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0) >= since);
     } catch { return []; }
   });
 }
+// The same by their names.
+export const reportsAbout = (...asked) => reportFiles(...asked).map(file => path.basename(file));

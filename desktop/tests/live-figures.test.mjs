@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { playing, playInto, resultsIn, startOf } from './live/figures-play.mjs';
-import { aboutCheck, compared, differs, evidenceIn, GLANCE, inTheWay, judged, lengthOf, LIMITS, MEASURES, numbersOf, PLANS, readingsOf, reasonOf, releaseOf, ROWS, shortened, spent, SPOILS, tableOf, TIMES, Told, wrongIn } from './live/figures-table.mjs';
+import { aboutCheck, compared, differs, evidenceIn, GLANCE, inTheWay, isBig, judged, lengthOf, LIMITS, MEASURES, numbersOf, PLANS, readingsOf, reasonOf, releaseOf, ROWS, shortened, spent, SPOILS, tableOf, TIMES, timesOf, Told, waitFor, wrongIn } from './live/figures-table.mjs';
 import { Log } from './live/log.mjs';
 import { Incomplete, macReading, readPs, readServices, windowsReading } from './live/processes.mjs';
 
@@ -29,7 +29,14 @@ const looksFrom = (from, to, change = l => l) => Array.from({ length: Math.ceil(
 });
 const HOUR = 60 * MINUTE;
 // A turn in which nothing goes wrong. Shares in % of one core; memory in MB; a reading every so many seconds (`every`), and what else it is made of
-// (`over`).
+// (`over`). `snow`: how high it lies, where it snows.
+const SNOW = { looks: 66, none: 0, falls: 66, lies: 66, big: false, flakes: 400, high: [20, 30], drawn: 150 }, DRY = { ...SNOW, none: 66, falls: 0, lies: 0, flakes: 0, high: null, drawn: 0 };
+// What the log of a turn of that row says when all is as it should be.
+function logFor({ screens, mode, weather, asleep, unseen }, fps) {
+  const gone = Boolean(unseen), pages = screens.map(ids => ({ ever: ids, always: ids, asleep: asleep ? ids : [], awake: asleep ? [] : ids, paused: gone, stopped: gone, lines: 131, silence: 1000,
+    frames: gone || !(ids.length || weather === 'snow') ? 0 : fps * 120, still: 300, work: gone ? 0 : 1200, power: ['mains'], covered: false, snow: { ...(weather === 'snow' ? SNOW : DRY) } }));
+  return { pages, modes: [mode], hidden: unseen === 'hidden', restarts: 0, failed: [], errors: 0, screens: false, session: [] };
+}
 function turnOf(row, place, { page = 10, app = 2, gpu = 3, dwm = 5, rest = 20, memory = 200, set = 150, fps = 20, attempt = 1, speed = 10, hz = HZ, every = 30, ...over } = {}) {
   const runs = Boolean(ROWS[row].screens), from = beginOf(place), to = from + 4 * every * SECOND, until = runs ? to + 10 * SECOND : to, began = WALL + from - MINUTE;
   const process = (pid, kind, share, i) => ({ key: `${pid} ${began}`, kind, seconds: 0, cycles: hz * (5 + share / 100 * every * i) });
@@ -39,10 +46,9 @@ function turnOf(row, place, { page = 10, app = 2, gpu = 3, dwm = 5, rest = 20, m
       app: runs ? [process(10, 'app', app, i), process(11, 'page', page, i), process(12, 'gpu', gpu, i)] : [] };
   });
   const own = (pid, kind, share) => ({ key: `${pid} ${began}`, kind, memory: memory * MB * share, set: set * MB * share });
-  const ids = ROWS[row].screens?.[0] ?? [];
   return { block: 'A', place, row, attempt, cores: 8, from, to, until, readings, rates: [{ hz }, { hz }], speed, problems: [], looks: looksFrom(from - 5 * SECOND, until + 5 * SECOND),
     memory: runs ? { from: 180 * SECOND, to: 180.4 * SECOND, processes: [own(10, 'app', 0.25), own(11, 'page', 0.5), own(12, 'gpu', 0.25)] } : null,
-    log: runs ? { pages: [{ ever: ids, always: ids, asleep: [], awake: ids, paused: false, lines: 131, silence: 1000, frames: fps * 120, still: 300, power: ['mains'], covered: false }], modes: ['lively'], restarts: 0, failed: [], errors: 0, screens: false, session: [] } : null,
+    log: runs ? copy(logFor(ROWS[row], fps)) : null,
     ...over };
 }
 const PLAIN = { Z: {}, 5: {}, 20: { page: 40, app: 4, gpu: 8, dwm: 9, memory: 300, set: 240, fps: 30 } };
@@ -60,21 +66,55 @@ test('a plan: its turns mirrored, between two without the app, with companions t
     for (const id of new Set(turns)) assert.equal(turns.filter(row => row === id).length, 2, id);
     for (const id of compare.flat()) assert.ok(turns.includes(id), id);
   }
-  for (const [id, { screens }] of Object.entries(ROWS)) if (screens) {
-    assert.equal(new Set(screens.flat()).size, Number(id), 'as many as its name says, and nobody twice');
+  for (const [id, { name, screens }] of Object.entries(ROWS)) if (screens) {
+    assert.equal(new Set(screens.flat()).size, screens.flat().length, `${id}: nobody twice`);
+    // ('5-0-snow' has 5 on the first screen and nobody on the second one, '5-snow' has 5.)
+    assert.deepEqual(screens.map(ids => ids.length), id.match(/^\d+(-\d+)?/)[0].split('-').map(Number), `${id}: as many as its name says`);
+    assert.match(name, new RegExp(`^${screens[0].length} companions`));
     for (const one of screens.flat()) assert.ok(known.includes(one), one);
+    assert.match(id, /^[a-z\d-]+$/, 'a file is named by it');
   }
   assert.ok(lengthOf(FIRST, TIMES) <= 20 * MINUTE, `${lengthOf(FIRST, TIMES) / MINUTE} min`);
-  const tried = shortened(20);
+  for (const [id, plan] of Object.entries(PLANS)) {
+    const times = timesOf(plan), long = lengthOf(plan, times) / MINUTE;
+    assert.ok(long <= 45, `${id}: ${long} min`);
+    assert.ok(times.memory >= times.from + times.counted && times.counted >= TIMES.counted, `${id}: the memory is read after what counts`);
+    assert.equal(Math.max(...plan.blocks.flatMap(b => b.turns).map(row => ROWS[row].screens?.length ?? 1)), plan.screens ?? 1, `${id}: it says for how many screens it is`);
+  }
+  assert.equal(timesOf(FIRST), TIMES);
+  const tried = shortened(20), many = shortened(20, timesOf(PLANS.many));
   assert.deepEqual([tried.from, tried.counted, tried.memory], [50, 20, 80].map(s => s * SECOND));
+  assert.deepEqual([many.from, many.counted, many.memory], [80, 20, 110].map(s => s * SECOND));
   assert.equal(shortened(120), TIMES);
+  assert.notEqual(shortened(120, timesOf(PLANS.many)), timesOf(PLANS.many), 'for that one it is a try');
 });
 
 test('how the app is started for a row', () => {
-  const start = startOf({ ...ROWS[5], screens: [['bit', 'duck'], ['cat']], mode: 'wild' });
+  const start = startOf({ ...ROWS[5], screens: [['bit', 'duck'], ['cat']], mode: 'wild' }, WALL);
   assert.equal(start.env.COMPANIONS_DEBUG_COMPANIONS, 'bit,duck;cat');
   assert.deepEqual([start.ids, start.flags, JSON.parse(start.settings.mode), start.settings['desktop.modesBegun'], start.settings.weather], [['bit', 'duck', 'cat'], 'log,awake,measure', { mode: 'wild' }, '1', 'off']);
-  assert.equal(startOf({ ...ROWS[5], asleep: true }).flags, 'log,measure');
+  assert.ok(!Object.keys(start.settings).some(key => key.startsWith('weather.')) && !('switchesPower' in start));
+  assert.equal(startOf(ROWS['5-asleep'], WALL).flags, 'log,away,measure', 'as if nobody had been there for long');
+  assert.equal(startOf(ROWS['5-0'], WALL).env.COMPANIONS_DEBUG_COMPANIONS, `${FIVE.join()};`, 'and nobody on the second one');
+  assert.deepEqual([startOf(ROWS['5-hidden'], WALL).switchesPower, startOf(ROWS['5-dark'], WALL).switchesPower], [undefined, true]);
+  const { settings } = startOf(ROWS['5-snow'], WALL);
+  assert.deepEqual([settings.weather, settings['weather.often'], settings['weather.started'], settings['weather.bottom']], ['snow', 'always', String(WALL - 2 * MINUTE), 'true']);
+  assert.equal(startOf(ROWS['5-snow-long'], WALL).settings['weather.started'], String(WALL - 60 * MINUTE));
+});
+
+test('a block with snow waits until none of its snowy turns meets a big snowfall', () => {
+  const block = { turns: ['Z', '5', '5-snow', '5', 'Z'] }, times = { ...TIMES }, z = 2 * times.rest + times.counted + 6 * SECOND, app = times.memory + 11 * SECOND;
+  const from = z + app, to = from + app, during = (a, b) => wall => wall >= WALL + a && wall < WALL + b, waits = (a, b) => waitFor(block, times, WALL, during(a, b));
+  assert.equal(waits(0, from - SECOND), 0, 'over before the snowy one begins');
+  assert.equal(waits(to + 50 * SECOND, 30 * MINUTE), 0, 'it begins after it');
+  const wait = waits(from + MINUTE, from + 6 * MINUTE);
+  assert.ok(wait >= 6 * MINUTE && wait <= 7 * MINUTE, `${wait / MINUTE} min`);
+  assert.ok(waits(to + 20 * SECOND, 30 * MINUTE) > 0, 'so late only if the turns before it take longer than planned');
+  assert.equal(waitFor({ turns: ['Z', '5', 'Z'] }, times, WALL, () => true), 0, 'without snow it is all the same');
+  assert.equal(waitFor(block, times, WALL, () => true), 0, 'and there is an end to it');
+  // As the app itself has it: some minutes of every sixth slot of 20, more or less.
+  const share = Array.from({ length: 20000 }, (_, i) => isBig(WALL + i * MINUTE)).filter(Boolean).length / 20000;
+  assert.ok(share > 0.02 && share < 0.08, `${share}`);
 });
 
 // ---------- counters ----------
@@ -180,30 +220,31 @@ test('one reading of the system, on macOS and on Windows', () => {
 });
 
 // ---------- the app's log ----------
-// A log of 200 s: `pages` by their overlay's name, who is there; `change(entry)` may change a line, or leave it out with null.
-function logOf(pages, { from = 0, to = 200 * SECOND, change = e => e } = {}) {
+// A log of 200 s: `pages` by their overlay's name, who is there; `change(entry)` may change a line, or leave it out with null. `snow(t)`: what a page says of it then.
+function logOf(pages, { from = 0, to = 200 * SECOND, mode = 'lively', asleep = false, snow = () => null, change = e => e } = {}) {
   const entries = [], add = (t, e) => entries.push({ t, qpc: 5e6 + 1e4 * t, ...e });
   add(1, { kind: 'monitors', overlays: [] });
-  for (const [overlay] of pages) { add(2, { kind: 'overlay', overlay, primary: overlay === pages[0][0] }); add(3, { kind: 'attach', overlay, mode: 'lively' }); }
+  for (const [overlay] of pages) { add(2, { kind: 'overlay', overlay, primary: overlay === pages[0][0] }); add(3, { kind: 'attach', overlay, mode }); }
   add(4, { kind: 'session', event: { power: { onBattery: false } } });
   add(5, { kind: 'session', event: 'displayOn' });
   for (let t = from + SECOND; t <= to; t += SECOND) for (const [overlay, ids] of pages) {
-    add(t, { kind: 'where', overlay, paused: false, companions: ids.map(id => ({ id, asleep: false })) });
+    add(t, { kind: 'where', overlay, paused: false, companions: ids.map(id => ({ id, asleep })) });
     if (t % (2 * SECOND)) continue;
-    const at = ids.length ? Array.from({ length: 40 }, (_, i) => t - 300 - 2 * SECOND + 50 * i) : [], all = at.map(() => 0);
-    add(t, { kind: 'timing', overlay, now: t - 300, at, levels: 'a'.repeat(at.length), modes: 'm'.repeat(at.length), weather: 's'.repeat(at.length), ms: { moving: all, drawing: all, areas: all, regions: all, acting: all, pacing: all }, worlds: [], pointer: [] });
+    const falls = snow(t), at = ids.length || falls ? Array.from({ length: 40 }, (_, i) => t - 300 - 2 * SECOND + 50 * i) : [], all = at.map(() => 0);
+    add(t, { kind: 'timing', overlay, now: t - 300, at, levels: 'a'.repeat(at.length), modes: 'm'.repeat(at.length), weather: 's'.repeat(at.length), snow: falls, ms: { moving: all, drawing: at.map(() => 0.5), areas: all, regions: all, acting: all, pacing: all }, worlds: [], pointer: [] });
   }
   return entries.map(e => change(e)).filter(Boolean);
 }
 // (The system's clock is 500 ms ahead of the app's.)
 const SPAN = { perMs: 1e4, from: 50.5 * SECOND, to: 170.5 * SECOND, until: 181 * SECOND }, FIVE = ROWS[5].screens[0];
-const provenBy = log => judged([turnOf('5', 2, { log: copy(log), ...(log.pages.length > 1 && { looks: looksFrom(2e6 - 5000, 2e6 + 135000, l => ({ ...l, screens: [...SCREENS, SECONDS] })) }) })], { ...about, setup: { ...SETUP, screens: log.pages.length > 1 ? [...SCREENS, SECONDS] : SCREENS } })[0].marks.map(m => m.name);
+const provenBy = (log, row = '5') => judged([turnOf(row, 2, { log: copy(log), ...(log.pages.length > 1 && { looks: looksFrom(2e6 - 5000, 2e6 + 135000, l => ({ ...l, screens: [...SCREENS, SECONDS] })) }) })], { ...about, setup: { ...SETUP, screens: log.pages.length > 1 ? [...SCREENS, SECONDS] : SCREENS } })[0].marks.map(m => m.name);
 const SECONDS = { ...SCREENS[0], x: 1920, primary: false };
 
 test("what the app's log proves, for each of its pages", () => {
   const good = evidenceIn(logOf([['overlay-0', FIVE]]), SPAN), [page] = good.pages;
   assert.deepEqual([page.ever, page.always, page.asleep, page.paused, page.power, good.modes, good.restarts, good.session, good.screens], [FIVE, FIVE, [], false, ['mains'], ['lively'], 0, [], false]);
   assert.equal(page.frames, 2400);
+  assert.deepEqual([page.work, page.stopped, good.hidden, page.snow.looks > 60, page.snow.none === page.snow.looks], [1200, false, false, true, true]);
   assert.ok(page.silence <= 1001 && page.still < 100, `${page.silence}, ${page.still}`);
   assert.deepEqual(provenBy(good), []);
 
@@ -243,10 +284,64 @@ test('only what is in the log through all of that time is proven', () => {
   assert.deepEqual(changed(e => still(e, 12)), ['still'], 'for 12 s');
 });
 
+// What a page says of its snow, `t` ms after the start.
+const snowing = (t, more) => ({ flakes: 400 + t / SECOND, brought: 0, strips: t / SECOND, heaps: 1, high: 20 + t / (20 * SECOND), big: false, ...more });
+test('snow is proven by what each page says of it, all the time and on every screen', () => {
+  const at = 100 * SECOND, ONE = [['overlay-0', FIVE]], TWO = [...ONE, ['overlay-1', []]];
+  const says = (row, pages, snow, change) => provenBy(evidenceIn(logOf(pages, { snow, change }), SPAN), row), once = more => t => snowing(t, t === at ? more : {});
+  const { snow } = evidenceIn(logOf(ONE, { snow: snowing }), SPAN).pages[0];
+  assert.deepEqual([snow.looks, snow.none, snow.falls, snow.lies, snow.big, snow.flakes, snow.high.map(Math.round), snow.drawn], [66, 0, 66, 66, false, 515, [23, 29], 130]);
+  assert.deepEqual(says('5-snow', ONE, snowing), []);
+  assert.deepEqual(says('5-0-snow', TWO, snowing), []);
+  // Each thing that can be missing.
+  const silent = e => { const { snow: _, ...rest } = e; return rest; };
+  assert.deepEqual(says('5-snow', ONE, snowing, silent), ['snow'], 'a build that does not tell of snow');
+  assert.deepEqual(says('5-snow', ONE, () => null), ['snow'], 'no weather at all');
+  assert.deepEqual(says('5-snow', ONE, once({ flakes: 0 })), ['snow'], 'no flakes for a moment');
+  assert.deepEqual(says('5-snow', ONE, once({ heaps: 0, high: 0 })), ['snow'], 'nothing lay for a moment');
+  assert.deepEqual(says('5-snow', ONE, once({ high: 0 })), ['snow'], 'it lay, and none of it was to be seen');
+  assert.deepEqual(says('5-snow', ONE, t => snowing(t, t < 60 * SECOND ? { heaps: 0, high: 0 } : {})), ['snow'], 'it lay later');
+  assert.deepEqual(says('5-snow', ONE, t => snowing(t, t < 40 * SECOND ? { heaps: 0, high: 0 } : {})), [], 'before it counts');
+  assert.deepEqual(says('5-0-snow', TWO, snowing, e => (e.kind === 'timing' && e.overlay === 'overlay-1' ? { ...e, snow: null } : e)), ['snow'], 'none on the empty screen');
+  assert.deepEqual(says('5-snow', ONE, once({ big: true })), ['big']);
+  // And none where there is to be none.
+  assert.deepEqual(says('5', ONE, () => null), []);
+  assert.deepEqual(says('5', ONE, t => (t === at ? snowing(t) : null)), ['snow'], 'it snowed for a moment');
+  assert.deepEqual(says('5-0', TWO, () => null, e => (e.kind === 'timing' && e.overlay === 'overlay-1' ? { ...e, snow: snowing(e.t) } : e)), ['snow'], 'on the empty screen');
+  assert.deepEqual(says('5', ONE, () => null, silent), ['snow'], 'a build that does not tell of snow');
+  // A turn that was noted before the log told of it still counts where it was not to snow, and nowhere else.
+  const before = row => { const log = evidenceIn(logOf(ONE, { snow: () => null }), SPAN); delete log.pages[0].snow; return provenBy(log, row); };
+  assert.deepEqual([before('5'), before('5-snow')], [[], ['snow']]);
+});
+
+test('that they sleep, or that nobody can see them, is proven as well', () => {
+  const ONE = [['overlay-0', FIVE]], at = 100 * SECOND, began = 40 * SECOND;
+  const says = (row, change, more) => provenBy(evidenceIn(logOf(ONE, { change, ...more }), SPAN), row), wakes = e => (e.kind === 'where' && e.t === at ? { ...e, companions: e.companions.map((c, i) => ({ ...c, asleep: i !== 1 })) } : e);
+  assert.deepEqual(says('5-asleep', e => e, { asleep: true }), []);
+  assert.deepEqual(says('5-asleep', e => e), ['asleep'], 'nobody slept');
+  assert.deepEqual(says('5-asleep', wakes, { asleep: true }), ['asleep'], 'one woke up for a second');
+  // Nobody sees them from 40 s on: nothing is drawn any more, and a page says something only now and then. The app says at once that it has hidden everybody.
+  const nothing = { at: [], levels: '', modes: '', weather: '' }, gone = (e, every = 30) => (e.t < began || !['where', 'timing'].includes(e.kind) ? e : e.t % (every * SECOND) && e.t > began + 2 * SECOND ? null : e.kind === 'where' ? { ...e, paused: true } : { ...e, ...nothing });
+  const noted = (e, t, more) => (e.kind === 'session' && e.t === 5 ? { ...e, t, kind: 'paused', paused: true, ...more } : null), hidden = e => noted(e, began) ?? gone(e);
+  assert.deepEqual(says('5-hidden', hidden), []);
+  assert.deepEqual(says('5-dark', e => gone(e)), []);
+  assert.deepEqual(says('5-hidden', e => gone(e, 1000)), ['seen'], 'the app does not say so');
+  assert.deepEqual(says('5-hidden', e => noted(e, at) ?? gone(e)), ['seen'], 'only later');
+  assert.deepEqual(says('5-hidden', e => noted(e, at, { paused: false }) ?? gone(e)), ['seen'], 'it showed them again');
+  for (const [row, change] of [['5-hidden', hidden], ['5-dark', gone]]) {
+    assert.deepEqual(says(row, e => { const own = change(e); return own?.kind === 'where' && own.t === 120 * SECOND ? { ...own, paused: false } : own; }), ['seen'], `${row}: a page went on`);
+    assert.deepEqual(says(row, e => (e.kind === 'timing' && e.t === at ? { ...e, at: e.at.slice(0, LIMITS.unseen + 1) } : change(e))), ['seen'], `${row}: frames were drawn`);
+    assert.deepEqual(says(row, e => (e.kind === 'timing' && e.t === at ? { ...e, at: e.at.slice(0, LIMITS.unseen) } : change(e))), [], `${row}: as few as that are none`);
+  }
+  assert.deepEqual(says('5-dark', e => e), ['seen'], 'they went on as ever');
+  assert.deepEqual(says('5', e => gone(e)), ['paused', 'still', 'silent'], 'and where they should be seen it spoils the turn');
+});
+
 // ---------- what spoils a turn ----------
 test('each thing that spoils a turn: just over its limit, and just below it', () => {
   const five = over => turnOf('5', 2, over), z = over => turnOf('Z', 1, over), at = beginOf(2), looks = change => looksFrom(at - 5 * SECOND, at + 135 * SECOND, change), some = change => looks((l, i) => (i >= 60 && i < 63 ? { ...l, ...change } : l));
   const power = more => ({ ac: true, charging: false, percent: 80, saver: false, ...more }), page = more => { const t = five(); Object.assign(t.log.pages[0], more); return t; }, log = more => { const t = five(); Object.assign(t.log, more); return t; };
+  const snowy = more => { const t = turnOf('5-snow', 2); Object.assign(t.log.pages[0].snow, more); return t; };
   const inMemory = (from, to) => { const t = five(); Object.assign(t.memory, { from, to }); return t; }, used = change => { const t = five(); change(t.readings); return t; };
   const touchedZ = z({ looks: looksFrom(beginOf(1) - 5000, beginOf(1) + 125000, (l, i) => (i === 50 ? { ...l, idle: 10 } : l)) });
   // (All of the turn so much after the end of the first one, by the clock that also goes on while the computer is off.)
@@ -271,6 +366,7 @@ test('each thing that spoils a turn: just over its limit, and just below it', ()
     paused: [page({ covered: true }), five()],
     mode: [log({ modes: ['lively', 'wild'] }), log({ modes: ['lively'] })],
     still: [page({ still: LIMITS.still + 1 }), page({ still: LIMITS.still })],
+    big: [snowy({ big: true }), snowy()],
     short: [five({ to: at + 2 * MINUTE - LIMITS.short - 1 }), five({ to: at + 2 * MINUTE - LIMITS.short })],
     late: [inMemory(180 * SECOND, 180 * SECOND + LIMITS.late + 1), inMemory(180 * SECOND, 180 * SECOND + LIMITS.late)],
     hole: [five({ looks: withGap(3001) }), five({ looks: withGap(2000) })],
@@ -281,11 +377,13 @@ test('each thing that spoils a turn: just over its limit, and just below it', ()
     alone: [used(readings => { for (const r of readings) r.compositor = null; }), five()],
     unmeasured: [[touchedZ, five()], [touchedZ, five(), turnOf('Z', 3)]],
     broken: [[z(), later(LIMITS.broken + 1)], [z(), later(LIMITS.broken)]],
+    snow: [snowy({ falls: SNOW.looks - 1 }), snowy()],
+    seen: [turnOf('5-hidden', 2, { log: { ...logFor(ROWS['5-hidden'], 20), hidden: false } }), turnOf('5-hidden', 2)],
     silent: [page({ silence: LIMITS.silent + 1 }), page({ silence: LIMITS.silent })],
   };
   assert.deepEqual(Object.keys(cases), SPOILS.map(s => s.name), 'there is a case for each');
   // (The turn that counts is the one with companions.)
-  const marked = turns => judged(Array.isArray(turns) ? turns : [z(), turns], about).find(r => r.turn.row === '5').marks.map(m => m.name);
+  const marked = turns => judged(Array.isArray(turns) ? turns : [z(), turns], about).find(r => r.turn.row !== 'Z').marks.map(m => m.name);
   for (const [name, [over, below]] of Object.entries(cases)) {
     assert.deepEqual(marked(over), [name], `${name}, over the limit`);
     assert.deepEqual(marked(below), [], `${name}, below it`);
@@ -352,16 +450,21 @@ Differences: only where one is larger than what the two readings of each row lie
 | 20 companions − without the app | – | – | – | – | +4.0 % | +56.3 % | – | – |
 | 20 companions − 5 companions | +99.0 MB | +90.0 MB | +37.3 % | +4.7 % | +4.0 % | +41.3 % | +10.0 | +99.0 MB |
 
+In one line each, of the turns that count:
+
+- 5 companions: 200 to 204 MB of memory and 15.0 to 15.4 % of one core, which is 1.9 % of the computer.
+- 20 companions: 300 to 302 MB of memory and 52.0 to 53.0 % of one core, which is 6.5 to 6.6 % of the computer; the system itself then works 4.0 % of one core more than without the app.
+
 What each reading rests on.
 
-|  | Who was there | Mode | Awake, and drawn | The computer, watched | Memory read at the age of |
-| --- | --- | --- | --- | --- | --- |
-| Without the app, 1st | nobody | – | – | 121 looks, at most 1.0 s apart | – |
-| Without the app, 2nd | nobody | – | – | 121 looks, at most 1.0 s apart | – |
-| 5 companions, 1st | first screen: bit, panda, lull, duck, poseidon | lively | all awake, never paused in 131 lines; 2,400 frames, at most 0.3 s without one | 131 looks, at most 1.0 s apart | 180.4 s |
-| 5 companions, 2nd | first screen: bit, panda, lull, duck, poseidon | lively | all awake, never paused in 131 lines; 2,400 frames, at most 0.3 s without one | 131 looks, at most 1.0 s apart | 180.4 s |
-| 20 companions, 1st | first screen: bit, usb, loose-shadow, cat, panda, snail, ghost, spider, lull, gingerbread, clock, excel, duck, lisp-alien, nutcracker, mona-lisa, poseidon, cupid, midas, nessie | lively | all awake, never paused in 131 lines; 3,600 frames, at most 0.3 s without one | 131 looks, at most 1.0 s apart | 180.4 s |
-| 20 companions, 2nd | first screen: bit, usb, loose-shadow, cat, panda, snail, ghost, spider, lull, gingerbread, clock, excel, duck, lisp-alien, nutcracker, mona-lisa, poseidon, cupid, midas, nessie | lively | all awake, never paused in 131 lines; 3,600 frames, at most 0.3 s without one | 131 looks, at most 1.0 s apart | 180.4 s |
+|  | Who was there | Mode | Awake, and drawn | Snow | The computer, watched | Memory read at the age of |
+| --- | --- | --- | --- | --- | --- | --- |
+| Without the app, 1st | nobody | – | – | – | 121 looks, at most 1.0 s apart | – |
+| Without the app, 2nd | nobody | – | – | – | 121 looks, at most 1.0 s apart | – |
+| 5 companions, 1st | first screen: bit, panda, lull, duck, poseidon | lively | all awake, never paused in 131 lines; 2,400 frames, at most 0.3 s without one | none | 131 looks, at most 1.0 s apart | 180.4 s |
+| 5 companions, 2nd | first screen: bit, panda, lull, duck, poseidon | lively | all awake, never paused in 131 lines; 2,400 frames, at most 0.3 s without one | none | 131 looks, at most 1.0 s apart | 180.4 s |
+| 20 companions, 1st | first screen: bit, usb, loose-shadow, cat, panda, snail, ghost, spider, lull, gingerbread, clock, excel, duck, lisp-alien, nutcracker, mona-lisa, poseidon, cupid, midas, nessie | lively | all awake, never paused in 131 lines; 3,600 frames, at most 0.3 s without one | none | 131 looks, at most 1.0 s apart | 180.4 s |
+| 20 companions, 2nd | first screen: bit, usb, loose-shadow, cat, panda, snail, ghost, spider, lull, gingerbread, clock, excel, duck, lisp-alien, nutcracker, mona-lisa, poseidon, cupid, midas, nessie | lively | all awake, never paused in 131 lines; 3,600 frames, at most 0.3 s without one | none | 131 looks, at most 1.0 s apart | 180.4 s |
 
 In brackets: disturbed or not proven, and in no difference. "–": not there, or not read, with the reason. "Too small to tell": the two readings of a row lie further apart than the rows do. Whether a change to the app saves something takes 3 blocks that say so; there is one here.
 `;
@@ -524,21 +627,22 @@ test('a start that is refused names no folder', t => {
 // A made-up computer with Windows: what runs on it uses so much of a core (share), counted whenever the clock goes on. `spoil(n, t)`: what a look sees
 // differently at t ms after the nth turn began. Its names of programs, windows and folders are telling ones.
 const SECRET = /Steuer|Jane|Doe|Geheim/;
-// `starts(n)`: told the nth start before it happens; `takes`: how long the system needs for one, in ms; `quits`: how the app ends when it was asked to, if not as it should. `tellsTime`: as macOS, which needs no rate to be measured, so that nothing takes a second. `rest(t)`: how much of a core other programs use t ms after it was switched on, idle(t): how long ago the last input was.
-function computer({ spoil = () => null, starts = () => {}, takes = 0, quits = null, tellsTime = false, arrives = 2 * SECOND, rest = () => 20, idle = t => t, shares = ids => ({ app: 2, page: 2 * ids, gpu: 3 }) } = {}) {
-  let time = 5e6, app = null, guarding = null, turns = 0, pid = 100;
+// It does what the row asks it for: who is on which screen, snow (as high as it is old), sleep, and what is hidden while it runs; each screen has a page and a process for it.
+// `begins`: when it was switched on. `starts(n)`: told the nth start before it happens; `takes`: how long the system needs for one, in ms; `quits`: how the app ends when it was asked to, if not as it should. `tellsTime`: as macOS, which needs no rate to be measured, so that nothing takes a second. `rest(t)`: how much of a core other programs use t ms after it was switched on, idle(t): how long ago the last input was.
+function computer({ begins = 5e6, screens = SCREENS, spoil = () => null, starts = () => {}, takes = 0, quits = null, tellsTime = false, arrives = 2 * SECOND, rest = () => 20, idle = t => t, shares = ids => ({ app: 2, page: 2 * ids, gpu: 3 }), speed = () => 10 } = {}) {
+  let time = begins, ended = -Infinity, app = null, guarding = null, turns = 0, pid = 100;
   const told = [], started = [], asks = [], list = new Map(), machine = { worked: 7e9, all: 2e6 }, perMs = 1e4;
   const add = (number, parent, Name, share, memory = 50) => list.set(number, { ProcessId: number, ParentProcessId: parent, SessionId: 1, Name, Started: WALL + Math.round(time), cycles: 0, share, memory });
   add(1, 0, 'dwm.exe', 5); add(2, 0, 'Steuererklärung Jane Doe.exe', 20); add(3, 0, '', 0);
   function goOn(ms) {
     const all = [...list.values()];
-    list.get(2).share = rest(time - 5e6);
+    list.get(2).share = rest(time - begins);
     for (const p of all) p.cycles += p.share / 100 * ms / SECOND * HZ;
     machine.all += 8 * ms / SECOND; machine.worked += all.reduce((sum, p) => sum + p.share, 0) / 100 * ms / SECOND * HZ;
     time += ms;
   }
-  const clock = { now: () => time, async sleep(ms) { goOn(Math.max(0, ms)); } };
-  const look = t => ({ t, wall: WALL + t, idle: idle(t), front: true, display: true, thermal: null, screens: copy(SCREENS), power: { ac: true, charging: false, percent: 80, saver: false }, title: 'Geheim.docx' });
+  const clock = { now: () => time, wall: () => WALL + time, async sleep(ms) { goOn(Math.max(0, ms)); } };
+  const look = t => ({ t, wall: WALL + t, idle: idle(t), front: true, display: true, thermal: null, screens: copy(screens), power: { ac: true, charging: false, percent: 80, saver: false }, title: 'Geheim.docx' });
   const windows = {
     pid: 3, async clock() { return time * perMs; }, async rate() { if (tellsTime) return null; goOn(SECOND); return { hz: HZ, registry: 2000 }; }, async look() { return { ...look(time), perMs, animations: true }; },
     async guard() { turns++; guarding = time; },
@@ -553,35 +657,44 @@ function computer({ spoil = () => null, starts = () => {}, takes = 0, quits = nu
   };
   // (macOS says of all cores together for how long they did nothing.)
   const asked = (app, kinds) => { const all = windowsReading(app, 3, windows.usage(), kinds), { all: had, worked } = machine; return tellsTime ? { ...all, machine: { idle: had - worked / HZ, all: had } } : all; };
-  function startApp({ env, settings }) {
-    const ids = env.COMPANIONS_DEBUG_COMPANIONS.split(','), t0 = time, log = new Log(null), own = pid, share = shares(ids.length);
-    started.push({ ids, settings });
+  function startApp({ env, settings, flags, switchesPower = false }) {
+    const on = env.COMPANIONS_DEBUG_COMPANIONS.split(';').map(list => list.split(',').filter(Boolean)), ids = on.flat(), t0 = time, log = new Log(null), own = pid, share = shares(on[0].length), others = on.slice(1).map((_, i) => own + 3 + i);
+    const since = Number(settings['weather.started']), snow = t => (settings.weather === 'snow' ? snowing(WALL + t0 + t - since, { big: isBig(WALL + t0 + t) }) : null);
+    let gone = null;   // since when nobody can see them
+    started.push({ ids, settings, at: WALL + t0 });
     starts(started.length);
     goOn(takes);
     pid += 10;
     add(own, 3, 'companions.exe', share.app); add(own + 1, own, 'msedgewebview2.exe', share.page, 100 + ids.length); add(own + 2, own + 1, 'msedgewebview2.exe', share.gpu);
+    for (const [i, n] of others.entries()) add(n, own, 'msedgewebview2.exe', settings.weather === 'snow' ? 6 : 2 * on[i + 1].length, 20);
     let noted = 0;
     const say = (t, e) => log.entries.push({ t, qpc: (t0 + t) * perMs, ...e });
     say(1, { kind: 'settings', file: 'C:\\Users\\Jane Doe\\settings.json' });
-    const lines = logOf([['overlay-0', ids]], { from: arrives });
+    const lines = logOf(on.map((who, i) => [`overlay-${i}`, who]), { from: arrives, to: 400 * SECOND, mode: JSON.parse(settings.mode).mode, asleep: flags.includes('away'), snow });
+    // (A page that nobody can see says something only now and then.)
+    const seen = e => (gone === null || e.t <= gone || !['where', 'timing'].includes(e.kind) ? e : e.t % (30 * SECOND) && e.t > gone + 2 * SECOND ? null : e.kind === 'where' ? { ...e, paused: true } : { ...e, at: [], levels: '', modes: '', weather: '' });
     log.read = () => {
       const now = time - t0;
-      for (; noted < lines.length && lines[noted].t <= now; noted++) { const { t, qpc, ...e } = lines[noted]; say(t, e); }
+      for (; noted < lines.length && lines[noted].t <= now; noted++) { const { t, qpc, ...e } = seen(lines[noted]) ?? {}; if (t) say(t, e); }
       if (now >= arrives && !log.last('everyone')) { say(now, { kind: 'started', overlay: 'overlay-0' }); say(now, { kind: 'everyone', overlay: 'overlay-0' }); say(now, { kind: 'world', overlay: 'overlay-0', world: { occluders: [{ title: 'Geheim.docx' }] } }); }
       return log.entries.length;
     };
-    app = { log, exit: null, pid: own, kinds: () => new Map([['app', own], ['page', own + 1], ['gpu', own + 2]].map(([kind, n]) => [`${n} ${list.get(n).Started}`, kind])),
+    app = { log, exit: null, pid: own, kinds: () => new Map([['app', own], ['page', own + 1], ['gpu', own + 2], ...others.map(n => ['page', n])].map(([kind, n]) => [`${n} ${list.get(n).Started}`, kind])),
       reading: async how => { asks.push(how.screens); return asked(own, how.kinds); },
-      command({ do: what }) { if (what === 'quit') { say(time - t0, { kind: 'quit' }); app.exit = quits && { code: 1, why: quits.slice('it ended with '.length) }; app.end(); } },
-      async end() { app.exit ??= { code: 0, why: 'exit code 0' }; for (const n of [own, own + 1, own + 2]) list.delete(n); } };
+      power(word) { assert.ok(switchesPower && word === 'display-off'); log.read(); gone = time - t0; },
+      command({ do: what }) {
+        if (what === 'pause') { log.read(); gone = time - t0; say(gone, { kind: 'paused', paused: true }); }
+        if (what === 'quit') { say(time - t0, { kind: 'quit' }); app.exit = quits && { code: 1, why: quits.slice('it ended with '.length) }; app.end(); }
+      },
+      async end() { app.exit ??= { code: 0, why: 'exit code 0' }; ended = time; for (const n of [own, own + 1, own + 2, ...others]) list.delete(n); } };
     return app;
   }
-  const player = playing({ startApp, windows, work: { x: 0, y: 0, width: 1920, height: 1040 }, screens: 2, rest: async () => asked(null, new Map()), clock, cores: 8, perMs, speed: () => 10, tell: text => told.push(text) });
+  const player = playing({ startApp, windows, work: { x: 0, y: 0, width: 1920, height: 1040 }, screens: 2, rest: async () => asked(null, new Map()), clock, cores: 8, perMs, speed: () => speed(time - ended), tell: text => told.push(text) });
   return { ...player, told, started, asks };
 }
-async function plays(c) {
+async function plays(c, plan = FIRST, setup = SETUP) {
   const noted = [], blocks = {};
-  await c.play({ plan: FIRST, blocks, setup: SETUP, note: turn => noted.push(turn), save: (id, block) => { blocks[id] = copy(block); } });
+  await c.play({ plan, blocks, setup, note: turn => noted.push(turn), save: (id, block) => { blocks[id] = copy(block); } });
   return { blocks, noted };
 }
 // As the command does, with its folder. `breaksAfter`: it is broken off after so many turns. Returns how many were played.
@@ -608,6 +721,67 @@ test('the whole plan on a made-up computer: what it uses comes out', async () =>
   for (const said of [JSON.stringify(blocks), JSON.stringify(noted), text, c.told.join('\n')]) assert.doesNotMatch(said, SECRET);
 });
 
+const TWO_SCREENS = [SCREENS[0], SECONDS];
+const setupOf = (id, more) => ({ ...SETUP, plan: id, times: timesOf(PLANS[id]), ...(PLANS[id].screens && { screens: TWO_SCREENS }), ...more });
+test('every other plan on a made-up computer: each turn proves what it was, and the table tells it', async () => {
+  const texts = {};
+  for (const [id, plan] of Object.entries(PLANS)) if (plan !== FIRST) {
+    const setup = setupOf(id), c = computer({ screens: setup.screens }), { blocks, noted } = await plays(c, plan, setup), [{ turns }] = plan.blocks;
+    assert.deepEqual(noted.map(t => [t.row, t.attempt]), turns.map(row => [row, 1]), id);
+    assert.deepEqual(judged(blocks.A.turns, { rows: ROWS, setup, times: setup.times, power: 'mains' }).flatMap(r => r.marks.map(m => `${r.turn.row}: ${m.what}`)), [], id);
+    for (const t of noted) if (t.memory) assert.deepEqual([t.memory.from, t.to - t.from], [setup.times.memory, setup.times.counted], `${id}: at the same age each time`);
+    texts[id] = tableOf(copy({ setup, calm: { waited: MINUTE, calm: true }, blocks }), plan);
+    for (const row of new Set(turns)) assert.match(texts[id], new RegExp(`\\n\\| ${ROWS[row].name} \\| `), `${id}: ${row}`);
+    assert.doesNotMatch(texts[id], /undefined|NaN|Infinity|disturbed:|not proven:|This is a try/, id);
+    assert.doesNotMatch(texts[id] + JSON.stringify(blocks), SECRET);
+    // Each turn with snow began with snow of the same age. (A few seconds pass from when that is set until the app starts.)
+    const ages = c.started.filter(s => s.settings.weather === 'snow').map(s => s.at - Number(s.settings['weather.started']));
+    assert.deepEqual(ages.map(ms => ms - 6 * SECOND), turns.map(row => ROWS[row].snowed).filter(Boolean), id);
+  }
+  const { snow, modes, screens, many, rest } = texts, has = (text, line) => assert.ok(text.includes(line), `${line}\n\n${text}`);
+  has(snow, 'Snow falls without a break, and it also lies along the bottom of the screen');
+  assert.match(snow, /\| 5 companions while it snows, 1st \| first screen: bit, panda, lull, duck, poseidon \| lively \| all awake, never paused in \d+ lines; 3,600 frames, at most 0\.\d s without one \| \d+ flakes, up to \d+ to \d+ px high, drawn anew \d+ times, seen in (\d+) of \1 lines \|/);
+  assert.match(snow, /\| 5 companions, 1st \|.*\| none \|/);
+  has(modes, '\n| 5 companions in Wild, 2nd | first screen: bit, panda, lull, duck, poseidon | wild | all awake');
+  has(modes, 'In Wild it is chance what goes on');
+  has(screens, 'It snows on each screen, also where nobody is');
+  has(screens, '| Frames, the first screen | Scripts, the first screen | Frames, screen 2 | Scripts, screen 2 | Each page\'s process |');
+  has(screens, '\n| 5 companions, the second screen empty | 20.0 · 20.0 | 1.0 % · 1.0 % | 0.0 · 0.0 | 0.0 % · 0.0 % | 10.0 % + 0.0 % · 10.0 % + 0.0 % |');
+  has(screens, '\n| 5 companions while it snows, the second screen empty | 20.0 · 20.0 | 1.0 % · 1.0 % | 20.0 · 20.0 | 1.0 % · 1.0 % | 10.0 % + 6.0 % · 10.0 % + 6.0 % |');
+  has(screens, 'screen 2: nobody | lively');
+  has(screens, '\n- 5 companions on each of two screens: 230 MB of memory and 25.0 % of one core, which is 3.1 % of the computer.');
+  assert.doesNotMatch(snow + modes + many + rest, /By screen/, 'with one screen all of it is in the first table');
+  has(many, '\n- 50 companions: ');
+  assert.match(rest, /\| 5 companions asleep, 1st \|.*\| bit, panda, lull, duck, poseidon slept, never paused/);
+  assert.match(rest, /\| 5 companions after "Hide everyone", 1st \|.*\| all awake, paused all the time by "Hide everyone" in \d+ lines; 0 frames/);
+  assert.match(rest, /\| 5 companions while the screen is off, 2nd \|.*\| all awake, paused all the time in \d+ lines; 0 frames/);
+  has(rest, '\n- 5 companions after "Hide everyone": ');
+});
+
+test('with a big snowfall on its way a block begins later, and none of its turns has any of it', async () => {
+  const plan = PLANS.snow, setup = setupOf('snow'), begins = Array.from({ length: 2000 }, (_, i) => i * 5 * MINUTE).find(at => waitFor(plan.blocks[0], setup.times, WALL + at) >= 5 * MINUTE);
+  const c = computer({ begins }), { blocks, noted } = await plays(c, plan, setup);
+  assert.match(c.told[0], /^There would be a big snowfall meanwhile, more than usual: it begins in \d+ min\.$/);
+  assert.equal(noted.length, plan.blocks[0].turns.length);
+  assert.ok(blocks.A.turns.every(t => !t.log?.pages.some(p => p.snow.big)));
+});
+
+test('one line for each row: from where to where, only of the turns that count', () => {
+  const line = (change, row = '5') => all(SETUP, { A: blockOf(change) }).split('\n').find(l => l.startsWith(`- ${ROWS[row].name}: `));
+  assert.equal(line(() => ({})), '- 5 companions: 200 MB of memory and 15.0 % of one core, which is 1.9 % of the computer.');
+  const touched = place => ({ looks: looksFrom(beginOf(place) - 5000, beginOf(place) + 135000, l => ({ ...l, idle: l.t - beginOf(place) - 60000 })), memory: 900 });
+  assert.equal(line((row, place) => (place === 2 ? touched(2) : {})), '- 5 companions: 200 MB of memory and 15.0 % of one core, which is 1.9 % of the computer (from one turn only).');
+  assert.equal(line((row, place) => (place === 2 || place === 5 ? touched(place) : {})), '- 5 companions: nothing can be told, as no turn of it counts.');
+});
+
+test('a plan for two screens is refused with one, and with three', () => {
+  const says = screens => inTheWay({ ...SETUP, screens }, PLANS.screens);
+  assert.deepEqual(says(SCREENS), [['This plan is for 2 screens, and here is one', 'it takes 2 screens']]);
+  assert.deepEqual(says(TWO_SCREENS), []);
+  assert.deepEqual(says([...TWO_SCREENS, SECONDS]).map(([what]) => what), ['This plan is for 2 screens, and here are 3']);
+  for (const id of Object.keys(PLANS)) if (id !== 'screens') assert.deepEqual(inTheWay(setupOf(id), PLANS[id]), [], id);
+});
+
 test('the same where the system tells the time itself', async () => {
   const { blocks } = await plays(computer({ tellsTime: true }));
   assert.deepEqual(judged(blocks.A.turns, about).flatMap(r => r.marks), []);
@@ -631,6 +805,14 @@ test('a turn that is spoiled is played again at once; twice, and it stays in bra
   assert.equal(twice.noted.length, 7, 'and not a third time');
   assert.match(all(SETUP, twice.blocks), /\| 5 companions \| \(205 MB\) · 205 MB \|/);
   assert.match(all(SETUP, twice.blocks), /\| 20 companions − 5 companions \| disturbed \|/);
+});
+
+test('the computer is slower for a moment after the app has ended: that disturbs nothing, one that stays slow does', async () => {
+  const moment = await plays(computer({ speed: since => (since < 2 * SECOND ? 12 : 10) }));
+  assert.deepEqual([moment.noted.length, judged(moment.blocks.A.turns, about).flatMap(r => r.marks)], [BLOCK.turns.length, []]);
+  const stays = await plays(computer({ speed: since => (since < Infinity ? 12 : 10) }));
+  const [before, ...after] = judged(stays.blocks.A.turns, about).map(r => r.marks.map(m => m.name).join());
+  assert.deepEqual([before, [...new Set(after)]], ['', ['slowed']]);
 });
 
 test('a turn whose mark would stay is not played again', async () => {
@@ -740,12 +922,23 @@ test('a try works when everything was read, whatever was marked', async () => {
   lacks(t => { t.log.pages[0].frames = 0; }, 'a frame');
   lacks(t => { t.log.modes = []; }, 'the mode');
   lacks(t => { t.log = null; }, 'a line of its log about who was there, a frame, the mode');
+  lacks(t => { t.log.pages[0].snow.looks = 0; }, 'whether it snowed');
   lacks(t => { t.looks = []; }, 'a look at the computer');
   lacks(t => { t.readings[2].app[1].cycles = null; }, 'the work of each process');
   lacks(t => { t.readings[2].compositor = null; }, 'the work of the compositor');
   lacks(t => { t.readings[2].machine.cycles = null; }, 'what the whole computer did');
   lacks(t => { t.readings[2].wall = null; }, 'when it was read');
   assert.ok(wrongIn({ ...good, results: null, table: null, after: { table: null, results: null } }).length >= 2);
+  // A turn that wasn't what its row says; one that was only disturbed works, and so does one that was played again and then was.
+  const wasNot = change => has(change).filter(what => what.includes('was not what it says')), dry = t => { Object.assign(t.log.pages[0].snow, { none: 0, falls: 9, lies: 9 }); };
+  assert.deepEqual(wasNot(turns => dry(turns[1])), ['turn 2 (5) was not what it says: there was snow on the first screen']);
+  assert.deepEqual(wasNot(turns => { turns[1].log.modes = ['wild']; turns[2].log.pages[0].asleep = ['duck']; }), ['turn 2 (5) was not what it says: the mode was wild, not lively', 'turn 3 (20) was not what it says: duck slept']);
+  assert.deepEqual(has(turns => { for (const l of turns[1].looks) l.idle = 10; }), []);
+  assert.deepEqual(has(turns => { turns.splice(2, 0, { ...copy(turns[1]), attempt: 2 }); dry(turns[1]); }), []);
+  // Of what nobody can see no frame is wanted.
+  const rest = setupOf('rest', { times: shortened(20, timesOf(PLANS.rest)) }), hidden = { setup: rest, calm: null, blocks: copy((await plays(computer(), PLANS.rest, rest)).blocks) }, its = tableOf(hidden, PLANS.rest);
+  assert.match(its, /This is a try with shortened turns \(20 s counted instead of 120 s\)/);
+  assert.deepEqual(wrongIn({ ...good, results: hidden, table: its, after: { table: its, results: copy(hidden) } }), []);
   // One turn without the app, and a check that says it can't see the app.
   const little = copy(results);
   little.blocks.A.turns.splice(1);

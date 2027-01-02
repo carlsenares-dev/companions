@@ -255,16 +255,18 @@ test('a heap is redrawn at most 4 times a second while it grows, once in 5 secon
   assert.deepEqual(page.heaps(), [], 'gone');
 });
 
-test('for a measurement it says how many flakes are in the air, how many heaps show, and how many pictures of them it made', () => {
+test('for a measurement it says how many flakes are in the air, how many heaps show and how high, and how many pictures of them it made', () => {
   const page = open();
-  assert.deepEqual(page.weather.counts(), { flakes: 0, brought: 0, strips: 0, heaps: 0, big: false }, 'before its first frame');
+  assert.deepEqual(page.weather.counts(), { flakes: 0, brought: 0, strips: 0, heaps: 0, high: 0, big: false }, 'before its first frame');
   page.snow(); page.pass(2 * MINUTE); page.play(SECOND);
   const falls = page.weather.counts(), before = redrawn();
   assert.equal(falls.heaps, new Set(page.heaps().map(one => one.at(-1))).size); assert.ok(falls.heaps > 1);
   assert.ok(falls.flakes >= flakes(page) && flakes(page) > 0, `${falls.flakes} in the air, ${flakes(page)} of them in front`);
   page.play(5 * SECOND);
   assert.equal(page.weather.counts().strips - falls.strips, redrawn() - before, 'each picture is counted once');
-  page.pass(4 * MINUTE); page.play(20 * SECOND); page.pass(4 * MINUTE);
+  page.pass(2 * MINUTE); page.play(SECOND);
+  assert.ok(falls.high > 0 && page.weather.counts().high > falls.high, `${falls.high} px high after two minutes, ${page.weather.counts().high} after four`);
+  page.pass(2 * MINUTE); page.play(20 * SECOND); page.pass(4 * MINUTE);
   const lies = page.weather.counts();
   assert.deepEqual([lies.flakes, lies.heaps], [0, falls.heaps]);
   page.play(MINUTE);

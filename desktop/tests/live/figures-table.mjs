@@ -8,6 +8,8 @@
 //   Z       the same turn without the app: what the computer does by itself
 //
 // A share of the processor is told in points: 100 are one core that works all the time.
+import { strengthAt } from '../../../engine/weather/showers.js';
+import { PARTS } from '../../app/timing.js';
 import { median } from './answering.mjs';
 import { mb, one, row as line, sum } from './growth.mjs';
 import { fromPage, fromSystem } from './lag.mjs';
@@ -20,17 +22,64 @@ const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE;
 const FIVE = ['bit', 'panda', 'lull', 'duck', 'poseidon'];
 const TWENTY = ['bit', 'usb', 'loose-shadow', 'cat', 'panda', 'snail', 'ghost', 'spider', 'lull', 'gingerbread', 'clock', 'excel',
   'duck', 'lisp-alien', 'nutcracker', 'mona-lisa', 'poseidon', 'cupid', 'midas', 'nessie'];
-// `screens`: who is on each screen, the first one first, and nobody on those that aren't named. Null: the app doesn't run.
+const OTHER_FIVE = ['loose-shadow', 'ghost', 'clock', 'nutcracker', 'midas'], TEN = FIVE.flatMap((id, i) => [id, OTHER_FIVE[i]]);
+const FIFTY = ['bit', 'byte', 'unread', 'packet', 'glyph', 'loose-shadow', 'chrome', 'dog', 'hamster', 'otter', 'panda', 'cow', 'frog', 'tardigrade', 'jellyfish', 'ghost', 'goldfish', 'skeleton', 'coffee',
+  'odd-sock', 'lull', 'santa', 'easter-bunny', 'jack-o-lantern', 'recycle-bin', 'clock', 'mail', 'steam', 'teams', 'tux', 'duck', 'slonik', 'camelia', 'koro', 'white-rabbit', 'nutcracker', 'frankenstein', 'cthulhu',
+  'lucky-cat', 'nota-bot', 'poseidon', 'athena', 'apollo', 'persephone', 'anansi', 'midas', 'kitsune', 'jiangshi', 'ratatoskr', 'kratt'];
+// Snow begins this long before the app starts, without a break since then: a page that opens shows what fell meanwhile. So it lies from the start, as high in each turn as in the others. As in a shower,
+// it still grows, and is drawn again and again for that; after an hour it is as high as it gets, and only what falls changes.
+const SHOWER = 2 * MINUTE;
+const five = (name, more) => ({ name, screens: [FIVE], mode: 'lively', weather: 'off', asleep: false, ...more });
+// `screens`: who is on each screen, the first one first, and nobody on those that aren't named. Null: the app doesn't run. `snowed`: for how long it has snowed when the app starts.
+// `unseen`: nobody can see them while it counts: 'hidden' (Hide everyone), or 'dark' (the app is told that the screen is off; it stays on).
 export const ROWS = {
   Z: { name: 'Without the app', screens: null },
-  5: { name: '5 companions', screens: [FIVE], mode: 'lively', weather: 'off', asleep: false },
-  20: { name: '20 companions', screens: [TWENTY], mode: 'lively', weather: 'off', asleep: false },
+  5: five('5 companions'),
+  10: five('10 companions', { screens: [TEN] }),
+  20: five('20 companions', { screens: [TWENTY] }),
+  50: five('50 companions', { screens: [FIFTY] }),
+  '5-snow': five('5 companions while it snows', { weather: 'snow', snowed: SHOWER }),
+  '5-snow-long': five('5 companions after an hour of snow', { weather: 'snow', snowed: HOUR }),
+  '5-ambient': five('5 companions in Ambient', { mode: 'ambient' }),
+  '5-relaxed': five('5 companions in Relaxed', { mode: 'relaxed' }),
+  '5-wild': five('5 companions in Wild', { mode: 'wild' }),
+  '20-wild-snow': five('20 companions in Wild while it snows', { screens: [TWENTY], mode: 'wild', weather: 'snow', snowed: SHOWER }),
+  '5-0': five('5 companions, the second screen empty', { screens: [FIVE, []] }),
+  '5-5': five('5 companions on each of two screens', { screens: [FIVE, OTHER_FIVE] }),
+  '5-0-snow': five('5 companions while it snows, the second screen empty', { screens: [FIVE, []], weather: 'snow', snowed: SHOWER }),
+  '5-asleep': five('5 companions asleep', { asleep: true }),
+  '5-hidden': five('5 companions after "Hide everyone"', { unseen: 'hidden' }),
+  '5-dark': five('5 companions while the screen is off', { unseen: 'dark' }),
 };
-// `compare`: which rows a block sets beside each other, [one, the one it is compared with]. Each is also compared with Z.
+const WILD = 'In Wild it is chance what goes on (fights, parties). No two turns are alike, so what is told of it is from where to where, and a difference only when it is larger than that';
+// `compare`: which rows a block sets beside each other, [one, the one it is compared with]. Each is also compared with Z. `times`: where the turns have others than TIMES, all turns of a plan the same.
+// `screens`: how many there have to be, where that matters. `notes`: what has to be known of its numbers.
 export const PLANS = {
   first: {
     about: 'Lively, no snow, everybody awake and on the first screen', power: 'mains',
     blocks: [{ id: 'A', turns: ['Z', '5', '20', '20', '5', 'Z'], compare: [['20', '5']] }],
+  },
+  snow: {
+    about: 'Lively, everybody awake and on the first screen, without snow, in a shower that began 2 min before the app started, and after an hour of snow', power: 'mains', times: { counted: 3 * MINUTE, memory: 4 * MINUTE },
+    blocks: [{ id: 'A', turns: ['Z', '5', '5-snow', '5-snow-long', '5-snow-long', '5-snow', '5', 'Z'], compare: [['5-snow', '5'], ['5-snow-long', '5'], ['5-snow', '5-snow-long']] }],
+  },
+  modes: {
+    about: 'The four modes, no snow, everybody awake and on the first screen. The row that names no mode is Lively', power: 'mains', times: { counted: 3 * MINUTE, memory: 4 * MINUTE }, notes: [WILD],
+    blocks: [{ id: 'A', turns: ['Z', '5-ambient', '5-relaxed', '5', '5-wild', '5-wild', '5', '5-relaxed', '5-ambient', 'Z'], compare: [['5-ambient', '5'], ['5-relaxed', '5'], ['5-wild', '5']] }],
+  },
+  screens: {
+    about: 'Two screens, Lively, everybody awake', power: 'mains', screens: 2, times: { counted: 4 * MINUTE, memory: 5 * MINUTE },
+    blocks: [{ id: 'A', turns: ['Z', '5-0', '5-5', '5-0-snow', '5-0-snow', '5-5', '5-0', 'Z'], compare: [['5-5', '5-0'], ['5-0-snow', '5-0']] }],
+  },
+  many: {
+    about: '10 and 50 in Lively without snow, and 20 in Wild while it snows; everybody awake and on the first screen', power: 'mains', times: { arrive: 90 * SECOND, from: 80 * SECOND, counted: 4 * MINUTE, memory: 330 * SECOND },
+    notes: [WILD, 'With more than 20 on a screen the app makes no flakes there, so with snow 20 cost the most'],
+    blocks: [{ id: 'A', turns: ['Z', '10', '50', '20-wild-snow', '20-wild-snow', '50', '10', 'Z'], compare: [['50', '10'], ['20-wild-snow', '10']] }],
+  },
+  rest: {
+    about: 'Lively, no snow, on the first screen: awake, asleep, hidden by "Hide everyone", and as the app is while the screen is off', power: 'mains', times: { from: 90 * SECOND, memory: 220 * SECOND },
+    notes: ['The screen stays on all the time, and the app is told that it is off. So what the system itself saves then is in none of these numbers'],
+    blocks: [{ id: 'A', turns: ['Z', '5', '5-asleep', '5-hidden', '5-dark', '5-dark', '5-hidden', '5-asleep', '5', 'Z'], compare: [['5-asleep', '5'], ['5-hidden', '5'], ['5-dark', '5']] }],
   },
 };
 
@@ -47,16 +96,28 @@ export const TIMES = {
   calm: MINUTE, calmAtMost: 10 * MINUTE,   // the rest of the computer has to be calm for so long before the first turn, and is waited for no longer
   repeats: 20 * MINUTE,         // all turns together that are played again
 };
+export const timesOf = plan => (plan.times ? { ...TIMES, ...plan.times } : TIMES);
 // The same with shorter turns, to see whether everything works. Their numbers are no measurement, and the table says so.
-export const shortened = seconds => (seconds * SECOND >= TIMES.counted ? TIMES : { ...TIMES, counted: seconds * SECOND, memory: TIMES.from + seconds * SECOND + 10 * SECOND,
+export const shortened = (seconds, times = TIMES) => (seconds * SECOND >= times.counted ? times : { ...times, counted: seconds * SECOND, memory: times.from + seconds * SECOND + 10 * SECOND,
   calm: 10 * SECOND, calmAtMost: MINUTE, repeats: 5 * MINUTE });
 // For `check`: one turn as short as it can be.
 export const GLANCE = { ...TIMES, from: 40 * SECOND, counted: 10 * SECOND, parts: 2, memory: 55 * SECOND };
 
 // How long a plan takes, in ms, when nothing is played again and the computer is calm at once.
-const TO_START = 5 * SECOND, TO_QUIT = 6 * SECOND;
-export const lengthOf = (plan, times) => times.calm + times.settle + sum(plan.blocks.flatMap(b => b.turns), id =>
-  (ROWS[id].screens ? TO_START + times.memory + TO_QUIT : 2 * times.rest + times.counted + TO_QUIT));
+const TO_START = 5 * SECOND, TO_QUIT = 6 * SECOND, lengthOfTurn = (id, times) => (ROWS[id].screens ? TO_START + times.memory + TO_QUIT : 2 * times.rest + times.counted + TO_QUIT);
+export const lengthOf = (plan, times) => times.calm + times.settle + sum(plan.blocks.flatMap(b => b.turns), id => lengthOfTurn(id, times));
+
+// Now and then snow that goes on for long becomes a big snowfall for some minutes, at times that follow from the clock alone. Those are no time to compare anything with: how long to wait, in ms, until
+// a block that begins at `wall` has none in its turns with snow. (A turn can take longer than planned, so each of them may begin up to so much later for every turn before it.)
+const LATER = 15 * SECOND, WAITS = 2 * HOUR;
+export const isBig = wall => strengthAt(wall, 'always', 1) > 0;
+export function waitFor({ turns }, times, wall, big = isBig) {
+  let at = 0;
+  const snowy = turns.flatMap((id, i) => { const from = at; at += lengthOfTurn(id, times); return ROWS[id].weather === 'snow' ? [[from, at + i * LATER]] : []; });
+  const meets = wait => snowy.some(([from, to]) => { for (let t = from; t < to; t += LATER) if (big(wall + wait + t)) return true; return big(wall + wait + to); });
+  for (let wait = 0; wait < WAITS; wait += MINUTE / 2) if (!meets(wait)) return wait;
+  return 0;
+}
 
 // ---------- what spoils a turn: the limits ----------
 // Guesses, until they have been tried on many computers.
@@ -64,6 +125,7 @@ export const LIMITS = {
   hole: 3 * SECOND,      // between two looks at the computer, which come every second
   silent: 5 * SECOND,    // between two lines of a page about who is there, which come every second
   still: 10 * SECOND,    // without a frame where somebody is awake
+  unseen: 5,             // frames on a page while nobody can see it
   others: 20,            // points that everything but the app and the compositor may work more than in the last turn without the app
   against: 10,           // points that the app and the compositor may have more than the whole computer
   slower: 0.1,           // of the first turn's: how fast the processor counts, and how fast it does the same piece of work
@@ -219,11 +281,11 @@ const isWhole = processes => ['app', 'page'].every(kind => processes.some(p => p
 export const NOT_WHOLE = "not all of the app's processes were found";
 
 // A turn's numbers: { processor, kinds, compositor, computer, others } in points, { memory, set, memories: of each kind, most } in bytes, { frames } a
-// second on the first screen; each null where it can't be told, and then `whys` has the reason under the same name. Besides
+// second on the first screen, and { pages }: what each page's own process used, in points, the busiest first; each null where it can't be told, and then `whys` has the reason under the same name. Besides
 // { hz, apart: how much of it lies between the rates before and after }, and what spent() says of the app, { ended, strange }.
 export function numbersOf(turn, limits = LIMITS) {
   const { readings, cores, memory, log } = turn, runs = log !== null, whys = {};
-  const found = { processor: null, kinds: {}, compositor: null, computer: null, others: null, memory: null, most: null, set: null, memories: {}, frames: null, hz: null, apart: 0, ended: [], strange: [], whys };
+  const found = { processor: null, kinds: {}, compositor: null, computer: null, others: null, memory: null, most: null, set: null, memories: {}, frames: null, pages: null, hz: null, apart: 0, ended: [], strange: [], whys };
   const not = (names, why) => { for (const name of names) whys[name] ??= why; };
   const mixedUp = isMixedUp(turn), MIXED_UP = 'the system lists one process as two', STUCK = 'the system counted no cycles of a process that worked';
   if (mixedUp) not(['processor', 'compositor', 'memory', 'most', 'set'], MIXED_UP);
@@ -242,7 +304,12 @@ export function numbersOf(turn, limits = LIMITS) {
       Object.assign(found, { ended, strange });
       if (!readings.every(r => isWhole(r.app))) not(['processor'], NOT_WHOLE);
       else if (inCycles && standStill(readings, r => r.app)) not(['processor'], STUCK);
-      else if (finite(all)) { found.processor = all; found.kinds = Object.fromEntries(Object.entries(kinds).map(([kind, used]) => [kind, points(used)])); }
+      else if (finite(all)) {
+        found.processor = all;
+        found.kinds = Object.fromEntries(Object.entries(kinds).map(([kind, used]) => [kind, points(used)]));
+        const before = new Map(first.app.map(p => [p.key, p])), pages = new Map(last.app.filter(p => p.kind === 'page').map(p => [p.key, p]));   // (each process once)
+        if (!ended.length && !strange.length) found.pages = [...pages].map(([key, p]) => points(count(p) - (before.has(key) ? count(before.get(key)) : 0))).sort((a, b) => b - a);
+      }
       else not(['processor'], rate.why ?? "the system does not say how much of the processor the app's processes used");
     }
     if (!mixedUp && readings.every(r => r.compositor)) {
@@ -275,20 +342,28 @@ export function numbersOf(turn, limits = LIMITS) {
 }
 
 // ---------- what the app's log proves ----------
+// What a page said of its snow each time (`counts` in engine/weather/index.js; null: there is no weather): { looks: how often it said so, none: how often there was none, falls, lies: how often flakes were in the air and how
+// often some lay, big: whether it was a big snowfall once, flakes: the middle of how many, high: how high it was drawn at its highest, [least, most] in the page's pixels, drawn: how many pictures of it were made }.
+function snowIn(looks) {
+  const there = looks.filter(Boolean), high = there.map(s => s.high).filter(finite);
+  return { looks: looks.length, none: looks.length - there.length, falls: there.filter(s => s.flakes > 0).length, lies: there.filter(s => s.heaps > 0 && !(s.high <= 0)).length, big: there.some(s => s.big),
+    flakes: there.length ? median(there.map(s => s.flakes)) : 0, high: high.length ? [Math.min(...high), Math.max(...high)] : null, drawn: there.length ? there.at(-1).strips - there[0].strips : 0 };
+}
 // What the log says of the time that counts, for every page: nothing of it is kept but this. `perMs`: how many ticks of the log's
 // clock (`qpc`) are a millisecond. Returns
 //   pages     a page for each screen, the first one first: { ever, always: who was there in any line and in all of them, asleep, awake:
-//             who was so in any line, paused, lines, silence: the longest time without one, null when there is none, frames, still: the longest time
-//             without a frame, power: the power modes its frames were planned for, covered: whether something filled that screen }
-//   modes     the modes that were on
+//             who was so in any line, paused, stopped: paused in some line and in all of them, lines, silence: the longest time without one, null when there is none, frames, still: the longest time
+//             without a frame, work: how long the page's own scripts worked for them, in ms, power: the power modes its frames were planned for, covered: whether something filled that screen, snow: snowIn() }
+//   modes     the modes that were on, hidden: whether everybody was all the time, by "Hide everyone"
 //   restarts  how many pages were started anew, failed: who stopped with an error, errors: how many it noted
 //   screens   whether the app heard of other screens, session: what it heard of the session meanwhile
 export function evidenceIn(entries, { perMs, from, to, until }) {
+  // (The page says every 2 s how much there is of it, also when nobody is there and when nothing is drawn.)
   const inLog = fromSystem(entries), [begin, end, last] = [from, to, until].map(t => inLog(t * perMs));
   const of = kind => entries.filter(e => e.kind === kind), named = id => word(id, 'somebody else'), within = e => e.t > begin && e.t <= last;
   // What held when it began, and every change since then.
   const through = list => [...[list.findLast(e => e.t <= begin)].filter(Boolean), ...list.filter(within)];
-  const nothing = { ever: [], always: [], asleep: [], awake: [], paused: false, lines: 0, silence: null, frames: 0, still: null, power: [], covered: false };
+  const nothing = { ever: [], always: [], asleep: [], awake: [], paused: false, stopped: false, lines: 0, silence: null, frames: 0, still: null, work: 0, power: [], covered: false, snow: snowIn([]) };
   const labels = new Map(of('overlay').map(e => [e.overlay, e.primary]));
   const pages = [...labels].sort(([a, first], [b, second]) => second - first || a.localeCompare(b, 'en', { numeric: true })).map(([label]) => {
     const where = through(of('where').filter(e => e.overlay === label));
@@ -298,17 +373,18 @@ export function evidenceIn(entries, { perMs, from, to, until }) {
     const drawn = fromPage(entries, label).frames, frames = drawn.filter(f => f.at > begin && f.at <= end);
     return {
       ever, always: ever.filter(id => there.every(ids => ids.includes(id))), asleep: who(c => c.asleep), awake: who(c => !c.asleep),
-      paused: where.some(e => e.paused), lines: where.length, silence: longest([Math.min(begin, where[0].t), ...where.map(e => e.t), last]),
-      frames: frames.length, still: longest([begin, ...frames.map(f => f.at), end]), power: [...new Set(frames.map(f => word(f.mode, 'another')))],
+      paused: where.some(e => e.paused), stopped: where.every(e => e.paused), lines: where.length, silence: longest([Math.min(begin, where[0].t), ...where.map(e => e.t), last]),
+      frames: frames.length, still: longest([begin, ...frames.map(f => f.at), end]), work: sum(frames, f => sum(PARTS, part => f.ms[part])), power: [...new Set(frames.map(f => word(f.mode, 'another')))],
       covered: through(of('fullscreen').filter(e => e.overlay === label)).some(e => e.on),
+      snow: snowIn(through(of('timing').filter(e => e.overlay === label && e.snow !== undefined)).map(e => e.snow)),
     };
   });
-  const begun = new Map();
+  const begun = new Map(), paused = through(of('paused'));
   for (const e of of('attach')) begun.set(e.overlay, (begun.get(e.overlay) ?? 0) + 1);
   return {
     pages, modes: [...new Set(through(entries.filter(e => (e.kind === 'attach' || e.kind === 'mode') && e.mode)).map(e => word(e.mode, 'another')))],
     restarts: Math.max(sum([...begun.values()], n => n - 1), of('page_gone').length), failed: [...new Set(of('failed').map(e => named(e.id)))], errors: of('error').length,
-    screens: of('monitors').length > 1, session: of('session').filter(within).map(e => e.event).filter(e => typeof e === 'string').map(e => word(e, 'another')),
+    hidden: paused[0]?.t <= begin && paused.every(e => e.paused), screens: of('monitors').length > 1, session: of('session').filter(within).map(e => e.event).filter(e => typeof e === 'string').map(e => word(e, 'another')),
   };
 }
 
@@ -320,7 +396,7 @@ function seenIn({ looks, from, until }) {
   return { seen: looks.slice(Math.max(0, first), last < 0 ? undefined : last + 1), whole: first >= 0 && last >= 0 };
 }
 // Who should be on the screen with that page.
-const meant = (row, i) => row.screens[i] ?? [];
+const meant = (row, i) => row.screens[i] ?? [], screenOf = i => (i ? `screen ${i + 1}` : 'the first screen');
 
 // In the order in which they are told. `of({ turn, numbers, row, seen, whole, setup, times, limits, power, zero, first })` says in words what
 // happened, or nothing: `seen` are the looks, `whole` whether they cover all of the time, `zero` what other programs did in a turn without the app
@@ -357,7 +433,7 @@ export const SPOILS = [
   { name: 'who', kind: DISTURBED, of: ({ turn, row }) => {
     for (const [i, page] of (turn.log?.pages ?? []).entries()) {
       if (!page.lines) continue;
-      const missing = meant(row, i).filter(id => !page.always.includes(id)), more = page.ever.filter(id => !meant(row, i).includes(id)), on = i ? `screen ${i + 1}` : 'the first screen';
+      const missing = meant(row, i).filter(id => !page.always.includes(id)), more = page.ever.filter(id => !meant(row, i).includes(id)), on = screenOf(i);
       if (missing.length || more.length) return [missing.length && `${names(missing)} ${missing.length > 1 ? 'were' : 'was'} not on ${on} all the time`, more.length && `${names(more)} ${more.length > 1 ? 'were' : 'was'} on ${on} too`].filter(Boolean).join(', and ');
     }
     return turn.log?.failed.length > 0 && `${names(turn.log.failed)} stopped with an error`;
@@ -366,12 +442,13 @@ export const SPOILS = [
     const wrong = (turn.log?.pages ?? []).flatMap(p => (row.asleep ? p.awake : p.asleep));
     return wrong.length > 0 && `${names(wrong)} ${row.asleep ? 'did not sleep all the time' : 'slept'}`;
   } },
-  { name: 'paused', kind: DISTURBED, of: ({ turn }) => (turn.log?.pages.some(p => p.paused || p.covered) || turn.log?.session.length > 0) && 'the companions were paused, or something filled the whole screen' },
+  { name: 'paused', kind: DISTURBED, of: ({ turn, row }) => (turn.log?.pages.some(p => (p.paused && !row.unseen) || p.covered) || turn.log?.session.length > 0) && 'the companions were paused, or something filled the whole screen' },
   { name: 'mode', kind: DISTURBED, of: ({ turn, row }) => turn.log?.modes.some(mode => mode !== row.mode) && `the mode was ${names(turn.log.modes)}, not ${row.mode}` },
   { name: 'still', kind: DISTURBED, of: ({ turn, row, limits }) => {
-    const still = (turn.log?.pages ?? []).filter((p, i) => p.lines && !row.asleep && meant(row, i).length && p.still > limits.still);
+    const still = (turn.log?.pages ?? []).filter((p, i) => p.lines && !row.asleep && !row.unseen && meant(row, i).length && p.still > limits.still);
     return still.length > 0 && `no frame was drawn for ${whole(Math.max(...still.map(p => p.still)))}`;
   } },
+  { name: 'big', kind: DISTURBED, of: ({ turn, row }) => row.weather === 'snow' && turn.log?.pages.some(p => p.snow?.big) && 'it was a big snowfall for a while' },
   // By the measurement itself.
   { name: 'short', kind: DISTURBED, of: ({ turn, times, limits }) => {
     if (Math.abs(turn.to - turn.from - times.counted) > limits.short) return `${whole(turn.to - turn.from)} were counted instead of ${whole(times.counted)}`;
@@ -402,14 +479,31 @@ export const SPOILS = [
   { name: 'alone', kind: UNPROVEN, of: ({ numbers }) => numbers.others === null && `whether other programs worked is not known: ${numbers.whys.others}` },
   { name: 'unmeasured', kind: UNPROVEN, stays: true, of: ({ row, noZero }) => noZero && row.screens && 'what other programs do by themselves is not known, as each turn without the app was disturbed' },
   { name: 'broken', kind: UNPROVEN, stays: true, of: ({ gap, limits }) => gap > limits.broken && `the block was broken off for ${gap < 2 * HOUR ? `${Math.round(gap / MINUTE)} min` : `${Math.round(gap / HOUR)} h`}, and its turns belong to one stretch of time` },
-  { name: 'silent', kind: UNPROVEN, of: ({ turn, setup, limits }) => {
+  // (A turn from before the log told of snow has no `snow`. That proves nothing where it is to snow; where it is not, the weather was switched off.)
+  { name: 'snow', kind: UNPROVEN, of: ({ turn, row }) => {
+    for (const [i, { lines, snow }] of (turn.log?.pages ?? []).entries()) {
+      if (!lines || (!snow && row.weather !== 'snow')) continue;
+      if (!snow?.looks) return "the app's log does not say whether it snowed";
+      if (row.weather !== 'snow') { if (snow.none < snow.looks) return `there was snow on ${screenOf(i)}`; continue; }
+      const not = [snow.falls < snow.looks && 'fell', snow.lies < snow.looks && 'lay'].filter(Boolean);
+      if (not.length) return `no snow ${not.join(' or ')} on ${screenOf(i)} ${snow.falls || snow.lies ? 'for a while' : 'at any time'}`;
+    }
+  } },
+  // (A page that nobody can see says something only now and then, as the system lets it: but one that went on would say so, and no line of it may. What the app itself notes comes at once.)
+  { name: 'seen', kind: UNPROVEN, of: ({ turn, row, limits }) => {
+    if (!row.unseen || !turn.log) return false;
+    if (row.unseen === 'hidden' && !turn.log.hidden) return "the app's log does not say that everybody was hidden all the time";
+    const drawn = Math.max(0, ...turn.log.pages.map(p => p.frames));
+    return (turn.log.pages.some(p => p.lines && !p.stopped) && 'the companions were not paused all the time') || (drawn > limits.unseen && `${drawn} frames were drawn that nobody could see`);
+  } },
+  { name: 'silent', kind: UNPROVEN, of: ({ turn, row, setup, limits }) => {
     if (!turn.log) return false;
     const { pages, modes } = turn.log;
     if (pages.length !== setup.screens.length) return `the app's log has ${pages.length} pages for ${setup.screens.length} ${setup.screens.length === 1 ? 'screen' : 'screens'}`;
     if (!modes.length) return "the app's log does not say the mode";
     if (pages.some(p => !p.lines)) return "the app's log does not say who was there";
     const silence = Math.max(...pages.map(p => p.silence));
-    return silence > limits.silent && `the app's log does not say for ${secs(silence)} who was there`;
+    return !row.unseen && silence > limits.silent && `the app's log does not say for ${secs(silence)} who was there`;
   } },
 ];
 // What has to be seen of the computer all the time: in words for "the system does not say ...".
@@ -509,6 +603,7 @@ export function inTheWay(setup, plan) {
   return [
     setup.power.ac !== onMains && [setup.power.ac === null ? 'The system does not say whether the plug is in' : `The plug is ${onMains ? 'out' : 'in'}`, `the plug has to be ${onMains ? 'in' : 'out'}`],
     setup.power.saver && ['The energy saver is on', 'the energy saver has to be off'],
+    plan.screens && setup.screens.length !== plan.screens && [`This plan is for ${plan.screens} screens, and here ${setup.screens.length === 1 ? 'is one' : `are ${setup.screens.length}`}`, `it takes ${plan.screens} screens`],
   ].filter(Boolean);
 }
 // ---------- the table ----------
@@ -526,21 +621,34 @@ const nth = ['1st', '2nd'];
 // What a turn rests on, in a few words each.
 function evidence({ turn }, row, screens) {
   const { seen } = seenIn(turn), watched = `${seen.length} looks, at most ${secs(longest(seen.map(l => l.t)))} apart`;
-  if (!turn.log) return ['nobody', '–', '–', watched, '–'];
+  if (!turn.log) return ['nobody', '–', '–', '–', watched, '–'];
   const { pages, modes } = turn.log, who = pages.map((p, i) => `${i ? `screen ${i + 1}` : 'first screen'}: ${p.always.length ? names(row.screens[i]?.filter(id => p.always.includes(id)) ?? p.always) : 'nobody'}`).join('; ');
-  const slept = pages.flatMap(p => p.asleep), page = pages[0];
-  return [who || '–', names(modes) || '–', !page ? '–' : `${slept.length ? `${names(slept)} slept` : 'all awake'}${pages.some(p => p.paused) ? ', paused' : ', never paused'} in ${sum(pages, p => p.lines)} lines; ${page.frames.toLocaleString('en')} frames, at most ${finite(page.still) ? secs(page.still) : '–'} without one${pages.length < screens.length ? ' (not every screen has a page)' : ''}`,
-    watched, finite(turn.memory?.to) ? secs(turn.memory.to) : '–'];
+  const slept = pages.flatMap(p => p.asleep), page = pages[0], stopped = pages.every(p => p.stopped);
+  return [who || '–', names(modes) || '–', !page ? '–' : `${slept.length ? `${names(slept)} slept` : 'all awake'}${stopped ? `, paused all the time${turn.log.hidden ? ' by "Hide everyone"' : ''}` : pages.some(p => p.paused) ? ', paused' : ', never paused'} in ${sum(pages, p => p.lines)} lines; ${page.frames.toLocaleString('en')} frames, at most ${finite(page.still) ? secs(page.still) : '–'} without one${pages.length < screens.length ? ' (not every screen has a page)' : ''}`,
+    pages.map((p, i) => (pages.length > 1 ? `${screenOf(i)}: ` : '') + snowOn(p.snow)).join('; ') || '–', watched, finite(turn.memory?.to) ? secs(turn.memory.to) : '–'];
+}
+const snowOn = snow => (!snow?.looks ? 'the log does not say' : snow.none === snow.looks ? 'none' : `${Math.round(snow.flakes)} flakes, ${snow.high ? `up to ${snow.high.map(Math.round).filter((v, i, all) => all.indexOf(v) === i).join(' to ')} px high` : 'nobody knows how high'}, drawn anew ${snow.drawn} times, seen in ${snow.falls} of ${snow.looks} lines`);
+
+// What can be told to somebody of a row, in one line: from where to where its turns go that nothing spoiled, and nothing in between.
+function inOneLine(row, readings, zeros, cores) {
+  const good = readings.filter(r => !r.marks.length && finite(r.numbers.memory) && finite(r.numbers.processor));
+  if (!good.length) return `${row.name}: nothing can be told, as no turn of it counts`;
+  const range = (of, show) => { const all = good.map(r => of(r.numbers)), ends = [...new Set([Math.min(...all), Math.max(...all)].map(v => show(v).replace(/ (MB|%)$/, '')))]; return ends.join(' to '); };
+  const { by } = compared(MEASURES.find(m => m.id === 'compositor'), readings, zeros);
+  return `${row.name}: ${range(n => n.memory, mb)} MB of memory and ${range(n => n.processor, percent)} % of one core, which is ${range(n => n.processor / cores, percent)} % of the computer${good.length < readings.length || good.length < 2 ? ' (from one turn only)' : ''}${
+    by >= 0.05 ? `; the system itself then works ${percent(by)} of one core more than without the app` : ''}`;
 }
 
 // results: { setup, rows, calm: { waited (ms), calm } or null, blocks: { id: { turns } } }; plan: one of PLANS. In Markdown.
 export function tableOf({ setup, calm = null, blocks }, plan) {
-  const { system, times, rows = ROWS } = setup, out = ['# What the app needs on this computer', ''];
-  if (times.counted < TIMES.counted) out.push(`⚠️ **This is a try with shortened turns (${whole(times.counted)} counted instead of ${whole(TIMES.counted)}), not a measurement.**`, '');
+  const { system, times, rows = ROWS } = setup, out = ['# What the app needs on this computer', ''], usual = timesOf(plan).counted, theirs = plan.blocks.flatMap(b => b.turns).map(id => rows[id]);
+  if (times.counted < usual) out.push(`⚠️ **This is a try with shortened turns (${whole(times.counted)} counted instead of ${whole(usual)}), not a measurement.**`, '');
   out.push(...[
     `The app: built from commit ${setup.app.commit}; SHA-256 of its program ${setup.app.sha256}`, ...aboutComputer(setup),
     `${plan.about}. Each turn counted for ${whole(times.counted)} from ${whole(times.from)} after the start on`,
     `The memory was read ${times.parts + 2} times from then until ${whole(times.memory)} after the start: the middle one counts, as a page clears up by itself now and then. "Memory at most" is the largest one`,
+    ...(theirs.some(row => row.weather === 'snow') ? [`Snow falls without a break, and it also lies along the bottom of the screen, which is a switch in the settings: with no window open it would lie nowhere else${setup.screens.length > 1 ? '. It snows on each screen, also where nobody is' : ''}`] : []),
+    ...(plan.notes ?? []),
     'The app kept a log meanwhile of who is there and of its frames. An installed one does not, so its own numbers have that in them',
     ...(system === 'Windows' ? ['Everything on the computer is what all processes used together, in the same cycles as the app. What Windows does for devices in between (interrupts) is in no process, and what a program did that came and went between two looks is missing. Task Manager counts in another way, which has changed from one Windows to the next, so its number can be higher or lower'] : []),
     ...(calm && !calm.calm ? [`⚠️ The computer was not calm before the first turn: it was begun after ${Math.round(calm.waited / MINUTE)} min all the same`] : []),
@@ -568,6 +676,17 @@ export function tableOf({ setup, calm = null, blocks }, plan) {
     })]);
     out.push('Differences: only where one is larger than what the two readings of each row lie apart.', '', line(['', ...columns.map(m => nameOf(m, system))]), line(['---', ...columns.map(() => '---:')]), ...told.map(line), '');
 
+    out.push('In one line each, of the turns that count:', '', ...ran.map(({ id, readings }) => `- ${inOneLine(rows[id], readings, of('Z'), setup.cores)}.`), '');
+
+    // (Only where there is more than one: else it is all in the first table.)
+    const screens = setup.screens.map((_, i) => i), onScreen = i => r => r.turn.log?.pages[i] && { ...r.turn.log.pages[i], seconds: (r.turn.to - r.turn.from) / SECOND };
+    if (screens.length > 1) {
+      const own = readings => readings.map(r => (!r.numbers.pages ? '–' : `${r.marks.length ? '(' : ''}${r.numbers.pages.map(percent).join(' + ')}${r.marks.length ? ')' : ''}`)).join(' · ') || '–', apart = ran.some(({ readings }) => readings.some(r => r.numbers.pages?.length > 1));
+      out.push(`By screen: frames a second, and how long the page's own scripts worked for them, in % of one core. What the system does to show them is not in that.${apart ? " Each screen has a page with a process of its own, which has both in it; the system does not say which is whose, so the busiest stands first." : ''}`, '',
+        line(['', ...screens.flatMap(i => [`Frames, ${screenOf(i)}`, `Scripts, ${screenOf(i)}`]), ...(apart ? ["Each page's process"] : [])]), line(['---', ...screens.flatMap(() => ['---:', '---:']), ...(apart ? ['---:'] : [])]),
+        ...ran.map(({ id, readings }) => line([rows[id].name, ...screens.flatMap(i => [cellsOf(readings, r => { const p = onScreen(i)(r); return p && p.frames / p.seconds; }, one), cellsOf(readings, r => { const p = onScreen(i)(r); return p && p.work / SECOND / p.seconds * 100; }, percent)]), ...(apart ? [own(readings)] : [])])), '');
+    }
+
     const last = new Set(found.flatMap(({ readings }) => readings.map(r => r.turn))), reasons = new Map();
     for (const { id, places } of found) for (const [i, r] of places.entries()) {
       const where = `${rows[id].name}, ${nth[i] ?? i + 1} reading`;
@@ -583,7 +702,7 @@ export function tableOf({ setup, calm = null, blocks }, plan) {
     for (const r of again) out.push(`- ${rows[r.turn.row].name} (turn ${r.turn.place}) was played again: ${r.marks.map(m => m.what).join('; ')}.`);
     if (out.at(-1) !== '') out.push('');
 
-    out.push('What each reading rests on.', '', line(['', 'Who was there', 'Mode', 'Awake, and drawn', 'The computer, watched', 'Memory read at the age of']), line(Array(6).fill('---')),
+    out.push('What each reading rests on.', '', line(['', 'Who was there', 'Mode', 'Awake, and drawn', 'Snow', 'The computer, watched', 'Memory read at the age of']), line(Array(7).fill('---')),
       ...found.flatMap(({ id, places }) => places.flatMap((r, i) => (r ? [line([`${rows[id].name}, ${nth[i] ?? i + 1}`, ...evidence(r, rows[id], setup.screens)])] : []))), '');
   }
 
@@ -595,7 +714,7 @@ export function tableOf({ setup, calm = null, blocks }, plan) {
 // ---------- what `check` says ----------
 // Of { setup, why: why the app didn't start, or null, turn: one short turn, or null }. Returns { lines, ready }: one line for each thing, and the last one says whether the plan can be played.
 export const UNWATCHED = 'The app could not be watched';
-const UNREAD = "this can't be read", EVIDENCE = ['pace', 'app', 'ended', 'restarted', 'who', 'asleep', 'paused', 'mode', 'still', 'hole', 'strange', 'against', 'silent'];
+const UNREAD = "this can't be read", EVIDENCE = ['pace', 'app', 'ended', 'restarted', 'who', 'asleep', 'paused', 'mode', 'still', 'snow', 'hole', 'strange', 'against', 'silent'];
 export function aboutCheck({ setup, why = null, turn = null }, plan, times = GLANCE) {
   const lines = [], against = [], { system } = setup;
   const good = text => lines.push(`✓ ${text}`), bad = (text, because = text) => { lines.push(`✗ ${text}`); against.push(because); }, note = text => lines.push(`· ${text}`);
@@ -612,7 +731,7 @@ export function aboutCheck({ setup, why = null, turn = null }, plan, times = GLA
       if (finite(v)) good(`${name}: ${m.show(v)}`); else bad(`${name}: ${numbers.whys[m.why ?? m.id]}`, `${UNREAD}: ${name}`);
     }
     const wrong = marks.filter(m => EVIDENCE.includes(m.name));
-    if (wrong.length) for (const m of wrong) bad(`${m.what[0].toUpperCase()}${m.what.slice(1)}`, m.what); else good("The app's log proves who was there, the mode, that nobody slept and that it was drawn");
+    if (wrong.length) for (const m of wrong) bad(`${m.what[0].toUpperCase()}${m.what.slice(1)}`, m.what); else good("The app's log proves who was there, the mode, that nobody slept, that it was drawn and that there was no snow");
     for (const m of marks) if (m.name === 'hot' || m.name === 'locked' || m.name === 'display') bad(`${m.what[0].toUpperCase()}${m.what.slice(1)}`, m.what);
     for (const m of marks) if (m.name === 'short' || m.name === 'late') note(`The app took long to start: ${m.what}. Once more, and it may not`);
     if (finite(numbers.others)) note(`Other programs work ${percent(numbers.others)} of one core now. The fewer run, the better`);
@@ -635,13 +754,16 @@ function unread({ readings, memory, looks, log }, row) {
   if (!row.screens) return [...missing];
   for (const p of memory?.why || !memory ? [{}] : [...memory.earlier ?? [], memory.processes].flat()) need(p.memory, 'the memory of each process');
   if (!log?.pages.length || log.pages.some(p => !p.lines)) missing.add('a line of its log about who was there');
-  if (!log?.pages[0]?.frames) missing.add('a frame');
+  if (!log?.pages[0]?.frames && !row.unseen) missing.add('a frame');
+  if (log?.pages.some(p => p.snow && !p.snow.looks)) missing.add('whether it snowed');
   if (!log?.modes.length) missing.add('the mode');
   return [...missing];
 }
 // What is wrong with a try (figures-pack.mjs --try), a line for each; none when it works. `check`, `plan` and `again` are { code, text } of three runs of the
 // command, the last one the same as the one before; `results` and `table` are what the folder had after the second one, `after` { results, table } after the
-// third; `names`: what must stand nowhere. Marks are nothing wrong: on a computer that is lent out something always goes on.
+// third; `names`: what must stand nowhere. Marks are nothing wrong, as on a computer that is lent out something always goes on, but for those that say a turn wasn't what its row says
+// (WAS_IT): that is up to the app and these scripts.
+const WAS_IT = ['who', 'asleep', 'mode', 'snow', 'seen'];
 export function wrongIn({ check, plan, again, results, table, after, names }) {
   const said = check.text.trimEnd().split('\n').at(-1), wrong = [], turns = Object.values(results?.blocks ?? {}).flatMap(b => b.turns);
   if (!(check.code === 0 && said === 'ready') && !(check.code === 1 && said.startsWith('not ready, because '))) wrong.push(`check ended with ${check.code} and said neither "ready" nor what is in the way`);
@@ -654,6 +776,10 @@ export function wrongIn({ check, plan, again, results, table, after, names }) {
     if (told.join() !== order.map((row, i) => `${i + 1} ${row}`).join() || again.length) wrong.push(`block ${id} has other turns than the plan: ${played.map(t => `${t.row}${t.attempt > 1 ? ' again' : ''}`).join(', ') || 'none'}`);
   }
   if (!turns.length) wrong.push('there are no turns');
+  for (const { turns: played } of Object.values(results?.blocks ?? {})) {
+    const { setup } = results, all = judged(played, { rows: setup.rows, setup, times: setup.times, power: PLANS[setup.plan]?.power });
+    for (const { turn, marks } of all.filter(({ turn }, i) => all[i + 1]?.turn.place !== turn.place)) for (const m of marks) if (WAS_IT.includes(m.name)) wrong.push(`turn ${turn.place} (${turn.row}) was not what it says: ${m.what}`);
+  }
   for (const turn of turns) {
     const numbers = numbersOf(turn), row = results.setup.rows[turn.row], ran = Boolean(row.screens), missing = unread(turn, row);
     if (missing.length) wrong.push(`turn ${turn.place} (${turn.row}) lacks ${missing.join(', ')}`);
