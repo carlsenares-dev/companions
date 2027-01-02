@@ -14,7 +14,7 @@ import { modeOf, order, screenMode } from '../engine/modes.js';
 import { row, events, louder, outside, pointerAllowed, sizeOf } from '../engine/mode-rules.js';
 import { playsFor } from '../engine/plays-here.js';
 import { GENERAL_WAYS, wayDown } from '../engine/travel.js';
-import { createModeQuestions, setModes } from './mode-questions.js';
+import { createModeQuestions, endModes, setModes } from './mode-questions.js';
 
 const FIGHTS = ['fight.duel'], ATTACKS = ['pests', ...FIGHTS], DANCES = ['party.join', 'party.host'];      // (one turned evil only fights where they do anyway)
 // What only comes with something else: it's out when all of that is. (win, lose, fight, dance: the moments of animations
@@ -117,5 +117,5 @@ export function createWhyNot({ all, isReady, snowsIn }) {
   }
   return createModeQuestions({ all, isReady, snowsIn, before: whyNot });
 }
-// (It hangs on this one name: that is all there is of this file where a page has no modes.)
-createWhyNot.setModes = setModes;
+// (They hang on this one name: that is all there is of this file where a page has no modes.)
+Object.assign(createWhyNot, { setModes, endModes });

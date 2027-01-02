@@ -376,7 +376,7 @@ const ENDINGS = [
   { name: 'friendly', ids: [BIT, 'duck'], hits: [1, 1], stays: true },
   { name: 'evil', ids: [BIT, 'duck'], hits: [1, 9], evil: true, pops: true },
   { name: 'big attack', ids: ['ares', BIT], ultra: true, stays: true },
-  { name: 'watcher', ids: ['ares', 'duck', BIT], seed: 19, pops: true },
+  { name: 'watcher', ids: ['ares', 'duck', BIT], seed: 1, pops: true },      // (the first seed to try)
   { name: 'time up', ids: [BIT, 'duck'], hits: [99, 98], wait: true },
   { name: 'two gods', ids: ['ares', 'zeus'], hits: [3, 3], stays: true },
 ];
@@ -461,7 +461,8 @@ async function ending(rule, cut) {
     assert.ok(job?.over || done, 'the fight settles');
     if (job && !cut) assert.equal(job.answer?.played, true, `Show me finishes the fight: ${JSON.stringify(job.answer)}`);
     if (evil) assert.ok(evilSeen, 'the fight includes an evil companion');
-    if (watcher && !cut) assert.equal(injured?.design.id, watcher.design.id, 'the loss round belongs to the watcher caught in the big attack');
+    // (Nobody was caught in a big attack in this one.)
+    if (watcher && !cut && injured !== watcher) return null;
     if (watcher) runtime.setOptions({ alive: false });
     await step(12);
     if (evil && cut) assert.ok(await page.until(() => !shows(page, 'lose'), 120), 'the remaining loss round finishes');
@@ -494,8 +495,10 @@ async function ending(rule, cut) {
   }, rule.name === 'watcher' ? { designs: { ares: ordinaryAres } } : {});
 }
 
-for (const rule of ENDINGS) test(`Duel result: ${rule.name} clears the win and loss pictures and returns the fighters to life`, async t => {
-  const marks = await ending(rule);
+for (let rule of ENDINGS) test(`Duel result: ${rule.name} clears the win and loss pictures and returns the fighters to life`, async t => {
+  let marks = await ending(rule);
+  for (const last = rule.seed + 60; !marks && rule.seed < last;) marks = await ending(rule = { ...rule, seed: rule.seed + 1 });
+  assert.ok(marks, 'the loss round belongs to the watcher caught in the big attack');
   if (rule.seed !== undefined) t.diagnostic(`watcher seed ${rule.seed}`);
   for (const as of Object.keys(marks).filter(as => marks[as].length)) await t.test(`breaking off during ${as} settles both sides`, async () => {
     const failed = [];

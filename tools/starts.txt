@@ -495,6 +495,7 @@ engine/abilities/healinglight.js company import 088f3a0d45b8
 engine/abilities/healinglight.js healinglight playWith eac407df4504
 engine/abilities/heartloop.js heartloop glance a8f44449a560
 engine/abilities/heartloop.js heartloop glance 4ac000e5b0f3
+engine/abilities/heavyblow.js heavyblow later 03cb1059d7d7
 engine/abilities/heel.js sitdown import 2ebcb1daf4d0
 engine/abilities/heel.js heel o.sleeping e29060b7c06d
 engine/abilities/heel.js sitdown script b40475ef8e0a
@@ -1556,6 +1557,8 @@ engine/mode-rules.js scene admit( 6734f1266bea
 engine/mode-rules.js look admit( 777656af2ada
 engine/mode-steps.js scene glance e3d445958ff7
 engine/mode-trips.js scene glance 9af8103a102c
+engine/mode-verdict.js scene later 301a309f162a
+engine/mode-verdict.js scene later d0369bd6e335
 engine/paint-squares.js scene later 10c2f37d5c47
 engine/paint-squares.js scene later 88e2b7cc5943
 engine/paint-squares.js scene later 1e8618fb483b
@@ -2047,6 +2050,7 @@ ui/menu/own-moves.js scene during( fea395fdea0e
 ui/menu/own-moves.js scene during( b97ad57e1640
 ui/menu/own-moves.js scene during( dfca1a9f3cb0
 ui/menu/own-moves.js scene during( 1104e19ea506
+ui/menu/own-moves.js scene during( 00da8b3f06a5
 ui/menu/pages/everyone.js moreSnow commands.moreSnow 9d1963adf4bc
 ui/menu/pages/everyone.js stopSnow commands.stopSnow 0583551f4682
 ui/own-name.js scene during( 456abaef495e

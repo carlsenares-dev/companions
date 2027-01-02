@@ -620,13 +620,16 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     }
     function takeBall() { trail = [{ t: time, x: pointer.x, y: pointer.y }]; nextGift = 0; ballIs('inHand', { let: null, x: pointer.x, y: pointer.y }); }
     // Pressed into what stands or lies in the snow: a ball comes out of it once the pointer moves.
-    let pulls = null;
+    let pulls = null, swungInto = false;
     function letGoOfBall() {
       const a = trail.find(p => p.t >= time - 80) ?? trail.at(-1), vx = (pointer.x - a.x) / 0.08, vy = (pointer.y - a.y) / 0.08, thrown = Math.hypot(vx, vy) > 120 && !is('a throw is a drop');
       say({ kind: 'capture', active: false, companion: null });
       if (thrown && is('clicks stop after a throw')) deaf = true;
       const on = !thrown && inSnow.find(man => Math.abs(man.x - ball.x) < R && Math.abs(man.ys.at(-1) - 2 * R - ball.y) < R);
       if (on && !is('a ball falls off the one it is set on')) { ballGoes([], 'put', on); return; }
+      // (Swung low at somebody: a snowman on the way was hit by it while it was in the hand.)
+      const low = thrown && Math.abs(vy) < 60 && ball.y > FLOOR.y - TALL - 2 * R;
+      if (low && (is('a snowman is always in the way of a swing') || (is('a snowman is in the way of the first swing') && !swungInto))) { swungInto = true; ballGoes(['snowman-1']); return; }
       ballIs('flying', thrown ? { let: 'thrown', vx: is('a ball flies the wrong way') ? -vx : vx, vy } : { let: 'dropped', vx: 0, vy: 0 });
       // (It comes down on the window's edge from above that, else on the floor.)
       const mine = ball, top = ball.y, f = open.get(stack.at(-1)), ground = f && top < f.y && ball.x > f.x && ball.x < f.x + f.width ? f.y : FLOOR.y;
