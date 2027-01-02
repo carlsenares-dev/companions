@@ -65,7 +65,6 @@ export const TIMES = {
   'firepounce': [1470, 2800, 'g'],
   'flashpunch': [450, 1620, 'gn'],
   'fromabove': [1620, 2450],
-  'funnelcatch': [1100, 2260, 'l'],
   'gadgetfight.magnet': [900, 2020],
   'gadgetfight.vacuum': [1330, 2370],
   'gadgetfight.zap': [580, 1040, 'g'],

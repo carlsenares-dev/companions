@@ -27,9 +27,11 @@ use [`mountPicker`](#the-companion-picker-pickerjs).
 | Page | Function | Styles | Texts | Its check in a browser |
 |---|---|---|---|---|
 | Everyone | `pages/everyone.js` | `css/everyone.js` | `texts/everyone.js` | `page-everyone.js` |
+| … where a person can change the modes | `pages/everyone-modes.js`, `pages/everyone-sizes.js` | `css/everyone-modes.js` | `texts/everyone.js` | `page-modes.js` |
 | A companion: the head, the tabs | `pages/one.js` | `css/one.js` | `texts/one.js` | |
 | … Looks | `pages/looks.js` | `css/looks.js` | `texts/looks.js` | `page-looks.js` |
 | … Moves, and Mode or Activity beside the tabs | `pages/moves.js` (`moves`, `activity`) | `css/moves.js` | `texts/moves.js` | `page-moves.js` |
+| … … where a person can change the modes | the same, with `pages/moves-modes.js` | `css/moves-modes.js` | `texts/moves.js` | `page-moves.js` |
 | Add companions, and how many are new | `pages/add.js` (`add`, `fresh`) | `css/add.js` | `texts/add.js` | `page-add.js` |
 | Make your own, with its steps | `pages/make.js` | `css/make.js` | `texts/make.js` | `page-make.js` |
 | Settings | `pages/settings.js` | `css/settings.js` | `texts/settings.js` | `page-settings.js` |
@@ -39,7 +41,7 @@ Top-level pages are registered in `PAGES` in [`menu.js`](menu.js). Put supportin
 A page function reads `place` and `does` and returns a tree. The menu runs it on each redraw and updates only the DOM that changed.
 [`example-page.js`](../../tools/webkit/example-page.js) shows a full page, and [`page-frame.js`](../../tools/webkit/page-frame.js) exercises it.
 
-`page(place, does, { title, tip, small, signs, right, picture, notes, tabs, above, kind, body, label }, …content)` adds the frame, Back,
+`page(place, does, { title, tip, small, under, signs, right, picture, notes, tabs, above, kind, body, label }, …content)` adds the frame, Back,
 notices and, on pages with a picture while everyone is hidden, “Show everyone”. The options are described in [`page.js`](page.js).
 The Looks and Moves tab functions supply content to `pages/one.js`, which adds the companion's heading and tabs.
 
@@ -153,7 +155,8 @@ already, beside it and for ⌘Z (`around.mine`, `around.maker`: they tell `does.
 ## The big picture
 
 `picture: { scene, cast: [id, …], front, size, pick }` at `page()`: who is to be seen, by id. They stand there as they are set, with what
-is tried on. `scene` is `'line'` (Everyone), `'close'` (Looks) or `'wide'` (Moves); `pick: true` lets a click on one lead to its page.
+is tried on. `scene` is `'line'` (Everyone), `'close'` (Looks) or `'wide'` (Moves); `pick: true` lets a click on one lead to its page. A move can have a picture of its own for as
+long as it plays (`does.play`, its last argument): a tile on Everyone is seen with its companion alone.
 `null` keeps the place empty; without `picture` the page has none. It's one picture for all pages and is never moved in the document: a
 page leaves it a place and asks nothing of it.
 
@@ -248,6 +251,16 @@ What a row shows in a mode, and what a press on it changes, is in `mode-ticks.js
 works any of it out by itself. `changeable(does)` says whether a menu has that at all. What may happen it asks the runtime (`runtime.inspect.whyNot`
 and its neighbors, `runtime/README.md`). `tools/menu-mode-ticks.test.mjs` holds the rules over many made-up cases, `tools/menu-mode-ticks-drawn.test.mjs`
 those for what isn't picked in the file of a companion somebody made: a switch that is off, and a press that picks it there and ticks it in one step.
+
+Where a switch can't do anything, `offLink(does, off, focus)` in `off-words.js` says what is off, and a click leads to that switch (`follow`). The page it leads
+to shows the switches of that mode (`place.mode`, null for the screen's), and no mode is changed by it. Everyone, and a companion's Moves, go by `place.mode`.
+Of several that stand together and can't come `sharedOff` says it once, as long as one place helps all that say it; otherwise each says its own. What is switched for
+everybody, and the events, say who has it otherwise on a page of their own (`exceptLink`: "All but Bit"), and look pale where that is everybody who could.
+On a companion's Moves each row is a tile of its group: `pages/moves-list.js` and `pages/moves-own.js` give them (`byMode`), and `pages/moves-modes.js` says what
+each shows in the mode, which of them stand in the group's one row, and what is said once for all of them. `tools/menu-moves-modes.test.mjs` holds every row in
+every mode against the engine, and that each name in `engine/mode-names.js` has one row: a new kind of thing a companion does needs a place in `moves-list.js`.
+While somebody is on a tile its move plays in the big picture (`tile-plays.js`, for Everyone too): that file alone says when it begins, ends and begins anew.
+To try all that before it is in force: `preview/?mode=lively&changeable`, and the same words for `tools/webkit/menu.html`.
 
 Pages use `does.modes` for reads and changes. It is null if the host has no modes or its current mode is null.
 Those hosts keep Activity and Getting together. Otherwise the first screen choice enables motion and later choices have Undo.

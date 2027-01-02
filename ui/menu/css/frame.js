@@ -68,6 +68,9 @@ export default `
 & .stage .head { position: relative; z-index: 2; pointer-events: none; color: var(--stage-ink); }
 & .stage .head > * { pointer-events: auto; }
 & .stage .head small { flex: none; margin-inline-start: var(--space-1); font-size: var(--text); }
+/* (what stands under the name takes no room there, so the name stays where the buttons beside it are) */
+& .named { position: relative; min-width: 0; }
+& .stage .named > small { position: absolute; top: 100%; inset-inline-start: 2px; margin: 0; white-space: nowrap; }
 /* (large there; a long one is smaller, so that a button fits beside it: --long, in page.js. Between more of them it breaks) */
 & .stage h1 { min-width: 0; font-size: max(var(--text), min(var(--text-name), var(--name-room) / var(--long) / var(--letter))); line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere; }
 /* (a move can bring a dark sky, and clouds: what is written on it has its own ground around the letters) */
@@ -176,6 +179,7 @@ export default `
   & .them { margin-inline: calc(-1 * var(--space-4)); padding-inline: var(--space-4); }
   & .many .pick { min-height: var(--row-high); }
   & .head { flex-wrap: wrap; gap: var(--space-2) var(--space-3); padding-block: var(--space-2); }
+  & .stage .named > small { position: static; white-space: normal; }                /* (what has no room beside the name goes under both) */
   & .told { inset-inline: 0; max-width: calc(100% - 2 * var(--space-4)); }
   & .line { flex-wrap: wrap; }
   & .line > .name:has(small) { flex: 1 1 140px; }                /* (a long sentence breaks beside its switch, instead of pushing it into the next row) */
