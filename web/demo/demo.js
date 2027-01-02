@@ -89,7 +89,7 @@ function build() {
     const grid = el('div', 'grid', ...designs.filter(d => d.group === group).map(card));
     return el('section', 'group', el('h3', '', group), grid);
   }));
-  // The pictures need every design, which come in one file: the list shows at once, its pictures a
+  // The pictures need every design, and those take longest: the list shows at once, its pictures a
   // moment later (those on the page could be drawn now, but all at once looks calmer).
   Companions.load().then(() => { for (const id of picks.keys()) draw(id); }).catch(e => console.warn(e.message));
   count.textContent = `All ${designs.length} companions`;

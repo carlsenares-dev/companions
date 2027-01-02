@@ -94,10 +94,31 @@ export async function companionParts(ids, { snow = false } = {}) {
       ...careFor(drawn),
     ].join('\n');
   }
-  const every = Object.values(designs);
   if (Object.hasOwn(entries, 'designs')) throw new Error('A companion is called designs, like the part with every design.');
-  entries.designs = [...playsCodeFor(every), `export default ${sourcesOf(designs)};`, ...careFor(every)].join('\n');
+  entries.designs = designsSource(designs);
   return { designs, entries };
+}
+const designsSource = designs => [...playsCodeFor(Object.values(designs)), `export default ${sourcesOf(designs)};`, ...careFor(Object.values(designs))].join('\n');
+
+// The same designs in several files: one for each group of companions, and where that would get larger than DESIGNS_IN_ONE, the rest of the
+// group is in another. { group, ids, source } for each, in the order of the list, so one more at the end of a group moves nobody to another file.
+// How large a file gets is counted by what its texts come to, each text once: about 1.6 times what gzip makes of it, so some 40 kB at the most.
+// (Not by gzip itself. It packs a little differently from one version of Node to the next, and somebody would be in another file there.)
+const DESIGNS_IN_ONE = 60 * 1000;
+export function designFiles(designs, most = DESIGNS_IN_ONE) {
+  const files = [];
+  for (const [group, theirs] of Map.groupBy(Object.values(designs), design => design.group || 'Others')) {
+    let file = null;
+    for (const design of theirs) {
+      const texts = new Set(JSON.stringify(design).split('"'));
+      const newIn = had => [...texts].reduce((size, text) => size + (had.has(text) ? 0 : text.length + 1), 0);
+      if (!file || file.size + newIn(file.texts) > most) files.push(file = { group, designs: {}, texts: new Set(), size: 0 });
+      file.size += newIn(file.texts);
+      for (const text of texts) file.texts.add(text);
+      file.designs[design.id] = design;
+    }
+  }
+  return files.map(({ group, designs }) => ({ group, ids: Object.keys(designs), source: designsSource(designs) }));
 }
 
 // For the companions a page brings itself (web/made.js): the entry, which brings engine/careful.js along for those with one
