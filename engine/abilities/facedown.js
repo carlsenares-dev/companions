@@ -3,8 +3,9 @@
 // book. The screen is his wall. He turns his back, his cloak opens, he turns his head to where he's going, and there he
 // crawls, like a lizard, a hand and a foot at a time. Half way he stops and looks round at you.
 
+import { clockNow } from '../clock.js';
 import { wait, animate, lerp, clamp, easeInOut } from '../core.js';
-import { setShape, snapShape, spotPoint, spotScale, pulse } from '../companion.js';
+import { middleRow, rigOf, setShape, snapShape, spotPoint, spotScale, pulse } from '../companion.js';
 import * as fx from '../particles.js';
 import { placeOn } from './footing.js';
 
@@ -24,24 +25,36 @@ export default {
     setShape(me, 'normal', 'front', dir);
     p.eyes = end.y > me.y ? 'down' : end.y < me.y - 10 * s0 ? 'up' : dir > 0 ? 'right' : 'left';
     await wait(260, g);
-    // How far along he is (0..1), turned by rot.
-    const at = k => {
-      const a = here(), b = there(), s = lerp(s0, s1, k);
-      Object.assign(me, { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), s: k < 0.5 ? s0 : s1 });
-      return s;
+    // (As large as it's drawn: his cloak is wide open.)
+    const { art } = me.design.body.variants.crawl, bw = art[0].length, bh = art.length;
+    // Turned, his cloak and what he has on his head reach so much further down than his feet (his pixels).
+    let edge = [], middle = 0;
+    const below = rot => middle + Math.max(...edge.map(([x, y]) => x * Math.sin(rot) + y * Math.cos(rot)));
+    // How far along he is (0..1), turned by rot. (Where he sets out and where he gets to, his cloak stays above the ground.)
+    const at = (k, rot) => {
+      const a = here(), b = there(), y = lerp(a.y, b.y, k), s = k < 0.5 ? s0 : s1;
+      Object.assign(me, { x: lerp(a.x, b.x, k), y, s, rot, jump: Math.max(0, below(rot) * s - Math.min(Math.abs(y - a.y), Math.abs(y - b.y))) });
     };
     const way = () => { const a = here(), b = there(); return Math.atan2(b.x - a.x, a.y - b.y); };       // (0: up)
-    const hold = ms => animate(ms, g, () => at(k0));
+    const hold = ms => animate(ms, g, () => at(k0, me.rot));
     let k0 = 0;
     try {
       me.rotAround = 'center';
       p.variant = 'crawl';
-      const { art } = me.design.body.variants.crawl;                    // (as large as it's drawn: his cloak is wide open)
-      me.target = { bw: art[0].length, bh: art.length, leg: 0, view: 'front', face: 1 };
+      me.target = { bw, bh, leg: 0, view: 'front', face: 1 };
       snapShape(me);
+      // (The ends of each row, in all of his drawings on the way at once: so a hand put forward doesn't lift him.)
+      const rows = new Map();
+      for (const variant of ['crawl2', 'crawl3', 'peek', 'crawl']) {
+        p.variant = variant;
+        const rig = rigOf(me, clockNow());
+        middle = middleRow(rig);
+        for (const [c, r] of rig.px) { const [from, to] = rows.get(r) ?? [c, c]; rows.set(r, [Math.min(from, c), Math.max(to, c)]); }
+      }
+      edge = [...rows].flatMap(([r, [from, to]]) => [from, to + 1].flatMap(x => [[x, r - middle], [x, r + 1 - middle]]));
       fx.puff(me.x, me.y - 2 * s0, s0, '#8A8499');
       await hold(220);
-      await animate(420, g, t => { at(0); me.rot = way() * easeInOut(t); });
+      await animate(420, g, t => at(0, way() * easeInOut(t)));
       const pixels = Math.hypot(end.x - me.x, end.y - me.y) / s0, steps = Math.max(4, Math.round(clamp((pixels / SPEED) * 1000, 700, 4600) / REACH));
       const stop = pixels > FACE ? Math.round(steps * 0.45) : -1;
       for (let i = 0; i < steps; i++) {
@@ -52,15 +65,15 @@ export default {
           p.eyes = 'center'; await hold(320);
         }
         p.variant = i % 2 ? 'crawl2' : 'crawl3';
-        await animate(REACH, g, t => { k0 = (i + easeInOut(t)) / steps; at(k0); me.rot = way() + (i % 2 ? 1 : -1) * 0.07 * Math.sin(Math.PI * t); });
+        await animate(REACH, g, t => { k0 = (i + easeInOut(t)) / steps; at(k0, way() + (i % 2 ? 1 : -1) * 0.07 * Math.sin(Math.PI * t)); });
       }
       k0 = 1;
       p.variant = 'crawl';
       await hold(120);
       const r0 = way();
-      await animate(Math.abs(r0) > 0.4 ? 380 : 120, g, t => { at(1); me.rot = r0 * (1 - easeInOut(t)); });
+      await animate(Math.abs(r0) > 0.4 ? 380 : 120, g, t => at(1, r0 * (1 - easeInOut(t))));
     } finally {
-      me.rot = 0; me.rotAround = 'feet';
+      me.rot = 0; me.jump = 0; me.rotAround = 'feet';
       p.variant = null; p.eyes = 'center';
       setShape(me, 'normal', 'front'); snapShape(me);
     }

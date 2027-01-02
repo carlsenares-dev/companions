@@ -27,24 +27,17 @@ const HEAD = 24;                 // the tallest that still stands on the tall wi
 const LEDGE = 29, SIDE = 5;      // how wide the low window is at least, and what is free beside it at the right
 const BETWEEN = 24;              // how much floor stays between the two, where one of them is wider than usual
 
-// How much room a move takes in a scene, [rows, columns] of a companion's pixels. body: { up, side, bare } as in ui/menu/line-up.js.
-// needs: what the move takes.
-export function roomIn(scene, { up: itself }, { up = 0, down = 0, sky = 0, ledge = 0, floor = 0, bare = false } = {}) {
-  if (scene === 'storm') return [STORM, 110];
-  const over = Math.min(itself, HEAD), wide = Math.max(floor, ledge && ledge + BETWEEN + SIDE);
-  return [Math.max(TALL + over, Math.max(up, down) + Math.max(sky, over)) + 3, Math.max(92, bare || !wide ? wide : Math.max(wide / (1 - LEFT), wide + EDGE))];
-}
-// How large they are drawn. A question of the move's own (needs.fits) is asked from the largest size on.
-// view.square: so large and no other, for whoever reads the picture square by square (record.js).
+// How large they are drawn. body: { up, side, bare } as in ui/menu/line-up.js. needs: what the move takes. A question of
+// its own (needs.fits) is asked from the largest size on.
 export function sizeIn(scene, view, body, needs = {}) {
-  if (view.square) return view.square;
   if (scene === 'wide') {
-    const { fits = () => true } = needs, step = 1 / finest(view);
-    let S = sizeFor(roomIn(scene, body, needs), view, 8);
+    const over = Math.min(body.up, HEAD), { up = 0, down = 0, sky = 0, ledge = 0, floor = 0, bare = false, fits = () => true } = needs, step = 1 / finest(view);
+    const rows = Math.max(TALL + over, Math.max(up, down) + Math.max(sky, over)) + 3, wide = Math.max(floor, ledge && ledge + BETWEEN + SIDE), columns = Math.max(92, bare || !wide ? wide : Math.max(wide / (1 - LEFT), wide + EDGE));
+    let S = sizeFor([rows, columns], view, 8);
     while (!fits(view.floor / S, S) && S - step >= env.MIN_S * (view.unit ?? 1)) S -= step;
     return S;
   }
-  if (scene === 'storm') return sizeFor(roomIn(scene, body), view, 6);
+  if (scene === 'storm') return sizeFor([STORM, 110], view, 6);
   return sizeAlone(body, view, scene === 'chute');
 }
 

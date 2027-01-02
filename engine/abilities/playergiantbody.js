@@ -21,6 +21,7 @@ import { cast, makeCompanion } from '../companion.js';
 import { buildCompanion } from '../rig.js';
 import { colorOf } from '../pixels.js';
 import { evilLook } from '../skins.js';
+import { eyeColorsIn } from '../sunglasses.js';
 import { props } from '../stage.js';
 import { surfaceBelow } from '../world.js';
 import { LONG, HIGH, drawBlock, burst, kindOf, seeThrough } from './playerblocks.js';
@@ -47,7 +48,7 @@ export function takeApart(me) {
   const outfit = wear?.head && me.outfit.head === 'none' ? { ...me.outfit, head: wear.head } : me.outfit;
   const still = makeCompanion(me.design, 1).pose;
   const drawn = eyes => buildCompanion(look.design || me.design, { ...still, armL: SLIGHT, armR: SLIGHT, legs: 'walk', stride: SLIGHT, eyes, glasses: !!wear?.glasses,
-    outfit, eyeColors: look.eyes, extra: look.extra, view: 'front', face: 1, ...me.shapes.normal }, now).layers;
+    outfit, eyeColors: eyeColorsIn(look, me.design, !!wear?.glasses), extra: look.extra, view: 'front', face: 1, ...me.shapes.normal }, now).layers;
   // One block for each place, in the color painted there last; none where it's see-through.
   const cellsOf = (px, ox = 0, oy = 0) => {
     const at = new Map();
