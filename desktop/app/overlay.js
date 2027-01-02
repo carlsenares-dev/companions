@@ -3,7 +3,7 @@
 // through everywhere else, and moves companions to and from the other monitors when the host says
 // so (src-tauri/src/overlay). Its settings are the app's one store (store.js): a change made in
 // the settings window shows here at once. A Show me from the settings window plays here when this
-// monitor has the companion (or, for one off screen, on the first monitor that isn't paused, as a visit).
+// monitor has the companion (or, for one off screen, on the primary monitor, as a visit).
 // The companions a person made come from the app with their designs, never from the repository's folder;
 // each comes on screen with its chosen skin and animations.
 import { createRuntime } from '../runtime/index.js';
@@ -28,7 +28,6 @@ import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
 import { startCast } from './made-host.js';
 import { createMotion, createPacer, RATES, supportChanged } from './pacing.js';
-import { createRunning } from './running.js';
 import { createAhead } from './ahead.js';
 import { createSlide } from './slide.js';
 import { canvasDpr } from './sharp.js';
@@ -38,7 +37,6 @@ import { motionMargins, toRegions } from './regions.js';
 import { createBigSnow } from './big-snow.js';
 import { createLease } from './lease.js';
 import { createHand } from './hand.js';
-import { createAgreement } from './agree.js';
 import { languages } from './languages.js';
 import { createReporter, looksOf } from './whereabouts.js';
 import { createBallReporter } from './ball-log.js';
@@ -64,8 +62,8 @@ function receive(message) {
 globalThis.fromApp = hostEvents.onmessage = receive;
 const config = await invoke('attach', { events: hostEvents });
 const debug = config.debug.log ? entry => invoke('debug_log', { entry }).catch(() => {}) : null;
-// (When the monitors change, this page's overlay can be gone in the app before its window is, or the app has another page for it. What this
-// one still says then is refused, which is no error: `no_overlay` in overlay/mod.rs.)
+// (When the monitors change, this page's overlay can be gone in the app before its window is. What the page still says then is
+// refused, which is no error: `overlay_index` in overlay/mod.rs.)
 const gone = `${config.label} is not an overlay`;
 const report = (error, message) => {
   if (error === gone) return;
@@ -89,7 +87,7 @@ debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixel
 // stay sharp, but art pixels alternate by one device pixel in size (6 and 7 at 125 %).
 // (On a Mac the page is in points, and how many pixels of the canvas one has is a setting: sharp.js.)
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
-  frozen: config.debug.freeze, clickOpensByDefault: config.clickOpensByDefault, savedModes: config.savedModes });
+  frozen: config.debug.freeze, clickOpensByDefault: config.clickOpensByDefault });
 const dpr = () => canvasDpr({ pixels: devicePixelRatio, halves: config.halvesCanvas, sharp: store.extraSharp(), size: (runtime?.getOptions() ?? store.saved()).size });
 
 // ---------- the world ----------
@@ -115,7 +113,6 @@ const strips = list => (list || []).map(o => (o.id.startsWith(STRIP) ? { ...o, c
 // And nobody stays over text and controls once somebody switched that on (engine/occupied.js).
 const fit = world => ({ ...world, layered: true, attacksInFront: store.bigAttacksOver(), keepFree: store.keepFree(), viewport: { ...world.viewport, dpr: dpr() }, occluders: strips(world.occluders), undersides: undersides(world) });
 let runtime = null;
-let inhabited = Boolean(config.inhabited);   // somebody is on one of the monitors. (The app says so only where there are several.)
 let current = fit(config.world || { viewport: { width: config.width, height: config.height }, surfaces: [], occluders: [] });
 const watchers = new Set();
 // A Dock on its way in or out is where it is in the picture that is drawn now, not where it was when it was looked at.
@@ -190,7 +187,6 @@ canvas.addEventListener('contextrestored', () => { lost = false; });
 // fast, 30 while anything moves, 3 to 5 while everyone rests; less on battery and with battery
 // saver (the host says which). COMPANIONS_DEBUG_FPS caps every rate for measurements.
 let drawnAt = 0;   // (drawnAt: the runtime's time of the last frame)
-let running = null;   // when this page runs at all (running.js, below)
 const motion = createMotion({
   inspect: { get cast() { return runtime?.inspect.cast ?? []; }, get props() { return runtime?.inspect.props ?? []; } },
   effects,
@@ -202,7 +198,7 @@ const motion = createMotion({
   nextStep,
 });
 const level = timing ? timing.timed('pacing', motion) : motion;
-const pacer = createPacer({ level: () => (runtime ? level() : 'active'), due: motion.due, ceiling: () => (running?.alone ? 'drift' : motion.ceiling()),
+const pacer = createPacer({ level: () => (runtime ? level() : 'active'), due: motion.due, ceiling: motion.ceiling,
   mode: config.power, cap: config.debug.fps || Infinity, onError: error => report(error, 'pacing-failed') });
 // Pointer input on a companion (a grab, a drag) gets the fast rate at once and for a moment.
 const GRAB_BOOST = 800;
@@ -244,7 +240,6 @@ runtime = await createRuntime({
   clock: timing ? timing.clock(pacer, () => pacer) : pacer,
   languages,
   weather: () => import('../engine/weather/with-big.js'),
-  elsewhere: () => inhabited,
   saving: () => pacer.mode === 'saver',                        // (the host can change it at any time: the 'power' event)
   hinting: () => busySaying(),
   bigSnow,
@@ -278,34 +273,41 @@ made.ready.then(() => {
   for (const { id, problem, error } of made.problems()) report(new Error(`${id} can't be shown: ${problem}`, { cause: error }), 'invalid-design');
   reportMade(config.made?.files ?? []);
 });
-const awaited = startCast(runtime, config.companions, made, () => update());
+const awaited = startCast(runtime, config.companions, made, update);
 const isHere = id => !isMadeId(id) || Boolean(runtime.inspect.all[id]);
 const created = performance.now();
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
 if (debug) window.__companions = { runtime, store, config, pacer, bigSnow };
 
-// It runs while this monitor isn't paused and someone is on it, or it snows here with somebody on another one (running.js).
-let paused = config.paused, showing = 0, arriving = false;
-let stretch = paused ? null : config.stretch;                // which one between two pauses it runs in
-if (!paused) lease.begin(stretch);
+// It runs while this monitor isn't paused (the tray, a locked screen, full screen in front) and
+// someone is on it (a visitor for a Show me too, or one about to come for it): an empty overlay
+// draws nothing and costs nothing.
+const LAST_FRAMES = 1000;   // ms: the last one's puff plays out, then the canvas is cleared
+let paused = config.paused, running = false, resting = null, showing = 0, arriving = false;
+if (!paused) lease.begin(config.stretch);
 const someone = () => runtime.inspect.cast.length > 0 || showing > 0 || arriving;
-running = createRunning({
-  runtime, someone,
-  elsewhere: () => inhabited,
-  moving: () => effects() !== null || runtime.inspect.props.size > 0,
-  clear() {
-    const ctx = canvas.getContext('2d');
-    ctx.save(); ctx.resetTransform(); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore();
-  },
-  back: () => notice?.back(),
-});
-// `look`: the monitor looks another way than in its last picture.
-function update(look = false) {
+function update() {
   canvas.style.visibility = paused ? 'hidden' : '';
-  running.update(paused, look);
+  resting?.(); resting = null;
+  const want = !paused && someone();
+  if (want) { if (!running) { runtime.resume(); running = true; notice?.back(); } return; }
+  if (!running) return;
+  if (paused) { runtime.pause(); running = false; return; }
+  // The last one left: frames go on until its puff is over, then it rests (after that frame is done:
+  // pausing inside it would leave its next frame queued). What isn't over by then would stay as it is until somebody comes.
+  let since = null;
+  resting = runtime.on('frame', now => {
+    since ??= now;
+    if (now - since < LAST_FRAMES) return;
+    resting?.(); resting = null;
+    setTimeout(() => {
+      if (someone() || !running) return;
+      runtime.pause(); running = false;
+      const ctx = canvas.getContext('2d');
+      ctx.save(); ctx.resetTransform(); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore();
+    }, 0);
+  });
 }
-// With nobody here: whether it has begun to snow, or something else has changed about the snow.
-function snowHere() { if (inhabited && !running.on) update(); }
 
 // Who could say something now, where all of it can be read.
 const showsHere = me => me.bbox && me.alpha > 0 && !cutOff(me);
@@ -447,17 +449,6 @@ function shown({ ticket, id, key, with: partner }, { played, reason } = { played
   invoke('shown', { ticket, played, reason }).catch(report);
   debug?.({ kind: 'shown', id, key, with: partner ?? null, played, reason });
 }
-// What the page says of a companion that isn't here any more by that. Until the app has heard it, what the app says of that one is from before
-// (agree.js). One that is never answered counts as lost after a while.
-const ANSWER_FOR = 10000;
-const words = new Map();                                     // each that waits for its answer, and whom it is about
-function tells(command, args) {
-  const word = invoke(command, { page: config.page, ...args }), over = () => { words.delete(word); };
-  words.set(word, args.id);
-  word.then(over, error => { over(); report(error); });
-  setTimeout(over, ANSWER_FOR);
-}
-const tellFailed = ({ id, text, last }) => tells('failed', { id, text, last: Boolean(last) });
 // A visitor that came for a Show me left again, or one failed and is off: maybe nobody is here now.
 runtime.on('change', change => {
   if ((change.type === 'visit' && !change.on) || change.type === 'failed') update();
@@ -465,23 +456,18 @@ runtime.on('change', change => {
   // drag of it too.)
   if (change.type === 'failed') {
     hand.lost(change.id);
-    tellFailed(change);
+    invoke('failed', { id: change.id, text: change.text, last: Boolean(change.last) }).catch(report);
   }
   if (change.type === 'weather-failed') debug?.({ kind: 'error', source: 'weather' });
   // A new design in the hand's companion (or it's gone): the runtime let it drop, so it isn't dragged any more.
   if (change.type === 'designs') hand.lost(change.id);
 });
 
-// Asked to wander off over an edge: it goes if it's free, and the app hears whether it went, and where. `question` is the
-// app's number for that. It waits for an answer to each: who is gone comes in nowhere before that. `during`: the stretch in which the
-// question came. A pause calls it off, also one that is over by the time its turn comes.
-const trips = new Set();                                   // the questions of those on the way out
-async function wander({ id, side, question, room }, during) {
-  let at = null;
-  trips.add(question);
-  try { if (running.on && during === stretch) at = await runtime.commands.leave(id, side, { quiet: room }); } catch (e) { report(e); }
-  trips.delete(question);
-  tells('wandered', { id, question, gone: Boolean(at), x: at?.x ?? 0 });
+// Asked to wander off over an edge: it goes if it's free, and the host hears where it went. `stay` is the app's
+// number for its time on screen: an answer about an earlier one counts for nothing there.
+async function wander(id, side, stay) {
+  const at = running ? await runtime.commands.leave(id, side) : null;
+  invoke('wandered', { id, side, gone: Boolean(at), x: at?.x ?? 0, stay }).catch(report);
   if (debug) debug({ kind: 'wandered', id, side, gone: Boolean(at), at });
   update();
 }
@@ -517,9 +503,8 @@ function takeWorld(event) {
   // (Whoever rests on the floor where a Dock comes up gets few pictures otherwise.)
   if (slide.moves()) pacer.boost(WORLD_BOOST, 'fast');
   // Typing changes lines on every key. Only an occupied line needs a quick frame.
-  const moved = carried(previous), same = windows() === before;
-  if (inhabited && !someone() && (!same || slide.moves() || previous.floor?.y !== current.floor?.y)) update(true);   // (snow lies on them)
-  if (!moved && same) return;
+  const moved = carried(previous);
+  if (!moved && windows() === before) return;
   // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now. And whoever
   // was behind a window, or is from now on, is drawn as it was, and whoever stands on one that moved, beside their place on it.
   // A wall or an underside can go away while the window and the surface beneath it stay put.
@@ -528,24 +513,8 @@ function takeWorld(event) {
   if (moved || lostSupport || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
 }
 
-// From now on it runs in that stretch between two pauses, or it is paused (null). Nobody goes away from here over that any more: the app
-// has called that off. `retired`: there is another page for this monitor, or none any more, and nothing wakes this one again.
-let retired = false;
-function runsIn(next) {
-  stretch = retired ? null : next; paused = stretch === null;
-  if (paused) {
-    lease.pause();
-    bigSnow.forget();
-    for (const e of asked) shown(e, { played: false, reason: 'paused' });
-    asked.clear();
-  } else lease.begin(next);
-  runtime.commands.stays();
-  update(!paused);
-}
-
 let modeRev = config.mode?.rev ?? 0;   // the number of the screen's mode this page has (src-tauri/src/modes.rs)
-// `during`: the stretch in which it came (null: a pause). `wanted`: whether the app still wants that companion here.
-async function hostEvent(event, during, wanted = () => true) {
+async function hostEvent(event) {
   // A person's own companion is as the app said last before anything happens to it.
   const about = ['arrive', 'appear', 'hold', 'remove', 'vanish', 'wander', 'showMe', 'go'].includes(event.type) ? [event.id] : [];
   if (event.type === 'showMe' && event.with) about.push(event.with);
@@ -561,16 +530,19 @@ async function hostEvent(event, during, wanted = () => true) {
       await runtime.ready(about);
     } catch (e) {
       if (event.type === 'showMe') shown(event);
-      // (One whose file the app still has to send comes with that. Any other one the app has to know of: it isn't here.)
-      else if (!awaited.has(event.id)) tellFailed({ id: event.id, text: String(e?.cause ?? e) });
       return report(e, 'load-failed');
     }
-    if (event.type !== 'showMe' && !wanted()) return;
   }
   switch (event.type) {
-    case 'pause': runsIn(null); break;
-    case 'resume': runsIn(event.stretch); break;
-    case 'inhabited': inhabited = event.inhabited; update(true); break;
+    case 'pause':
+      paused = true;
+      lease.pause();
+      bigSnow.forget();
+      for (const e of asked) shown(e, { played: false, reason: 'paused' });
+      asked.clear();
+      update();
+      break;
+    case 'resume': paused = false; lease.begin(event.stretch); update(); break;
     case 'firstStart':
       firstStartMessages(event);
       if (event.revisions) {
@@ -590,14 +562,12 @@ async function hostEvent(event, during, wanted = () => true) {
       break;
     case 'idle':
       idleMs = event.ms;
-      // (At rest the runtime hears nothing, and it may be that the snow waits for somebody to be there.)
-      if (running.on) feed({ type: 'idle', ms: event.ms, worked: event.worked }); else runtime.commands.idle(event.ms);
+      feed({ type: 'idle', ms: event.ms, worked: event.worked });
       if (event.active) feed({ type: 'key', guess: true });   // a key or a click somewhere (it may have been on a thing of ours): sleepers wake
-      snowHere();
       break;
     case 'pointer': moves.native++; timing?.pointerCame(event.x, event.y); feed({ type: 'move', x: event.x, y: event.y, pointerId: NATIVE, pressed: Boolean(event.pressed) }); cursorAt(event.x, event.y); break;
     case 'pointerOut': feed({ type: 'out', pointerId: NATIVE }); break;   // the cursor went to another monitor
-    case 'wander': wander(event, during).catch(report); break;
+    case 'wander': wander(event.id, event.side, event.stay).catch(report); break;
     case 'arrive': runtime.commands.enter(event.id, { side: event.side, at: event.at }); update(); break;
     case 'appear': runtime.setOnScreen(event.id, true); update(); break;
     case 'hold': intoTheHand(event); break;
@@ -607,7 +577,6 @@ async function hostEvent(event, during, wanted = () => true) {
       store.apply(event.key, event.value);
       if (event.key === KEYS.extraSharp) sharpen();
       else if (event.key === KEYS.bigAttacksOver || event.key === KEYS.keepFree) { current = fit(current); pacer.wake(); }
-      snowHere();
       break;
     case 'alone': bigSnow.heard(event.alone, event.at); break;
     case 'power': pacer.setMode(event.mode); break;
@@ -616,9 +585,7 @@ async function hostEvent(event, during, wanted = () => true) {
       if (event.rev <= modeRev) break;
       modeRev = event.rev;
       runtime.commands.setMode(event.mode, { gently: event.gently, chosen: event.chosen });
-      snowHere();
       break;
-    case 'modes': store.hearModes(event); snowHere(); break;
     // (Paused while it waited for its turn: the app hears that now, not when the pause is over.)
     case 'showMe': if (paused) shown(event, { played: false, reason: 'paused' }); else showMe(event).catch(report); break;
     case 'madeSaved':
@@ -643,34 +610,16 @@ runtime.on('drawn', () => {
 });
 runtime.on('hitRegions', list => { givesWay = list.some(r => r.lets); parts = list; giveParts(); });
 if (timing) runtime.on('hitRegions', () => timing.mark('regions'));
-// What comes for a companion stays in order while its design loads, and only what comes for that one waits. Only loading waits here: a Show
-// me or a departure runs freely so later events can interrupt it. (Where the cursor is by the time one comes into the hand, hand.js knows.)
-// While one loads, it can have gone on to another monitor or off the screen: an answer to a later sign of life says that, if nothing else did.
-const lines = new Map();                                     // the last event for each that has something waiting
-let beats = 0, newest = { beat: 0, cast: [] };               // the signs of life, and who is here by the newest answer to one
+// Keep handoffs and their pointer moves in order while a design loads. Only loading
+// waits here: a Show me or a departure runs freely so later events can interrupt it. Pausing, the
+// world, the screen's mode, what the person does and the end of a grab never wait for a design.
+const AT_ONCE = new Set(['pause', 'resume', 'world', 'mode', 'idle', 'alone']);
+let hostQueue = Promise.resolve();
 onHostEvent = event => {
   if (hand.expect(event)) { pacer.wake(); debug?.({ kind: 'host', event: event.type, grab: event.grab }); return; }
-  const during = stretch, came = beats, about = [event.id, event.with].filter(Boolean);
-  if (!about.length) { hostEvent(event, during).catch(report); return; }
-  const wanted = () => newest.beat <= came || newest.cast.includes(event.id);
-  const done = Promise.all(about.map(id => lines.get(id))).then(() => hostEvent(event, during, wanted)).catch(report).then(() => {
-    for (const id of about) if (lines.get(id) === done) lines.delete(id);
-  });
-  for (const id of about) lines.set(id, done);
+  if (AT_ONCE.has(event.type)) hostEvent(event).catch(report);
+  else hostQueue = hostQueue.then(() => hostEvent(event)).catch(report);
 };
-// What got lost on the way between the app and this page, or came too late, is set right once a second (agree.js). Who comes or goes that
-// way waits for its turn like anybody else. Who is awaited (made-host.js) comes with its file.
-const agrees = createAgreement({
-  here: () => ({ cast: [...runtime.getOptions().companions, ...awaited], unsure: [...lines.keys(), ...words.values()], trips: [...trips], grab: hand.brought(), stretch }),
-  mend: {
-    runs: runsIn,
-    stays: () => runtime.commands.stays(),                   // (nobody else is on the way out anywhere)
-    letsGo: grab => onHostEvent({ type: 'cancel', grab }),
-    appear: id => onHostEvent({ type: 'appear', id }),
-    vanish: id => onHostEvent({ type: 'vanish', id }),
-  },
-  said: (what, about) => debug?.({ kind: 'set_right', what, about }),
-});
 // The debug log says where everyone is (whereabouts.js), and what becomes of the snowball (ball-log.js).
 if (debug) {
   const reporter = createReporter({ cast: () => runtime.inspect.cast, send: debug,
@@ -731,24 +680,12 @@ if (config.reportFirstFrame) {
 }
 firstStartMessages(config);
 for (const message of early.splice(0)) receive(message);
-update(true);
-// An empty monitor can take a handoff too. Answer independently of drawing and hit regions. (Nor does one answer that never comes keep the next
-// sign of life back.)
-let beating = null;
+update();
+// An empty monitor can take a handoff too. Answer independently of drawing and hit regions.
 async function alive() {
-  const beat = ++beats, hears = agrees();
-  beating = setTimeout(alive, 1000);
-  try {
-    const truth = await invoke('page_alive', { page: config.page, world: receivedWorld, draws: running.on || running.alone });
-    if (!truth) return;
-    if (beat > newest.beat) newest = { beat, cast: truth.cast };
-    hears(truth);
-  } catch (error) {
-    if (error !== gone) { report(error); return; }
-    clearTimeout(beating);
-    retired = true;
-    runsIn(null);
-  }
+  try { await invoke('page_alive', { page: config.page, world: receivedWorld }); }
+  catch (error) { if (error === gone) return; report(error); }
+  setTimeout(alive, 1000);
 }
 alive();
 debug?.({ kind: 'started', companions: config.companions.length, designs: Object.keys(designs).length,

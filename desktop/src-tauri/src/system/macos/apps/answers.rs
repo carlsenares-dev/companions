@@ -315,11 +315,9 @@ fn a_text_view_that_never_tells_what_shows_does_not_have_its_window_looked_at_al
 
 #[test]
 fn a_slow_text_view_leaves_the_other_its_turn() {
-    let (_answering, views, mut looker, w) = window_with(vec![View { lines: 60, slow: Duration::from_millis(10), ..QUICK }, QUICK]);
+    let (_answering, _, mut looker, w) = window_with(vec![View { lines: 60, slow: Duration::from_millis(10), ..QUICK }, QUICK]);
     let mut turn = next(&mut looker, &w, SOON, false);
-    // (What is under the last line isn't known yet, so a line alone has no place. On a busy computer the first one can take all of the turn.)
-    let read = views.borrow()[0].asked;
-    assert!((turn.0[0] > 0) == (read > 1) && turn.0[1] == 0 && turn.1, "{read} lines: {turn:?}");
+    assert!(turn.0[0] > 0 && turn.0[1] == 0 && turn.1, "{turn:?}");
     let mut before = turn.0;
     for turns in 1.. {
         turn = next(&mut looker, &w, SOON, false);
