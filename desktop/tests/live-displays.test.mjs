@@ -11,7 +11,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const NATIVE = { level: 21, visible: true, ignores_mouse: true, prevents_activation: true, can_become_key: false, can_hide: false, style_mask: '0x8080' };
 
 // A desktop with everything the check uses. `wrong` names what goes wrong there, from the first change of the displays on.
-function desktop(wrong, painted) {
+function desktop(wrong) {
   let time = 0, later = [], displays = [SMALL], app = null, behind = null, pointer = null, closed = 0, changed = false, hand = null;
   const is = what => wrong === what && changed;
   const clock = { now: () => time, async sleep(ms) {
@@ -33,7 +33,7 @@ function desktop(wrong, painted) {
     const mine = of, log = mine.log.entries, before = of.overlays;
     of.overlays = displays.map((d, i) => before.find(o => same(o.display, d)) ?? { label: `overlay-${of.made++}`, display: d, window: is('small') ? SMALL : d, fresh: true, nth: i });
     const gone = before.filter(o => !of.overlays.includes(o));
-    log.push({ kind: 'monitors', overlays: of.overlays.map(({ label, display }) => ({ overlay: label, monitor: { bounds: rect(display), work: { ...rect(display), bottom: feet(display) - (is('a smaller Dock later') ? 20 : 0) }, primary: display.x === 0 } })) });
+    log.push({ kind: 'monitors', overlays: of.overlays.map(({ label, display }) => ({ overlay: label, monitor: { bounds: rect(display), work: { ...rect(display), bottom: feet(display) }, primary: display.x === 0 } })) });
     if (is('two')) of.stays = gone;
     of.overlays.filter(o => !o.fresh).forEach(o => regions(of, o));
     if (gone.length && wrong === 'dies') after(2000, () => { if (!of.exit) of.exit = { code: null, why: 'signal SIGABRT' }; });
@@ -43,7 +43,6 @@ function desktop(wrong, painted) {
       after(300, () => live(() => {
         log.push({ kind: 'overlay', overlay: o.label, native: { ...NATIVE, prevents_activation: !is('activates') } }, { kind: 'page', overlay: o.label, width: o.display.width, height: o.display.height - (is('lower') ? 30 : 0) }, { kind: 'started', overlay: o.label });
         regions(mine, o);
-        if (wrong === 'keeps the card') log.push({ kind: 'no_card', window: o.label, problem: 'made up' });
         if (is('complains')) log.push({ kind: 'error', message: 'it is broken' });
       }));
       const tell = () => live(() => {
@@ -96,19 +95,18 @@ function desktop(wrong, painted) {
       async closeAll() { behind = null; },
       async point(at) { pointer = at; },
       pointer: async () => ({ ...pointer, ...(wrong === 'no pointer' && { why: 'nobody may move it' }) }),
-      over: async (w, at) => (inside(at, rect(w.frame)) ? null : 'nothing of it is there'),
+      over: async () => null,
       async button(down) { if (down) press(); else letGo(); },
       clicks: async () => ({ down: behind.down }),
     },
     picture: async ({ body, frame, screen }) => {
       assert.ok(body.b > body.t && frame.width > 0 && [SMALL.width, LARGE.width].includes(screen.width));
-      return wrong === 'no picture' ? { why: 'no picture: not allowed' } : { window: is('opaque') ? 0 : 0.9, companion: is('undrawn') || painted || wrong === 'keeps the card' ? 0.1 : 0.6 };
+      return wrong === 'no picture' ? { why: 'no picture: not allowed' } : { window: is('opaque') ? 0 : 0.9, companion: is('undrawn') ? 0.1 : 0.6 };
     } };
 }
-// (`painted`: what an ordinary web view showed there, when a picture has no companion.)
-async function run(wrong = null, painted = null) {
-  const made = desktop(wrong, painted), results = [];
-  await displaysChange({ start: made.startApp, ids: IDS, displays: made.displays, windows: made.windows, picture: made.picture, ...(painted && { painted }), clock: made.clock, results });
+async function run(wrong = null) {
+  const made = desktop(wrong), results = [];
+  await displaysChange({ start: made.startApp, ids: IDS, displays: made.displays, windows: made.windows, picture: made.picture, clock: made.clock, results });
   return { results, made, took: made.clock.now(), bad: results.filter(r => r.status !== 'pass') };
 }
 
@@ -168,29 +166,6 @@ test('what this computer does not allow is no failure of the app', async () => {
   const blind = await run('no picture');
   assert.deepEqual(blind.bad, []);
   assert.match(blind.results[0].detail, /\(no picture: not allowed\)/);
-});
-
-test('the Dock gets smaller after the displays changed: the window behind reaches down to where everybody stands then', async () => {
-  const { bad } = await run('a smaller Dock later');
-  assert.deepEqual(bad, []);
-});
-
-test('a machine that shows nothing painted: that is not judged, all the rest is, and a window that hides what is behind it fails there too', async () => {
-  const NOTHING = { shown: false, why: 'nothing painted is shown here' }, { bad, results } = await run(null, NOTHING);
-  assert.deepEqual([...new Set(bad.map(r => r.status))], ['not judged']);
-  assert.equal(bad.length, results.filter(r => !/^Quit|carried/.test(r.name)).length);
-  assert.match(results.find(r => r.name === 'a second display comes, time 1').detail, /^one is not in the picture: nothing painted is shown here; all the same a press beside goes through, one takes one, its page draws .*; overlay-1 at .*, with nobody: a press beside goes through$/);
-  const [, hides] = (await run('opaque', NOTHING)).results.filter(r => r.scene === 'size');
-  assert.deepEqual([hides.status, /^what is behind overlay-\d doesn't show through it/.test(hides.detail)], ['FAIL', true]);
-  const [deaf] = (await run('deaf', NOTHING)).results.filter(r => r.scene === 'size' && r.status === 'FAIL');
-  assert.match(deaf.detail, /^a press on one on overlay-\d went to the window behind; one is not in the picture: nothing painted/);
-});
-
-test('a companion that is missing where nobody can tell what the machine shows, or where the app still draws with the graphics card: that is said', async () => {
-  const [first] = (await run(null, { shown: null, why: 'made up' })).bad, [second] = (await run('keeps the card')).bad;
-  assert.deepEqual([first.status, second.status], ['FAIL', 'FAIL']);
-  assert.match(first.detail, /^one is not in the picture \(10 % and 90 % of their places; whether anything painted is shown here can't be told: made up\)/);
-  assert.match(second.detail, /^one is not in the picture \(10 % and 90 % of their places; the app still draws with the graphics card: made up\)/);
 });
 
 test('the lists of the system against each other', () => {

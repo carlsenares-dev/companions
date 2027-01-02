@@ -6,7 +6,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { Log, absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notInPlace, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, parse, pressedIn, restarts, restedFor, savedAfter, settled, shareOf, showMeResult, silences, stuckSpells, toPage, topsOf, unanswered } from './live/log.mjs';
 import { programOf, startApp } from './live/app.mjs';
-import { CARD, cardHere, judgePainted, NO_CARD, NO_PAINTED } from './live/painted.mjs';
 import { rowsUnder } from './live/picture.mjs';
 import { seconds } from './live/processes.mjs';
 import { allDesigns, castOf, CORNERS, madeIn, RIBBONS, writeSkin } from './live/cast.mjs';
@@ -249,42 +248,6 @@ test('colors in a picture and ps times', () => {
   assert.equal(shareOf(picture, { l: 0, t: 0, r: 4, b: 1 }, [[46, 158, 91]]), 0.5);
   assert.equal(shareOf(picture, { l: 9, t: 9, r: 20, b: 20 }, [[46, 158, 91]]), 0, 'outside the picture');
   assert.deepEqual(['0:01.50', '12:03.25', '1:00:00', '2-01:00:00'].map(seconds), [1.5, 723.25, 3600, 176400]);
-});
-
-test('a picture of an ordinary web view says whether the machine shows painted content: a canvas and text, beside an element that is always shown', () => {
-  // The page lies at 40, 230 of a screen 500 wide. Each square is 40 wide, the text 240: every fourth column of it is a letter.
-  const at = { left: 40, top: 230, screen: 500 }, ORANGE = [255, 128, 0, 255], parts = { element: [20, 60, 1], canvas: [80, 120, 1], text: [140, 380, 4] };
-  const shows = (names, scale = 1) => {
-    const width = 500 * scale, height = 400 * scale, data = new Uint8Array(width * height * 4).fill(255);
-    for (const name of names) for (let [l, r, every] = parts[name], y = 250 * scale; y < 290 * scale; y++) for (let x = (40 + l) * scale; x < (40 + r) * scale; x++) if (Math.floor(x / scale) % every === 0) data.set(ORANGE, (y * width + x) * 4);
-    return judgePainted({ width, height, data }, at);
-  };
-  for (const scale of [1, 2]) assert.deepEqual(shows(['element', 'canvas', 'text'], scale), { shown: true, why: 'in an ordinary web view: element 100 %, canvas 100 %, text 25 %' });
-  for (const some of [[], ['canvas'], ['text']]) {
-    const { shown, why } = shows(['element', ...some]);
-    assert.equal(shown, false, some.join());
-    assert.ok(why.startsWith(`${NO_PAINTED} (`), why);
-  }
-  for (const some of [[], ['canvas', 'text']]) {
-    const { shown, why } = shows(some);
-    assert.equal(shown, null, 'without the element it says nothing: the window is not in the picture');
-    assert.match(why, /^the test's own web view is not in the picture/);
-  }
-});
-
-test('the app is asked to draw without the graphics card only where a web view shows nothing with it and something without', async () => {
-  const NOTHING = { shown: false, why: 'nothing' }, SOMETHING = { shown: true, why: 'all' }, UNKNOWN = { shown: null, why: 'no picture' }, as = { env: {}, off: [], note: null };
-  for (const [its, answers, looks] of [
-    [[SOMETHING], { ...as, ...SOMETHING }, [[]]],
-    [[UNKNOWN], { ...as, ...UNKNOWN }, [[]]],
-    [[NOTHING, NOTHING], { ...as, ...NOTHING }, [[], CARD]],
-    [[NOTHING, UNKNOWN], { ...as, ...NOTHING }, [[], CARD]],
-    [[NOTHING, SOMETHING], { env: { COMPANIONS_DEBUG_NO_CARD: '1' }, off: CARD, note: NO_CARD, ...SOMETHING }, [[], CARD]],
-  ]) {
-    const asked = [], left = [...its];
-    assert.deepEqual(await cardHere('a folder', async (folder, off = []) => { asked.push(off); return left.shift(); }), answers);
-    assert.deepEqual(asked, looks);
-  }
 });
 
 test("the rows between a companion's feet and its edge are counted in a picture, and one that can't tell says why", () => {

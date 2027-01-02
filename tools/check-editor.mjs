@@ -31,7 +31,6 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { browserHere, startBrowser } from '../web/test/browser.mjs';
-import { saysMemory } from './lib/webkit-page.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../..'), run = promisify(execFile);
 const LIMIT = 1200000;                        // ms: a slow computer takes more than ten minutes for all of it
@@ -94,7 +93,7 @@ const SIZED = ['sizes', 'skinSizes', 'playSizes', 'itselfSizes', 'ownSizes', 'ow
 async function inWebKit(work, parts, env = process.env) {
   await run('swiftc', [join(root, 'tools/webkit/page.swift'), '-o', join(work, 'page')]);
   await writeFile(join(work, 'run.js'), "return (await import('/tools/webkit/editor.js')).default();");
-  return saysMemory(await run(join(work, 'page'), [pageOf(parts), join(work, 'run.js')], { timeout: LIMIT, env }));
+  return (await run(join(work, 'page'), [pageOf(parts), join(work, 'run.js')], { timeout: LIMIT, env })).stdout;
 }
 
 const ENGINES = {

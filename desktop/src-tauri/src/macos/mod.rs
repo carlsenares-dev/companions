@@ -2,8 +2,7 @@
 //! (`place.rs`, for `identity.rs` and `autostart.rs`), moving it into Applications
 //! (`moving.rs`, with `installing.rs` and `handover.rs`), being a menu bar app, or a regular one while the settings window
 //! is open (`front.rs`), Quit from the Dock (`dock_quit.rs`), the menu bar icon (`tray.rs`), the app's own menu
-//! (`menu.rs`), and asking for the Accessibility permission (`accessibility.rs`). Only in a build for the live test: drawing without the
-//! graphics card (`no_card.rs`).
+//! (`menu.rs`), and asking for the Accessibility permission (`accessibility.rs`).
 
 mod handover;
 mod installing;
@@ -16,8 +15,6 @@ pub mod dock_quit;
 pub mod front;
 pub mod menu;
 pub mod moving;
-#[cfg(feature = "live-test")]
-pub mod no_card;
 pub mod updating;
 
 pub use place::{app_bundle, bundle_identifier, is_build_output, replacing_needs_password, Place};

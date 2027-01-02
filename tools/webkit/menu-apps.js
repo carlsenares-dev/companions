@@ -6,7 +6,6 @@
 const { STRINGS } = await import('/ui/strings.js'), { mountSettings } = await import('/ui/menu.js'), { createIconsMenu } = await import('/ui/app-icons.js'), { readIcon } = await import('/maker/app-icon/reader.js');
 const { createDrawingMenu } = await import('/ui/drawing.js'), { createEditor } = await import('/maker/editor/editor.js'), { checkDesign } = await import('/maker/stage-check.js'), { build } = await import('/maker/plans/free.js');
 const { encodePng } = await import('/maker/skin/index.js'), { APPS, hasIcon, iconOf } = await import('/tools/webkit/made-up-apps.js');
-const { readPicture } = await import('/tools/webkit/read-canvas.js');
 const results = [], errors = [];
 const check = (what, saw, ok) => results.push({ what, saw: typeof saw === 'string' ? saw : JSON.stringify(saw), ok: Boolean(ok) });
 const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -119,7 +118,7 @@ await part('one app', async () => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, looks = ways().map(() => new Set());
   for (const [i, way] of calm ? [...ways().entries()] : [[null, null]]) {
     way?.dispatchEvent(new PointerEvent('pointerenter'));
-    for (let n = 0; n < (calm ? 14 : 30); n++) { ways().forEach((one, k) => { if (!calm || i === k) looks[k].add(readPicture(one.firstChild)); }); await pause(100); }
+    for (let n = 0; n < (calm ? 14 : 30); n++) { ways().forEach((one, k) => { if (!calm || i === k) looks[k].add(one.firstChild.toDataURL()); }); await pause(100); }
     way?.dispatchEvent(new PointerEvent('pointerleave'));
   }
   check('all three move', looks.map(({ size }) => size), looks.every(({ size }) => size >= 2));
@@ -131,7 +130,7 @@ await part('one app', async () => {
 });
 
 await part('changing it first', async () => {
-  const read = readings.length, looks = () => ways().map(way => readPicture(way.firstChild)).join();
+  const read = readings.length, looks = () => ways().map(way => way.firstChild.toDataURL()).join();
   await click('apps:change');
   await until(() => one('.companion-maker .ed-paper'), 'the editor');
   check('“Change it” opens the editor, with its name', one('.ed-name').value, one('.ed-name').value === name);

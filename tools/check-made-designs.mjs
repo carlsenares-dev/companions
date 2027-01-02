@@ -12,7 +12,6 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { browserHere, startBrowser } from '../web/test/browser.mjs';
-import { saysMemory } from './lib/webkit-page.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../..'), LIMIT = 120000, run = promisify(execFile);
 const PAGE = '/tools/webkit/made-designs.html', SCRIPT = '/tools/webkit/made-designs.js';
@@ -39,7 +38,7 @@ const page = `http://127.0.0.1:${server.address().port}${PAGE}`;
 const ENGINES = {
   WebKit: process.platform === 'darwin' && (async work => {
     await run('swiftc', [join(root, 'tools/webkit/page.swift'), '-o', join(work, 'page')]);
-    return saysMemory(await run(join(work, 'page'), [page, join(root, SCRIPT)], { timeout: LIMIT }));
+    return (await run(join(work, 'page'), [page, join(root, SCRIPT)], { timeout: LIMIT })).stdout;
   }),
   Chrome: CHROME && (async work => {
     const child = startBrowser([`--user-data-dir=${join(work, 'profile')}`,

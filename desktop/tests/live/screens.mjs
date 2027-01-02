@@ -4,7 +4,7 @@
 // press, which everywhere else goes through to the window behind. While there are two displays, a companion is carried from one to the
 // other. At first the app only starts and quits, with no change in between. The app, the displays, the windows, the pictures and the clock
 // are handed in, so tests/live-displays.test.mjs plays all of it on a made-up desktop.
-import { driving, NotJudged, NotTested } from './driving.mjs';
+import { driving, NotTested } from './driving.mjs';
 import { companionIn, drawnAt, notResting, pressedIn } from './log.mjs';
 
 const LEVEL = 21;          // the overlays' layer (src-tauri/src/overlay/macos.rs)
@@ -45,9 +45,9 @@ export function thrownIn(text) {
 // start(scene): app.mjs startApp(); ids: companions that stand on things; displays: { look(process) → { displays, windows }, change(...how)
 // → what puts it back }; windows: windows.mjs openHelper(); picture({ name, screen, frame, body, id }): which share of the places of the
 // window behind and of a companion a picture of the main display has in their colors, { window, companion }, or { why } there is none;
-// painted: { shown, why }, whether such a picture has anything in it that a web view paints (painted.mjs); clock: { now(), sleep(ms) }.
-// What came of it goes into `results` as it goes on: [{ scene, name, status: 'pass' | 'FAIL' | 'not tested' | 'not judged', detail }].
-export async function displaysChange({ start, ids, displays, windows, picture, painted = { shown: true }, clock, results, tell = () => {}, scenes = SCENES }) {
+// clock: { now(), sleep(ms) }. What came of it goes into `results` as it goes on: [{ scene, name, status: 'pass' | 'FAIL' | 'not
+// tested', detail }].
+export async function displaysChange({ start, ids, displays, windows, picture, clock, results, tell = () => {}, scenes = SCENES }) {
   const { sleep } = clock;
   let app = null, pictures = 0;
   const { until, quit } = driving({ clock, running: () => app });
@@ -62,7 +62,7 @@ export async function displaysChange({ start, ids, displays, windows, picture, p
       detail = await doing();
       app.log.read();
       fails(app.log.since(from).filter(e => e.kind === 'error').map(e => `error: ${e.message ?? e.source}`).join('; '));
-    } catch (e) { status = e instanceof NotTested ? 'not tested' : e instanceof NotJudged ? 'not judged' : 'FAIL'; detail = e.message; }
+    } catch (e) { status = e instanceof NotTested ? 'not tested' : 'FAIL'; detail = e.message; }
     results.push({ scene: scene.name, name, status, detail });
     tell(`${status}: ${name}: ${detail}`);
   }
@@ -106,22 +106,18 @@ export async function displaysChange({ start, ids, displays, windows, picture, p
       const share = await picture({ name: `${++pictures}-${label}`, screen, frame: behind.frame, body: companionIn(last('where', label), id).body, id });
       if (share.why) return `(${share.why})`;
       const problem = share.window < 0.5 ? `what is behind ${label} doesn't show through it` : share.companion < 0.25 ? `${id} is not in the picture` : null, percent = v => `${Math.round(v * 100)} %`;
-      if (problem && share.window >= 0.5 && painted.shown === false) throw new NotJudged(`${problem}: ${painted.why}`);
       if (!problem) return `${id} and the window behind are in the picture (${percent(share.companion)} and ${percent(share.window)} of their places)`;
-      const card = app.log.last('no_card', e => e.problem);     // (src-tauri/src/macos/no_card.rs)
-      if (times === 3) throw new Error(`${problem} (${percent(share.companion)} and ${percent(share.window)} of their places${painted.shown === null ? `; whether anything painted is shown here can't be told: ${painted.why}` : ''}${card ? `; the app still draws with the graphics card: ${card.problem}` : ''})`);
+      if (times === 3) throw new Error(`${problem} (${percent(share.companion)} and ${percent(share.window)} of their places)`);
       await sleep(1000);
     }
   }
   const DRAWN = ['active', 'calm', 'drift', 'fast'];      // the rates at which a page draws (`frames`)
   async function asItShould({ overlay: label, monitor: { bounds, work, primary } }) {
     const where = last('where', label), here = ids.filter(id => companionIn(where, id)), [id] = here, from = app.log.read();
-    const bodies = here.map(one => companionIn(where, one).body), top = Math.round(Math.max(work.top, Math.min(work.bottom, ...bodies.map(b => bounds.top + b.t)) - OVER));
-    // (Down to their feet: after a change the Dock can get smaller once more, and then they stand lower than the display's `work` said.)
-    const bottom = Math.round(Math.max(work.bottom, ...bodies.map(b => bounds.top + b.b)));
-    const behind = await windows.open({ x: work.left, y: top, width: work.right - work.left, height: bottom - top }), said = [], wrong = [], unjudged = [];
+    const heads = here.map(one => bounds.top + companionIn(where, one).body.t), top = Math.round(Math.max(work.top, Math.min(work.bottom, ...heads) - OVER));
+    const behind = await windows.open({ x: work.left, y: top, width: work.right - work.left, height: work.bottom - top }), said = [], wrong = [];
     // (One thing that is wrong says nothing of the others.)
-    const look = async doing => { try { said.push(await doing()); } catch (e) { if (e instanceof NotTested || app.exit) throw e; (e instanceof NotJudged ? unjudged : wrong).push(e.message); } };
+    const look = async doing => { try { said.push(await doing()); } catch (e) { if (e instanceof NotTested || app.exit) throw e; wrong.push(e.message); } };
     try {
       await sleep(700);
       const { x, y, width } = behind.frame, free = { x: Math.round(x + width / 2), y: y + 80 };
@@ -143,8 +139,7 @@ export async function displaysChange({ start, ids, displays, windows, picture, p
         return `its page draws (${DRAWN.reduce((sum, rate) => sum + (drawn().entry[rate] ?? 0), 0)} pictures in ${Math.round(drawn().entry.ms / 1000)} s)`;
       });
     } finally { await windows.close(behind); }
-    if (wrong.length) throw new Error([...wrong, ...unjudged, ...(said.length ? [`all the same ${said.join(', ')}`] : [])].join('; '));
-    if (unjudged.length) throw new NotJudged([...unjudged, `all the same ${said.join(', ')}`].join('; '));
+    if (wrong.length) throw new Error([...wrong, ...(said.length ? [`all the same ${said.join(', ')}`] : [])].join('; '));
     return `${label} at ${inWords({ x: bounds.left, y: bounds.top, width: bounds.right - bounds.left, height: bounds.bottom - bounds.top })}${here.length ? ` with ${here.join(', ')}` : ', with nobody'}: ${said.join(', ')}`;
   }
   // The first companion of the main display is taken hold of and carried to the middle of the other one, by a hand that goes up first: the two
@@ -192,11 +187,10 @@ export async function displaysChange({ start, ids, displays, windows, picture, p
     fails(wrongWith(displays.look(app.pid)));
     for (const { overlay } of overlays()) { const lost = notAsAnOverlay(last('overlay', overlay).native); fails(lost.length && `${overlay} is not as it was made: ${lost.join(', ')}`); }
     await until('everybody stands somewhere', () => ids.map(nobodyAt).find(Boolean) ?? null, 60000);
-    const said = [], unjudged = [];
-    for (const one of overlays()) try { said.push(await asItShould(one)); } catch (e) { if (!(e instanceof NotJudged)) throw e; unjudged.push(e.message); }
+    const said = [];
+    for (const one of overlays()) said.push(await asItShould(one));
     alive();
     fails(wrongWith(displays.look(app.pid)));
-    if (unjudged.length) throw new NotJudged([...unjudged, ...said].join('; '));
     return said.join('; ');
   }
 
