@@ -167,9 +167,9 @@
     "travel": ["notatiles", "ticksteps"],
     "attack": "notacross",
     "sleep": "notanap",
-    "idle": ["notaask", "notagrid", "notaword"],
+    "idle": ["notaask", "notagrid", "notaword", "untick"],
     "pointer": "notawatch",
-    "no": ["lean"]
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"]
   },
   "does": { "pointer": true },
   "outfits": ["head"],

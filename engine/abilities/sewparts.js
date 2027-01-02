@@ -79,9 +79,10 @@ export function drawSeam(me, a, b, t0, t1, now) {
 // ---------- a flower ----------
 const BLOOM = [[0, -5, '#FFFFFF'], [-1, -4, '#FFFFFF'], [1, -4, '#FFFFFF'], [0, -3, '#FFFFFF'], [0, -4, '#F2C335']], STALK = [[0, -2, '#6FA36B'], [0, -1, '#5C8C5A'], [0, 0, '#5C8C5A'], [1, -1, '#7DB87A']];
 // `up` 0..1: how far it has grown out of what it stands on.
-export function flowerProp(me, x, y) {
+export function flowerProp(me, x, y, { shade, picture } = {}) {
+  const px = picture ?? [...STALK, ...BLOOM.map(q => shade && q[1] === -3 ? [q[0], q[1], shade] : q)];
   const F = { kind: 'daisy', owner: me, x, y, up: 1, angle: 0, alpha: 1, drawFront(now) {
-    const px = [...STALK, ...BLOOM].filter(([, r]) => r <= 0), s = me.s, ctx = env.ctx, { x: X, y: Y } = F.at ? F.at() : F;
+    const s = me.s, ctx = env.ctx, { x: X, y: Y } = F.at ? F.at() : F;
     if (F.up >= 1) { drawTurned(px, X, Y - s / 2, s, F.angle, null, now); return; }
     ctx.save();
     ctx.beginPath(); ctx.rect(X - 5 * s, Y - 12 * s, 10 * s, 12 * s); ctx.clip();

@@ -859,6 +859,7 @@
     "attack": "despoina",
     "travel": ["flowerlift", "bloomring", "petalcarpet"],
     "sleep": "budnap",
-    "idle": ["seasons", "gatherflowers", "bellyrub"]
+    "idle": ["seasons", "gatherflowers", "bellyrub", "wreath"],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   }
 }

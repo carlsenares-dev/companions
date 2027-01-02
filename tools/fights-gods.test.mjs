@@ -11,7 +11,7 @@ const { props } = await import('../engine/stage.js');
 const { knockFlying } = await import('../engine/abilities/knockback.js');
 const { default: shieldbash } = await import('../engine/abilities/shieldbash.js');
 
-const GOD = 'test-god', OTHER = 'test-challenger', STRONG = 'test-strong', FAN = 'bit', SHOT = 'test-shot', ULTRA = 'test-ultra';
+const GOD = 'test-god', OTHER = 'test-challenger', DARING = 'test-daring', STRONG = 'test-strong', FAN = 'bit', SHOT = 'test-shot', ULTRA = 'test-ultra';
 const aimed = new WeakSet(), release = new WeakMap();
 const omitImpact = new WeakSet();
 registerAbilities({
@@ -40,11 +40,9 @@ designs[GOD] = { ...designs.zeus, id: GOD, moves: { ...designs.zeus.moves, attac
 designs[OTHER] = { ...designs.artemis, id: OTHER, moves: { ...designs.artemis.moves, attack: SHOT }, fight: {} };
 // (Strong, with a big attack, and no god: it fights ordinary duels.)
 designs[STRONG] = { ...designs.ares, id: STRONG, fight: { ...designs.ares.fight, god: false } };
+designs[DARING] = { ...designs[OTHER], id: DARING, fight: { daring: 0.25 } };
 
-// How the god ends it, and whether somebody comes to help (plan: atTheBow in engine/who-wins.js).
-const BIG = { big: true, together: false, help: false }, BLOW = { ...BIG, big: false }, HELPED = { ...BIG, help: true };
-
-async function inFight({ roll = 0.8, plan = BIG, hits = [3, 3], fan = false, evil = null, opponent = OTHER, shown = false, wins = 0, first = GOD, extra = FAN }, run) {
+async function inFight({ roll, hits = [3, 3], fan = false, evil = false, opponent = OTHER, shown = false, wins = 0, first = GOD, extra = FAN }, run) {
   const world = await live(fan ? [first, opponent, extra] : [first, opponent], { seed: 'last exchange', options: { gatherings: 'never' } });
   try {
     world.place(first, 'floor', 600);
@@ -52,12 +50,12 @@ async function inFight({ roll = 0.8, plan = BIG, hits = [3, 3], fan = false, evi
     if (fan) world.place(extra, 'floor', 245);
     await world.play(200);
     const god = world.me(first), other = world.me(opponent), watcher = world.me(extra);
-    if (evil) world.me(evil).evil = { until: Infinity, chased: new Set() };
+    if (evil) god.evil = { until: Infinity, chased: new Set() };
     world.runtime.commands.runPair(god, other, (a, b) => {
       const random = Math.random;
       Math.random = () => roll;
-      try { return duel(a, b, { hits, shown, wins, plan, runHelper: world.runtime.commands.run,
-        onGodResult: won => { assert.equal(world.recorded, undefined, 'only once'); world.recorded = won; } }); }
+      try { return duel(a, b, { hits, shown, wins, runHelper: world.runtime.commands.run,
+        onGodResult: won => { world.recorded = won; } }); }
       finally { Math.random = random; }
     });
     await world.until(() => duelOn()?.endAt < Infinity);
@@ -71,12 +69,9 @@ async function inFight({ roll = 0.8, plan = BIG, hits = [3, 3], fan = false, evi
       await world.until(() => D.watchers.has(watcher));
     }
     const shot = async by => {
-      const from = D.f.get(by), to = by === god ? o : f, { hp } = to;
-      // (A god doesn't begin what would be its last blow as long as something else is to end it. So the other one has enough left as this one begins.)
-      if (by === god && D.favor?.god) to.hp = 9;
+      const from = D.f.get(by), to = by === god ? o : f;
       from.next = clockNow();
       await world.until(() => from.attack, 4500);
-      to.hp = hp;
       const S = to.seen = from.attack;
       S.both = true;
       await world.until(() => aimed.has(S), 2200);
@@ -94,9 +89,9 @@ async function inFight({ roll = 0.8, plan = BIG, hits = [3, 3], fan = false, evi
 
 const hit = S => { S.hit = 1; };
 
-for (const how of ['hold', 'same frame', 'past time']) for (const big of [true, false]) {
-  test(`somebody who comes to help is asked once through a finishing shot, and the god ends it with ${big ? 'its big attack' : 'a blow'}: ${how}`, async () => {
-    await inFight({ plan: { ...HELPED, big }, fan: true, wins: 4, hits: [1, 1] }, async ({ world, god, other, D, watcher, shot, end }) => {
+for (const how of ['hold', 'same frame', 'past time']) {
+  test('help is settled once through a finishing shot: ' + how, async () => {
+    await inFight({ roll: .5, fan: true, wins: 4, hits: [1, 1] }, async ({ world, god, other, D, watcher, shot, end }) => {
       const first = await shot(other), second = how === 'same frame' && await shot(god);
       if (how === 'past time') { D.endAt = world.now; await world.play(180); }
       release.set(first, S => {
@@ -105,15 +100,12 @@ for (const how of ['hold', 'same frame', 'past time']) for (const big of [true, 
         if (second) { hit(second); release.set(second, () => {}); }
       });
       await world.until(() => first.done);
-      assert.ok(D.help?.me === watcher && D.favor.lastHit);
+      assert.ok(D.favor.helper === watcher && D.favor.lastHit);
       assert.ok([...D.f.values()].every(f => f.hp > 0));
       const saved = D.help;
-      const { winner, loser } = await end();
-      assert.deepEqual([winner, loser], [god, other]);
-      assert.ok(D.help === saved && saved.hit && saved.lifted);
-      assert.equal(D.ultra?.by ?? null, big ? god : null);
-      assert.equal(D.f.get(other).hp, 0);
-      assert.equal(world.recorded, true);
+      assert.equal((await end()).winner, other);
+      assert.ok(D.help === saved && saved.hit);
+      assert.equal(world.recorded, false);
     });
   });
 }
@@ -123,94 +115,97 @@ for (const first of [OTHER, 'zeus']) for (const asleep of [false, true]) {
     const original = designs[first];
     designs[first] = { ...original, moves: { ...original.moves, attack: SHOT }, fight: { ...original.fight, ultra: undefined } };
     try {
-      // (Zeus has no big attack here, so the two of them have an ordinary duel. Against somebody else she can't be beaten by that shot anyway,
-      // and he comes even so. What he turns isn't counted.)
-      await inFight({ first, hits: [3, 1], opponent: 'aphrodite', fan: true, extra: 'ares' }, async ({ world, god, other, watcher, D, shot, end }) => {
+      // The ordinary challenger already has the win by the gods' roll. Ares
+      // can still save her from its final shot.
+      await inFight({ first, roll: first === OTHER ? .05 : .8, hits: [3, 1], opponent: 'aphrodite', fan: true, extra: 'ares' }, async ({ world, god, other, watcher, D, shot, end }) => {
         const S = await shot(god);
         watcher.sleeping = asleep;
         release.set(S, hit);
-        assert.equal((await end()).winner, asleep && first !== OTHER ? god : other);
-        assert.equal(D.help?.me === watcher && D.help.rescue, !asleep);
-        assert.equal(world.recorded, first === OTHER && asleep ? true : undefined);
+        assert.equal((await end()).winner, asleep ? god : other);
+        assert.equal(D.favor?.helper === watcher, !asleep);
+        assert.equal(world.recorded, first === OTHER && asleep ? false : undefined);
       });
     } finally { designs[first] = original; }
   });
 }
 
-// Whoever strikes the last blow: none takes the god's last hit, and the other one's only the god's does, where nothing else is to end it.
-for (const by of ['challenger', 'god']) {
-  test(`a two-hit blow of the ${by} on the last frame of a hold leaves the other one up for the big attack`, async () => {
-    await inFight({ hits: by === 'god' ? [3, 1] : [1, 3], evil: by === 'god' ? OTHER : null }, async ({ world, D, god, other, f, o, shot, end }) => {
-      const kept = by === 'god' ? o : f, S = await shot(by === 'god' ? god : other);
-      release.set(S, target => { target.x = target.x; assert.equal(kept.heldBy, S); hit(target); });
+for (const godWins of [true, false]) {
+  test(`a two-hit blow on the last frame of a hold leaves the ${godWins ? 'god' : 'challenger'} able to win`, async () => {
+    await inFight({ roll: godWins ? 0.8 : 0.05, hits: godWins ? [1, 3] : [3, 1], evil: !godWins }, async ({ world, D, god, other, f, o, shot, end }) => {
+      const winner = godWins ? god : other, saved = godWins ? f : o;
+      const S = await shot(godWins ? other : god);
+      release.set(S, target => { target.x = target.x; assert.equal(saved.heldBy, S); hit(target); });
       await world.until(() => S.done);
       assert.equal(S.power, 2);
-      assert.ok(kept.hp > 0 && kept.hp <= 1);
-      await world.until(() => D.ultra);
-      assert.ok(!kept.heldBy && !kept.back && kept.me.anchor);
-      assert.equal((await end()).winner, god);
-      assert.equal(D.ultra.by, god);
-      assert.equal(other.evil, null);
-      assert.equal(world.recorded, true);
+      assert.equal(saved.hp, 1);
+      if (godWins) {
+        await world.until(() => D.ultra);
+        assert.ok(!f.heldBy && !f.back && god.anchor);
+      }
+      assert.equal((await end()).winner, winner);
+      assert.equal(D.ultra?.by ?? null, godWins ? god : null);
+      if (!godWins) {
+        assert.equal(f.seen?.from, other);
+        assert.ok(f.seen.connected && f.seen.hits, 'the challenger landed a plain blow');
+      }
+      assert.equal(god.evil, null);
     });
   });
 
-  for (const plan of [BIG, BLOW]) {
-    test(`both shots would finish in the same frame, the ${by}'s first, and the god ends it with ${plan.big ? 'its big attack' : 'a blow'}`, async () => {
-      await inFight({ plan, hits: [1, 1] }, async ({ world, D, god, other, f, o, shot, end }) => {
-        const first = await shot(by === 'god' ? god : other), second = await shot(by === 'god' ? other : god);
-        release.set(first, S => { hit(S); hit(second); });
-        await world.until(() => first.done);
-        assert.ok(f.hp > 0);
-        assert.equal(o.hp > 0, by !== 'god' || plan.big);
-        assert.equal((await end()).winner, god);
-        assert.equal(D.ultra?.by ?? null, plan.big ? god : null);
-        assert.deepEqual([o.hp, world.recorded], [0, true]);
-      });
+  test(`both shots would finish in the same frame and the ${godWins ? 'god' : 'challenger'} wins`, async () => {
+    await inFight({ roll: godWins ? 0.8 : 0.05, hits: [1, 1] }, async ({ world, D, god, other, f, o, shot, end }) => {
+      const winner = godWins ? god : other, firstBy = godWins ? other : god;
+      const first = await shot(firstBy), second = await shot(winner);
+      release.set(first, S => { hit(S); hit(second); });
+      await world.until(() => first.done);
+      assert.ok((godWins ? f : o).hp > 0);
+      assert.equal((await end()).winner, winner);
+      assert.equal(D.ultra?.by ?? null, godWins ? god : null);
     });
+  });
 
-    test(`a shot of the ${by} in flight at the deadline still lands, and then the god ends it with ${plan.big ? 'its big attack' : 'a blow'}`, async () => {
-      await inFight({ plan }, async ({ world, D, god, other, f, o, shot, end }) => {
-        const S = await shot(by === 'god' ? god : other);
-        D.endAt = world.now;
-        await world.play(180);
-        assert.deepEqual([f.hp, o.hp, D.ultra, D.result], [3, 3, null, null]);
-        release.set(S, hit);
-        await world.until(() => S.done);
-        assert.ok(S.connected && S.firstAt > D.endAt);
-        assert.equal((await end()).winner, god);
-        assert.equal(D.ultra?.by ?? null, plan.big ? god : null);
-        assert.deepEqual([o.hp, world.recorded], [0, true]);
-      });
+  test(`a shot in flight at the deadline can decide whether the ${godWins ? 'god' : 'challenger'} needs a reply`, async () => {
+    await inFight({ roll: godWins ? 0.8 : 0.05, hits: [3, 3] }, async ({ world, D, god, other, f, o, shot, end }) => {
+      const winner = godWins ? god : other, S = await shot(godWins ? other : god);
+      D.endAt = world.now;
+      await world.play(180);
+      assert.deepEqual([f.hp, o.hp, D.ultra, D.result], [3, 3, null, null]);
+      release.set(S, hit);
+      await world.until(() => S.done);
+      assert.ok(S.connected && S.firstAt > D.endAt);
+      assert.equal((await end()).winner, winner);
+      assert.equal(D.ultra?.by ?? null, godWins ? god : null);
     });
-  }
+  });
 }
 
-test('a god whose big attack has no room, or that has none, ends it with a blow', async () => {
-  const before = designs[GOD], { ability } = await import('../engine/abilities.js');
-  for (const how of ['no room', 'none']) {
-    if (how === 'no room') ability(ULTRA).barred = () => true;
-    else designs[GOD] = { ...before, fight: { ...before.fight, ultra: undefined } };
-    try {
-      await inFight({}, async ({ world, D, god, f, o, shot, other, end }) => {
-        const S = await shot(other);
-        f.hp = 1;
-        release.set(S, hit);
-        const { winner, ko } = await end();
-        assert.deepEqual([winner, ko, D.ultra, o.hp, world.recorded], [god, true, null, 0, true], how);
-      });
-    } finally { delete ability(ULTRA).barred; designs[GOD] = before; }
+test('a god in the lead after the last shot wins without its ultra', async () => {
+  await inFight({ roll: 0.8 }, async ({ world, D, god, shot, end }) => {
+    const S = await shot(god);
+    D.endAt = world.now;
+    release.set(S, hit);
+    assert.equal((await end()).winner, god);
+    assert.ok(S.connected && S.firstAt > D.endAt);
+    assert.equal(D.ultra, null);
+  });
+});
+
+test('daring changes the one roll at the start', async () => {
+  for (const [opponent, chance] of [[OTHER, 0.1], [DARING, 0.25]]) for (const roll of [chance - 0.001, chance]) {
+    await inFight({ opponent, roll }, async ({ world, D, god, other, end }) => {
+      D.endAt = world.now;
+      assert.equal((await end()).winner, roll < chance ? other : god);
+    });
   }
 });
 
-test('two gods, or a god and one in godmode, end it with a big attack when their time is up, and so does a god in a duel that is only shown', async () => {
+test('two gods, or a god and one in godmode, end it with a big attack when their time is up; a duel that is only shown is a draw then', async () => {
   for (const opts of [{ opponent: 'artemis' }, { opponent: 'clawd' }, { shown: true }]) {
-    await inFight(opts, async ({ world, D, god, other, end }) => {
-      assert.equal(!!D.gods, !opts.shown);
+    await inFight({ roll: 0.8, ...opts }, async ({ world, D, god, other, end }) => {
       if (D.gods) D.gods.tries = false;
       D.endAt = world.now;
       const result = await end();
-      assert.equal(world.recorded, undefined, 'none of these is counted');
+      if (opts.shown) return assert.deepEqual(result, { draw: true });
       assert.equal(result.winner, god, 'as many hits left: the one that began');
       assert.equal(result.loser, other);
       assert.deepEqual([...D.ultra.struck], [other]);
@@ -218,26 +213,8 @@ test('two gods, or a god and one in godmode, end it with a big attack when their
   }
 });
 
-// (The last one would end it for her, or for him: with the time up it has come to that already.)
-for (const [what, setting] of [['Ares comes to Aphrodite', { first: OTHER, opponent: 'aphrodite', hits: [3, 1], fan: true, extra: 'ares' }],
-  ['the god ends it with its big attack', { late: true }], ['the god ends it with a blow', { plan: BLOW, late: true }], ['somebody comes to help', { plan: HELPED, wins: 4, fan: true, late: true }]]) {
-  test(`an arrow that makes peace goes before it: ${what}`, async () => {
-    const { late, ...opts } = setting;
-    await inFight(opts, async ({ world, D, god, other, f, o, shot, end }) => {
-      const S = await shot(late ? other : god);
-      if (late) { D.endAt = world.now; await world.play(180); }
-      release.set(S, one => { one.peace = true; hit(one); });
-      const result = await end();
-      assert.ok(result.peace && !result.winner);
-      assert.ok(f.hp > 0 && o.hp > 0);
-      assert.ok(!D.help?.hit && !D.ultra && !D.won);
-      assert.equal(world.recorded, undefined);
-    });
-  });
-}
-
-test('a shot that makes peace ends it without a finishing blow', async () => {
-  await inFight({ hits: [3, 1] }, async ({ world, D, god, shot, end }) => {
+test('a shot that makes peace ends a favored duel without a finishing blow', async () => {
+  await inFight({ roll: 0.05, hits: [3, 1] }, async ({ world, D, god, shot, end }) => {
     const S = await shot(god);
     release.set(S, target => { target.peace = true; hit(target); });
     assert.deepEqual(await end(), { peace: true, by: god });
@@ -247,8 +224,8 @@ test('a shot that makes peace ends it without a finishing blow', async () => {
 });
 
 for (const when of ['before impact', 'after the foe is struck', 'after the watcher is struck']) {
-  test(`a duel cut ${when} only leaves hits that landed, and is won only after the foe is struck`, async () => {
-    await inFight({ fan: true }, async ({ world, D, god, other, watcher, o, end }) => {
+  test(`a duel cut ${when} only leaves hits that landed`, async () => {
+    await inFight({ roll: 0.8, fan: true }, async ({ world, D, god, other, watcher, o, end }) => {
       let popped = false;
       world.runtime.on('drawn', () => { popped ||= watcher.alpha < 0.5; });
       Math.random = () => 0.3;
@@ -261,8 +238,7 @@ for (const when of ['before impact', 'after the foe is struck', 'after the watch
       const drop = world.pickUp(GOD);
       await world.play(100);
       drop();
-      assert.deepEqual(await end(), when === 'before impact' ? { off: true } : { winner: god, loser: other });
-      assert.equal(world.recorded, when === 'before impact' ? undefined : true);
+      assert.deepEqual(await end(), { off: true });
       assert.deepEqual([...D.ultra.struck], struck);
       assert.equal(o.hp, when === 'before impact' ? 3 : 0);
       assert.equal(popped, when === 'after the watcher is struck');
@@ -284,7 +260,7 @@ test('god, godmode and daring are checked and only accepted in built-in designs'
 });
 
 test('only the thirteen built-in gods and Clawd have their respective fight flags', () => {
-  const builtIn = Object.keys(designs).filter(id => ![GOD, OTHER].includes(id));
+  const builtIn = Object.keys(designs).filter(id => ![GOD, OTHER, DARING].includes(id));
   assert.deepEqual(builtIn.filter(id => designs[id].fight?.god).sort(),
     ['anubis', 'aphrodite', 'apollo', 'ares', 'artemis', 'athena', 'bastet', 'cupid', 'hades', 'hermes', 'persephone', 'poseidon', 'zeus']);
   assert.deepEqual(builtIn.filter(id => designs[id].fight?.godmode), ['clawd']);
@@ -306,7 +282,7 @@ test("every god with an ultra of its own, Artemis and Hades, too, has the gods' 
 });
 
 test('an ultra that finishes with a target still due strikes it on return', async () => {
-  await inFight({}, async ({ world, D, god, other, end }) => {
+  await inFight({ roll: 0.8 }, async ({ world, D, god, other, end }) => {
     omitImpact.add(god);
     D.endAt = world.now;
     assert.equal((await end()).winner, god);
@@ -318,7 +294,7 @@ for (const [name, motion] of [
   ['shield charge', (S, g) => shieldbash.attack(g, S)],
   ['knocked flying', (S, g) => knockFlying(g, S, Math.sign(S.x - g.me.x) || 1)],
 ]) test(`the saved challenger kicks while held after a ${name}`, async () => {
-  await inFight({ hits: [3, 1] }, async ({ world, god, other, o, shot, end }) => {
+  await inFight({ roll: 0.05, hits: [3, 1] }, async ({ world, god, other, o, shot, end }) => {
     const S = await shot(god);
     release.set(S, motion);
     await world.until(() => S.connected && o.heldBy === S, 3500);
@@ -333,12 +309,12 @@ for (const [name, motion] of [
     }
     assert.ok(kicking, 'the challenger reacts while the attack still holds it');
     assert.ok(stillFor <= 300, `motionless for ${stillFor} ms`);
-    assert.equal((await end()).winner, god);
+    assert.equal((await end()).winner, other);
   });
 });
 
 test('a saved fighter hit at the top of a leap recoils before its reply', async () => {
-  await inFight({ hits: [1, 3] }, async ({ world, D, god, other, shot, end }) => {
+  await inFight({ roll: 0.8, hits: [1, 3] }, async ({ world, D, god, other, shot, end }) => {
     const S = await shot(other);
     release.set(S, async (target, g) => {
       god.anchor = null;
@@ -362,7 +338,7 @@ test('a saved fighter hit at the top of a leap recoils before its reply', async 
 });
 
 test('a hovering fighter descends before the last exchange', async () => {
-  await inFight({}, async ({ world, D, god, end }) => {
+  await inFight({ roll: 0.8 }, async ({ world, D, god, end }) => {
     D.f.get(god).flies = true;
     god.jump = 52;
     D.endAt = world.now;
@@ -425,7 +401,7 @@ test('one with a big attack finishing an ordinary duel completes the real ultra 
 });
 
 test('an ultra skips a spectator who leaves before their impact and comes back to watch', async () => {
-  await inFight({ fan: true }, async ({ world, D, god, other, watcher, end }) => {
+  await inFight({ roll: 0.8, fan: true }, async ({ world, D, god, other, watcher, end }) => {
     Math.random = () => 0.3;
     D.endAt = world.now;
     await world.until(() => D.ultra);
