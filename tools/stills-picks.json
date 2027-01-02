@@ -126,7 +126,6 @@
     "matryoshka": { "playwooden": 3.7 },
     "notion": { "notiondrag": 1.3 },
     "teams": { "teamsjoin": 1.6 },
-    "duo": { "weather": 10.7 },
-    "puss-in-boots": { "bootshine": 10.1 }
+    "duo": { "weather": 10.7 }
   }
 }

@@ -9,10 +9,10 @@ import { options } from './fight-choices.js';
 import { MODES, pack } from './choice.js';
 
 const COMES = 15000, AGAIN = 500;                           // ms: so long somebody may take to come on the screen, and how often it is asked for meanwhile
-const CALM = [{ id: 'spread', word: 'Calm modes: somebody sets out for a roomier place' }];
+const CALM = [{ id: 'spread', word: 'Ambient: somebody sets out for a roomier place' }];
 const WHY = {
-  absent: who => `${who} isn't on that screen.`, busy: who => `${who} is busy (held, asleep, at home or in a fight). Try again in a moment.`, impossible: () => "These two can't do that.",
-  fights: () => "The fights couldn't be loaded.", mode: () => 'Only in Ambient and Relaxed (Ruhig, Entspannt).', room: () => 'There is no roomier place just now.', paused: () => 'The companions are hidden or paused.',
+  absent: who => `${who} isn't on that screen.`, busy: who => `${who} is busy (held, asleep, at home, in a fight or a game). Try again in a moment.`, impossible: () => "These two can't do that.",
+  flashing: () => 'Not while "Less flashing" is on.', window: () => 'There is no window with a free side and enough room below it.', mode: () => 'Only in Ambient (Ruhig).', room: () => 'There is no roomier place just now.', paused: () => 'The companions are hidden or paused.',
 };
 
 export function createTrials({ designs, nameOf, isOn, putOnScreen, ask, wait = ms => new Promise(go => setTimeout(go, ms)), now = () => performance.now() }) {
@@ -37,7 +37,6 @@ export function createTrials({ designs, nameOf, isOn, putOnScreen, ask, wait = m
         doers.length ? picks('Who does it', 'by', doers.map(at => ({ id: at, word: side(at) }))) : null,
         ...Object.entries(rows).map(([key, list]) => picks(key[0].toUpperCase() + key.slice(1), key, list)),
         thirds.length ? picks('And', 'third', people(thirds)) : null,
-        picks('Who wins', 'winner', [{ id: null, word: 'Chance' }, ...['left', 'right'].map(at => ({ id: at, word: side(at) }))]),
       ].filter(Boolean)),
       h('button', { type: 'submit', disabled: running }, 'Start'), h('p', { role: 'status' }, says));
   }

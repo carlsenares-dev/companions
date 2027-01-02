@@ -248,7 +248,7 @@ test('all of ours in blue: a lid is the skin of the face around it, there as at 
   assert.deepEqual(others, []);
   // Its color, or a shade darker, as it is on them.
   assert.deepEqual(sorted(is[BLUE]), sorted(['discord front', ...both('ferris', 'ares', 'anubis')]));
-  assert.deepEqual(sorted(is[DARKER]), sorted(both('android', 'zeus', 'poseidon', 'hades', 'cerberus', 'athena', 'artemis', 'hermes', 'apollo', 'persephone', 'phoenix', 'medusa', 'puss-in-boots')));
+  assert.deepEqual(sorted(is[DARKER]), sorted(both('android', 'zeus', 'poseidon', 'hades', 'cerberus', 'athena', 'artemis', 'hermes', 'apollo', 'persephone', 'phoenix', 'medusa')));
   // A mask, the dark round an eye, a line that stays of it.
   assert.deepEqual(sorted(is.same), sorted(both('corner', 'panda', 'skeleton', 'spider', 'bastet', 'anansi', 'cheshire-cat', 'dracula', 'frankenstein', 'snake', 'nota-bot')));
 });

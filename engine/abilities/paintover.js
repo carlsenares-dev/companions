@@ -101,14 +101,14 @@ export function handOf(me, arm) {
 
 // The brush in its hand, drawn in front of everyone: `angle` turns it (radians, 0 points up,
 // positive leans right), `tip` is the look its paint is (null: a clean brush).
-export function brushProp(me, arm = 'R', colorAt) {
+export function brushProp(me, arm = 'R') {
   const brush = { kind: 'brush', owner: me, arm, angle: arm === 'R' ? 0.5 : -0.5, tip: null };
   brush.drawFront = now => {
-    const ctx = env.ctx, s = me.s, at = brush.at?.() ?? handOf(me, brush.arm);
+    const ctx = env.ctx, s = me.s, at = handOf(me, brush.arm);
     ctx.save();
     ctx.translate(Math.round(at.x), Math.round(at.y));
     ctx.rotate(brush.angle);
-    for (const [y, light, dark] of BRUSH) for (const x of [0, 1]) { ctx.fillStyle = colorAt ? colorAt(x, y, now) : x ? dark : light; ctx.fillRect((x - 1) * s, y * s, s, s); }
+    for (const [y, light, dark] of BRUSH) for (const x of [0, 1]) { ctx.fillStyle = x ? dark : light; ctx.fillRect((x - 1) * s, y * s, s, s); }
     if (brush.tip) for (const x of [0, 1]) { ctx.fillStyle = brush.tip.color(x ? '@~main' : '@main', x, -6, now); ctx.fillRect((x - 1) * s, -6 * s, s, s); }
     ctx.restore();
   };
