@@ -9,6 +9,7 @@ export const TIMES = {
   'armerang': [1060, 2320],
   'aroundtheworld': [1310, 2590, 'g'],
   'assist': [1390, 1840, 'g'],
+  'bagtrap': [660, 1760, 'ln'],
   'banditfight.munch': [400, 1280, 'n'],
   'banditfight.peel': [1420, 2080, 'g'],
   'banditfight.scratch': [400, 1280, 'n'],

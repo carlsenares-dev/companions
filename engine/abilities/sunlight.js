@@ -48,12 +48,23 @@ export function rays(me, x, y, r, k, sun, now) {
 // pixels wide where it lands, fading out above her as if from a high window; dust drifts in it.
 // Drawn behind everyone; `alpha` (0..1) fades it in and out. Take it away with props.delete.
 const BEAM = 46;                 // how far up it reaches, her pixels
-export function sunbeam(me, at, { w = 18 } = {}) {
+export function sunbeam(me, at, { w = 18, patch = 0 } = {}) {
   const sun = sunOf(me);
   const prop = { kind: 'sunbeam', owner: me, alpha: 0, w, dust: [] };
   prop.draw = now => {
     const ctx = env.ctx, s = me.s, q = at(), a = prop.alpha;
     if (a <= 0) return;
+    if (patch) {
+      ctx.save();
+      for (let r = 0; r < patch; r++) {
+        const k = 1 - r / patch, half = Math.floor(prop.w / 2 * (0.65 + 0.35 * k));
+        ctx.globalAlpha = a * 0.75 * k;
+        ctx.fillStyle = r === 0 ? sun[3] : sun[1];
+        ctx.fillRect(Math.round(q.x) - half * s, Math.round(q.y) - (r + 1) * s, 2 * half * s, s);
+      }
+      ctx.restore();
+      return;
+    }
     const half = (prop.w / 2) * s, top = q.y - BEAM * s, lean = BEAM * s * 0.45;   // it comes in from the upper left
     ctx.save();
     const fade = ctx.createLinearGradient(0, top, 0, q.y);

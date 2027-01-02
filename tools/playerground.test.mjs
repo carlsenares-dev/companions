@@ -258,8 +258,7 @@ async function fight(seed, { surface = 'floor', kinds = ['wool', 'glass'], room 
 test('whatever two of them do in a duel, neither gets into a cover', async () => {
   for (const [i, kinds] of [['wool', 'hotdog'], ['stone', 'obsidian'], ['glass', 'wool'], ['hotdog', 'stone']].entries()) for (const surface of ['floor', 'window']) {
     const { worst, frames } = await fight(`covers ${i} ${surface}`, { surface, kinds, room: i % 2 ? 1 : 2 });
-    // (Going after the other one it can touch a corner of it on the way up, as below.)
-    assert.ok(frames > 60 && worst < 3 * S, `${kinds} ${surface}: ${worst.toFixed(1)} deep in ${frames} frames`);
+    assert.ok(frames > 60 && worst < 2 * S, `${kinds} ${surface}: ${worst.toFixed(1)} deep in ${frames} frames`);
   }
 });
 

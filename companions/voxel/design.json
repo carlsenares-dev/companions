@@ -184,10 +184,10 @@
     "walk": "tumble",
     "hop": "bounce",
     "travel": ["blockdrop", "voxelstairs"],
-    "no": ["lean"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "attack": "voxelfight",
     "sleep": "voxelnap",
-    "idle": ["facespin", "voxelbuild", "voxelstack", "flatland"]
+    "idle": ["facespin", "voxelbuild", "voxelstack", "flatland", "edgerock"]
   },
   "evil": { "eyes": { "white": "#FFD6D6", "iris": "#FF2A3A" }, "colors": { "m": "#FF2A3A", "K": "#FF2A3A" } },
   "skins": {
