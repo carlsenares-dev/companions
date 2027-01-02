@@ -105,14 +105,14 @@ test('the haystack, the pole, the birds on him and the light over his hat go alo
 });
 
 test('the straw lies only where there is something to lie on', async () => {
-  // (He stands near the right end of a window, and the pest at the very end of it.)
-  const stage = makeStage({ s: 3, fps: 30, w: 400, h: 140, windows: [{ id: 'w', x1: 60, x2: 100, rise: 40 }], seed: 'straw' }), me = stage.add(straw, 'w', 72);
+  // (The pest sits at the very end of his window.)
+  const stage = makeStage({ s: 3, fps: 30, w: 400, h: 140, windows: [{ id: 'w', x1: 60, x2: 160, rise: 40 }], seed: 'straw' }), me = stage.add(straw, 'w', 110), ends = [];
   try {
-    let seen = 0;
-    stage.run(me, async g => { const pest = spawnPest(g, me.anchor, 'bug'); await pestAppears(g, pest); pest.x = 98 * 3; await ability('haystack').attack(g, pest); });
-    await stage.play(30000, () => { const o = thing('haystack'), q = o && boxOf(o, stage.now()); if (q) { seen++; assert.ok(q.r <= 100 * 3 + 1, `it goes to ${q.r}`); } return !me.busy; });
-    assert.ok(seen > 20);
+    stage.run(me, async g => { const pest = spawnPest(g, me.anchor, 'bug'); await pestAppears(g, pest); pest.dx = 100 * 3; await ability('haystack').attack(g, pest); });
+    await stage.play(30000, () => { const o = thing('haystack'), q = o && boxOf(o, stage.now()); if (q) ends.push(Math.round(q.r)); return !me.busy; });
     assert.deepEqual(stage.errors, []);
+    assert.ok(ends.length > 20);
+    assert.equal(Math.max(...ends), 160 * 3, 'as far as the window goes, and no further');
   } finally { stage.done(); }
 });
 

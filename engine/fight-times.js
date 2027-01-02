@@ -87,7 +87,7 @@ export const TIMES = {
   'gumdrop.icing': [850, 1280],
   'haunt.boo': [260, 1730, 'n'],
   'haunt.swoop': [770, 2590, 'g'],
-  'haystack': [880, 1540, 'l'],
+  'haystack': [860, 1540, 'l'],
   'hellhound.hellpounce': [1360, 2530, 'g'],
   'hellhound.tribite': [880, 2990, 'g'],
   'hellhound.triplefire': [1020, 2590, 'g'],

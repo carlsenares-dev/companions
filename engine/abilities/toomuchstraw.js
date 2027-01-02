@@ -59,14 +59,14 @@ export async function stuffed([g0, guest0]) {
       // (His near cheek, and the far one.)
       const eyes = designOf(friend).body.eyes.at, cheek = i => () => { const at = eyes[(way > 0) === (i === 0) ? 0 : 1]; return pointOf(friend, [at[0] + 1, at[1] + 2.5]); };
       p.eyes = toward(way);
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 3; i++) {
         tear(friend, i % 2);
         if (i === 1) rust(friend, 2);
         await wait(300, g);
       }
       // What could one do? He, of all people, knows.
       p.eyes = 'up';
-      await wait(420, g);
+      await wait(360, g);
       p.eyes = 'wide';
       pulse(me, 'stretch');
       fx.star(me.x - way * 7 * s, me.y - 19 * s, 480, { color: strawOf(me)[0] });
@@ -136,7 +136,7 @@ export async function stuffed([g0, guest0]) {
 
     // ---------- and how it goes on ----------
     // In with it again, one handful after another.
-    const HANDFULS = 4;
+    const HANDFULS = 3;
     let k = 0;
     hand = handful(me, () => (k > 0 && k < 1 ? between(ground(), chest(), k, 5) : null));
     for (let i = 0; i < HANDFULS; i++) {
@@ -150,7 +150,7 @@ export async function stuffed([g0, guest0]) {
       k = 0;
       filled(me, lerp(LOW, 1, (i + 1) / HANDFULS));
       if (full < 1) pulse(me, 'stretch');
-      p.eyes = i < 2 ? 'down' : toward(way);
+      p.eyes = i < 1 ? 'down' : toward(way);
       await wait(110, g);
     }
     setShape(me, 'normal', 'front');
