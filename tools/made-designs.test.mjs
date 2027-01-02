@@ -265,7 +265,7 @@ const heard = type => live.changes.filter(c => c.type === type);
 // It rests, moves when told to, and is drawn anew.
 async function goesOn(me) {
   assert.ok(live.cast.includes(me), `${me.design.id} is on screen`);
-  assert.ok(await live.until(() => me.idle, 1800), `${me.design.id} gets back to resting`);   // (a party it gives may go on for half a minute)
+  assert.ok(await live.until(() => me.idle), `${me.design.id} gets back to resting`);
   assert.ok(me.anchor && !me.riding && !me.held, `${me.design.id} stands on something`);
   let done = false;
   live.runtime.commands.run(me, async g => { for (let i = 0; i < 10; i++) await tick(g); done = true; });

@@ -3,7 +3,7 @@ import { setShape } from '../companion.js';
 import { props } from '../stage.js';
 import { blit, mirror, shift, square } from '../pixels.js';
 import { screenShift } from './endsof.js';
-import { drawTurned, EMPTY, turnedSquares } from './weapons.js';
+import { drawTurned, EMPTY } from './weapons.js';
 
 // The dressed side drawing, without the quiver. Keep the cap level as he tips back.
 function reclining(rig, dir, lean, drop, breath) {
@@ -50,7 +50,7 @@ export default {
   size: 'small',
   async idle(g) {
     const { me } = g, p = me.pose, dir = me.face || 1;
-    const shape = { ...me.shape }, { target, view, face, veil, lies } = me;
+    const shape = { ...me.shape }, { target, view, face, veil } = me;
     const { eyes, variant, hatDrop, sit, legs, armL, armR, grip, holdArm, patch } = p;
     let lean = 0, drop = 0, breath = 0, nod = 0;
     const nap = { kind: 'hat nap', owner: me, drawFront(now) {
@@ -58,9 +58,8 @@ export default {
       const { px, angle, base, hat } = reclining(me.rig, dir, lean, drop, breath);
       const s = me.s, x = me.x + Math.round(lean * screenShift(me, 12, 6)) * s, y = me.y - base * s;
       const facing = list => dir > 0 ? list : mirror(list);
-      const middle = [x + Math.cos(angle) * s / 2 - dir * Math.sin(angle) * s / 2, y + (dir * Math.sin(angle) + Math.cos(angle)) * s / 2];
-      drawTurned(facing(px), ...middle, s, dir * angle, me.look, now);
-      me.lies = [...turnedSquares(me, facing(px), ...middle, dir * angle), ...shift(facing(hat), Math.round((x - me.x) / s), -base)];
+      drawTurned(facing(px), x + Math.cos(angle) * s / 2 - dir * Math.sin(angle) * s / 2,
+        y + (dir * Math.sin(angle) + Math.cos(angle)) * s / 2, s, dir * angle, me.look, now);
       blit(facing(hat), x, y, s, now, me.look);
       const stem = [];
       for (let i = 0; i < Math.round(8 * drop); i++) {
@@ -86,14 +85,14 @@ export default {
       await animate(1200, g, t => { drop = 1 - easeInOut(t); });
       await animate(1350, g, t => { lean = 1 - easeInOut(t); });
       props.delete(nap);
-      Object.assign(me, { veil, lies });
+      me.veil = veil;
       Object.assign(p, { eyes, hatDrop, patch, variant });
       setShape(me, 'normal', 'front');
       await wait(200, g);
     } finally {
       props.delete(nap);
       Object.assign(p, { eyes, variant, hatDrop, sit, legs, armL, armR, grip, holdArm, patch });
-      Object.assign(me, { target, shape, view, face, veil, lies });
+      Object.assign(me, { target, shape, view, face, veil });
     }
   },
 };

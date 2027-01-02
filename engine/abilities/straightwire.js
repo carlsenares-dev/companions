@@ -3,7 +3,7 @@ import { props } from '../stage.js';
 import { blit, square } from '../pixels.js';
 import { endsOf } from './endsof.js';
 import { sizeTo } from './glyphlooks.js';
-import { drawTurned, turnedSquares } from './weapons.js';
+import { drawTurned } from './weapons.js';
 
 // Walk the same 24 squares from the loose end to the crown. First the
 // bottom loop opens out, then the hook at the top.
@@ -39,7 +39,7 @@ export default {
   size: 'small',
   async idle(g) {
     const { me } = g, p = me.pose, { eyes, variant, blink } = p;
-    const { view, target, shape, veil, lies } = me, dir = me.face || 1;
+    const { view, target, shape, veil } = me, dir = me.face || 1;
     const ends = endsOf(me);
     const room = Math.min(me.x - (ends?.x1 ?? 0), (ends?.x2 ?? env.W) - me.x) / me.s;
     const angle = dir * Math.asin(clamp((room - 4) / 12, 0, 1));
@@ -65,10 +65,6 @@ export default {
           face.push(square(c + offset, y - (row <= 4 ? sigh : 0), tag, ink));
         }
       }
-      const shown = [...face], part = (px, x, y) => {
-        drawTurned(px, x, y, s, turn, me.look, now);
-        shown.push(...turnedSquares(me, px, x, y, turn));
-      };
       // Round the pivot toward the floor so the turning end always touches it.
       const { ctx } = env;
       ctx.save();
@@ -77,16 +73,16 @@ export default {
       ctx.clip();
       if (clothes.length) {
         const low = Math.max(...clothes.map(([c, r]) => c * sin + r * cos));
-        part(clothes, me.x + (offset + 0.5 - 4 * sin) * s, me.y - (Math.max(low, up - 4) + (cos + Math.abs(sin)) / 2) * s);
+        drawTurned(clothes, me.x + (offset + 0.5 - 4 * sin) * s,
+          me.y - (Math.max(low, up - 4) + (cos + Math.abs(sin)) / 2) * s, s, turn, me.look, now);
       }
-      part(line, me.x + (left + 0.5) * s, me.y - Math.floor((cos + Math.abs(sin)) * s / 2));
+      drawTurned(line, me.x + (left + 0.5) * s, me.y - Math.floor((cos + Math.abs(sin)) * s / 2), s, turn, me.look, now);
       ctx.restore();
       blit(face, me.x, me.y, s, now, me.look);
-      me.lies = shown;
     } };
     const restore = () => {
       props.delete(wire);
-      Object.assign(me, { view, target, shape, veil, lies });
+      Object.assign(me, { view, target, shape, veil });
       Object.assign(p, { eyes, variant, blink });
     };
     try {

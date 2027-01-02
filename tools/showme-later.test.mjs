@@ -195,7 +195,7 @@ for (const [how, before, after] of [['an attack somebody drew is deleted', drawn
 // ---------- when it can't be had ----------
 test('a Show me says so when it can\'t be had, brings nobody, and the next one asks again, at once', async () => {
   const host = sender(), showMe = await start(['duck', 'bit'], host.from, { options: { companions: ['duck'] } });
-  for (const [n, [id, key]] of [['duck', 'think'], ['bit', 'poppixel'], ['duck', 'fight.duel']].entries()) {
+  for (const [n, [id, key]] of [['duck', 'think'], ['bit', 'think'], ['duck', 'fight.duel']].entries()) {
     const shown = showMe.play(id, key), asked = host.asked.length;
     assert.equal(asked, n + 1, `${id} ${key}`);
     await live.step(5);
@@ -208,11 +208,11 @@ test('a Show me says so when it can\'t be had, brings nobody, and the next one a
   assert.ok(showMe.list('duck').length > 10, 'the menu still has them all');
   assert.equal(warnings.length, 1, 'said once');
   assert.match(warnings[0], /no moves to show for now.*404/);
-  const shown = showMe.play('bit', 'poppixel');
+  const shown = showMe.play('bit', 'think');
   await live.step(5);
   host.arrive();
   assert.deepEqual(await over(shown), PLAYED);
-  assert.deepEqual(events, ['bit poppixel on', 'bit poppixel off']);
+  assert.deepEqual(events, ['bit think on', 'bit think off']);
   fine(1);
 });
 

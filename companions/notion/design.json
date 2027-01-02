@@ -76,6 +76,40 @@
           ],
           "eyes": [[7, 2]]
         }
+      },
+      "left": {
+        "art": [
+          ".TTTTTTT.",
+          "DTTTTTTTT",
+          "DdWWWWeeW",
+          "DdWWWWeeW",
+          "DdWWWWWWW",
+          "DdWKWWWKW",
+          "DdWKWWKKW",
+          "DdWKWKWKW",
+          "DdWKKWWKW",
+          "DdWKWWWKW",
+          ".dWWWWWWW",
+          "..sssssss"
+        ],
+        "sized": {
+          "10x11": {
+            "art": [
+              ".TTTTTTTT.",
+              "DTTTTTTTTT",
+              "DdWWWWWeeW",
+              "DdWWWWWeeW",
+              "DdWWKWWWKW",
+              "DdWWKWWKKW",
+              "DdWWKWKWKW",
+              "DdWWKKWWKW",
+              "DdWWKWWWKW",
+              ".dWWWWWWWW",
+              "..ssssssss"
+            ],
+            "eyes": [[7, 2]]
+          }
+        }
       }
     },
     "fit": "careful",

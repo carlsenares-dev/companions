@@ -135,10 +135,10 @@ export function buildCompanion(design, p, now) {
   // Arms. Turned to the side, the front arm works as usual and the back arm hides behind.
   const rows = { L: top + shoulders.L.row, R: top + shoulders.R.row }, armPx = [];
   const putArm = (c, r, tag, inner) => { put(c, r, tag); armPx.push({ c, r, inner }); };
-  // A body whose arms differ, or with one, holds what belongs to a hand it doesn't have right beside its outline at
+  // A body whose arms differ, or with one or none, holds what belongs to a hand it doesn't have right beside its outline at
   // that height. (All others: beside where an arm would begin.)
-  const beside = which => {
-    const left = which === 'L', cols = shoulders.differ ? body.px.filter(([, r]) => r === shoulders[which].row).map(([c]) => L0 + c) : [];
+  const armless = !body.arms || body.arms.style === 'none', beside = which => {
+    const left = which === 'L', cols = shoulders.differ || armless ? body.px.filter(([, r]) => r === shoulders[which].row).map(([c]) => L0 + c) : [];
     return [left ? Math.min(...(cols.length ? cols : [AL])) - 1 : Math.max(...(cols.length ? cols : [AR])) + 1, rows[which]];
   };
   // One arm does what one hand does: seen from the front it also stands in for the other one.
@@ -174,7 +174,7 @@ export function buildCompanion(design, p, now) {
       if (item) limbs.push(item);
       if (limb) limbs.push(limb);
     }
-  } else if (!body.arms || body.arms.style === 'none') {   // no arms: things it holds are at its sides
+  } else if (armless) {                                  // no arms: things it holds are at its sides
     hand.L = beside('L'); hand.R = beside('R');
   } else {
     for (const which of ['L', 'R']) {
@@ -372,8 +372,9 @@ function artBody(design, p, bw, bh, now) {
   const eyeAt = moved && !worn.eyes ? eyesAt.map(byHead) : eyesAt;
   // A drawing of its own for exactly this size, without a variant ("sized": { "10x6": { "art",
   // "eyes" } } in its body or side view: a squash and stretch drawn by hand, so its face
-  // stays whole), instead of the resized one. Its eyes are where it says, unscaled.
-  const own = !name && (side ? profile : body)?.sized?.[`${bw}x${bh}`];
+  // stays whole), instead of the resized one. Its eyes are where it says, unscaled. (Whoever has no side view is squeezed when
+  // it turns: that can be drawn by hand like this, too.)
+  const own = !name && (profile || body).sized?.[`${bw}x${bh}`];
   const eyeDef = profile?.eye ? { ...body.eyes, ...profile.eye } : body.eyes;
   // Resized with care ("fit": careful.js): which rows and columns show, and where that puts everything. Or null.
   const fit = carefulFit(body, { profile, art, eyes: eyeAt, eyeDef, frames: cycle && (() => cycle.variants.map(drawn)), sized: own }, bw, bh);
@@ -406,7 +407,7 @@ function artBody(design, p, bw, bh, now) {
   // mirrored: those letters change places before the whole drawing is mirrored (Unread's number).
   const turned = body.reads && isMirrored(body, p) ? turnedRows(body.reads) : null;
   // What a person painted on that drawing ("ink": ink.js), square by square as the drawing itself.
-  const grid = body.ink && (under ? inkUnder(body, profile, shown, frame) : body.ink.drawings[sized ? `${left ? 'left' : side ? 'side' : 'front'}@${bw}x${bh}` : keyOf(body, profile, name)]);
+  const grid = body.ink && (under ? inkUnder(body, profile, shown, frame) : body.ink.drawings[sized ? `${left ? 'left' : profile ? 'side' : 'front'}@${bw}x${bh}` : keyOf(body, profile, name)]);
   const grids = body.ink?.drawings, px = [], droppedHat = [];
   for (let r = 0; r < bh; r++) {
     const from = fit ? fit.rows.shown[r] : Math.min(SH - 1, Math.floor((r + 0.5) * SH / bh)), row = src[from], inks = grid?.[from];
@@ -433,7 +434,9 @@ function artBody(design, p, bw, bh, now) {
   const [dialW, dialH] = moved ? [W, H] : [body.art[0].length, body.art.length];
   if (body.hands && !profile) {
     const turns = p.handTurns ?? dialTurns(p.time ?? ask(now, () => Math.floor(Date.now() / 1000) * 1000));
-    px.push(...clockHands({ ...body.hands, at: byBody(body.hands.at) }, bw / dialW, bh / dialH, slide, fit, turns));
+    // (Mirrored with the whole drawing they would tell another time. So they turn the other way before that.)
+    const shown = isMirrored(body, p) ? turns.map(turn => -turn) : turns;
+    px.push(...clockHands({ ...body.hands, at: byBody(body.hands.at) }, bw / dialW, bh / dialH, slide, fit, shown));
   }
   const to = fit?.places || evenPlaces(bw, bh, W, H);
   const eyeCell = ([c, r]) => [to.eye(c, slide), to.row(r)];
@@ -612,7 +615,8 @@ function inkUnder(body, profile, look, frame) {
 // notch with a "glow" color is two pixels tall, that color on top. bead: a plush toy's shiny eye,
 // `w` x `h` (2 x 3 by default) in the skin's eye color (or "iris") with a shine ("white") in its top
 // corner: the whole eye moves a pixel to look around, wide it's a row taller, shut it's a line (in
-// the "lid" color, if it has one: on dark fur a dark line wouldn't show). aside(c, w, dx): how far an eye
+// the "lid" color, if it has one: on dark fur a dark line wouldn't show). "shades": what its sunglasses are made of where black
+// ones wouldn't show on its face. aside(c, w, dx): how far an eye
 // (or its iris) `w` wide at column c goes aside when it's to go dx. lids: what each eye shuts with where the look says
 // so, "" for one that shuts as usual. inks: the paint each eye of a block lies on (block.js).
 function drawEyes(style, eyes, p, { put, top, bottom, aside = (c, w, dx) => dx, def = {}, lids = [], inks = [] }) {
@@ -621,8 +625,8 @@ function drawEyes(style, eyes, p, { put, top, bottom, aside = (c, w, dx) => dx, 
   const bw = def.w || 2;
   if (p.glasses) {
     const w = style === 'pupil' ? 2 : style === 'block' || (style === 'bead' && bw > 2) ? bw : 1;   // a wide eye gets a wide lens
-    for (const [ec, er] of eyes) for (let c = ec - 1; c <= ec + w; c++) for (const r of [er, er + 1]) put(c, r, '#121212');
-    if (eyes.length > 1) for (let c = eyes[0][0] + w + 1; c <= eyes[1][0] - 2; c++) put(c, eyes[0][1], '#2E2E2E');
+    for (const [ec, er] of eyes) for (let c = ec - 1; c <= ec + w; c++) for (const r of [er, er + 1]) put(c, r, def.shades || '#121212');
+    if (eyes.length > 1) for (let c = eyes[0][0] + w + 1; c <= eyes[1][0] - 2; c++) put(c, eyes[0][1], def.shades || '#2E2E2E');
     for (const [ec, er] of eyes) put(ec - 1, er, '#C4E8FF');
     return;
   }
@@ -872,12 +876,18 @@ function mirrorLimb(limb) {
 // sits on it) and its hat leaves the body and becomes one block that turns around the joint and
 // drops. (What lies too far out stays where it is: beside a small look of a large body, something its skin adds
 // can be thousands of pixels away, and the canvas a block is drawn on would be as large.)
+// Tipped up (less than 0) it lifts off the body at the front of its neck. So there the neck's lowest two rows stay with the body, too.
+const NECK = 2;
 function headLimb(out, hatPx, neck, nod, L0, top) {
   const inHead = q => isNear(q) && (hatPx.has(q) || neck.areas.some(([c0, c1, r1]) => q[0] >= L0 + c0 && q[0] <= L0 + c1 && q[1] <= top + r1));
   const head = out.filter(inHead);
   if (!head.length) return null;
   const rest = out.filter(q => !inHead(q));
   out.length = 0; out.push(...rest);
+  if (nod < 0) {
+    const under = new Set(rest.map(q => q[0] + ',' + q[1]));
+    out.push(...head.filter(q => neck.areas.some(([c0, c1, r1]) => q[0] >= L0 + c0 && q[0] <= L0 + c1 && q[1] <= top + r1 && q[1] > top + r1 - NECK && under.has(q[0] + ',' + (top + r1 + 1)))));
+  }
   const cs = head.map(q => q[0]), rs = head.map(q => q[1]), c0 = Math.min(...cs), r0 = Math.min(...rs);
   const jx = L0 + neck.pivot[0], jy = top + neck.pivot[1];
   return { kind: 'head', w: Math.max(...cs) - c0 + 1, n: Math.max(...rs) - r0 + 1, px: head.map(([c, r, t, ink]) => square(c - c0, r - r0, t, ink)),

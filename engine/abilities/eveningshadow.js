@@ -11,8 +11,8 @@ export default {
     standHere(me);
     if (!me.anchor) return;
     const { target } = me, { bw, bh } = me.shapes.normal;
+    const edge = endsOf(me);
     const stretch = () => {
-      const edge = endsOf(me);   // (its window may be moved or made narrower meanwhile)
       const room = Math.min(me.x - (edge?.x1 ?? 0), (edge?.x2 ?? env.W) - me.x) / me.s;
       return Math.max(bw, Math.min(bw + 10, 2 * Math.floor(room)));
     };
