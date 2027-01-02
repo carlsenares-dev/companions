@@ -63,6 +63,7 @@ import { wordsFor } from '../ui/made-words.js';
 import { sentences, t } from '../ui/strings.js';
 import { byHand } from './by-hand.js';
 import { createClosing } from './closing.js';
+import { TRIALS } from './has-trials.js';
 import { createInstalled } from './installed.js';
 import { createMadeHost, followScreen } from './made-host.js';
 import { hiding, menuRows } from './menu-rows.js';
@@ -103,7 +104,7 @@ function inOrder(key, request) {
 // ---------- the menu and its runtime ----------
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
   clickOpensByDefault: config.clickOpensByDefault, overFullScreenDefault: config.overFullScreenDefault ?? false,
-  pagesOn: config.pagesOn });
+  pagesOn: config.pagesOn, savedModes: config.savedModes });
 const designs = await loadEveryone();
 const runtime = await createRuntime({
   // Never shown and never drawn on: the runtime is never started. (No dpr: the menu's own pictures go by the screen's.)
@@ -301,12 +302,18 @@ async function showLicenses() {
   dialog.showModal();
 }
 
+// ---------- trying things, in a test version only ----------
+const trials = TRIALS ? (await import('./trials/part.js')).createTrials({ nameOf, putOnScreen,
+  designs: () => Object.fromEntries(Object.entries(runtime.inspect.all).map(([id, me]) => [id, me.design])),
+  isOn: id => runtime.inspect.cast.some(me => me.design.id === id),
+  ask: (id, key, how) => invoke('show_me', { id, key, with: how.with, what: how.what }) }).row : null;
+
 // ---------- what the menu has from here ----------
 // How sharp everybody is drawn can be set while there is a screen that has the pixels for it (one can be plugged in at any time).
 let fineScreen = config.fineScreen;
 const hosts = { text: t, store, dock: config.dock, places: config.places, noInside: config.noInside, overFullScreen: config.overFullScreenDefault != null, isFine: () => fineScreen,
   start: { on: () => startOn, blocked: () => startBlocked, set: setStart, isBusy: () => startBusy }, access: access && { given: () => accessGiven, element: accessRoot }, pictures: pictures && picturesRoot, icon: appIcon,
-  version: () => versionRow({ version: config.version, look: () => invoke('check_for_updates') }), licenses: showLicenses };
+  version: () => versionRow({ version: config.version, look: () => invoke('check_for_updates') }), licenses: showLicenses, trials };
 const settings = menuRows(hosts);
 const everyone = hiding({ isNow: config.paused, ask: on => invoke('set_hidden', { on }) });
 function screensChanged(on) {
@@ -387,6 +394,7 @@ onEvent = event => {
       store.apply(event.key, event.value);
       if (PLACE_KEYS.has(event.key)) panel.refresh();
     } else if (event.type === 'mode') modes.hear(event);
+    else if (event.type === 'modes') modes.hearSaved(event);
     else if (event.type === 'settingsWrite') written(event);
     else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved', 'fileProblems'].includes(event.type)) host.hear(event);
     else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });

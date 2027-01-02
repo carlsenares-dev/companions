@@ -73,6 +73,10 @@ function keepDrafts(files) {
   };
 }
 
+const isOfModes = key => key.startsWith('modes.');
+const modesOf = store => Object.fromEntries(Object.entries(store).filter(([key]) => isOfModes(key)));
+const withoutModes = store => Object.fromEntries(Object.entries(store).filter(([key]) => !isOfModes(key)));
+
 // kept: { files: Map id -> text, drafts: the same (none without it), store, cast: the saved list, apps: those installed, as installed_apps
 // gives them, each with icon(size) → its bytes, or null (none without it) }: what is on the disk.
 // Give the same one to another app and it is the app started again. problems: the files it couldn't use. width, height: of each monitor.
@@ -81,7 +85,10 @@ function keepDrafts(files) {
 // once (config.hint). pixels: how many each monitor has to a point, on a system whose overlays can have fewer (sharp.js); app.pixels:
 // the same later, for a page opened then. frozen: nobody on the overlays moves by themselves (COMPANIONS_DEBUG=freeze).
 // modes: the screen has a mode (modes.rs), Lively until kept.store.mode or somebody says another one. Without it the pages get none.
-// No clock ends Wild here: app.wildIsOver() does.
+// No clock ends Wild here: app.wildIsOver() does. What is saved for the modes (`modes.…` in kept.store) is what this app read at its
+// start and what it has saved and told since (app.savedModes). Written there by a test, it counts from the next start. app.refuses:
+// why the next changes of it aren't saved ('full' or 'failed'), or null. Snow for once (snow.rs) there is as soon as `modes.taken` is
+// saved, whatever this version says of it, and nothing but its mode's end or a test takes it away.
 export async function startApp({ browser, server, kept, problems = [], width = 1200, height = 800, saves = true, newerSettings = false, settingsKeptAside = null, hint = null, notice = null, pixels = [1, 1], frozen = false, modes = false }) {
   const SIZE = { width, height };
   const deleted = new Map(), places = new Map(), drafts = keepDrafts(kept.drafts ??= new Map());
@@ -103,6 +110,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     starts: false,                           // with the computer
     newer: 'newest',                         // what somebody hears who asks for a newer version: that, 'newer' or 'unknown'
     modeRev: 0,                              // the changes of the mode so far
+    savedModes: { is: modesOf(kept.store), rev: 0 },
+    refuses: null,
     attached: null,                          // called with a page's label once its config is made, before the page has it
   };
   // Who can be on screen: of what a person made, only the companions.
@@ -204,6 +213,11 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       kept.store.mode = text;
       app.modeRev++;
       for (const to of ['overlay-0', 'overlay-1', 'settings']) tell(to, { type: 'mode', ...modeNow(), gently });
+      const once = kept.store['weather.once'];
+      if (once && JSON.parse(once).mode !== modeNow().mode) {
+        delete kept.store['weather.once'];
+        for (const to of ['overlay-0', 'overlay-1', 'settings']) tell(to, { type: 'stored', key: 'weather.once', value: '' });
+      }
     }
     return modeNow();
   }
@@ -283,10 +297,42 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       if (mode !== 'wild') throw 'only Wild can stay';
       return changeMode({ mode, back, ...(!on && { until: Date.now() + HALF_AN_HOUR }) }, tell);
     },
+    // All of it or nothing: compared, written, and only then it counts here and is told.
+    change_modes({ of = null, was, now, rev = null }, tell, from) {
+      if (from !== 'settings') throw `${from} is not the settings window`;
+      for (const key of Object.keys(now)) if (!isOfModes(key) || !Object.hasOwn(was, key)) throw `${key}: refused`;
+      const saved = { ...withoutModes(kept.store), ...app.savedModes.is }, answer = why => ({ ok: !why || why === 'readonly', why, ...app.savedModes });
+      if ((rev !== null && rev !== app.savedModes.rev) || Object.entries(was).some(([key, text]) => (saved[key] ?? null) !== text)) return answer('conflict');
+      if (Object.entries(now).every(([key, text]) => (saved[key] ?? null) === text)) return answer(null);
+      if (app.refuses) return answer(app.refuses);
+      const is = Object.fromEntries(Object.entries({ ...app.savedModes.is, ...now }).filter(([, text]) => text !== null));
+      if (saves) {
+        for (const key of Object.keys(modesOf(kept.store))) delete kept.store[key];
+        Object.assign(kept.store, is);
+      }
+      app.savedModes = { is, rev: app.savedModes.rev + 1 };
+      for (const to of ['overlay-0', 'overlay-1', 'settings']) tell(to, { type: 'modes', ...app.savedModes });
+      const { mode, until, back } = modeNow();
+      if (of === 'wild' && mode === 'wild' && until) changeMode({ mode, until: Date.now() + HALF_AN_HOUR, back }, tell);
+      return answer(saves ? null : 'readonly');
+    },
+    snow_now(args, tell, from) {
+      if (from !== 'settings') throw `${from} is not the settings window`;
+      if (!Object.hasOwn(app.savedModes.is, 'modes.taken')) return false;
+      const { mode } = modeNow(), started = Date.now(), { on } = JSON.parse(app.savedModes.is[`modes.${mode}`] ?? '{}');
+      const writes = [['weather.started', String(started)]];
+      if (!(on?.snow ?? mode !== 'ambient')) writes.unshift(['weather.once', JSON.stringify({ started, mode })]);
+      for (const [key, value] of writes) {
+        kept.store[key] = value;
+        for (const to of ['overlay-0', 'overlay-1', 'settings']) tell(to, { type: 'stored', key, value });
+      }
+      return true;
+    },
     set_start_with_windows: ({ on }) => (app.starts = on),
     check_for_updates: () => app.newer,
     // (Every page but the one that changed it hears of it.)
     store_set({ key, value }, tell, from) {
+      if (key === 'mode' || key === 'weather.once' || isOfModes(key)) throw 'only the app changes this setting';
       kept.store[key] = value;
       for (const to of Object.keys(app.windows)) if (to !== from) tell(to, { type: 'stored', key, value });
     },
@@ -309,6 +355,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
   // The mode is chosen in the tray, or Wild's half an hour is over.
   const tellAll = (to, event) => app.windows[to]?.send(event);
   app.chooseMode = mode => commands.set_mode({ mode }, tellAll);
+  // Something saved for the modes as if the settings window had asked for it.
+  app.changeModes = what => commands.change_modes(what, tellAll, 'settings');
   app.wildIsOver = () => changeMode({ mode: modeNow().back }, tellAll, true);
   // Changed by somebody else than the settings window. What that hears comes back, to be sent when the test likes.
   app.elsewhere = (id, text) => {
@@ -329,7 +377,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     const win = await open('settings', 'settings.html', async (self, command, args, tell) => {
       if (command === 'settings_attach') {
         self.ready = true;
-        const config = { page: ++app.settingsPages, version: '0.9.0', store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems, drafts: drafts.listing(), draftProblems: [],
+        const config = { page: ++app.settingsPages, version: '0.9.0', store: withoutModes(kept.store), savedModes: app.savedModes, cast: ids(), made: listing(text => text), madeProblems: problems, drafts: drafts.listing(), draftProblems: [],
           failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, newerSettings, settingsKeptAside,
           settingsWrite: app.settingsWrite, paused: app.hidden, startWithWindows: app.starts,
           clickOpensByDefault: ['bit'], overFullScreenDefault: null, fineScreen: app.pixels.some(n => n >= 2), places: false, noInside: [], dock: true, accessibility: null, desktopPictures: null, show: null, reveal: null, debug: true, ...(modes && { mode: modeNow() }), ...app.config };
@@ -378,7 +426,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
         const config = { label, page: self.number, stretch: app.stretch, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, halvesCanvas: true, world: { viewport: { ...SIZE, dpr: app.pixels[i] }, floor, surfaces: [], occluders: [] },
           made: listing(shown), clickOpensByDefault: ['bit'],
           ...(i === 0 && { hint: kept.store['desktop.hinted'] ? null : hint, offer: app.offerShown ? null : app.offer }), notice: saysNotice() === i ? notice : null,
-          debug: { log: true, freeze: frozen }, store: kept.store, power: 'mains', paused: app.hidden, ...(modes && { mode: modeNow() }) };
+          debug: { log: true, freeze: frozen }, store: withoutModes(kept.store), savedModes: app.savedModes, power: 'mains', paused: app.hidden, ...(modes && { mode: modeNow() }) };
         if (config.notice) noticeAt = i;
         app.attached?.(label);
         return config;

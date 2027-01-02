@@ -15,7 +15,8 @@ import { findSpots } from './acts.js';
 import { freeBeside } from './apart.js';
 import { showsWholeAt, unseen } from './cover.js';
 import { isPlayName } from './plays-here.js';
-import { breath, far, onItsWay, setOut, step, takesSteps, underway, waits, wayOf } from './mode-steps.js';
+import { breath, far, onItsWay, pull, quietWay, setOut, step, takesSteps, underway, waits, wayOf } from './mode-steps.js';
+import { glance, watch } from './spread.js';
 
 function quiet(me, purpose) {
   const row = MODES[modeOf(me)];
@@ -130,6 +131,8 @@ function fits(check, choice) {
   return check.life ? !choice.near || choice.size === 'small' : check.limit !== 'small' || choice.near;
 }
 
+// Whoever has ways of its own goes by those, also where a trip has to be: the jetpack is none of them. (As for its switches: onByDefault in catalog.js.)
+export const hasOwn = me => readyTravel(me.design).length > 0;
 function available(p, rescue) {
   const { me, spot, start, dy } = p;
   return waysFor(me, dy, spot, start).filter(([way]) => {
@@ -138,13 +141,14 @@ function available(p, rescue) {
       const { here, there } = wormholeEnds(me, spot, start);
       if (!here || !there) return false;
     }
-    return can(me, way) || rescue && !ability(way)?.travel && me.does?.[way] !== false &&
+    return can(me, way) || rescue && !ability(way)?.travel && !hasOwn(me) && me.does?.[way] !== false &&
       !me.design.moves?.no?.includes(way) && forEveryone(way) !== false;
   });
 }
 
-// A trip that has to be takes the first of them that there is: its own small way, its own medium one, a general medium one, the others.
-export const rankOf = (name, size) => ability(name)?.travel ? { small: 1, medium: 2, big: 5 }[size] : size === 'medium' ? 3 : 4;
+// A trip that has to be takes the first of them that there is: its own small way, its own medium one, a general medium one, the
+// others. Instead of a big one of its own it goes the quiet way there is for everybody (mode-steps.js), and so does who has no other.
+export const rankOf = (name, size) => ability(name)?.travel ? { small: 1, medium: 2, big: 7 }[size] : size === 'medium' ? 4 : 5;
 function rescueWays(p) {
   const ways = [];
   if (p.ground && p.actual(p.ground) === p.ground && p.style !== 'none') {
@@ -152,9 +156,11 @@ function rescueWays(p) {
     if (walk) ways.push({ ...walk, rank: 0 });
   }
   for (const [name] of available(p, true)) {
-    const choice = p.measure(name);
-    ways.push({ ...choice, rank: rankOf(name, choice.size) });
+    const choice = p.measure(name), rank = rankOf(name, choice.size);
+    if (rank < 7) ways.push({ ...choice, rank });
   }
+  const way = quietWay(p.me);
+  ways.push({ ...p.measure('hop'), way, name: way.name, size: 'small', rank: hasOwn(p.me) ? 3 : 6 });
   return ways.sort((a, b) => a.rank - b.rank);
 }
 
@@ -257,7 +263,7 @@ function plan(check, spot, from, after = false) {
   check.exit = p.exit;
   const choice = select(check, p);
   if (!fits(check, choice)) return false;
-  if (check.rescue && check.how && choice.name !== (check.how.route ? 'route' : check.how)) return false;
+  if (check.rescue && check.how && choice.name !== (check.how.route ? 'route' : check.how.name ?? check.how)) return false;
   if (check.life && !choice.near) {
     check.far ??= check.row.far > 0 && Math.random() < check.row.far;
     if (!check.far) return false;
@@ -308,8 +314,8 @@ function substitute(g, way, spot) {
     if (r?.trip) note(r, 'hop', spot, null, check);
     return 'hop';
   }
-  const options = available(p, check.rescue).map(([id]) => id);
-  for (const id of new Set([way, 'jetpack', 'hook', 'skywindows', 'hop'])) {
+  const options = available(p, check.rescue).map(([id]) => id), general = check.rescue && hasOwn(g.me) ? [] : ['jetpack', 'hook', 'skywindows'];
+  for (const id of new Set([...(general.length || ability(way)?.travel ? [way] : []), ...general, 'hop'])) {
     if (id !== 'hop' && !options.includes(id)) continue;
     const choice = p.measure(id);
     if (!fits(check, choice) || check.life && !choice.near && !check.far) continue;
@@ -381,6 +387,7 @@ function off(me) {
 }
 function floorTime(me, now) {
   const minutes = MODES[modeOf(me)]?.back;
+  if (takesSteps(me)) watch(now);
   if (me.atHome) { floors.delete(me); return; }
   if (!minutes) { off(me); return; }
   const base = me.anchor && baseOf(me.anchor);
@@ -441,4 +448,4 @@ function bumble(me, distance) {
 }
 
 export const trips = { note, quiet, go, land, room, place, plan, calmly: bumble, recolor, substitute, friends, rescue, compare,
-  approach, edgeLeg, floorTime, off, due, back, breath, far, step, takesSteps, underway };
+  approach, edgeLeg, floorTime, off, due, back, breath, far, glance, pull, step, takesSteps, underway };

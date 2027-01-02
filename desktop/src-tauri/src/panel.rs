@@ -28,7 +28,7 @@ use crate::made::{asked_by_settings, on_disk, refused, Code, Listing, Now, Refus
 use crate::modes::{Changed, Told};
 use crate::overlay::{Failed, Overlays, Shown};
 use crate::save_as::SaveAs;
-use crate::settings::{Settings, WriteStatus};
+use crate::settings::{SavedModes, Settings, WriteStatus};
 use crate::system::Engine;
 use crate::updater::Real;
 use crate::updates::{Found, Updates};
@@ -45,8 +45,14 @@ const WIDTH: f64 = 1040.0;
 const HEIGHT: f64 = 744.0;
 #[cfg(target_os = "macos")]
 const HEIGHT: f64 = 744.0 + 96.0;
-const MIN_WIDTH: f64 = 760.0;
-const MIN_HEIGHT: f64 = 520.0;
+/// As small as it can be dragged, to stand beside one's own work: the menu then shows one thing at a time, as on a phone.
+const MIN_WIDTH: f64 = 380.0;
+const MIN_HEIGHT: f64 = 480.0;
+/// What it opens with at its own size is never lower than this, where the screen has that much.
+const LOW: f64 = 520.0;
+/// The setting with the size somebody gave the window, "width x height" in logical pixels: it opens with that the next time. None while it has its
+/// own. Only the app writes it (`settings::NATIVE_ONLY`).
+pub const SIZE: &str = "desktop.settingsSize";
 /// Free above the window where the screen allows it, so companions can stand on it: they show whole or
 /// don't stand there (`World::ceiling`), and at the size they start with most need 40 to 60.
 const ABOVE: f64 = 72.0;
@@ -86,6 +92,8 @@ pub enum PanelEvent {
     Paused { on: bool },
     /// The screen is in another mode, or it was chosen or stays now (`modes.rs`): from here, from the tray, or by itself.
     Mode(Changed),
+    /// What is saved for the modes changed (`modes::change_modes`): all of it.
+    Modes(SavedModes),
     /// The monitors changed: whether "Extra sharp" changes anything on one of them now.
     FineScreen { on: bool },
     /// Show this companion's card (it was clicked).
@@ -141,6 +149,8 @@ pub struct PanelConfig {
     /// The app's version, as About says it.
     version: String,
     store: BTreeMap<String, String>,
+    /// What is saved for the modes, which isn't in `store` (later changes come as `Modes`).
+    saved_modes: SavedModes,
     /// Who is on screen, as of the number of `made`.
     cast: Vec<String>,
     /// The made companions, each one's whole file (changes come as `MadeSaved` and `MadeRemoved`),
@@ -349,6 +359,11 @@ impl Panel {
     /// `modes.rs` calls it under its own lock, so the pages hear the changes in their order.
     pub fn mode_changed(&self, changed: Changed) {
         self.send(PanelEvent::Mode(changed));
+    }
+
+    /// The same for what is saved for the modes.
+    pub fn modes_saved(&self, saved: &SavedModes) {
+        self.send(PanelEvent::Modes(saved.clone()));
     }
 
     pub fn fine_screen(&self, on: bool) {
@@ -717,7 +732,8 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     let look = look(app);
     // Made at the size it keeps: on macOS a change of size waits for the event loop, so
     // `place_on_primary` would still measure the window as it was, and put it too high.
-    let (width, height) = app.primary_monitor().ok().flatten().map_or((WIDTH, HEIGHT), |monitor| size_on(&monitor));
+    let given = app.state::<Settings>().get(SIZE).and_then(|size| read_size(&size));
+    let (width, height) = app.primary_monitor().ok().flatten().map_or((WIDTH, HEIGHT), |monitor| size_on(&monitor, given));
     let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(PAGE.into()))
         .title(app.state::<Identity>().name())
         .inner_size(width, height)
@@ -880,12 +896,41 @@ fn gone(app: &AppHandle) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         if let Some(window) = handle.get_webview_window(LABEL) {
+            keep_size(&handle, &window);
             crate::take_down::take_down(window);
             // macOS: the app you were in gets the keyboard back, and this one leaves the Dock.
             #[cfg(target_os = "macos")]
             crate::macos::front::settings_closed(&handle);
         }
     });
+}
+
+/// Before the window goes: the size somebody gave it is kept, and nothing when it has the one it opens with by itself. (Nor a zoomed one's, and not
+/// when the whole app quits with the window open: that waits for nothing it doesn't need.) On the main thread.
+fn keep_size(app: &AppHandle, window: &WebviewWindow) {
+    if window.is_minimized().unwrap_or(true) || window.is_maximized().unwrap_or(true) {
+        return;
+    }
+    let (Ok(inner), Ok(scale), Ok(Some(monitor))) = (window.inner_size(), window.scale_factor(), app.primary_monitor()) else { return };
+    let size = inner.to_logical::<f64>(scale);
+    let settings = app.state::<Settings>();
+    match given_size((size.width, size.height), size_on(&monitor, None)) {
+        Some(text) => {
+            let _ = settings.set(SIZE, &text);
+        }
+        None => settings.remove(SIZE),
+    }
+}
+
+/// What is kept of a size, beside the one the window opens with by itself.
+fn given_size(size: (f64, f64), own: (f64, f64)) -> Option<String> {
+    let is_own = (size.0 - own.0).abs() <= 1.0 && (size.1 - own.1).abs() <= 1.0;
+    (!is_own).then(|| format!("{}x{}", size.0.round(), size.1.round()))
+}
+
+fn read_size(text: &str) -> Option<(f64, f64)> {
+    let (width, height) = text.split_once('x')?;
+    Some((f64::from(width.parse::<u16>().ok()?), f64::from(height.parse::<u16>().ok()?)))
 }
 
 /// Centered on the primary monitor's work area, but with room for companions above it (`ABOVE`), and no
@@ -968,16 +1013,17 @@ pub(crate) fn fit_open(app: &AppHandle) {
     }
 }
 
-/// The page's size on this monitor, in logical pixels.
-fn size_on(monitor: &tauri::Monitor) -> (f64, f64) {
+/// The page's size on this monitor, in logical pixels. `given`: the size somebody gave the window, if they did.
+fn size_on(monitor: &tauri::Monitor, given: Option<(f64, f64)>) -> (f64, f64) {
     let (area, scale) = (monitor.work_area().size, monitor.scale_factor());
-    size_in(f64::from(area.width) / scale, f64::from(area.height) / scale)
+    size_in(f64::from(area.width) / scale, f64::from(area.height) / scale, given)
 }
 
 /// The page's size in a work area (all in logical pixels). 48: the title bar and a little space around.
-fn size_in(width: f64, height: f64) -> (f64, f64) {
-    let most = height - 48.0;
-    (WIDTH.min(width - 16.0).max(1.0), HEIGHT.min(most).min((most - ABOVE).max(MIN_HEIGHT)).max(1.0))
+fn size_in(width: f64, height: f64, given: Option<(f64, f64)>) -> (f64, f64) {
+    let (wide, most) = (width - 16.0, height - 48.0);
+    let (w, h) = given.map_or((WIDTH, HEIGHT.min((most - ABOVE).max(LOW))), |(w, h)| (w.max(MIN_WIDTH), h.max(MIN_HEIGHT)));
+    (w.min(wide).max(1.0), h.min(most).max(1.0))
 }
 
 /// How much of the `spare` height goes above the window: half, or what companions need.
@@ -1040,10 +1086,12 @@ pub async fn settings_attach(
         let start = autostart.status();
         let page = panel.lock().page;
         overlays.page_attached(LABEL, page);
+        let (store, saved_modes) = settings.for_page();
         PanelConfig {
             page,
             version: window.app_handle().package_info().version.to_string(),
-            store: settings.values(),
+            store,
+            saved_modes,
             cast: {
                 let present = overlays.present();
                 panel.lock().present.clone_from(&present);
@@ -1829,23 +1877,39 @@ mod tests {
         // A title bar of 32, on work areas from a small laptop's to a large monitor's.
         for height in [674.0, 728.0, 800.0, 875.0, 950.0, 1032.0, 1400.0] {
             for scale in [1.0, 1.25, 2.0] {
-                let (_, h) = size_in(1440.0, height);
+                let (_, h) = size_in(1440.0, height, None);
                 let spare = ((height - h - 32.0) * scale) as i32;
                 let above = room_above(spare, scale);
                 assert!(f64::from(above) >= ABOVE * scale, "{height} at {scale}: {above} above");
-                assert!(above <= spare && h >= MIN_HEIGHT, "{height} at {scale}: it stays in the area, {h} high");
+                assert!(above <= spare && h >= LOW, "{height} at {scale}: it stays in the area, {h} high");
             }
         }
-        assert_eq!(size_in(2560.0, 1400.0), (WIDTH, HEIGHT), "its own size where there is room");
+        assert_eq!(size_in(2560.0, 1400.0, None), (WIDTH, HEIGHT), "its own size where there is room");
         assert_eq!(room_above(400, 1.0), 200, "and then in the middle");
     }
 
     #[test]
     fn on_a_very_small_screen_it_still_fits() {
-        let (w, h) = size_in(800.0, 560.0);
+        let (w, h) = size_in(800.0, 560.0, None);
         assert_eq!((w, h), (784.0, 512.0));
         assert_eq!(room_above(16, 1.0), 16);
         assert_eq!(room_above(-20, 1.0), 0);
+    }
+
+    #[test]
+    fn it_opens_as_large_as_somebody_left_it() {
+        let own = size_in(1512.0, 944.0, None);
+        assert_eq!(given_size(own, own), None, "its own size isn't kept");
+        assert_eq!(given_size((own.0 + 0.5, own.1), own), None, "nor half a pixel beside it");
+        let small = given_size((380.0, 560.4), own).unwrap();
+        assert_eq!(small, "380x560");
+        assert_eq!(size_in(1512.0, 944.0, read_size(&small)), (380.0, 560.0));
+        // On a smaller screen it fits, and what was kept can't make it too small to use.
+        assert_eq!(size_in(1280.0, 700.0, Some((1500.0, 900.0))), (1264.0, 652.0));
+        assert_eq!(size_in(1512.0, 944.0, Some((20.0, 20.0))), (MIN_WIDTH, MIN_HEIGHT));
+        for text in ["", "380", "380x", "x560", "-380x560", "380x560x1", "1e9x3", "99999x500"] {
+            assert_eq!(read_size(text), None, "{text}");
+        }
     }
 
     #[test]
@@ -1854,12 +1918,12 @@ mod tests {
             origin: PhysicalPosition::new(-1280, 40), area: PhysicalSize::new(1280, 640),
             frame: PhysicalSize::new(32, 80), scale: 2.0,
         };
-        assert_eq!(fit.minimum(), PhysicalSize::new(1248, 560));
+        assert_eq!(fit.minimum(), PhysicalSize::new(760, 560));
         let inner = fit.limit(PhysicalSize::new(1520, 1040));
-        assert_eq!(inner, fit.minimum());
+        assert_eq!(inner, PhysicalSize::new(1248, 560));
         assert_eq!(fit.position(PhysicalPosition::new(-1000, 160), inner), fit.origin);
         let fit = WindowFit { area: PhysicalSize::new(1920, 1080), scale: 1.0, ..fit };
-        assert_eq!(fit.minimum(), PhysicalSize::new(760, 520));
+        assert_eq!(fit.minimum(), PhysicalSize::new(380, 480));
         assert_eq!(fit.limit(inner), inner);
     }
 }

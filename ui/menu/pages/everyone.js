@@ -89,8 +89,10 @@ function weather(place, does) {
   }, { focus: 'weather.stop', kind: 'small', 'aria-label': t('weather.stop'), 'data-else': 'weather.now', locked, ...(!locked && { title: isAlways(often) ? null : t('weather.stopAbout') }) }) : null;
   function pick(key) {
     // (Switched off, it keeps the time of its last shower: taken back, that goes on, and no new one begins.)
-    if (ambient) set({ calm: key }, t('everyone.snow'));
-    else set(key === 'off' ? { kind: 'off', started: runtime.getOptions().weather.started } : { kind: 'snow', often: key === OWN ? oftenFor(times) : key }, t('everyone.snow'));
+    // (Ambient has a choice of its own whether it snows. How often, and all the rest, is the same one everywhere.)
+    const comes = { often: key === OWN ? oftenFor(times) : key };
+    if (ambient) set(key === 'off' ? { calm: 'off' } : { calm: 'snow', ...comes }, t('everyone.snow'));
+    else set(key === 'off' ? { kind: 'off', started: runtime.getOptions().weather.started } : { kind: 'snow', ...comes }, t('everyone.snow'));
     look(place, does, key !== 'off');
   }
   function opened({ currentTarget }) {
@@ -101,10 +103,9 @@ function weather(place, does) {
   const chosen = (key, steps, to) => line(t(`weather.${key}`), value(does, { focus: `weather.${key}`, label: t(`weather.${key}`), now: times[key], options: steps(times).map(n => [n, inWords(n)]), pick: n => set({ often: to(times, n) }, t('everyone.snow')) }), { key, kind: 'inner', orElse: 'weather' });
   return group(t('weather.title'),
     line(h('div', { class: 'snow-left', key: 'left' }, named(t('everyone.snow'), null, t('weather.about')), on ? h('div', { class: 'snow-does', key: 'does', 'data-else': 'weather' }, now, stop) : null),
-      ambient ? sw({ focus: 'weather', on, label: t('everyone.snow'), toggle: to => pick(to ? 'snow' : 'off') }) :
       value(does, { focus: 'weather', label: t('everyone.snow'), now: !on ? 'off' : isOwn ? OWN : often, options: [['off', t('everyone.off')], ...WEATHER_OFTEN.map(key => [key, t(`weather.${key}`), t(`weather.${key}Is`)]), [ALWAYS, t('weather.always')], [OWN, t('weather.own')]], pick }), { key: 'snow' }),
-    !ambient && on && isOwn ? [chosen('every', everySteps, withEvery), chosen('lasts', lastsSteps, withLasts)] : null,
-    !ambient && on ? [fold(does, { focus: 'weather.fold', title: t('more'), onclick: opened }), place.isOpen('weather.fold') ? [
+    on && isOwn ? [chosen('every', everySteps, withEvery), chosen('lasts', lastsSteps, withLasts)] : null,
+    on ? [fold(does, { focus: 'weather.fold', title: t('more'), onclick: opened }), place.isOpen('weather.fold') ? [
       line(t('weather.piles'), seg({ focus: 'weather.piles', label: t('weather.piles'), now: piles, options: WEATHER_PILES.map(key => [key, t(`weather.${key}`), t(`weather.${key}Is`)]), pick: key => set({ piles: key }, t('weather.piles')) }), { key: 'piles', kind: 'inner' }),
       turned('bottom', bottom, t('weather.bottomAbout')), turned('overFull', overFull, t('weather.overFullAbout')), turned('balls', balls, sentences(t('weather.ballsAbout'), t('weather.rub')), t('everyone.ballsIs')),
       // (Without snowballs nobody throws any.)
