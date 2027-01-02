@@ -9,7 +9,8 @@
 
 import { clockNow } from '../clock.js';
 import { tick, wait, animate, clamp, rand, easeOut } from '../core.js';
-import { setShape, snapShape, spotPoint } from '../companion.js';
+import { setShape, snapShape, spotPoint, bodyAt } from '../companion.js';
+import { freeBeside } from '../apart.js';
 import { walkOn, baseOf, upInstead } from '../travel.js';
 import * as fx from '../particles.js';
 
@@ -118,8 +119,8 @@ async function slideOff(g, ledge, spot) {
   await landing(g, spot, dir);
 }
 
-// Dropped: it belly-flops down onto the spot's surface, skids on a little the way there's more room,
-// and stays where it stops (the spot moves along with it).
+// Dropped: it belly-flops down onto the spot's surface, skids on a little the way there's more room, up to
+// whoever stands there, and stays where it stops (the spot moves along with it).
 async function bellyFlop(g, spot) {
   const me = g.me, p = me.pose, art = lying(me), s = me.s, q = baseOf(spot).geom();
   let end = spotPoint(me, spot);
@@ -138,7 +139,10 @@ async function bellyFlop(g, spot) {
     if (me.y >= end.y) break;
   }
   p.eyes = 'center';
-  if (spot.ledge === baseOf(spot) && spot.rest !== 'lean') spot.dx = clamp(end.x + dir * SKID * s, q.x1 + 9 * s, q.x2 - 9 * s) - q.x1;
+  if (spot.ledge === baseOf(spot) && spot.rest !== 'lean') {
+    const [lo, hi] = freeBeside(me, { over: -2, passing: false })(q.x1 + 9 * s, q.x2 - 9 * s, end.y, s, bodyAt(me, 0, end.y, s)).find(([from, to]) => from <= end.x && end.x <= to) ?? [end.x, end.x];
+    spot.dx = clamp(end.x + dir * SKID * s, lo, hi) - q.x1;
+  }
   await landing(g, spot, dir);
 }
 

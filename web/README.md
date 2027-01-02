@@ -806,7 +806,7 @@ it made itself (it leaves a `.companions-build` file in it).
 The script's first line names it. The bundle holds only this repository's code: esbuild is a build
 tool, and nothing of another package goes in.
 
-The engine's code for `"fit": "careful"`, `"hanging"`, `"neck"` and a clock's `"hands"` (`engine/careful.js`) stays out of the script: few companions
+The engine's code for `"fit": "careful"` and `"hanging"` (`engine/careful.js`) stays out of the script: few companions
 use these fields. The script has empty functions in its place (`WITHOUT_CARE` in `parts.mjs`), and the file of a companion
 with one of them brings the code along, as does the one for the companions a page brings itself.
 
@@ -854,10 +854,6 @@ either, which has `ways-later.js` in their place. All of ours have ways of their
 these, and `made-<hash>.js` (below) brings them: they are here before the first such companion is, and nobody waits for them. One
 of ours without a way of its own would have them in its own file.
 
-What sunglasses are made of (`engine/sunglasses.js`: black, or something lighter on a face as dark as they are) is a file of its
-own in the same way, `sunglasses-<hash>.js`, and the script has `sunglasses-later.js` in its place. Whoever puts some on first
-sends for the file; until it is here they are black.
-
 The bugs and glitches (`engine/pestkinds.js`: how they look, turn up, walk and go) are a file of their own in the same way,
 `pests-<hash>.js`, and the script has `pests-later.js` in their place. The first one that is due sends for the file and comes once
 it is here and its companion has taken another rest; for a companion that was picked up or sent off meanwhile, or had something
@@ -879,7 +875,7 @@ later), so a visitor who has none never loads them. Where they can't be had, a c
 and the choice stays saved.
 
 The companions a page brings itself (`addDesign`) have `made-<hash>.js`: the check of a design (`engine/made-file.js`, `engine/design-check.js`),
-what a player skin's plan adds, the code for `"fit": "careful"`, `"hanging"`, `"neck"` and `"hands"`, and the four ways to travel above. Each move they can have
+what a player skin's plan adds, the code for `"fit": "careful"` and `"hanging"`, and the four ways to travel above. Each move they can have
 (`engine/made-moves.js`, and those of the plans) is a file of its own next to it, `made-<move>-<hash>.js`, loaded for the companion that uses
 it unless one on the page has brought it already. They are built apart from the other companions' files. Built together, those would be split into
 more files, and every page would load a few more of them (33 for a companion on average instead of 28, and 6% more bytes).

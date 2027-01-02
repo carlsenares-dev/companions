@@ -52,60 +52,6 @@
       "color": "#5A5A5A"
     },
     "sized": {
-      "10x13": {
-        "art": [
-          "...GGGG...",
-          "..GGGGGG..",
-          ".GGGGGGGG.",
-          ".GGGGGGGG.",
-          "GGGGGGGGGG",
-          "GGKKKKKGGG",
-          "GGGGGGGKKG",
-          "GGKKKKKGGG",
-          "GGGGGGGKGG",
-          ".GKKKKGGG.",
-          ".GGGGGKKG.",
-          "..GGGGGG..",
-          "...GGGG..."
-        ],
-        "eyes": [[2, 2], [6, 2]]
-      },
-      "10x12": {
-        "art": [
-          "...GGGG...",
-          "..GGGGGG..",
-          ".GGGGGGGG.",
-          ".GGGGGGGG.",
-          "GGGGGGGGGG",
-          "GGKKKKKGGG",
-          "GGGGGGGKKG",
-          "GGKKKKKGGG",
-          "GGGGGGGKGG",
-          ".GKKKKGGG.",
-          "..GGGGGG..",
-          "...GGGG..."
-        ],
-        "eyes": [[2, 2], [6, 2]]
-      },
-      "9x14": {
-        "art": [
-          "...GGG...",
-          ".GGGGGGG.",
-          ".GGGGGGG.",
-          ".GGGGGGG.",
-          "GGGGGGGGG",
-          "GGGGGGGGG",
-          "GKKKKKGGG",
-          "GGGGGGKKG",
-          "GGKKKKGGG",
-          "GGGGGGKGG",
-          ".GKKKKGG.",
-          ".GGGGGKG.",
-          ".GGGGGGG.",
-          "...GGG..."
-        ],
-        "eyes": [[2, 2], [5, 2]]
-      },
       "14x12": {
         "art": [
           "....GGGGGG....",

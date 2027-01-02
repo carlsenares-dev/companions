@@ -9,6 +9,7 @@ import { killMite, standHere } from '../acts.js';
 import * as fx from '../particles.js';
 import { hang } from './warleap.js';
 import { groundOf, onSurfaceOf } from './weapons.js';
+import { headroom } from './heavyblow.js';
 import { legsTo, settle, getUp, wiggle, puff, LIGHT, DUST } from './hutparts.js';
 
 export default {
@@ -25,7 +26,7 @@ export default {
       for (const n of [3, 2]) { legsTo(me, n); await wait(100, g); }
       await wait(160, g);
       // ...and up, over it.
-      const x0 = me.x, y0 = me.y;
+      const x0 = me.x, y0 = me.y, high = clamp(headroom(me) / s, 6, 15);
       let to = { x: x0, y: y0 };
       p.legs = 'spread';
       p.eyes = 'down';
@@ -34,7 +35,7 @@ export default {
         to = { x: onSurfaceOf(mite, mite.x, 6 * s), y: groundOf(mite) };
         const u = hang(t);
         me.x = lerp(x0, to.x, clamp(u * 1.15, 0, 1)); me.y = lerp(y0, to.y, u);
-        me.jump = 4 * 15 * s * u * (1 - u);
+        me.jump = 4 * high * s * u * (1 - u);
         legsTo(me, t < 0.75 ? 5 : 2);
       });
       me.jump = 0;

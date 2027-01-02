@@ -15,6 +15,7 @@ import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
 import { noteUp } from './listen.js';
+import { upTo } from './heavyblow.js';
 
 const GREEN = ['#1ED760', '#B9F6CF'];
 const DUST = ['#E9E2D8', '#CFC6B8', '#FFFFFF'];
@@ -75,10 +76,10 @@ export async function soundWaves(g, from, to, { colors = GREEN, n = 3, ms = 360,
 
 // The pest sent flying: high up and away, tumbling, and gone in a puff at the top.
 async function launched(g, mite, dir) {
-  const s = mite.s, x0 = mite.x, y0 = mite.y;
+  const s = mite.s, x0 = mite.x, y0 = mite.y, high = upTo(mite, 18);
   mite.ledge = null;                                               // it leaves the ground
   await animate(700, g, t => {
-    mite.x = x0 + dir * 16 * s * t; mite.y = y0 - 18 * s * easeOut(t);
+    mite.x = x0 + dir * 16 * s * t; mite.y = y0 - high * s * easeOut(t);
     mite.face = Math.floor(t * 14) % 2 ? 1 : -1;                   // tumbling
     mite.hit = t < 0.25 ? 1 : 0;
   });

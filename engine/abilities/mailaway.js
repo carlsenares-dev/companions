@@ -12,6 +12,7 @@ import * as fx from '../particles.js';
 import { miteTo } from '../acts.js';
 import { eyeRows, grab, put, sizeOf, throwOut } from './caught.js';
 import { groundOf, onSurfaceOf } from './weapons.js';
+import { upTo } from './heavyblow.js';
 
 // The envelope around (0, 0) at the middle of its bottom: open (flap up), half shut, shut, and
 // a paper plane facing right. It's drawn in the design's own letters (B body, L flap, V seams,
@@ -82,8 +83,8 @@ async function mailOther(g, mite) {
     await animate(170, g, t => { ride.up = up - 1.5 * Math.sin(Math.PI * t); ride.jig = 0; sits(); });
     p[key] = 'side'; p.eyes = 'up';
     // ...and off they go.
-    const x0 = e.x, x1 = onSurfaceOf(mite, x0 + dir * 15 * k, 8 * k);
-    await animate(520, g, t => { e.x = lerp(x0, x1, t); e.y = ground - 17 * k * easeOut(t); ride.jig = [0, -1, 0, 1][Math.floor(t * 11.9) % 4]; sits(); });
+    const x0 = e.x, x1 = onSurfaceOf(mite, x0 + dir * 15 * k, 8 * k), rise = upTo(mite, 17) * k;
+    await animate(520, g, t => { e.x = lerp(x0, x1, t); e.y = ground - rise * easeOut(t); ride.jig = [0, -1, 0, 1][Math.floor(t * 11.9) % 4]; sits(); });
     // It folds itself up, and out it falls.
     e.plane = true;
     fx.burst(e.x, e.y - high / 2 * k, k, ['#FFFFFF', me.look.main], 10, 9, 0, 300);

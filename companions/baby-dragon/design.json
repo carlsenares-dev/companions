@@ -282,7 +282,6 @@
       }
     }
   },
-  "fight": { "daring": 0.25 },
   "outfits": ["head"],
   "moves": {
     "walk": "patter",

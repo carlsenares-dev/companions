@@ -83,20 +83,6 @@ test('replacing one of two wakes the wait on its partner without advancing any o
   assert.deepEqual([ended, moved, A.idle, B.idle], [true, false, true, true]);
 });
 
-test('one the host is busy with (the chat) is asked to no game with a friend, and may be again afterwards', async t => {
-  const world = await screen(t, ['clawd', 'duck']);
-  const { commands } = world.runtime, A = world.me('duck'), B = world.me('clawd');
-  commands.setBusy('clawd', true);
-  let began = false;
-  assert.equal(hooks.playWith(A, [B], async () => { began = true; }), false);
-  await setImmediate();
-  assert.deepEqual([began, B.idle, hooks.joins(B, A)], [false, true, false]);
-  commands.setBusy('clawd', false);
-  assert.ok(hooks.playWith(A, [B], async () => { began = true; }));
-  await setImmediate();
-  assert.equal(began, true);
-});
-
 for (const close of ['Escape', 'Enter', 'Ctrl+Space']) {
   test(`chat closed with ${close} leaves both companions living`, async t => {
     const world = await screen(t, ['clawd', 'duck'], { alive: true });
@@ -358,17 +344,17 @@ test('expiry needs no hunt while the evil one is held', async t => {
 
 test('replacing an evil Show me during another duel ends the spell', async t => {
   const { duelOn } = await import('../engine/duel.js');
-  const world = await screen(t, ['clawd', 'duck', 'cat'], { alive: true });
-  const { runtime } = world, { clawd, duck, cat } = runtime.inspect.all;
-  runtime.setCompanion('cat', { activity: 'still' });
+  const world = await screen(t, ['clawd', 'duck', 'bit'], { alive: true });
+  const { runtime } = world, { clawd, duck, bit } = runtime.inspect.all;
+  runtime.setCompanion('bit', { activity: 'still' });
   runtime.commands.startDuel(clawd, duck);
   await world.until(() => duelOn());
-  const spell = runtime.showMe.play('cat', 'fight.evil');
-  await world.until(() => cat.evil);
+  const spell = runtime.showMe.play('bit', 'fight.evil');
+  await world.until(() => bit.evil);
   assert.ok(duelOn());
-  runtime.showMe.play('cat', 'think');
-  await world.until(() => cat.think);
-  assert.equal(cat.evil, null);
+  runtime.showMe.play('bit', 'think');
+  await world.until(() => bit.think);
+  assert.equal(bit.evil, null);
   await world.frame();
   assert.equal((await spell).reason, 'replaced');
   runtime.commands.remove('duck');

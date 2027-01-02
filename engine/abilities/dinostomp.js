@@ -12,6 +12,7 @@ import { topOf } from '../pests.js';
 import { baseOf } from '../travel.js';
 import * as fx from '../particles.js';
 import { arcHeight } from './bounce.js';
+import { headroom } from './heavyblow.js';
 import { showLook } from './runner.js';
 import { DUST } from './runnergame.js';
 
@@ -42,7 +43,7 @@ export default {
       if (me.design.body.variants?.duck) { showLook(me, 'duck'); await wait(170, g); showLook(me, null); }
       fx.burst(me.x, me.y, s, DUST, 5, 5, 0, 300);
       const on = topOf(mite);
-      await leap(g, on.x, 0, on.h, 12, 520);
+      await leap(g, on.x, 0, on.h, clamp((headroom(me) - on.h) / s, 2, 12), 520);
       // Both feet on it.
       fx.burst(me.x, me.y - on.h, s, ['#FFFFFF', ...DUST], 12, 10, 0, 340);
       fx.star(me.x + dir * 3 * s, me.y - on.h - 2 * s, 360);

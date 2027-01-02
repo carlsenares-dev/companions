@@ -47,17 +47,17 @@ export function cellPixels(me, bit, eyes = 'open') {
     px.push([c, r, '@' + ch, ink]);
   }
   if (eyes === 'shut') px.push([1, 2, 'E'], [3, 2, 'E']);
-  else if (eyes !== 'none') for (const c of [1, 3]) { px.push([c, 1, 'E'], [c, 2, 'E']); if (eyes === 'wide') px.push([c, 0, 'E']); }
+  else for (const c of [1, 3]) { px.push([c, 1, 'E'], [c, 2, 'E']); if (eyes === 'wide') px.push([c, 0, 'E']); }
   return px;
 }
 
 // Its cells drawn on their own, each where where(bit, now) says ({ x, y, s, eyes } for its top left
 // corner, or null: not drawn), in its look, in front of everyone.
-export function cellsProp(me, where, draw = (px, x, y, s, now, look) => blit(px, x, y, s, now, look)) {
+export function cellsProp(me, where) {
   const prop = { kind: 'bitCells', owner: me, drawFront(now) {
     for (let bit = 0; bit < 8; bit++) {
       const q = where(bit, now);
-      if (q) draw(cellPixels(me, bit, q.eyes), q.x, q.y, q.s, now, me.look, q);
+      if (q) blit(cellPixels(me, bit, q.eyes), q.x, q.y, q.s, now, me.look);
     }
   } };
   props.add(prop);

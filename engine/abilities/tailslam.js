@@ -5,14 +5,26 @@
 // For a design with a tail in its side view and those two looks; it lands about where the tip of
 // its tail lies (TIP of its pixels behind its middle).
 
-import { wait, animate, easeOut } from '../core.js';
+import { wait, easeOut } from '../core.js';
 import { flurry } from './knockback.js';
+import { clockNow } from '../clock.js';
+import { outline } from '../bodies.js';
 import { setShape, pulse } from '../companion.js';
 import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
+import { stepUp } from './weapons.js';
 
 const TIP = 6;                   // where the tip of her tail lands, her pixels behind her middle
 const DUST = ['#E9E2D8', '#D8CFC2', '#C9BEB0'];
+
+// How far behind her middle her tail lies once it is down, her pixels.
+function lies(me, dir) {
+  const p = me.pose, now = p.variant;
+  p.variant = 'lashdown';
+  const ends = [...outline(me, clockNow()).rows.values()].map(([l, r]) => (dir > 0 ? r - me.x : me.x - l));
+  p.variant = now;
+  return Math.max(...ends) / me.s;
+}
 
 export default {
   label: 'Tail slam',
@@ -27,9 +39,9 @@ export default {
       flurry(g, mite, 340);
       for (let k = 0; k < 2; k++) {
         const last = k === 1;
-        // Up goes her tail...
+        // Up goes her tail... (In a duel she backs up to the other meanwhile, as near as it reaches.)
         p.variant = 'lashup';
-        await animate(last ? 380 : 300, g, t => { me.rot = -dir * 0.06 * easeOut(t); });
+        await stepUp(g, mite, dir, lies(me, dir) - 1, last ? 380 : 300, t => { me.rot = -dir * 0.06 * easeOut(t); });
         if (!k) await coming;
         // ...and down with a crack.
         p.variant = 'lashdown';
