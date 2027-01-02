@@ -1,4 +1,4 @@
-// The displays of a Mac, for the checks that change them (other-displays.mjs starts it).
+// The displays of a Mac, for the check of what becomes of the overlays when those change (displays.mjs starts it).
 //   list <process>             the displays there are, and the windows of that process that are on the screen; and ends
 //   second <width> <height>    adds a display beside the one that is there
 //   size                       gives the main display another size

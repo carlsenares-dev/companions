@@ -267,7 +267,7 @@ export function createPacer({ level, due: dueBy = () => Infinity, ceiling = leve
     } catch (e) { onError(e); }
     const t = now();
     for (const [name, until] of Object.entries(boosts)) if (t < until) wanted = max(wanted, name);
-    current = LEVELS.indexOf(wanted) > LEVELS.indexOf(fastest) ? fastest : wanted;
+    current = wanted === 'fast' ? fastest : wanted;
     const interval = 1000 / fps(current);
     // A steady beat: the next frame is one interval after the last one was due, unless that is
     // already past (then from now), so the average rate stays right on any display. Something

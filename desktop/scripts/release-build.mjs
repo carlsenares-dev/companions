@@ -38,10 +38,14 @@ export function built(system, { product, version }, target = TARGET) {
  * letters at a time (seen with 60 and rustc 1.99; 82 stayed whole). */
 export const IN_PIECES = 64;
 
+/** What only a program built for the live test has in it (src-tauri/src/macos/no_card.rs). */
+export const LIVE_TEST = 'Companions/only the build for the live test can draw its pages without the graphics card/';
+
 // The version string used by Tauri's package_info (lib.rs), including the terminator so
 // that a prerelease or a longer patch number cannot pass as this version.
 function checkProgram(program, bytes, { pubkey, endpoints, version }) {
   if (!bytes.includes(`Companions/version/${version}\0`)) throw new Error(`${program} is not version ${version}`);
+  if (bytes.includes(LIVE_TEST)) throw new Error(`${program} was built for the live test, with what no app may have that people get`);
   if (!pubkey || !bytes.includes(pubkey)) {
     throw new Error(`${program} doesn't have the updater's public key of this configuration in it: it would refuse this release's updates`);
   }

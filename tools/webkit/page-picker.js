@@ -4,6 +4,7 @@
 const { check, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
 const { mountPicker } = await import('/ui/menu/picker.js'), { COLORS } = await import('/ui/menu/css/look.js'), { EVEN, dots, scaleIn } = await import('/ui/menu/pics.js');
 const { sprites } = await import('/ui/portrait.js'), { lookFor } = await import('/engine/skins.js'), { STRINGS } = await import('/ui/strings.js');
+const { readPicture } = await import('/tools/webkit/read-canvas.js');
 const { runtime } = window, { all } = runtime.inspect, MOST = 5, near = (a, b) => Math.abs(a - b) < 1;
 const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
 
@@ -216,17 +217,17 @@ await part('a picture under the pointer', async () => {
   const tile = me.tiles()[1], canvas = tile.querySelector('canvas'), point = (type, pointerType) => tile.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType })), media = window.matchMedia;
   await until(() => canvas.width !== 300, 'its picture');
   window.matchMedia = query => (/reduced-motion/.test(query) ? { matches: false } : media.call(window, query));
-  const still = canvas.toDataURL();
+  const still = readPicture(canvas);
   point('pointerenter', 'touch'); await pause(450);
-  check('a finger moves nobody', '', canvas.toDataURL() === still);
+  check('a finger moves nobody', '', readPicture(canvas) === still);
   const other = await open([320, 300]);
   point('pointerleave', 'touch'); point('pointerenter', 'mouse');
   other.tiles()[0].dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'touch' }));
-  await until(() => canvas.toDataURL() !== still, 'it hops even after a finger leaves another grid');
+  await until(() => readPicture(canvas) !== still, 'it hops even after a finger leaves another grid');
   other.close();
-  await until(() => canvas.toDataURL() !== still, 'it keeps hopping when the other grid closes');
+  await until(() => readPicture(canvas) !== still, 'it keeps hopping when the other grid closes');
   point('pointerleave', 'mouse'); await frames();
-  check('it hops until the pointer leaves its own tile, then it’s as it was', '', canvas.toDataURL() === still);
+  check('it hops until the pointer leaves its own tile, then it’s as it was', '', readPicture(canvas) === still);
   window.matchMedia = media;
   me.close();
 });

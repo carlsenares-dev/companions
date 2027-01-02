@@ -19,8 +19,7 @@
 //!   overlays because they are ordered in later.
 //! - Spaces: on every Space, hidden by Mission Control (transient), never in the window cycle;
 //!   in full-screen apps' Spaces only while "Also in full screen" is on
-//!   (`fullScreenAuxiliary`; off, macOS keeps the overlays out of them). Or in one Space of their own, which doesn't slide
-//!   away when a window goes to full screen (`space.rs`): macOS does nothing of this there, and all of it again once they are out.
+//!   (`fullScreenAuxiliary`; off, macOS keeps the overlays out of them).
 //! - Click-through: `ignoresMouseEvents`. The tracker records the decision under the state lock
 //!   (`want_click_through`); `sync_click_through` applies it on the main thread, as AppKit
 //!   requires, reading the latest decision when it runs there.
@@ -44,11 +43,11 @@ use objc2_app_kit::{
 };
 use objc2_core_foundation::{kCFRunLoopCommonModes, CFRunLoop, CFType};
 use objc2_core_graphics::{kCGDockWindowLevel, CGEventSource, CGEventSourceStateID, CGMouseButton};
-use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSProcessInfo, NSRect, NSSize};
+use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize};
 use serde_json::{json, Value};
 use tauri::{Theme, WebviewWindow, WindowEvent};
 
-use super::{buttons, own_space, watch::Input, Pointer, Rect};
+use super::{buttons, watch::Input, Pointer, Rect};
 
 /// Above the Dock, below everything the system shows over apps (see the top of this file).
 const LEVEL: isize = kCGDockWindowLevel as isize + 1;
@@ -130,9 +129,6 @@ pub struct Native {
     shown: Arc<AtomicBool>,
     /// In full-screen Spaces too ("Also in full screen").
     over_full_screen: Arc<AtomicBool>,
-    /// To be in the overlays' own Space (`space.rs`), and whether it was put there. (That is only changed on the main thread.)
-    own_space: Arc<AtomicBool>,
-    inside: Arc<AtomicBool>,
 }
 
 /// Runs a job with the overlay's panel on the main thread, without waiting for it (at once when called there).
@@ -161,14 +157,7 @@ impl Native {
             input: Input::new(0),
             shown,
             over_full_screen: Arc::new(AtomicBool::new(false)),
-            own_space: Arc::new(AtomicBool::new(false)),
-            inside: Arc::new(AtomicBool::new(false)),
         }
-    }
-
-    /// The same one with a window's number.
-    pub fn numbered(self, number: isize) -> Native {
-        Native { input: Input::new(number), ..self }
     }
 }
 
@@ -280,8 +269,6 @@ pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {
         input: Input::new(ns.windowNumber()),
         shown: Arc::new(AtomicBool::new(true)),
         over_full_screen: Arc::new(AtomicBool::new(false)),
-        own_space: Arc::new(AtomicBool::new(false)),
-        inside: Arc::new(AtomicBool::new(false)),
     })
 }
 
@@ -300,57 +287,21 @@ fn spaces(over_full_screen: bool) -> NSWindowCollectionBehavior {
         | full_screen
 }
 
-/// "Also in full screen": the overlay joins full-screen Spaces (or leaves them), or is in the overlays' own Space (`own`). On the
+/// "Also in full screen": the overlay joins full-screen Spaces (or leaves them). On the
 /// main thread, without waiting for it; the latest wish wins. A shown overlay is ordered in
 /// again, so it appears in (or goes from) the Space in front at once.
-pub fn join_spaces(native: &Native, over_full_screen: bool, own: bool) {
-    native.over_full_screen.store(over_full_screen, Ordering::SeqCst);
-    native.own_space.store(own, Ordering::SeqCst);
+pub fn over_full_screen(native: &Native, on: bool) {
+    native.over_full_screen.store(on, Ordering::SeqCst);
     on_main(native, |n, window| {
-        let own = n.own_space.load(Ordering::SeqCst);
-        // (Before its behavior changes: while it is in there, that says nothing.)
-        if !own {
-            leave_own_space(n, window);
-        }
         let wanted = spaces(n.over_full_screen.load(Ordering::SeqCst));
-        if window.collectionBehavior() != wanted {
-            window.setCollectionBehavior(wanted);
-            if n.shown.load(Ordering::SeqCst) {
-                window.orderFrontRegardless();
-            }
+        if window.collectionBehavior() == wanted {
+            return;
         }
-        if own {
-            enter_own_space(n, window);
-        }
-    });
-}
-
-/// Once, and only a window that is on the screen: one that is hidden now goes in when it shows (`show`).
-fn enter_own_space(n: &Native, window: &NSWindow) {
-    let (Some(mtm), Ok(number)) = (MainThreadMarker::new(), u64::try_from(window.windowNumber())) else { return };
-    if number > 0 && n.shown.load(Ordering::SeqCst) && !n.inside.swap(true, Ordering::SeqCst) {
-        own_space::enter(mtm, number);
-    }
-}
-
-fn leave_own_space(n: &Native, window: &NSWindow) {
-    let (Some(mtm), Ok(number)) = (MainThreadMarker::new(), u64::try_from(window.windowNumber())) else { return };
-    if n.inside.swap(false, Ordering::SeqCst) {
-        own_space::leave(mtm, number);
+        window.setCollectionBehavior(wanted);
         if n.shown.load(Ordering::SeqCst) {
             window.orderFrontRegardless();
         }
-    }
-}
-
-/// The window's number, as the window list has it, from any thread.
-pub fn number(native: &Native) -> Option<u64> {
-    u64::try_from(native.input.id).ok().filter(|&id| id > 0)
-}
-
-/// The version of macOS, its first number.
-pub fn system_version() -> isize {
-    NSProcessInfo::processInfo().operatingSystemVersion().majorVersion
+    });
 }
 
 /// The window server activates an app when one of its windows is clicked, unless the window
@@ -485,9 +436,6 @@ pub fn show(native: &Native) {
     on_main(native, |n, window| {
         if n.shown.load(Ordering::SeqCst) {
             window.orderFrontRegardless();
-            if n.own_space.load(Ordering::SeqCst) {
-                enter_own_space(n, window);
-            }
         } else {
             window.orderOut(None);
         }
