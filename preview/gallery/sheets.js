@@ -275,7 +275,6 @@ import { trial as tartTrial } from '../../engine/abilities/herald.js';
 import { fall as humptyFalls } from '../../engine/abilities/greatfall.js';
 import { lesson as aWordPaid } from '../../engine/abilities/paysextra.js';
 import { share as robinShares } from '../../engine/abilities/robinshare.js';
-import { declares } from '../../engine/abilities/dulcinea.js';
 import { looks as redLooks } from '../../engine/abilities/bigeyes.js';
 import { guess } from '../../engine/abilities/fiftyfifty.js';
 import { neighbors } from '../../engine/abilities/nextdoor.js';
@@ -2133,6 +2132,8 @@ const DOWN = [
     'ahuizotl chicken-hut fox hedgehog recycle-bin goldfish humpty-dumpty panda gopher'],
 ];
 
+const wayDown = design => ownTravel(design).find(name => ability(name)?.down);
+
 // Cupid as his love arrows show him: without his big attack, which has strips of its own.
 const onlyArrows = cupid => ({ ...cupid, fight: { ...cupid.fight, ultra: undefined } });
 
@@ -2365,7 +2366,7 @@ const STRIPS = [
   ...DOWN.map(([id, title, about, who]) => ({
     id: 'down-' + id, title: 'Ways down: ' + title, about, cast: who.split(' '), S: 2, w: 84, h: 116, frames: 14, start: [0, 18], blocks: [[2, 26, 78]],
     rows: ds => Object.values(ds).map(design => ({ design, label: design.name })),
-    run: (g, w) => travelTo(floorSpot(60, w), g, g.me.design.moves.travel.find(name => ability(name).down)),
+    run: (g, w) => travelTo(floorSpot(60, w), g, wayDown(g.me.design)),
   })),
   { id: 'player-calm', title: 'Player skins at rest', S: 3, w: 80, h: 66, frames: 10, start: [0, 29], blocks: [[0, 58, 34]], cast: ['bit'],
     about: 'A slow greeting, a figure that blinks, things found in pockets, a gift, cake and a suit to try on. They cross a short gap crouched and land in a little pool.',
@@ -4472,33 +4473,6 @@ const STRIPS = [
   { ...ACT, id: 'robin-sleep', title: 'Robin Hood asleep', S: 4, w: 48, h: 36, frames: 40, wrap: 8, start: ['floor', 24], cast: ['robin-hood'],
     about: 'Nobody would look for him there. The feather goes up and down.',
     rows: ds => [{ design: ds['robin-hood'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 11000, bed: false }) },
-  // Don Quixote (abilities/quixoteparts.js, droopinglance.js, windmill.js, lanceround.js, vigil.js, helmettest.js, smallgiant.js, dulcinea.js, bigbook.js).
-  { ...ACT, id: 'quixote-windmill', title: 'Don Quixote charges a windmill', S: 3, w: 104, h: 84, frames: 36, wrap: 6, start: ['floor', 26], blocks: [[66, 102, 36]], cast: ['don-quixote'],
-    about: 'A giant, clearly. It picks him up and sets him down one window higher. Won.',
-    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 86, w), g, 'windmill') },
-  { ...ACT, id: 'quixote-walk', title: 'Don Quixote on his way', S: 3, w: 92, h: 34, frames: 20, wrap: 5, start: ['floor', 12], cast: ['don-quixote'],
-    about: 'The lance is too long. It sinks, it bumps, up with it again.',
-    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: (g, w) => travelTo(floorSpot(74, w), g, 'walk') },
-  { ...ACT, id: 'quixote-pest', title: 'Don Quixote and a pest', S: 3, w: 88, h: 34, frames: 30, wrap: 6, start: ['floor', 20], cast: ['don-quixote'],
-    about: 'He charges past it and looks for it. The lance comes round after him.',
-    rows: ds => [{ design: ds['don-quixote'], label: '' }],
-    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('lanceround').attack(g, mite); } } },
-  { ...ACT, id: 'quixote-helmet', title: 'Don Quixote tests his helmet', S: 4, w: 64, h: 36, frames: 30, wrap: 6, start: ['floor', 26], cast: ['don-quixote'],
-    about: 'One blow, one dent. The second blow he thinks over.',
-    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: g => ability('helmettest').idle(g) },
-  { ...ACT, id: 'quixote-giant', title: 'Don Quixote and a small giant', S: 3, w: 92, h: 42, frames: 30, wrap: 6, start: ['floor', 18], cast: ['don-quixote'],
-    about: 'The lance sticks in the ground and lifts him over. The pinwheel turns on.',
-    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: g => ability('smallgiant').idle(g) },
-  { ...ACT, id: 'quixote-lady', title: 'Don Quixote and his lady', S: 4, w: 78, h: 42, frames: 30, wrap: 6, start: ['floor', 20], cast: ['don-quixote', 'duck'],
-    about: 'Today it is the duck. He doesn\'t wait for an answer.',
-    rows: ds => [{ design: ds['don-quixote'], label: 'With a\nfriend', with: [{ design: ds.duck, start: ['floor', 58] }] }, { design: ds['don-quixote'], label: 'Alone' }],
-    run: (g, w, friends) => declares([g, ...friends]) },
-  { ...ACT, id: 'quixote-book', title: 'Don Quixote reads', S: 5, w: 40, h: 32, frames: 30, wrap: 6, start: ['floor', 19], cast: ['don-quixote'],
-    about: 'The golden knight on the cover loses every time. Then he looks at the nearest window.',
-    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: g => ability('bigbook').idle(g) },
-  { ...ACT, id: 'quixote-sleep', title: 'Don Quixote keeps watch', S: 4, w: 44, h: 38, frames: 30, wrap: 6, start: ['floor', 20], cast: ['don-quixote'],
-    about: 'Over his weapons, all night, standing up. He snores.',
-    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 11000, bed: false }) },
   // Red Riding Hood (abilities/wolfparts.js, baddisguise.js, bigeyes.js, wolfride.js, wolfgulp.js, wolfpillow.js).
   { ...ACT, id: 'red-disguises', title: 'Red Riding Hood and the bad disguises', S: 3, w: 76, h: 40, frames: 56, wrap: 8, start: ['floor', 26], longest: 45000, cast: ['red-hood', 'duck', 'bit'],
     about: 'Her grandmother, somebody else, a tree. She knows every time. Trees like cake, too.',
@@ -4696,18 +4670,20 @@ const motionStrip = {
   start: ['floor', 15], run: g => wait(2600, g),
 };
 
-// A row for each of its own ways to travel that the up and down rows don't show (Ares's leap).
+// A row for each of its own ways to travel that the up and down rows don't show (Ares's leap). A second way down that is on one
+// of the sheets of ways down (DOWN), with more room and more pictures, has none here.
 function moreTravelStrips(design) {
   const me = makeCompanion(design, 1), shown = new Set([preferredWay(me, 'up'), preferredWay(me, 'down')]);
-  return ownTravel(design).filter(way => !shown.has(way) && ability(way)?.travel && !ability(way).down).map(way => ({
-    ...TRAVEL_UP, id: `travel-own-${way}`, own: true, title: ability(way).label, about: 'One more way of its own to get somewhere far.',
-    run: (g, w) => travelTo(blockSpot(0, 33, w), g, way),
+  if (DOWN.some(([, , , who]) => who.split(' ').includes(design.id))) shown.add(wayDown(design));
+  return ownTravel(design).filter(way => !shown.has(way) && ability(way)?.travel).map(way => ({
+    ...(ability(way).down ? TRAVEL_DOWN : TRAVEL_UP), id: `travel-own-${way}`, own: true, title: ability(way).label, about: 'One more way of its own to get somewhere far.',
+    run: (g, w) => travelTo(ability(way).down ? floorSpot(44, w) : blockSpot(0, 33, w), g, way),
   }));
 }
 
 // A row for each thing of its own it does now and then while it rests (the capybara grazing). Some need more room than one of its size has in its rows (a tower of
-// boxes, a game's obstacles, a pinwheel to leap over): so many times as large a world.
-const ROOMY = { onemorebox: 2, dinogame: 2, smallgiant: 2 };
+// boxes, a game's obstacles): so many times as large a world.
+const ROOMY = { onemorebox: 2, dinogame: 2 };
 const idleStrips = design => ownIdle(design).filter(name => ability(name)?.idle).map(name => ({
   ...ACT, id: `idle-${name}`, title: ability(name).label, about: 'Something of its own it does now and then.', w: 44, frames: 8, roomy: ROOMY[name],
   hangs: () => !!ability(name).hangs, run: g => ability(name).idle(g),
@@ -4789,10 +4765,6 @@ async function movesSheet(design) {
     // Duke's pointed head and surfboard need room below the timestamps and inside the frame.
     if (design.id === 'duke' && id === 'travel-up') return { ...row, start: ['floor', 12], blocks: [[30, 62, 20]] };
     if (design.id === 'duke' && id === 'travel-down') return { ...row, start: [0, 12], blocks: [[2, 26, 20]] };
-    // Don Quixote runs on past the bug, and his windmill and the lance need headroom at either elevated end.
-    if (design.id === 'don-quixote' && id === 'bug') return { ...row, roomy: 2 };
-    if (design.id === 'don-quixote' && id === 'travel-up') return { ...row, blocks: [[30, 62, 24]] };
-    if (design.id === 'don-quixote' && id === 'travel-down') return { ...row, blocks: [[2, 26, 16]] };
     return row;
   };
   const strips = [...MOVES.map(rowFor),

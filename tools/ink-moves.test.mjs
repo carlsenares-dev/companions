@@ -82,7 +82,7 @@ const CASES = [['byte', 'ice', [2, 0]], ['medusa', 'mosaic', [5, 7]], ['nessie',
   ['jack-o-lantern', 'original', [1, 5], ['lowcandle']], ['jellyfish', 'original', [5, 2], ['heartpulse']],
   ['qubit', 'original', [5, 4], ['slowswirl']], ['sheep', 'original', [5, 6, 'side'], ['tinycloud']],
   ['octopus', 'original', [0, 11], ['spillnoodles']], ['teams', 'original', [5, 1], ['quietchat']],
-  ['wolpertinger', 'original', [1, 0], ['antlershine']], ['don-quixote', 'original', [8, 1], ['helmettest', 'sleep']], ['don-quixote', 'original', [5, 1, 'side'], ['dulcinea']]];
+  ['wolpertinger', 'original', [1, 0], ['antlershine']]];
 const ids = JSON.parse(fs.readFileSync(new URL('../companions/index.json', import.meta.url))), { WHO } = process.env;
 if (WHO) CASES.splice(0, Infinity, ...(WHO === 'all' ? ids.filter(id => load(id).body.art) : WHO.split(',')).map(id => [id, 'original', null]));
 // In these the paint is gone for a while: another letter is shown there (a bit that is off, a light in another color),

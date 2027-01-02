@@ -8,6 +8,7 @@ import { tick, wait, clamp } from '../core.js';
 import { spotPoint, setShape, pulse } from '../companion.js';
 import { upInstead } from '../travel.js';
 import * as fx from '../particles.js';
+import { LOW, toEnd } from './stepoff.js';
 
 const G = 300;                   // gravity, in its pixels per second squared (a dropped companion's)
 const UP = 24;                   // the little leap off, its pixels per second upward
@@ -21,7 +22,11 @@ export default {
     let end = spotPoint(me, spot);
     if (!end) return;
     if (end.y < me.y + 4 * me.s) return upInstead(spot, g, from);
-    const s = me.s, dir = Math.sign(end.x - me.x) || 1;
+    // To the end of what it stands on first, so that it doesn't fall through it.
+    const geo = !me.hurry && !g.duel && end.y - me.y >= LOW * me.s && from?.geom(), side = geo ? await toEnd(from, geo, end, g) : 0;
+    end = spotPoint(me, spot);
+    if (!end) return;
+    const s = me.s, dir = side || Math.sign(end.x - me.x) || 1;
     setShape(me, 'side', 'side', dir);
     await wait(220, g);
     me.target = { ...me.shapes.side, leg: Math.max(1, me.shapes.side.leg - 1), view: 'side', face: dir };   // crouch
@@ -30,12 +35,13 @@ export default {
     p.legs = 'spread';
     // Up a little and down: time to fall from here to there.
     const x0 = me.x, y0 = me.y, h = end.y - y0, T = (UP * s + Math.sqrt((UP * s) ** 2 + 2 * G * s * h)) / (G * s);
-    const t0 = clockNow();
+    // (To a spot further back, under what it stood on, it goes in a bow: over the end first.)
+    const bow = side && (end.x - x0) * side < 14 * s ? x0 + side * 22 * s - (x0 + end.x) / 2 : 0, t0 = clockNow();
     for (;;) {
       await tick(g);
-      const t = Math.min(T, (clockNow() - t0) / 1000);
+      const t = Math.min(T, (clockNow() - t0) / 1000), u = clamp(t / T, 0, 1);
       end = spotPoint(me, spot) || end;
-      me.x = x0 + (end.x - x0) * clamp(t / T, 0, 1);
+      me.x = x0 + (end.x - x0) * u + 2 * u * (1 - u) * bow;
       me.y = Math.min(end.y, y0 - UP * s * t + 0.5 * G * s * t * t);
       if (t >= T) break;
     }
