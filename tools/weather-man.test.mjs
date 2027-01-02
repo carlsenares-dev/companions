@@ -1144,7 +1144,7 @@ const MOMENTS = {
 };
 for (const [moment, isThere] of Object.entries(MOMENTS)) test(`asked for a snowman, ended in the middle by whatever may: ${moment}`, async () => {
   const pair = ['clawd', 'bit'], ends = { ...Object.fromEntries(['picked up', 'sent off', 'the window closed', 'the snow off'].map(cut => [cut, () => CUTS[cut](...pair)])),
-    'another Show me': async () => { desk.runtime.showMe.play('bit', 'poppixel'); await desk.play(40); } };
+    'another Show me': async () => { desk.runtime.showMe.play('bit', 'think'); await desk.play(40); } };
   for (const [why, does] of Object.entries(ends)) {
     await page(pair);
     const it = asks('clawd', { with: 'bit', what: 'snowman' });

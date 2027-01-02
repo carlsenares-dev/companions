@@ -41,8 +41,7 @@ export default {
       await animate(1950, g, t => settle(easeInOut(t)));
       p.eyes = 'closed';
       await animate(4300, g, t => {
-        const lean = Math.sin(Math.PI * t) ** 2, { x, y } = stood.at();
-        Object.assign(shell, { x: x - dir * back * me.s, y });   // (what it stands on may be moved meanwhile)
+        const lean = Math.sin(Math.PI * t) ** 2;
         tip(me, -dir * (0.03 + 0.1 * lean));
         me.jump += me.s;
         p.armR = 1.45 + 0.3 * lean;

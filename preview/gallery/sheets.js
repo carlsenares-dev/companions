@@ -222,6 +222,8 @@ import { sentOut } from '../../engine/abilities/littlehelpers.js';
 import { asking } from '../../engine/abilities/mayi.js';
 import { peekaboo } from '../../engine/abilities/nobodyatall.js';
 import { watching } from '../../engine/abilities/lookintoit.js';
+import { turned } from '../../engine/abilities/runsout.js';
+import { early } from '../../engine/abilities/earlyforonce.js';
 import { lookingFor } from '../../engine/abilities/findpip.js';
 import { saved } from '../../engine/abilities/savepoint.js';
 import { speakerPixels, standPixels } from '../../engine/party-props.js';
@@ -2187,23 +2189,8 @@ const QUIET = [
   ['rest-figures', 'Having a rest: figures',
     [['scream', 'earsfree'], ['pinocchio', 'nosesand'], ['poseidon', 'shoreseat'], ['red-hood', 'cakebreak'], ['kasa-obake', 'finedrizzle'], ['anansi', 'catscradle'],
     ['cthulhu', 'feelerstroke'], ['kratt', 'bucketshine']], REST],
-  ['rest-screen', 'Having a rest: born on a screen',
-    [['bit', 'softspread'], ['byte', 'backtoback'], ['qubit', 'slowswirl'], ['voxel', 'edgerock'], ['glyph', 'italics'], ['lag', 'lateyawn'],
-    ['loose-shadow', 'eveningshadow'], ['explorer', 'airpapers'], ['recycle-bin', 'oldnews'], ['paint', 'paintsunset'], ['floppy', 'dustpuff'], ['odd-sock', 'warmradiator']], REST],
-  ['rest-more-apps', 'Having a rest: more apps, and mascots',
-    [['clippy', 'straightwire'], ['discord', 'bubbleseat'], ['clock', 'halfpastsix'], ['vscode', 'foldaway'], ['duo', 'owlturn'], ['obsidian', 'slowfacets'],
-    ['teams', 'quietchat'], ['notion', 'moontodo'], ['ziggy', 'warmpatch'], ['camelia', 'slowwings'], ['lisp-alien', 'flaglean']], REST],
-  ['rest-more-animals', 'Having a rest: more animals',
-    [['dog', 'chinonball'], ['fox', 'eartwist'], ['hedgehog', 'bellywiggle'], ['otter', 'bellypebble'], ['red-panda', 'branchflop'], ['pig', 'postrub'],
-    ['sheep', 'tinycloud'], ['chicken', 'dustbath'], ['octopus', 'spillnoodles'], ['hermit-crab', 'outofshell'], ['jellyfish', 'heartpulse'], ['axolotl', 'toeplay']], REST],
-  ['rest-more-figures', 'Having a rest: more figures',
-    [['elf', 'shoeout'], ['krampus', 'furcomb'], ['gingerbread', 'milkfeet'], ['jack-o-lantern', 'lowcandle'], ['ghost', 'pegged'], ['lucky-cat', 'pawdown'],
-    ['nota-bot', 'untick'], ['humpty-dumpty', 'wallsit'], ['nutcracker', 'atease'], ['sherlock', 'bubblepipe'], ['frankenstein', 'holdsflower']], REST],
-  ['rest-tales', 'Having a rest: out of old tales',
-    [['robin-hood', 'hatnap'], ['mona-lisa', 'windowsill'], ['artemis', 'newfletching'], ['cupid', 'cloudbelly'], ['persephone', 'wreath'], ['baku', 'dreamcrumb'],
-    ['jiangshi', 'armssink'], ['wolpertinger', 'antlershine'], ['chicken-hut', 'soupsteam'], ['ahuizotl', 'tailpat']], REST],
 ];
-const quietStrips = QUIET.map(([id, title, list, about = 'In a calm mode they do things of their own, too, only softly: nothing jumps out, nobody else is in it, and it is soon over.']) => ({ S: 4, w: /^rest-.*(animals|tales)$/.test(id) ? 52 : 40, h: 36, frames: 12, start: ['floor', 20], mode: 'ambient', longest: 25000, id: `quiet-${id}`, title,
+const quietStrips = QUIET.map(([id, title, list, about = 'In a calm mode they do things of their own, too, only softly: nothing jumps out, nobody else is in it, and it is soon over.']) => ({ S: 4, w: id === 'rest-animals' ? 52 : 40, h: 36, frames: 12, start: ['floor', 20], mode: 'ambient', longest: 25000, id: `quiet-${id}`, title,
   cast: [...new Set(list.map(([who]) => who))], about,
   rows: ds => list.map(([who, thing]) => ({ design: ds[who], label: ds[who].name, setup: me => { me.stripMove = thing; } })), run: g => ability(g.me.stripMove).idle(g) }));
 
@@ -3705,6 +3692,34 @@ const STRIPS = [
   { ...ACT, id: 'lull-sleep', title: 'Lull cools down', S: 4, w: 34, h: 32, frames: 20, wrap: 10, start: ['floor', 16], cast: ['lull'],
     about: 'Its light goes out and everything sinks. Now and then a dream comes loose. Then the light flickers on.',
     rows: ds => [{ design: ds.lull, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 14000, bed: false }) },
+  // Trickle, an hourglass (abilities/runningsand.js, endoverend.js, sandstream.js, quicksand.js, timeoff.js, runsout.js, stuckgrain.js, earlyforonce.js, grainbygrain.js).
+  { ...ACT, id: 'hourglass-walk', title: 'Trickle walks', S: 3, w: 84, h: 28, frames: 20, wrap: 5, start: ['floor', 12], cast: ['hourglass'],
+    about: 'Over its own edge, flat on its side and up on its head. Its face slips through the neck and is on top again, and so is the sand.',
+    rows: ds => [{ design: ds.hourglass, label: '' }], run: (g, w) => travelTo(floorSpot(70, w), g, 'walk') },
+  { ...ACT, id: 'hourglass-stream', title: 'Trickle runs off, upward', S: 3, w: 84, h: 66, frames: 20, wrap: 5, start: ['floor', 16], blocks: [[44, 82, 22]], cast: ['hourglass'],
+    about: 'Its lid comes apart first, and all of it goes up as a thin stream of sand. Up there it runs in again, from the bottom up.',
+    rows: ds => [{ design: ds.hourglass, label: '' }], run: (g, w) => travelTo(blockSpot(0, 62, w), g, 'sandstream') },
+  { ...ACT, id: 'hourglass-runsout', title: "Trickle's sand runs out", S: 4, w: 62, h: 46, frames: 30, wrap: 6, start: ['floor', 34], longest: 30000, cast: ['hourglass', 'bit'],
+    about: 'Time flies, until the last grain is through. Then it hangs there, and the ball too. A friend turns it over, and all of it goes backwards.',
+    rows: ds => [{ design: ds.hourglass, label: `With\n${ds.bit.name}`, with: [{ design: ds.bit, start: ['floor', 9] }] }, { design: ds.hourglass, label: 'Alone' }],
+    run: (g, w, [friend]) => (friend ? turned([g, friend]) : ability('runsout').idle(g)) },
+  { ...ACT, id: 'hourglass-stuck', title: 'Trickle: one grain too big', S: 5, w: 24, h: 26, frames: 30, wrap: 10, start: ['floor', 12], longest: 30000, cast: ['hourglass'],
+    about: 'It knocks, it shakes, it goes and has a look, it pushes. Pop. And then there is a purple one.',
+    rows: ds => [{ design: ds.hourglass, label: '' }], run: g => ability('stuckgrain').idle(g) },
+  { ...ACT, id: 'hourglass-early', title: 'Early for once', S: 3, w: 104, h: 42, frames: 40, wrap: 5, start: ['floor', 14], longest: 40000, cast: ['hourglass', 'white-rabbit'],
+    about: 'He is late, and off he runs. It turns over, and he runs all the way back. Now he has time, and no idea what one does with it. Without him there is a leaf.',
+    rows: ds => [{ design: ds.hourglass, label: `With\n${ds['white-rabbit'].name}`, with: [{ design: ds['white-rabbit'], start: ['floor', 36] }] }, { design: ds.hourglass, label: 'Alone' }],
+    run: (g, w, [friend]) => (friend ? early([g, friend]) : ability('earlyforonce').idle(g)) },
+  { ...ACT, id: 'hourglass-grains', title: 'Trickle watches the last grains', S: 5, w: 24, h: 26, frames: 30, wrap: 10, start: ['floor', 12], longest: 30000, cast: ['hourglass'],
+    about: 'Each has a color of its own and runs down over the last one. The last of them waits until it shuts its eyes.',
+    rows: ds => [{ design: ds.hourglass, label: '' }], run: g => ability('grainbygrain').idle(g) },
+  { ...ACT, id: 'hourglass-bug', title: 'Trickle puts a bug in order', S: 4, w: 66, h: 42, frames: 28, wrap: 7, start: ['floor', 16], longest: 30000, cast: ['hourglass'],
+    about: 'It comes down over the bug and turns itself over. The bug sinks in the sand, and out of the neck it comes sorted by color.',
+    rows: ds => [{ design: ds.hourglass, label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('quicksand').attack(g, mite); } } },
+  { ...ACT, id: 'hourglass-sleep', title: 'Trickle takes time off', S: 4, w: 34, h: 38, frames: 20, wrap: 10, start: ['floor', 17], cast: ['hourglass'],
+    about: 'On its side the sand lies still, so no time goes by, and the z’s stay where they are. When it gets up they go on.',
+    rows: ds => [{ design: ds.hourglass, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 9000, bed: false }) },
   // Clawd, who wants to help with all its heart (abilities/noodling.js, headfull.js, littlehelpers.js, todosteps.js, mayi.js).
   { ...ACT, id: 'clawd-noodling', title: 'Clawd thinks very, very hard', S: 4, w: 46, h: 38, frames: 40, wrap: 10, start: ['floor', 23], longest: 40000, cast: ['clawd'],
     about: 'Its body does what the word over its head says. Then it has it: one tiny step to the side, and one back. Now and then it takes all its colors to get there.',
