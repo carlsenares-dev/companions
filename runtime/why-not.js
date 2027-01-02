@@ -3,8 +3,8 @@
 // It works on a runtime that never starts. What it takes and gives: runtime/README.md.
 import { EVENTS, attackMoves, attacksOn, can, eventOf, forEveryone, offFor, ownTravel, possible, readyTravel, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
-import { rankOf } from '../engine/mode-trips.js';
-import { smallWay } from '../engine/mode-steps.js';
+import { hasOwn, rankOf } from '../engine/mode-trips.js';
+import { quietWay, smallWay } from '../engine/mode-steps.js';
 import { STILL, keepsStill, pace } from '../engine/activity.js';
 import { asChosen } from '../engine/settings.js';
 import { modeOf, order, screenMode } from '../engine/modes.js';
@@ -46,8 +46,10 @@ export function createWhyNot({ all, isReady, snowsIn }) {
   // (In Ambient it goes in steps, by those of its own ways that are small enough: engine/mode-steps.js.)
   function waysBack(me, chosen) {
     const { design } = me, own = ownTravel(design).filter(id => can(chosen, id) && ability(id)?.travel && !ability(id).down);
-    const general = GENERAL_WAYS.up.map(([id]) => id).filter(id => can(chosen, id) || chosen.does[id] !== false && !design.moves?.no?.includes(id));
-    const ranks = new Map([...own, ...general].map(id => [id, rankOf(id, sizeOf(me, { id }))])), first = Math.min(...ranks.values());
+    const general = GENERAL_WAYS.up.map(([id]) => id).filter(id => can(chosen, id) || !hasOwn(me) && chosen.does[id] !== false && !design.moves?.no?.includes(id));
+    const quiet = quietWay(chosen).name, ranks = new Map([...own, ...general].map(id => [id, rankOf(id, sizeOf(me, { id }))]));
+    if (hasOwn(me) && !(Math.min(...ranks.values()) <= 2)) return [quiet];
+    const first = Math.min(...ranks.values());
     return [...ranks.keys()].filter(id => ranks.get(id) === first);
   }
 

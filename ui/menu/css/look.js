@@ -221,6 +221,8 @@ export default `${plates(PLATES, SMALL, PRESSED)}
 @container menu (width < 900px) { &.tree { --list-end: 4px; --name-room: 34cqw; } }
 @container menu (width < 700px) { &.tree { --name-room: 60cqw; } }
 @container menu (height < 620px) { &.tree { --stage-high: 37.4cqh; --tabs-high: 36px; --text-name: 34px; } }
+/* (a small window beside one's work: what can be changed has more room than the picture) */
+@container menu (width < 700px) and (height < 620px) { &.tree { --stage-high: 27cqh; } }
 /* (with the system's few colors a ground is hardly another one: what somebody writes in, and what is said, has a frame) */
 @media (forced-colors: active) { &, & * { forced-color-adjust: none; } & :is(.search, .naming, .name-field, .notice, .note) { --frame: var(--ink); } }
 `;

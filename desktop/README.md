@@ -86,6 +86,7 @@ those a newer version brings are New) and `panel.used`; `panel.colors`, `panel.l
 own (`mode`, the screen's mode, `mode.<id>` one companion's own, and `desktop.modesBegun`: The modes, below; `desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
 `desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.lessFlashing` (`true` when switched on: Less flashing, `engine/less-flashing.js`), `desktop.alive` (a saved pause, left unread), `desktop.hinted`, `desktop.flashingTold` (that the notice about flashing light was on screen: First start, below),
 `desktop.look` (the settings window's title bar and ground, JSON, written by the app only: The settings window),
+`desktop.settingsSize` (the size somebody gave the settings window, such as `380x560`, written by the app only),
 on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
 `desktop.axOffered` and `desktop.axGiven` (the Accessibility permission: what became of offering it, and that it was given
 once: On macOS, The offer), `desktop.picturesAllowed` (that macOS let this copy of the app open the desktop's pictures:
@@ -579,7 +580,7 @@ Known limits of what is kept:
   companion offers the Accessibility permission once, a few minutes later (On macOS, below).
   After the hint, and once also for who has had the app before, one of them says that some animations contain flashing light and
   that "Less flashing" is in Settings (`panel::FLASHING_NOTICE`, `app/notice.js`): when somebody is at the computer, in a bubble with a
-  button, "Got it", that stays until somebody clicks it, or anywhere on the bubble or on whoever says it. That click does nothing else, and it
+  button, "Close", that stays until somebody clicks it, or anywhere on the bubble or on whoever says it. That click does nothing else, and it
   alone is remembered (`desktop.flashingTold`). If the companion is picked up, loses its window or leaves the screen before, the next one that is
   free says it: on the primary monitor, or on another one while nobody is there (`State::says_notice` in `overlay/mod.rs`). The offer and the weather's hint about snowballs wait for it during its first minute; then they come from another companion.
 - **Monitors coming and going.** When a monitor is added or removed or changes position or scale,
