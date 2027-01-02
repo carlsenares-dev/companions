@@ -12,7 +12,8 @@
 import { clockNow } from '../clock.js';
 import { env, clamp, lerp, rand, pick, wait, animate, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse, spotPoint, spotScale } from '../companion.js';
-import { hopTo, baseOf } from '../travel.js';
+import { baseOf } from '../travel.js';
+import { stepOver } from './aboard.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { chariotProp, ride, roughLength } from './chariot.js';
@@ -91,7 +92,7 @@ export default {
       // Aboard.
       p.eyes = dir > 0 ? 'right' : 'left';
       setShape(me, 'side', 'side', dir);
-      await hopTo(() => ({ x: c.x, y: c.y }), g);
+      await stepOver(g, c, true, () => ({ x: c.x, y: c.y }));
       setShape(me, 'side', 'side', dir);
       me.moving = true;
       c.reins = true;
@@ -107,7 +108,7 @@ export default {
       me.bob = 0; p.tail = 0; me.rot = 0;
       c.reins = false;
       // Down onto the spot.
-      await hopTo(() => spotPoint(me, spot), g, spotScale(me, spot));
+      await stepOver(g, c, false, () => spotPoint(me, spot), spotScale(me, spot));
       setShape(me, 'side', 'side', dir);
       p.eyes = dir > 0 ? 'right' : 'left';
       // The earth splits open ahead, and the team plunges down into it.

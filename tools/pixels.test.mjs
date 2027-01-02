@@ -1,5 +1,5 @@
 // Painting pixels (blit in engine/pixels.js): those of one color side by side go down as one rectangle, and what is
-// seen stays the same, square by square.
+// seen stays the same, square by square. On a turned canvas they go down as one picture.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { designs, ids } from './lib/live.mjs';
@@ -43,9 +43,46 @@ test('where the edges between pixels are soft, every pixel is painted by itself'
   alone({ s: 3.5 });
   alone({ s: 3 }, { ...STRAIGHT, a: 1.25, d: 1.25 });
   alone({}, { ...STRAIGHT, e: 0.5 });
-  alone({}, { a: 0, b: 1, c: -1, d: 0, e: 0, f: 0 });
   assert.equal(painted([[0.5, 0, '#111111'], [1.5, 0, '#111111']]).boxes.length, 2);
   assert.equal(painted(row, {}, { ...STRAIGHT, a: 2, d: 2, e: 7 }).boxes.length, 1, 'twice as fine a screen has whole pixels too');
+});
+
+// A turned canvas that keeps what is done to it, and the spare one, which keeps its rectangles and every size it is given.
+const turned = (angle, by = 1) => ({ a: by * Math.cos(angle), b: by * Math.sin(angle), c: -by * Math.sin(angle), d: by * Math.cos(angle), e: 300, f: 200 });
+const sheet = { ...paper(STRAIGHT), clearRect() { this.boxes = []; } }, sizes = [];
+const spare = { w: 300, h: 150, getContext: () => sheet, get width() { return this.w; }, set width(v) { sizes.push(this.w = v); }, get height() { return this.h; }, set height(v) { sizes.push(this.h = v); } };
+function putDown(draw, matrix) {
+  const { createElement } = document, ctx = { ...paper(matrix), pictures: [], save() {}, restore() {}, drawImage(from, ...to) { assert.equal(from, spare); this.pictures.push(to); } };
+  document.createElement = () => spare;
+  try { draw(ctx); } finally { document.createElement = createElement; }
+  return ctx;
+}
+
+test('on a turned canvas the squares go down as one picture, painted upright first: no soft edge between any two', () => {
+  const art = [[-1, -2, '#111111'], [0, -2, '#111111'], [-1, -1, '#222222'], [0, -1, '#33333380'], [2, 0, '#111111']], boxes = k => [['#111111', 0, 0, 2 * k, k], ['#222222', 0, k, k, k], ['#33333380', k, k, k, k], ['#111111', 3 * k, 2 * k, k, k]];
+  // (A screen twice as fine, one that is a quarter finer and one where things are drawn smaller: whole pixels for a square each time, never fewer than it covers.)
+  for (const [by, k] of [[1, 3], [2, 6], [1.25, 4], [0.5, 2], [0, 1]]) for (const angle of [0.3, Math.PI / 2, -2, 1e-9]) {
+    const ctx = putDown(to => blit(art, 10.4, 19.6, 3, 700, null, null, to), by ? turned(angle, by) : { ...turned(angle), a: 0, b: 1e-9, c: 0, d: 0 });
+    assert.deepEqual(ctx.boxes, [], `${by}, ${angle}: no square by itself`);
+    assert.deepEqual(ctx.pictures, [[10 - 3, 20 - 6, 12, 9]], 'where they were');
+    assert.equal(ctx.imageSmoothingEnabled, true);
+    assert.deepEqual([spare.width, spare.height], [4 * k, 3 * k]);
+    assert.deepEqual(sheet.boxes, boxes(k));
+  }
+  assert.deepEqual(putDown(to => blit([], 0, 0, 3, 0, null, null, to), turned(1)).pictures, [], 'nothing to paint');
+  // Squares between two whole ones have room, and lie where they did.
+  const between = putDown(to => blit([[0.5, -0.5, '#111111'], [1.5, -0.5, '#222222']], 0, 0, 4, 0, null, null, to), turned(0.3));
+  assert.deepEqual([between.pictures, sheet.boxes], [[[0, -4, 12, 8]], [['#111111', 2, 2, 4, 4], ['#222222', 6, 2, 4, 4]]]);
+});
+
+test('turned, a tint and the colors of a look count as they do upright, and the same picture again gives the canvas no new size', () => {
+  const look = { color: (tag, c) => (c ? '#aaaaaa' : '#bbbbbb00') }, art = [[0, 0, '@B'], [1, 0, '@B'], [2, 0, 'E']], tint = color => color.replace('a', 'f');
+  const upright = painted(art, { x: 0, y: 0, look, tint }).boxes;
+  putDown(to => blit(art, 0, 0, 4, 700, look, tint, to), turned(1));
+  assert.deepEqual(sheet.boxes, upright);
+  sizes.length = 0;
+  putDown(to => { blit(art, 0, 0, 4, 700, look, tint, to); blit(art, 50, 0, 4, 700, look, tint, to); }, turned(2));
+  assert.deepEqual([sizes, sheet.boxes], [[], upright], 'and nothing is left of the one before');
 });
 
 test('every companion looks the same painted either way, with far fewer rectangles', () => {

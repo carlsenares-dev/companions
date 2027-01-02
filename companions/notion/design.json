@@ -76,6 +76,40 @@
           ],
           "eyes": [[7, 2]]
         }
+      },
+      "left": {
+        "art": [
+          ".TTTTTTT.",
+          "DTTTTTTTT",
+          "DdWWWWeeW",
+          "DdWWWWeeW",
+          "DdWWWWWWW",
+          "DdWKWWWKW",
+          "DdWKWWKKW",
+          "DdWKWKWKW",
+          "DdWKKWWKW",
+          "DdWKWWWKW",
+          ".dWWWWWWW",
+          "..sssssss"
+        ],
+        "sized": {
+          "10x11": {
+            "art": [
+              ".TTTTTTTT.",
+              "DTTTTTTTTT",
+              "DdWWWWWeeW",
+              "DdWWWWWeeW",
+              "DdWWKWWWKW",
+              "DdWWKWWKKW",
+              "DdWWKWKWKW",
+              "DdWWKKWWKW",
+              "DdWWKWWWKW",
+              ".dWWWWWWWW",
+              "..ssssssss"
+            ],
+            "eyes": [[7, 2]]
+          }
+        }
       }
     },
     "fit": "careful",
@@ -137,7 +171,8 @@
     "travel": ["notiondrag", "dragblock"],
     "attack": "notiontodo",
     "sleep": "notionnap",
-    "idle": ["notionslash", "notionblocks", "notiontodo", "notionshare"]
+    "idle": ["notionslash", "notionblocks", "notiontodo", "notionshare", "moontodo"],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   },
   "outfits": ["head", "body"],
   "evil": { "colors": { "K": "#982E38" }, "eyes": { "white": "#FF685B", "iris": "#FF342F" } },

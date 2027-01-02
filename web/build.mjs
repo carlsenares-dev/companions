@@ -65,7 +65,7 @@ const version = (await fs.readFile(path.join(WEB, 'embed.js'), 'utf8')).match(/e
 if (version !== pkg.version) { console.error(`embed.js says version ${version}, package.json ${pkg.version}.`); process.exit(1); }
 
 const licenseTexts = licenses();                 // (stops here when one is missing)
-// Two fields of a design need code of their own (engine/careful.js), and few companions have one of them: the script has
+// Four fields of a design need code of their own (engine/careful.js), and few companions have one of them: the script has
 // WITHOUT_CARE instead (web/parts.mjs).
 const CARE = 'engine/careful.js';
 // What the snow of a page brings (web/snow.js), and what of it the script has something in its place for that passes on to it.
@@ -150,6 +150,9 @@ const notYours = ({ importer, resolveDir, path: file }) => {
 // The sky windows (engine/skywindows.js), for whoever goes that way: the script has SKY_LATER in their place.
 const SKY = 'engine/skywindows.js', SKY_LATER = path.join(WEB, 'sky-later.js');
 addPart('sky', `export * from './${SKY}';`);
+// What sunglasses are made of (engine/sunglasses.js), for whoever puts some on: the script has GLASSES_LATER in its place.
+const GLASSES = 'engine/sunglasses.js', GLASSES_LATER = path.join(WEB, 'sunglasses-later.js');
+addPart('sunglasses', `export * from './${GLASSES}';`);
 // The bugs and glitches (engine/pestkinds.js), for whoever meets one: the script has PESTS_LATER in their place.
 const PESTS = 'engine/pestkinds.js', PESTS_LATER = path.join(WEB, 'pests-later.js');
 addPart('pests', `export * from './${PESTS}';`);
@@ -179,7 +182,7 @@ addPart('snow', "export * from './web/snow.js';");
 
 // Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js,
 // together-source.js, showme-source.js and paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
-// engine/paint.js, skywindows.js, pestkinds.js, pointer-play.js and generalways.js, for what is LEFT_OUT and for the table of reaches.
+// engine/paint.js, skywindows.js, sunglasses.js, pestkinds.js, pointer-play.js and generalways.js, for what is LEFT_OUT and for the table of reaches.
 // Both passes see the same runtime. The website has no editor or monitor
 // transfers, and only needs the jetpack the companions actually use.
 const scriptDefines = { 'import.meta.url': JSON.stringify('about:invalid'), 'import.meta.companionsEmbed': 'true', 'import.meta.companionsModes': 'true' };
@@ -191,6 +194,7 @@ const loaders = sources => ({
     b.onResolve({ filter: /[\\/]wander\.js$/ }, a => (a.importer === path.join(ROOT, 'engine/acts.js') ? { path: path.join(WEB, 'wander-later.js') } : null));
     b.onResolve({ filter: /[\\/]paint\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PAINT) ? { path: PAINT_LATER } : null));
     b.onResolve({ filter: /[\\/]skywindows\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, SKY) ? { path: SKY_LATER } : null));
+    b.onResolve({ filter: /[\\/]sunglasses\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, GLASSES) ? { path: GLASSES_LATER } : null));
     b.onResolve({ filter: /[\\/]pestkinds\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PESTS) ? { path: PESTS_LATER } : null));
     b.onResolve({ filter: /[\\/]pointer-play\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, POINTER) ? { path: POINTER_LATER } : null));
     b.onResolve({ filter: /[\\/]generalways\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, GENERAL) ? { path: WAYS_LATER } : null));
@@ -564,6 +568,7 @@ console.log(`the size and draw rules ${kB(partSize('modes')).trim()} gzip, loade
 console.log(`the fights ${kB(partSize('fights')).trim()} gzip with what they share, loaded when one is due`);
 console.log(`parties, dancing and file basketball ${kB(partSize('together')).trim()} gzip, loaded when one is due`);
 console.log(`what plays a Show me ${kB(partSize('showme')).trim()} gzip with what it shares, loaded with the first one or the menu`);
+console.log(`what sunglasses are made of ${kB(partSize('sunglasses')).trim()} gzip, loaded when somebody puts some on`);
 console.log(`the sky windows ${kB(partSize('sky')).trim()} gzip, loaded when somebody would go that way`);
 console.log(`the bugs and glitches ${kB(partSize('pests')).trim()} gzip, loaded when the first one is due`);
 console.log(`the pointer play ${kB(partSize('pointer')).trim()} gzip with its helpers, loaded with the first invitation`);
