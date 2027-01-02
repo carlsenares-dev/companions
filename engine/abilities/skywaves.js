@@ -60,13 +60,11 @@ export function ringsProp(me, { dir = 0, far = 31, from = () => mouthOf(me), dow
       const t = (now - q.t0) / 900, r = 3 + (far - 3) * t, step = (down ? 0.8 : 1.5) / r, spread = down ? 0.78 : o.dir ? 0.62 : Math.PI;
       ctx.globalAlpha = a0 * (down ? 1 : 0.8) * (1 - t) * Math.min(1, t * 8);
       ctx.fillStyle = q.k % 2 ? '#3F6CA8' : '#E9702B';
-      if (down) ctx.beginPath();
       for (let a = -spread; a < spread; a += step) {
         const w = r + 0.9 * Math.sin(a * 9 + now / 70 + q.k), x = Math.cos(a) * w * (o.dir || 1), y = Math.sin(a) * w;
-        if (down) ctx.rect(Math.round(mouth.x + y * s), Math.round(Math.min(mouth.y + x * s, floor - 2 * s)), s, 2 * s);
+        if (down) ctx.fillRect(Math.round(mouth.x + y * s), Math.round(Math.min(mouth.y + x * s, floor - 2 * s)), s, 2 * s);
         else ctx.fillRect(q.x + x * s, q.y + y * s, s * 0.8, s * 0.8);
       }
-      if (down) ctx.fill();   // (in one piece: where two squares overlap, a see-through one would be darker)
     }
     ctx.restore();
     if (!o.on && !o.list.length) props.delete(o);
