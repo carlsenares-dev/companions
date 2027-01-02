@@ -93,21 +93,21 @@ for (const [what, id] of [['one for now and then', HOP], ['a dance', SWAY]]) tes
   assert.deepEqual([can(bit, NAME), kept(live).does, playing(live)], [false, off, [HOP, SWAY]], 'off, and there all the same');
   // Deleted; something else is saved meanwhile; and brought back.
   runtime.setOwn('bit', { animations: [] });
-  runtime.setCompanion('bit', { size: 2, does: { ...runtime.getCompanion('bit').does, lounge: false } });
-  assert.deepEqual(kept(live).does, { ...off, lounge: false });
+  runtime.setCompanion('bit', { size: 2, does: { ...runtime.getCompanion('bit').does, 'party.join': false } });
+  assert.deepEqual(kept(live).does, { ...off, 'party.join': false });
   runtime.setOwn('bit', { animations: ALL });
-  assert.deepEqual([can(bit, NAME), can(bit, 'lounge')], [false, false]);
+  assert.deepEqual([can(bit, NAME), can(bit, 'party.join')], [false, false]);
   runtime.setCompanion('bit', { does: { ...runtime.getCompanion('bit').does, [NAME]: true } });
-  assert.deepEqual([can(bit, NAME), kept(live).does], [true, { lounge: false }], 'on is what it is by itself, so nothing is kept of it');
+  assert.deepEqual([can(bit, NAME), kept(live).does], [true, { 'party.join': false }], 'on is what it is by itself, so nothing is kept of it');
 }));
 
 test('of the switches of files that are not here only those of its own are kept, off, and the last hundred', () => page(live => {
   const { runtime } = live, nameOf = (n, id = 'bit') => playName({ id }, { id: madeId(n) });
-  runtime.setCompanion('bit', { does: { [nameOf(1)]: true, [nameOf(2)]: false, [nameOf(3, 'cat')]: false, 'bit.my-1': false, bit: false, [madeId(4)]: false, [nameOf(5)]: 'no', [nameOf(6)]: null, lounge: false, nothing: false } });
-  assert.deepEqual(kept(live).does, { [nameOf(2)]: false, lounge: false });
-  runtime.setCompanion('bit', { does: Object.fromEntries([['lounge', false], ...Array.from({ length: 130 }, (_, n) => [nameOf(n + 1), false]), ['nap', false]]) });
+  runtime.setCompanion('bit', { does: { [nameOf(1)]: true, [nameOf(2)]: false, [nameOf(3, 'cat')]: false, 'bit.my-1': false, bit: false, [madeId(4)]: false, [nameOf(5)]: 'no', [nameOf(6)]: null, 'party.join': false, nothing: false } });
+  assert.deepEqual(kept(live).does, { [nameOf(2)]: false, 'party.join': false });
+  runtime.setCompanion('bit', { does: Object.fromEntries([['party.join', false], ...Array.from({ length: 130 }, (_, n) => [nameOf(n + 1), false]), ['nap', false]]) });
   const { does } = kept(live), names = Object.keys(does);
-  assert.deepEqual([names.length, names[0], names[1], names.at(-2), names.at(-1)], [102, 'lounge', nameOf(31), nameOf(130), 'nap']);
+  assert.deepEqual([names.length, names[0], names[1], names.at(-2), names.at(-1)], [102, 'party.join', nameOf(31), nameOf(130), 'nap']);
 }));
 
 test('whatever a stranger or another app has saved as plays, the companion is there and what can be read of it counts', async () => {
@@ -131,11 +131,11 @@ test('a companion nobody made anything for is the very design it was, and only t
     assert.equal(all[id].design, runtime.baseOf(id));
     runtime.setOwn(id, { skins: [], animations: [] });
     runtime.setOwn(id, {});
-    runtime.setCompanion(id, { size: 1, does: { lounge: false } });
+    runtime.setCompanion(id, { size: 1, does: { 'party.join': false } });
     assert.equal(all[id].design, runtime.baseOf(id));
     assert.ok(!('plays' in all[id].design));
   }
-  assert.equal(live.saved.get('companion.bit'), '{"skin":"original","paint":{},"outfit":{"body":"none","head":"none"},"size":1,"activity":null,"parachute":{"color":"match","pattern":"plain"},"plays":{},"does":{"lounge":false}}');
+  assert.equal(live.saved.get('companion.bit'), '{"skin":"original","paint":{},"outfit":{"body":"none","head":"none"},"size":1,"activity":null,"parachute":{"color":"match","pattern":"plain"},"plays":{},"does":{"party.join":false}}');
   assert.deepEqual(own({ changes }), []);
 }, { ids: ['bit', 'cat'] }));
 
@@ -163,7 +163,7 @@ test('what no animation asks is no reason to lay anything in: the design stays t
   runtime.setOwn('bit', { animations: ALL, skins: [paintedOf(BIT, 50)] });
   runtime.setCompanion('bit', { plays: PICKS });
   const { design } = bit, told = own(live).length;
-  for (const next of [{ size: 2 }, { skin: ONE }, { skin: 'gold' }, { activity: 'calm' }, { outfit: { head: 'crown' } }, { does: { lounge: false } }, { parachute: { color: 'gold' } }, { plays: { ...PICKS, fly: NEVER } }, { plays: PICKS }]) runtime.setCompanion('bit', next);
+  for (const next of [{ size: 2 }, { skin: ONE }, { skin: 'gold' }, { activity: 'calm' }, { outfit: { head: 'crown' } }, { does: { 'party.join': false } }, { parachute: { color: 'gold' } }, { plays: { ...PICKS, fly: NEVER } }, { plays: PICKS }]) runtime.setCompanion('bit', next);
   assert.deepEqual([bit.design === design, own(live).length - told], [true, 0]);
   // Switched off where all have room: it is off, and nothing else is another.
   runtime.setCompanion('bit', { does: { [NAME]: false } });
@@ -215,8 +215,8 @@ test('an app from before saves settings with animations in them', async t => {
   if (!app) return t.skip('no earlier app was named, or it is not here');
   t.after(app.close);
   const { applySettings, settingsOf } = await app.load('engine/settings.js'), { makeCompanion } = await app.load('engine/companion.js'), me = makeCompanion(structuredClone(BIT), 3);
-  applySettings(me, { skin: ONE, size: 1, plays: PICKS, does: { [NAME]: false, lounge: false } });
+  applySettings(me, { skin: ONE, size: 1, plays: PICKS, does: { [NAME]: false, 'party.join': false } });
   const left = settingsOf(me);
   t.diagnostic(`left of it: ${JSON.stringify(left)}`);
-  assert.deepEqual([left.skin, left.size, left.does.lounge], [ONE, 1, false]);
+  assert.deepEqual([left.skin, left.size, left.does['party.join']], [ONE, 1, false]);
 });

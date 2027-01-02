@@ -113,7 +113,7 @@ test('at the end of the floor nobody sits down on it, legs under it, after they 
 });
 
 test('asked to lounge where there is no edge to do that on, one that leans does it a step from there', async () => {
-  const some = ['clawd', 'frankenstein', 'dino'];
+  const some = ['clawd', 'tux', 'dino'];
   for (const [windows, walls] of [[{ surfaces: [], occluders: [] }, ['floor:castle', 'floor:edgeL']], [{ surfaces: [], occluders: [HIGH] }, ['floor:castle']]]) {
     const world = await live(some, windows);
     try {
