@@ -680,15 +680,17 @@ export default function helpers({
     if (staying.length === 2) {
       const [a, b] = staying, room = gap(a, b, ledge);
       if (b.x - a.x >= room) return;
-      const at = (me, x) => { const to = spotAt(me, ledge, x, D, order); return to && new Map([[me, to.spot]]); };
+      const at = (me, x) => { const to = spotAt(me, ledge, x, D, staying); return to && new Map([[me, to.spot]]); };
       next = at(b, a.x + room) || at(a, b.x - room);
     }
     next ||= places;
     await both(...staying.map(async me => {
       const spot = next.get(me), g = tokens.get(me), { x, y } = me;
       if (!spot) return;
+      // (Farther takes longer: nobody darts off.)
+      const far = Math.abs((spotPoint(me, spot)?.x ?? x) - x) / env.unit;
       try {
-        await animate(240, g, t => {
+        await animate(Math.max(240, 2.2 * far), g, t => {
           const p = spotPoint(me, spot);
           if (!p) return;
           if (t === 1) {
