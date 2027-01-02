@@ -38,7 +38,7 @@ const noseOf = me => {
 
 // Down onto its back, side-on: a smooth quarter turn (its face to the sky), its lowest side on the
 // ground. ms: how long it takes.
-export async function lieDown(g, ms = 900) {
+export async function lieDown(g, ms = 900, whole = false) {
   const me = g.me, p = me.pose, face = me.face || 1;
   p.sit = false;                                                   // on its back, even on an edge
   setShape(me, 'side', 'side', face);
@@ -48,17 +48,19 @@ export async function lieDown(g, ms = 900) {
   await animate(ms, g, t => {
     const a = -face * (Math.PI / 2) * easeInOut(t);
     me.rot = a;
-    me.jump = groundLift(me, a) * me.s;
+    const lift = groundLift(me, a);
+    me.jump = (whole ? Math.ceil(lift + 0.25) : lift) * me.s;
   });
 }
 
 // Up off its back: it sits up and stands, facing you again.
-export async function getUp(g, ms = 600) {
+export async function getUp(g, ms = 600, whole = false) {
   const me = g.me, a0 = me.rot;
   await animate(ms, g, t => {
     const a = a0 * (1 - easeOut(t));
     me.rot = a;
-    me.jump = groundLift(me, a) * me.s;
+    const lift = groundLift(me, a);
+    me.jump = (whole ? Math.ceil(lift + 0.25) : lift) * me.s;
   });
   me.rot = 0; me.rotAround = 'feet'; me.jump = 0;
   me.pose.eyes = 'center';

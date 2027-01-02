@@ -229,6 +229,7 @@
       "legs": [3, 6]
     }
   },
+  "fight": { "daring": 0.25 },
   "outfits": ["head"],
   "moves": {
     "walk": "glidestep",
@@ -236,7 +237,7 @@
     "no": ["lean"],
     "attack": "enterfreely",
     "sleep": "boxofearth",
-    "idle": ["noglass", "nightmusic"]
+    "idle": ["noglass", "nightmusic", "supper"]
   },
   "evil": {
     "colors": { "R": "#FF5050" }

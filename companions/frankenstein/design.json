@@ -255,7 +255,6 @@
     }
   },
   "outfits": ["head"],
-  "fight": { "with": { "zeus": "wholestorm" } },
   "moves": {
     "walk": "unevensteps",
     "travel": ["sewover", "loosequilt"],
@@ -263,8 +262,9 @@
     "sleep": "stormwake",
     "idle": [
       "wrongstitch",
-      "learnswords"
-    ]
+      "learnswords", "holdsflower"
+    ],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   },
   "skins": {
     "marble": {

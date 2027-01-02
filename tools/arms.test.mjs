@@ -213,10 +213,10 @@ test('in a look without arms nothing of them shows, and things are held right be
   for (const arms of [TWO, { ...TWO, side: { width: 1 }, sideArt: ['s', 't'] }]) {
     const drawn = draw(design(arms, { variants: bare }), { variant: 'bare', armL: 'up', armR: 'up' });
     assert.deepEqual(cells(drawn), {});
-    assert.deepEqual(drawn.hand, { L: [-3, -4], R: [2, -3] });
+    assert.deepEqual(drawn.hand, { L: [-4, -4], R: [3, -3] });   // (beside the wider rows above and below, too: a thing is about three squares high)
   }
   for (const face of [1, -1]) assert.deepEqual(cells(draw(design(TWO, { variants: bare, side }), { view: 'side', face, variant: 'bare' })), {});
-  // Both alike: where an arm would begin, as before.
+  // Both alike: the same.
   assert.deepEqual(draw(design({}, { variants: bare }), { variant: 'bare' }).hand, { L: [-4, -4], R: [3, -4] });
 });
 

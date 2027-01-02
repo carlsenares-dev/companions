@@ -56,6 +56,24 @@
     "head": {"cols": [1, 7], "top": 1},
     "behind": [[-1, 2, [".n", "n.", "n."]]],
     "variants": {
+      "drape": {
+        "art": [
+          ".....HHHH445.....",
+          "....HPpHH4455w...",
+          "...HHpPHH.455ww..",
+          "..33HHH....55wwT.",
+          ".22233......5wTT.",
+          ".11122.......TTT.",
+          ".UUU11.......TTT.",
+          ".UUUUU........TT.",
+          ".UmMMU...........",
+          ".uUuUu...........",
+          "..ccc............"
+        ],
+        "eyes": [[1, 6], [4, 6]],
+        "head": {"cols": [1, 5], "top": 4},
+        "behind": [[0, 9, [".n", "n."]]]
+      },
       "reach": {
         "art": [
           "..ccccc..........",
@@ -409,6 +427,7 @@
     "sideLie": [13, 11, 0],
     "reach": [17, 13, 0],
     "arch": [9, 14, 0],
+    "drape": [17, 11, 0],
     "roll1": [10, 13, 0],
     "roll2": [9, 11, 0],
     "ball": [9, 8, 0],
@@ -420,8 +439,8 @@
     "travel": ["clothesline", "windsock"],
     "attack": "elasticsnap",
     "sleep": "sockball",
-    "idle": ["mirrortwin", "sockmatch", "loosethread"],
-    "no": ["lean"]
+    "idle": ["mirrortwin", "sockmatch", "loosethread", "warmradiator"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"]
   },
   "skins": {
     "leftovers": {

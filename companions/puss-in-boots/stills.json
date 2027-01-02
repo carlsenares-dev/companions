@@ -1,0 +1,17 @@
+{
+  "near": {"at":0,"of":"d8c94e51"},
+  "nap": {"at":1,"of":"6724d02a"},
+  "bootsfirst": {"at":2,"of":"d871e9ef"},
+  "carabas": {"at":3,"of":"44c84da1"},
+  "ogremouse": {"at":4,"of":"dc336ccd"},
+  "claimsit": {"at":5,"of":"9e3762cd"},
+  "bootshine": {"at":6,"of":"8af545e0"},
+  "pointer": {"at":7,"of":"e1be0bdb"},
+  "party.join": {"at":8,"of":"78a32403"},
+  "party.host": {"at":9,"of":"78a32403"},
+  "pests:bug": {"at":10,"of":"e5ed31b8"},
+  "fight.duel": {"at":11,"of":"78a32403"},
+  "text": {"at":12,"of":"8c17e3e4"},
+  "fight.evil": {"at":13,"of":"af2dcb3b"},
+  "weather": {"at":14,"of":"e1be0bdb"}
+}

@@ -7,8 +7,8 @@
 //   which         one of several: a weapon, a drink, a big attack, two who do one together
 //   brings        what comes in a fight with beds
 //   covers        what both beds are covered with
-//   end           how it ends. Of two gods: the big attack 'hits', or it goes 'past' and the other one's comes. With one god: with its 'big' attack
-//                 or a 'blow', or by 'chance', as anywhere, or as it is after 'three' wins of the gods
+//   end           of two gods: the big attack 'hits', or it goes 'past' and the other one's comes
+//   winner        'left', 'right' or 'chance'
 // No word of it is longer than 12 letters, except for the companions' own ids: it travels through the app in 64 (choice.js).
 import { ability, ultrasOf } from '../../engine/abilities.js';
 import { friendsOf } from '../../engine/friends.js';
@@ -26,7 +26,6 @@ const ANY = option('any', 'Any');
 const BRINGS = [ANY, option('dynamite', 'Dynamite'), option('fireball', 'Fireball'), option('jump', 'Leap'),
   option('blastjump', 'Ride'), option('drink', 'Drink'), option('fruit', 'Fruit'), option('bow', 'Bow'), option('rod', 'Rod'), option('fall', 'Fall')];
 const COVERS = [ANY, option('wool', 'Wool'), option('hotdog', 'Wood'), option('stone', 'Stone'), option('glass', 'Glass'), option('obsidian', 'Obsidian')];
-const BIG = option('big', 'Big attack'), BLOW = option('blow', 'A blow');
 const usesDynamite = brings => brings === 'dynamite' || brings === 'blastjump';
 
 // Two who do a big attack together, and whom they do it to. The first one fights, the second one comes.
@@ -48,8 +47,8 @@ const smallSide = ([a, b]) => (isGod(a) && !isMighty(b) ? 'right' : isGod(b) && 
 // there (third).
 export const THINGS = [
   { id: 'fight', word: 'Fight',
-    rows: (designs, c, pair) => (smallSide(pair) ? { end: [option('chance', 'By chance'), option('three', 'By chance, after three wins'), BIG, BLOW] } : {}) },
-  // (Against a god an ordinary one has no use for its own yet: who-wins.js.)
+    rows: (designs, c, pair) => (smallSide(pair) ? { winner: [option('chance', 'Chance'), ...SIDES.map(side => option(side, designs[c[side]].name))] } : {}) },
+  // (Against a god an ordinary one has no use for its own: if it wins, it does so with a plain blow.)
   { id: 'big', word: 'Big attack', by: pair => SIDES.filter((side, i) => side !== smallSide(pair) && ultrasOf(pair[i]).length),
     rows: (designs, c, pair) => {
       const own = ultrasOf(designs[c[c.by]]);
@@ -66,7 +65,7 @@ export const THINGS = [
     covers: COVERS.map(o => ({ ...o, disabled: o.id === 'glass' && usesDynamite(c.brings) })),
   }) },
   { id: 'friend', word: 'Friend', by: pair => [smallSide(pair)].filter(Boolean), third: true,
-    rows: () => ({ end: [BIG, BLOW] }) },
+    rows: (designs, c) => ({ winner: SIDES.map(side => option(side, designs[c[side]].name)) }) },
   { id: 'together', word: 'Together', always: true, third: true, rows: designs => ({ which: couplesIn(designs).map(q => option(q.id, names(designs, q.who))) }) },
 ];
 export const thingOf = c => THINGS.find(t => t.id === c.do);
@@ -86,8 +85,8 @@ export function whoFor(designs, c, place) {
 }
 
 // ---------- a whole choice ----------
-const FIRST = { left: 'zeus', right: 'poseidon', third: null, do: 'fight', by: null, which: null, brings: null, covers: null, end: null };
-const ROWS = ['which', 'brings', 'covers', 'end'];
+const FIRST = { left: 'zeus', right: 'poseidon', third: null, do: 'fight', by: null, which: null, brings: null, covers: null, end: null, winner: null };
+const ROWS = ['which', 'brings', 'covers', 'end', 'winner'];
 
 // The choice as it can be had: what doesn't go with the rest of it is the first that does. The things are kept as long as they can be.
 export function settled(designs, wanted) {
@@ -113,7 +112,7 @@ export function settled(designs, wanted) {
   for (const key of ROWS) {
     const list = rowsFor(designs, c)[key];               // (who does it says which there are)
     if (!list) c[key] = null;
-    else if (!list.some(o => o.id === c[key])) c[key] = list[0].id;
+    else if (!list.some(o => o.id === c[key])) c[key] = key === 'winner' && c.do === 'friend' ? c.by : list[0].id;
   }
   if (c.do === 'beds' && c.covers === 'glass' && usesDynamite(c.brings)) c.covers = ANY.id;
   return c;

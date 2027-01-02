@@ -83,6 +83,7 @@ test('the fields the website\'s script can\'t draw are found wherever a design c
   assert.deepEqual(carefulFields(design({ side: { hanging } })), [hangs]);
   assert.deepEqual(carefulFields(design({ side: { left: { hanging } } })), [hangs]);
   assert.deepEqual(carefulFields({ ...design(), skins: { plain: { colors: {} }, coat: { body: { fit: 'careful' } } } }), [fit]);
+  assert.deepEqual(carefulFields(design({ hands: { at: [4, 4], letter: 'K', hour: 1, minute: 2 } })), ['"hands"']);
 });
 
 test('sunglasses cover the whole of a wide eye', () => {
