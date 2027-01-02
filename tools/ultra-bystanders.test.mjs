@@ -283,7 +283,7 @@ async function trial({ id, name }, cut, ms, span) {
     });
     if (ms) await world.play(ms);
     assert.ok(world.now === at + ms && D.ultra.on, 'replayed the cut inside the ultra');
-    const beforeCut = new Set(runtime.inspect.props), descentBeams = new Set(), hitBefore = D.ultra.struck.has(B);
+    const beforeCut = new Set(runtime.inspect.props), descentBeams = new Set();
     for (const me of cast) states.get(me).gen = me.gen;
     if (await cuts[cut](s) === false) return { skipped: true };
     const resumedAt = world.now;
@@ -339,9 +339,7 @@ async function trial({ id, name }, cut, ms, span) {
     if (D.ultra.on || world.now - resumedAt < remaining) {
       record(id, 'timeout', D.ultra.on ? 'attack never ended' : 'recovery never finished', world.now - resumedAt);
     }
-    // (Cut after the impact it stays won.)
-    const won = D.favor?.winner === A && hitBefore;
-    if (cut === 'duel-off' && !(won ? D.result?.winner === A : D.result?.off)) record(id, 'duel', won ? 'it was won, and then not any more' : 'duel was not called off', remaining);
+    if (cut === 'duel-off' && !D.result?.off) record(id, 'duel', 'duel was not called off', remaining);
     if (cut === 'still-and-show-me' && s.show?.played !== true) record(idOf(E), 'show', `Show me did not play (${s.show?.reason ?? 'pending'})`, remaining);
     // Probe the actual screen input once the observation is complete. A held
     // companion uses the one pointer until then.

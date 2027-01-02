@@ -13,6 +13,7 @@ const STICKS = Math.PI - Math.acos(FIST.y / LONG);        // the lance, when its
 const TIP = FIST.x + LONG * Math.sin(STICKS), OVER = 17;  // how far ahead of him that tip is, and how far beyond it he comes down
 const NEEDS = RUN + TIP + OVER, MOST = NEEDS + 12;
 const WHEEL = 5;                                          // where the giant stands, beyond the tip
+const HOP = 4;                                            // how much higher than the lance takes him
 const STEM = 7;                                           // how high its middle is
 const ARMS = [['#F2609C', '#C53B78'], ['#FF9A3D', '#DB6F1C'], ['#FFD23F', '#E0A21E'], ['#3FC08A', '#23906A'], ['#4BA3F2', '#2E78C8'], ['#9672EA', '#6C4BC4']].map(([a, b]) => ['.A.', 'AAb', 'AAb', '.Ab', '.b.']
   .flatMap((row, r) => [...row].flatMap((c, i) => (c === '.' ? [] : [[i - 1.5, r - 5.5, c === 'A' ? a : b]]))));
@@ -89,17 +90,17 @@ export default {
       });
       at(run - back); me.rot = 0;
       fx.burst(me.x + dir * TIP * s, me.y, s, ['#EDE7DF', '#D8CFC2'], 6, 6, 16, 320);
-      // And up it takes him, over its tip.
+      // And up it takes him, over its tip, and he hops on from there (HOP), or he would land in the giant.
       p.legs = 'kick'; p.eyes = 'wide';
       const OFF = 3.62, high = a => -LONG * Math.cos(a) - FIST.y, far = a => tip - FIST.x - LONG * Math.sin(a);
       wheel.speed = 0.02;
       await animate(980, g, t => {
         const a = lerp(STICKS, OFF, t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2 * 0.8 - 0.1 * (1 - t));
         couch(me, a, OUT);
-        at(far(a), Math.max(0, high(a)));
+        at(far(a), Math.max(0, high(a)) + HOP * easeInOut(t));
       });
       // Off he comes, and the lance after him.
-      const h = high(OFF), k0 = far(OFF);
+      const h = high(OFF) + HOP, k0 = far(OFF);
       await animate(330, g, t => { at(lerp(k0, tip + OVER, t), h * (1 - t * t)); couch(me, lerp(OFF, 2 * Math.PI - 0.1, easeOut(t)), OUT); });
       at(tip + OVER);
       wheel.speed = 0.009;

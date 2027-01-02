@@ -18,11 +18,12 @@ import { foundAgain } from '../maker/guess.js';
 import { build } from '../maker/plans/free.js';
 import { restingOn } from '../maker/plans/plays.js';
 import { KINDS, PAINT_LETTERS, addSkin, changeColor, cleanSource, keepPlay, lettersUsed, paint, pickedOf, playToOpen, resize, setKind, setPart, setSide, viewOf } from '../maker/source.js';
+import { seedOf } from '../preview/gallery/random.js';
 import { anySource, anyWalker, drawing, marked } from './lib/drawn-sources.mjs';
 import * as outside from './lib/carry-outside.mjs';
 import { animated, flat, given, heaviest, lettersOf, playId } from './lib/made-plays.mjs';
 import { coloredFor, skinId } from './lib/made-skins.mjs';
-import { SECOND, STROKE, anyStroke, everybody, strokesOn } from './lib/strokes.mjs';
+import { SECOND, STROKE, anyStroke, everybody, strokesOn, winners } from './lib/strokes.mjs';
 
 const [runs, seed] = process.argv.slice(2).map(Number), RUNS = Number(process.env.RUNS) || runs || 120, SEED = Number(process.env.SEED) || seed || 0, EVERY = process.env.EVERY || process.argv.includes('every');
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -126,17 +127,30 @@ test('on a side made from the front only what has a color of the stroke is carri
   assert.ok(answer.squares > 0);
 });
 
+test('who is tried goes by name: somebody new in the list takes the places they win, and nobody else is another one', () => {
+  const all = everybody(), names = list => list.map(([name]) => name), days = list => Array.from({ length: 200 }, (_, day) => winners(list, `day ${day}`)[0][0]), some = list => names(winners(list, 'some of them', 28));
+  assert.equal(some(all).length, 28);
+  let won = 0;
+  for (const name of ['a copy of somebody', 'a copy of another one', 'a copy of a third one']) for (const at of [0, 60, all.length]) {
+    const more = all.toSpliced(at, 0, [name, () => null]), [was, now] = [all, more].map(days), others = some(more).filter(one => one !== name);
+    won += now.filter(one => one === name).length;
+    assert.deepEqual(now.filter(one => one !== name), was.filter((_, day) => now[day] !== name), `${name} at ${at}: each day`);
+    assert.ok(others.length >= 27 && others.every(one => some(all).includes(one)), `${name} at ${at}: some of them`);
+  }
+  assert.ok(won > 0 && new Set(days(all)).size > 80, `${won} days, ${new Set(days(all)).size} of ${all.length}`);
+});
+
 // (As the editor does it: what the other kind has is looked for then, and on the way back too.)
 const asKind = (source, kind) => ['front', 'side'].reduce((of, view) => foundAgain(of, view), setKind(source, kind));
 
 test('another kind of body and back again is the same companion', () => {
-  const kinds = new Set();
+  const kinds = new Set(), all = everybody(), copies = all.filter(([name]) => name.startsWith('a copy'));
   let trips = 0;
-  everybody().forEach(([name, make], n) => {
-    const plain = !name.startsWith('a copy') || n % 6 === 0 || EVERY ? make() : null;
-    if (!plain) return;
+  for (const [name, make] of EVERY ? all : [...all.filter(one => !copies.includes(one)), ...winners(copies, 'some of them', 25)]) {
+    const plain = make();
+    if (!plain) continue;
     const before = begun(plain, 'hop'), { nose } = strokesOn(before, 'front'), straight = nose && carried(before, nose);
-    if (!straight?.source) return;
+    if (!straight?.source) continue;
     for (const kind of KINDS.filter(kind => kind !== before.kind)) {
       const away = asKind(nose, kind);
       assert.deepEqual(carried(before, away), { none: 'different' }, `${name} as ${kind}`);
@@ -145,7 +159,7 @@ test('another kind of body and back again is the same companion', () => {
       kinds.add(`${before.kind} ${kind}`);
       trips++;
     }
-  });
+  }
   assert.ok(trips > 50 && kinds.size === 6, `${trips} of them, ${[...kinds]}`);
 });
 
@@ -649,15 +663,17 @@ function beside(before, after, view, way, isErased) {
 
 test('every companion there is, as a copy, with strokes: its pictures are as a beginning would have made them', t => {
   const ways = ['hop', 'step', 'wave', 'breathe'], count = { drawn: { exact: 0, stroke: 0, lacking: 0, odd: 0 }, made: { exact: 0, stroke: 0, lacking: 0, odd: 0 } }, names = { odd: [], lacking: [], again: [] };
-  let n = 0, asked = 0;
+  let many = 0, asked = 0;
   for (const [name, of] of everybody()) {
-    const source = of();
+    const source = of(), n = seedOf(name);                     // (which strokes and ways it gets goes by its name, not by who else there is)
     if (!source) continue;
-    n++;
+    many++;
     for (const painted of ['front', 'side']) {
-      const strokes = Object.entries(strokesOn(source, painted)), some = EVERY ? strokes : [0, 3].map(k => strokes[(n + k + (painted === 'side' ? 1 : 0)) % strokes.length]).filter(Boolean);
-      some.forEach(([stroke, after], k) => {
+      const strokes = Object.entries(strokesOn(source, painted)), some = new Set([0, 3].map(k => (n + k + (painted === 'side' ? 1 : 0)) % strokes.length));
+      strokes.forEach(([stroke, after], k) => {
         for (const view of painted === 'front' && !viewOf(source, 'side') && !source.faces ? ['front', 'side'] : [painted]) for (const way of EVERY ? ways : [ways[(n + k) % ways.length]]) {
+          // (All strokes on a side made from the front: only few have one, and only some strokes move the rest of it.)
+          if (!EVERY && view === painted && !some.has(k)) continue;
           // (What is colored beside an eye moves the eyes of such a side. A test of its own holds that against the eyes: see below.)
           if (view !== painted && /blush|glasses/.test(stroke)) continue;
           const got = beside(source, after, view, way, /gone|hole/.test(stroke)), its = view === painted ? count.drawn : count.made;
@@ -669,8 +685,8 @@ test('every companion there is, as a copy, with strokes: its pictures are as a b
     }
   }
   const share = (its, ...states) => states.reduce((sum, state) => sum + its[state], 0) / Object.values(its).reduce((a, b) => a + b, 0);
-  t.diagnostic(`${n} companions; ${JSON.stringify(count)}; odd: ${names.odd.join(', ')}; lacking: ${names.lacking.join(', ')}`);
-  assert.ok(n > 140, `${n} companions`);
+  t.diagnostic(`${many} companions; ${JSON.stringify(count)}; odd: ${names.odd.join(', ')}; lacking: ${names.lacking.join(', ')}`);
+  assert.ok(many > 140, `${many} companions`);
   assert.ok(share(count.drawn, 'exact') > 0.9 && share(count.drawn, 'exact', 'stroke') > 0.95, `on a drawing: ${JSON.stringify(count.drawn)}`);
   assert.ok(share(count.made, 'exact', 'stroke') > 0.8, `on a side made from the front: ${JSON.stringify(count.made)}`);
   // (A beginning has the body of a side made from the front wider, or its eyes elsewhere, and the pictures have it as it was: so more of those differ.)
@@ -776,6 +792,27 @@ test('legs go down together or not at all: something that somebody put under one
   const names = { '#3388ff': 'B', '#111111': 'K', '#884400': 'L', '#999999': 'S', [RED]: 'x' }, rows = source.plays[0].pictures.map(({ art }) => art.map(row => [...row].map(ch => (ch === '.' ? ch : names[source.colors[ch].slice(0, 7).toLowerCase()])).join('')));
   assert.deepEqual(rows[0], ['......', '......', 'BBBBBB', 'BKBBKB', 'BBBBBB', 'xxxxxx', 'LL..LL', 'LL..LL', '......', '......']);
   assert.deepEqual(rows[1], ['......', '......', '......', 'BBBBBB', 'BKBBKB', 'BBBBBB', 'xxxxxx', 'LL..LL', '.S....', '......']);
+});
+test('legs a single row high stand under what is colored below the body, also where the body comes down and its last row is left out for them', () => {
+  const BODY = ['.BBBBBBB.', 'BBKBBBKBB', 'BWBWBWBWB', 'BBWBBBWBB', '...BBB...'], LEGS = '...L.L...', names = { '#3388ff': 'B', '#111111': 'K', '#eeeeee': 'W', '#884400': 'L', [RED]: 'x' };
+  const plain = cleanSource(drawing([...BODY, ...Array(3).fill('.........')], { kind: 'legs', colors: { B: '#3388ff', K: '#111111', W: '#eeeeee' }, eyes: { how: 'painted', boxes: [[2, 1, 2, 1], [6, 1, 6, 1]] }, legs: { how: 'added', style: 'thin', cols: [3, 5], width: 1, length: 1, color: '#884400' } }));
+  // (Each picture from its first row with something in it to its last, and how many empty ones are under it.)
+  const looks = source => playOf(source).pictures.map(({ art }) => { const rows = art.map(row => [...row].map(ch => (ch === '.' ? ch : names[source.colors[ch].slice(0, 7).toLowerCase()])).join('')), last = rows.findLastIndex(row => /[^.]/.test(row)); return [rows.slice(0, last + 1).map(row => row.slice(Math.floor(row.length / 2) - 4).slice(0, 9)).filter(row => /[^.]/.test(row)), rows.length - 1 - last]; });
+  for (const way of ['hop', 'breathe']) for (const [what, cols, many] of [['two rows', [3, 4, 5], 2], ['one row', [3, 4, 5], 1], ['one square', [4], 1]]) {
+    const before = begun(plain, way), was = looks(before), after = paint(before, 'front', Array.from({ length: many }, (_, i) => cols.map(c => [c, BODY.length + i])).flat(), RED), { source } = carried(before, after);
+    assert.deepEqual(was[1], [[...BODY.slice(0, -1), LEGS], 0], `${way}: the second picture is a low one`);
+    const row = [...'.........'].map((ch, c) => (cols.includes(c) ? 'x' : ch)).join('');
+    assert.deepEqual(looks(source), was.map(([rows, under]) => [[...rows.slice(0, -1), ...Array(many).fill(row), LEGS], under]), `${way}, ${what}`);
+  }
+});
+test('what is colored between ready eyes is between them in the low pictures, too, where the row over them is left out', () => {
+  const start = everybody().find(([name]) => name === 'a copy of voxel')[1](), nose = [[3, 3], [3, 4], [4, 4], [3, 5]];
+  for (const way of ['hop', 'breathe']) {
+    const { source: before, book } = outside.begun(start, { way }), after = foundAgain(paint(before, 'front', nose, RED), 'front', before), { source, plays } = carried(before, after), changes = outside.changesOf(book, before, after, source);
+    assert.deepEqual([changes.wrong, changes.missing, plays[0].left], [[], [], []], `${way}: ${outside.said(changes.wrong)}`);
+    // (The topmost of the four is in the row that is left out.)
+    assert.deepEqual(plays[0].pictures.map(({ squares }) => squares), way === 'hop' ? [4, 3, 4, 4, 4, 3] : [4, 3], way);
+  }
 });
 test('an animation begun after a tail or a wider body gets only what is new since then, and stands where it stood', () => {
   const plain = cleanSource(drawing(['..BBBBBB..', '..BKBBKB..', '..BBBBBB..', 'AABBBBBBAA', '..BBBBBB..', '...L..L...'], { kind: 'legs', colors: { B: '#3388ff', K: '#111111', A: '#884400', L: '#1f78c2' }, eyes: { how: 'painted', boxes: [[3, 1, 3, 1], [6, 1, 6, 1]] } }));

@@ -4,13 +4,12 @@
 //
 // It needs her bow and arrow (archery.js).
 
-import { wait, clamp, lerp, rand, pick, easeOut } from '../core.js';
+import { wait, lerp, rand, pick, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { killMite } from '../acts.js';
 import { shove, onSurface } from './weapons.js';
-import { headroom } from './heavyblow.js';
 import { takeBow, putAway, aimAt, drawBow, loose, fly, markOf, lodge, lower } from './archery.js';
 import { moonOf, flare } from './moonlight.js';
 
@@ -39,7 +38,7 @@ export default {
       setShape(me, 'side', 'side', dir);
       pulse(me, 'stretch');
       leaves(me, me.x, me.y, 4);
-      const x0 = me.x, x1 = onSurface(me, me.x - dir * BACK * s), mid = lerp(x0, x1, 0.55), h = clamp(headroom(me), 4 * s, HIGH * s);      // (lower under the top of the screen)
+      const x0 = me.x, x1 = onSurface(me, me.x - dir * BACK * s), mid = lerp(x0, x1, 0.55), h = HIGH * s;
       me.rotAround = 'center';
       p.legs = 'walk'; p.stride = 1.4;
       await shove(g, mid, 380, easeOut, t => {

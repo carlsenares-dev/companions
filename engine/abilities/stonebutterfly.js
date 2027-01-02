@@ -24,14 +24,14 @@ const SHUT = `
 .AkA.
 ..k..
 `;
-export const WINGS = [{ a: '#7CC8FF', A: '#2E7FD6' }, { a: '#FFB347', A: '#D9661A' }, { a: '#FFA6D2', A: '#D6559A' }];
+const WINGS = [{ a: '#7CC8FF', A: '#2E7FD6' }, { a: '#FFB347', A: '#D9661A' }, { a: '#FFA6D2', A: '#D6559A' }];
 const art = (rows, colors, stone) => {
   const tags = { k: '#2A2230', ...colors };
   return sprite(rows, Object.fromEntries(Object.entries(tags).map(([k, c]) => [k, stone ? stoned(c) : c])), -2, -2);
 };
 
 // The butterfly as a prop, in front of everyone: flapping, or (as stone) still.
-export function butterfly(me, colors) {
+function butterfly(me, colors) {
   const b = { kind: 'butterfly', owner: me, alpha: 1, x: 0, y: 0, stone: false, perched: false };
   const looks = { open: art(OPEN, colors, false), shut: art(SHUT, colors, false), stone: art(SHUT, colors, true) };
   b.drawFront = now => {

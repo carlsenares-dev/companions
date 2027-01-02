@@ -13,12 +13,12 @@
   "pointer": {"at":11,"of":"7d9ebabf"},
   "party.join": {"at":12,"of":"f8af53dd"},
   "party.host": {"at":13,"of":"f8af53dd"},
-  "attack.glyphfight.cross": {"at":14,"of":"7c2089ea"},
-  "attack.glyphfight.stop": {"at":15,"of":"727e8a21"},
-  "attack.glyphfight.delete": {"at":16,"of":"7c2089ea"},
+  "attack.glyphfight.cross": {"at":14,"of":"5f4ca3af"},
+  "attack.glyphfight.stop": {"at":15,"of":"4ddf553a"},
+  "attack.glyphfight.delete": {"at":16,"of":"5f4ca3af"},
   "fight.duel": {"at":17,"of":"f8af53dd"},
   "text": {"at":18,"of":"a98e79e4"},
-  "pests:bug": {"at":19,"of":"c656e8b3"},
+  "pests:bug": {"at":19,"of":"73641845"},
   "fight.evil": {"at":20,"of":"c1d5eb45"},
   "weather": {"at":21,"of":"7d9ebabf"}
 }

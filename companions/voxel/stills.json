@@ -11,11 +11,11 @@
   "pointer": {"at":9,"of":"7046deac"},
   "party.join": {"at":10,"of":"8bf567fd"},
   "party.host": {"at":11,"of":"8bf567fd"},
-  "attack.voxelfight.drop": {"at":12,"of":"1755be8a"},
-  "attack.voxelfight.voxelize": {"at":13,"of":"a6adcaa5"},
+  "attack.voxelfight.drop": {"at":12,"of":"3b1b3583"},
+  "attack.voxelfight.voxelize": {"at":13,"of":"9e3f353f"},
   "fight.duel": {"at":14,"of":"8bf567fd"},
   "text": {"at":15,"of":"0e135e78"},
-  "pests:bug": {"at":16,"of":"de3b4829"},
+  "pests:bug": {"at":16,"of":"17557f66"},
   "fight.evil": {"at":17,"of":"b6f696d4"},
   "weather": {"at":18,"of":"53d871cb"}
 }

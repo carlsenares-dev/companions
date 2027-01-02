@@ -10,7 +10,7 @@
 // menu when the visitor reaches for the settings (web/menu.js), the still pictures of one companion when its tab Moves opens there
 // (ui/menu/stills.js), the fights, parties and games when one is due
 // (runtime/fights.js, together.js), what plays a Show me with the first one or the menu (runtime/showme.js), the snow with the first Companions.snow() and a language only when it's the one in use, so a companion more adds only its line
-// in the list (some 15 bytes of gzip). Next to the script also
+// in the list and the name of its file (some 25 bytes of gzip). Next to the script also
 // goes LICENSES.txt, every license text and credit (tools/licenses.mjs).
 // Needs `npm ci` in web/ once (esbuild, pinned in package.json).
 //
@@ -103,10 +103,8 @@ const LEFT_OUT = {
   'runtime/why-not': 'export const createWhyNot = null;',
 };
 // The colors a person chose (engine/paint.js): a part of their own for whoever has some (runtime/paint.js asks for it), and
-// along with the menu, where they are chosen. The script has PAINT_LATER in its place. Clothes (engine/clothes.js), which few wear, are
-// with them both times, and the script has CLOTHES_LATER in their place.
-const PAINT = 'engine/paint.js', PAINT_LATER = path.join(WEB, 'paint-later.js'), CLOTHES = 'engine/clothes.js', CLOTHES_LATER = path.join(WEB, 'clothes-later.js');
-const CHOSEN = `export * as paint from './${PAINT}'; export * as clothes from './${CLOTHES}';`;
+// along with the menu, where they are chosen. The script has PAINT_LATER in its place.
+const PAINT = 'engine/paint.js', PAINT_LATER = path.join(WEB, 'paint-later.js');
 // One module per companion (its design, its abilities, the designs they draw, its idle animations' reach), those with the
 // designs alone, and two per language: web/parts.mjs. The script itself has an empty table of reaches, and each companion's
 // file brings its own lines (load, below, adds them). A page loads only the language in use (web/languages.js).
@@ -131,13 +129,19 @@ const MENU_WITHOUT = {
   'ui/menu/pages/make.js': 'export const make = () => null;',
   'ui/menu/css/make.js': "export default '';",
   'ui/menu/pages/clicks.js': "export const clicks = () => null, clicksSay = () => '';",
+  // (The website has the modes as they come: ui/menu/pages/everyone.js.)
+  'ui/menu/mode-ticks.js': 'export const changeable = () => false;',
+  'ui/menu/pages/everyone-modes.js': 'export const everyoneByMode = () => null;',
+  'ui/menu/css/everyone-modes.js': "export default '';",
+  'ui/menu/pages/moves-modes.js': 'export const movesByMode = () => null, listed = () => null;',
+  'ui/menu/css/moves-modes.js': "export default '';",
 };
 for (const file of Object.keys(MENU_WITHOUT)) await fs.access(path.join(ROOT, file)).catch(() => { console.error(`${file} isn't there, and web/build.mjs has something in its place (MENU_WITHOUT).`); process.exit(1); });
 
-addPart('colors', CHOSEN);
+addPart('colors', `export * from './${PAINT}';`);
 addPart('modes', "export { createEvents } from './runtime/mode-events.js'; export { naps, modeWait, quietOne, rhythm, losesRoll } from './engine/mode-rules.js'; export * as records from './engine/records.js'; export { trips } from './engine/mode-trips.js';");
 // The settings sheet and its menu (web/menu.js loads it).
-addPart('menu', `export { createSheet } from './web/sheet.js'; ${CHOSEN}`);
+addPart('menu', `export { createSheet } from './web/sheet.js'; export * as paint from './${PAINT}';`);
 // The fights, what companions play together, and what plays a Show me: a part of their own each (the runtime asks for it when a
 // duel, a party or a game is due, or somebody asks for a Show me: runtime/fights.js, together.js, showme.js). Nobody else may
 // import any of them, neither in the script nor in a companion's file, or it would load with that: such a build stops, with what
@@ -184,15 +188,12 @@ const GENERAL = 'engine/generalways.js', WAYS_LATER = path.join(WEB, 'ways-later
 for (const name of [...ids.filter(id => !ownTravel(designs[id]).length), 'made', 'modes']) {
   entries[name] += `\nimport { ${THEIRS} } from './${GENERAL}';\nexport const ways = { ${THEIRS} };`;
 }
-// Who has babies brings them (engine/babies.js): the script has BABIES_LATER in their place.
-const BABIES = 'engine/babies.js', BABIES_LATER = path.join(WEB, 'babies-later.js');
-for (const id of ids.filter(id => designs[id].babies)) entries[id] += `\nexport * as babies from './${BABIES}';`;
 addPart('directed', "export * from './web/directed.js';");
 addPart('snow', "export * from './web/snow.js';");
 
 // Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js,
 // together-source.js, showme-source.js and paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
-// engine/paint.js, clothes.js, skywindows.js, sunglasses.js, pestkinds.js, pointer-play.js, generalways.js and babies.js, for what is LEFT_OUT and for the table of reaches.
+// engine/paint.js, skywindows.js, sunglasses.js, pestkinds.js, pointer-play.js and generalways.js, for what is LEFT_OUT and for the table of reaches.
 // Both passes see the same runtime. The website has no editor or monitor
 // transfers, and only needs the jetpack the companions actually use.
 const scriptDefines = { 'import.meta.url': JSON.stringify('about:invalid'), 'import.meta.companionsEmbed': 'true', 'import.meta.companionsModes': 'true' };
@@ -203,13 +204,11 @@ const loaders = sources => ({
     b.onResolve({ filter: /[\\/]records\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, 'engine/records.js') ? { path: path.join(WEB, 'records-later.js') } : null));
     b.onResolve({ filter: /[\\/]wander\.js$/ }, a => (a.importer === path.join(ROOT, 'engine/acts.js') ? { path: path.join(WEB, 'wander-later.js') } : null));
     b.onResolve({ filter: /[\\/]paint\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PAINT) ? { path: PAINT_LATER } : null));
-    b.onResolve({ filter: /[\\/]clothes\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, CLOTHES) ? { path: CLOTHES_LATER } : null));
     b.onResolve({ filter: /[\\/]skywindows\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, SKY) ? { path: SKY_LATER } : null));
     b.onResolve({ filter: /[\\/]sunglasses\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, GLASSES) ? { path: GLASSES_LATER } : null));
     b.onResolve({ filter: /[\\/]pestkinds\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PESTS) ? { path: PESTS_LATER } : null));
     b.onResolve({ filter: /[\\/]pointer-play\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, POINTER) ? { path: POINTER_LATER } : null));
     b.onResolve({ filter: /[\\/]generalways\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, GENERAL) ? { path: WAYS_LATER } : null));
-    b.onResolve({ filter: /[\\/]babies\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, BABIES) ? { path: BABIES_LATER } : null));
     b.onResolve({ filter: /[\\/](fights|together|showme-play)\.js$/ }, notYours);
     b.onLoad({ filter: /[\\/]engine[\\/]careful\.js$/ }, () => ({ contents: WITHOUT_CARE, loader: 'js' }));
     // (What the script lists for the parts of one of its modules.)
@@ -271,7 +270,7 @@ const PRIVATE = {
   'engine/pointer.js': 'pointerInput resetPointer travelled',
   'engine/world.js': 'FLOOR_WEIGHT anywhereByHand castleDoorX castleScale discoverWalls hopLimits inHops initWorld pillWallX refreshWorld standing viewport wallOf windowOf writing',
   'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer anyPlace boxesAhead closest isOver placeAside restBox restless stayLoop stepAside updateBabies',
-  'engine/companion.js': 'LEAN_ROT fitsHere fitsWearing followRest goesByHand',
+  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand',
   'engine/core.js': 'faultOf ledBy startRun',
   'engine/rig.js': 'answersAsBefore buildToKeep isNear squareAt',
   'engine/arms.js': 'armsInView forBoth nearColumn rowOfArm rowsOut',
@@ -404,33 +403,24 @@ const apart = ['made', 'directed', 'showme', 'snow', 'pointer'];
 const parts = [pointerMoves, await buildParts(Object.keys(entries).filter(name => name !== 'pointer-moves' && !apart.includes(name)), 'shared-[hash]', WRITTEN, true)];
 for (const name of apart) parts.push(await buildParts([name], name + '-[name]-[hash]'));
 await noWarnings(...parts);
-const inParts = file => path.relative(partsDir, path.resolve(file)).split(path.sep).join('/');
-const outputs = parts.flatMap(part => Object.entries(part.metafile.outputs)).map(([file, o]) => [inParts(file), o]);
-const builtAs = new Map(outputs.filter(([, o]) => o.entryPoint?.startsWith('entry:')).map(([file, o]) => [o.entryPoint.slice(6), file]));   // (else it's a move of `made`)
-// The companions' files all get the same letters in their names, made from everybody's, and so do those with the designs: the script has
-// those once, however many files there are. (A change to one of them gives all of its kind a new address.) Nothing imports these files; each
-// names only its map.
-const renamed = new Map();                       // the name a file was built with, without its ending, and the one it gets
-function sameLetters(names) {
-  const theirs = names.map(name => builtAs.get(name)), letters = BigInt('0x' + createHash('sha256').update([...theirs].sort().join()).digest('hex')).toString(36).slice(0, 8).toUpperCase();
-  names.forEach((name, i) => renamed.set(theirs[i].slice(0, -3), `${name}-${letters}`));
-  return letters;
-}
-const companionLetters = sameLetters(ids), designLetters = sameLetters(inFiles.map((file, n) => DESIGNS_PART + n));
-const nameOf = file => { const [, name, ending] = file.match(/^(.*?)(\.js(?:\.map)?)?$/); return (renamed.get(name) ?? name) + (ending ?? ''); };
-const partFiles = parts.flatMap(part => part.outputFiles).map(file => {
-  const was = inParts(file.path), name = was.replace(/\.js(\.map)?$/, '');
-  if (!renamed.has(name)) return file;
-  const text = file.text.replaceAll(name, renamed.get(name));
-  return { path: path.join(partsDir, nameOf(was)), text, contents: Buffer.from(text) };
+// The files with the designs all get the same letters in their names, made from everybody's, so the script has those once, however many
+// files there are. (A change to one of them gives all a new address.) Nothing imports these files; each names only its map.
+const builtFiles = parts.flatMap(part => part.outputFiles), DESIGNS_FILE = /\b(designs-\d+)-[A-Z0-9]{8}(?=\.js)/g;
+const theirNames = builtFiles.flatMap(file => file.path.match(DESIGNS_FILE) ?? []).sort();
+const designLetters = BigInt('0x' + createHash('sha256').update(theirNames.join()).digest('hex')).toString(36).slice(0, 8).toUpperCase();
+const sameLetters = text => text.replace(DESIGNS_FILE, `$1-${designLetters}`);
+const partFiles = builtFiles.map(file => {
+  if (!file.path.match(DESIGNS_FILE)) return file;
+  const text = sameLetters(file.text);
+  return { path: sameLetters(file.path), text, contents: Buffer.from(text) };
 });
 for (const { path: file, text } of partFiles) if (file.endsWith('.js') && text.includes(ASKS)) throw new Error(`${file} uses a name that the script doesn't list (web/build.mjs, taken).`);
 // Which file is whose, and what each one imports (to count a companion's whole part).
 const files = {}, imports = {};
-for (const [name, file] of builtAs) files[name] = nameOf(file);
-for (const [file, o] of outputs) {
-  imports[nameOf(file)] = o.imports.filter(i => i.kind === 'import-statement').map(i => i.external ? path.basename(i.path) : inParts(i.path));
-  for (const { path: to } of o.imports) if (renamed.has(inParts(to).slice(0, -3))) throw new Error(`${file} imports ${inParts(to)}, which gets another name (web/build.mjs, sameLetters).`);
+for (const [file, o] of parts.flatMap(part => Object.entries(part.metafile.outputs))) {
+  const rel = sameLetters(path.relative(partsDir, path.resolve(file)).split(path.sep).join('/'));
+  if (o.entryPoint?.startsWith('entry:')) files[o.entryPoint.slice(6)] = rel;         // (else it's a move of `made`)
+  imports[rel] = o.imports.filter(i => i.kind === 'import-statement').map(i => i.external ? path.basename(i.path) : path.relative(partsDir, path.resolve(i.path)).split(path.sep).join('/'));
 }
 
 // ---------- the script ----------
@@ -439,14 +429,15 @@ for (const [file, o] of outputs) {
 // for the parts (see SHARED). The list has only what a page's menu needs before any design is here:
 // a description comes with the design (the runtime's catalog() then has it). web/languages.js
 // becomes the loader of the languages' parts, and web/menu.js the loader of the menu's.
-// It is written as one text, a row per companion: id, name, number of the file with its design (GROUPS has the group of each). (As objects,
-// with the files in a list of their own, it was a tenth of the script's minified size.) The other parts follow, name and letters.
+// It is written as one text, a row per companion: id, name, number of the file with its design (GROUPS has the group of each), the
+// letters in its own file's name. (As objects, with the files in a list of their own, it was a tenth of the script's minified size.) The
+// other parts follow, name and letters.
 const lettersOf = name => files[name].match(/^(.*)-([A-Z0-9]{8})\.js$/)?.[1] === name ? files[name].slice(-11, -3) : null;
 const table = rows => rows.map(row => {
   if (row.some(cell => cell === null || /[,;]/.test(cell))) throw new Error(`This doesn't fit into the script's table: ${row.join(' | ')} (web/build.mjs).`);
   return row.join(',');
 }).join(';');
-const catalog = table(ids.map(id => [id, designs[id].name, fileWith(id, inFiles)]));
+const catalog = table(ids.map(id => [id, designs[id].name, fileWith(id, inFiles), lettersOf(id)]));
 const others = table(Object.keys(files).filter(name => name !== 'pointer-moves' && !ids.includes(name) && !name.startsWith(DESIGNS_PART)).map(name => [name, lettersOf(name)]));
 const modules = [...taken.keys()].sort();
 // The files take the same objects and functions for the whole run. Only modules with
@@ -463,7 +454,6 @@ const registry = [
   "import { takeFlight } from './wander-later.js';",
   "import { runningScript, scriptsOf } from './dom.js';",
   "import { takeWays } from './ways-later.js';",
-  "import { takeBabies } from './babies-later.js';",
   `import { takeCare } from '../${CARE}';`,
   ...modules.map((rel, i) => `import * as m${i} from ${JSON.stringify('taken:' + rel)};`),
   // (Made when the first file is asked for: this module is there before some of the engine's are done, travel.js for one, and what
@@ -471,7 +461,7 @@ const registry = [
   // on taking the first one's.)
   `const share = () => { globalThis[Symbol.for(${JSON.stringify(SHARED)})] ??= { ${modules.map(sharedEntry).join(', ')} }; };`,
   `const GROUPS = ${JSON.stringify(inFiles.map(({ group }) => group))}, FILES = {}, DESIGNS = {}, file = (name, letters) => { FILES[name] = name + '-' + letters + '.js'; };`,
-  `const CATALOG = ${JSON.stringify(catalog)}.split(';').map(row => { const [id, name, n] = row.split(','); file(id, '${companionLetters}'); file(DESIGNS[id] = '${DESIGNS_PART}' + n, '${designLetters}'); return { id, name, group: GROUPS[n] }; });`,
+  `const CATALOG = ${JSON.stringify(catalog)}.split(';').map(row => { const [id, name, n, letters] = row.split(','); file(id, letters); file(DESIGNS[id] = '${DESIGNS_PART}' + n, '${designLetters}'); return { id, name, group: GROUPS[n] }; });`,
   `for (const row of ${JSON.stringify(others)}.split(';')) file(...row.split(','));`,
   // Its files are next to the script: where it was loaded from (also when added by another script).
   `const SRC = runningScript(document)?.src ?? (() => {
@@ -484,12 +474,12 @@ const registry = [
     }
     return found;
   })();`,
-  // (What a file brings along for the script: `care`, engine/careful.js, `flight`, engine/wander.js, `ways`, engine/generalways.js,
-  // `babies`, engine/babies.js, and `reach`, lines for the table of reaches.)
+  // (What a file brings along for the script: `care`, engine/careful.js, `flight`, engine/wander.js, `ways`, engine/generalways.js, and
+  // `reach`, lines for the table of reaches.)
   // Safari, and Chrome until late in 2026, keep an address that failed once as failed until the page is loaded again. So the next try has
   // another one. (Only after a failure, and the same for all who asked before it: what did come is never run twice.)
   'const tried = {};',
-  `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); share(); const n = tried[name] ?? 0, m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name] + (n ? '?again=' + n : ''), SRC).href).catch(e => { if (n === (tried[name] ?? 0)) tried[name] = n + 1; throw e; }); if (m.care) takeCare(m.care); if (m.flight) takeFlight(m.flight); if (m.ways) takeWays(m.ways); if (m.babies) takeBabies(m.babies); Object.assign(IDLE_REACH, m.reach); return m; }`,
+  `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); share(); const n = tried[name] ?? 0, m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name] + (n ? '?again=' + n : ''), SRC).href).catch(e => { if (n === (tried[name] ?? 0)) tried[name] = n + 1; throw e; }); if (m.care) takeCare(m.care); if (m.flight) takeFlight(m.flight); if (m.ways) takeWays(m.ways); Object.assign(IDLE_REACH, m.reach); return m; }`,
   'export const catalog = async () => CATALOG.map(c => ({ ...c }));',
   'export const loadPart = async name => (FILES[name] ? part(name) : null);',
   // Without `moves` only the files that hold these designs, side by side. (Asked for once for each companion: the browser loads a file once.)
@@ -517,15 +507,13 @@ const languageLoader = [
   '}',
   'export async function loadMenuTexts() { menuWanted = true; const code = language(); if (code !== "en") addTexts(code, await menuTexts(code)); }',
 ].join('\n');
-// (Both bring what was chosen in this way. The clothes first: takePaint tells the runtime that all of it is here.)
-const TAKES = [`import { takePaint } from '../${PAINT}';`, `import { takeClothes } from '../${CLOTHES}';`, 'const take = ({ paint, clothes }) => { takeClothes(clothes); takePaint(paint); };'];
 const menuLoader = [
   '// Generated by web/build.mjs: the settings sheet and its menu, from their own file next to the script,',
   '// with the menu\'s texts in the language in use (a menu without them is English).',
   "import { loadPart } from './designs.js';",
   "import { loadMenuTexts } from './languages.js';",
-  ...TAKES,
-  "export const loadMenu = async () => { const [menu] = await Promise.all([loadPart('menu'), loadMenuTexts().catch(() => {})]); take(menu); return menu; };",
+  `import { takePaint } from '../${PAINT}';`,
+  "export const loadMenu = async () => { const [menu] = await Promise.all([loadPart('menu'), loadMenuTexts().catch(() => {})]); takePaint(menu.paint); return menu; };",
 ].join('\n');
 const dueLoader = part => [
   '// Generated by web/build.mjs: the fights, what companions play together, or what plays a Show me, from its own file next to the script.',
@@ -533,10 +521,10 @@ const dueLoader = part => [
   `export default () => loadPart('${part}');`,
 ].join('\n');
 const paintLoader = [
-  '// Generated by web/build.mjs: the colors a person chose and clothes, from their own file next to the script.',
+  '// Generated by web/build.mjs: the colors a person chose, from their own file next to the script.',
   "import { loadPart } from './designs.js';",
-  ...TAKES,
-  "export default async () => take(await loadPart('colors'));",
+  `import { takePaint } from '../${PAINT}';`,
+  "export default async () => takePaint(await loadPart('colors'));",
 ].join('\n');
 const onDemandLoader = [
   '// Generated by web/build.mjs: what only a page\'s own script asks for, each from its own file next to the script.',
@@ -607,7 +595,7 @@ console.log(`${rel(partsDir)}/  ${sizeOf.size} files; one companion ${kB(each.at
 console.log(`the designs ${kB(designsGz).trim()} gzip (budget ${kB(DESIGNS_BUDGET).trim()}) in ${inFiles.length} files, one of them up to ${kB(designsEach[0].size).trim()} with what it shares (${designsEach[0].group}; budget ${kB(DESIGNS_FILE_BUDGET).trim()}), all loaded when the settings open`);
 console.log(`the settings sheet and its menu ${kB(partSize('menu')).trim()} gzip, loaded when the visitor reaches for the settings`);
 console.log(`the still pictures of their moves ${kB([...pictures.values()].reduce((n, file) => n + file.length, 0)).trim()} for all of them, one companion's loaded with its tab Moves`);
-console.log(`the colors a person chose and clothes ${kB(partSize('colors')).trim()} gzip, loaded with a companion that has some`);
+console.log(`the colors a person chose ${kB(partSize('colors')).trim()} gzip, loaded with a companion that has some`);
 console.log(`the size and draw rules ${kB(partSize('modes')).trim()} gzip, loaded when starting with a mode`);
 console.log(`the fights ${kB(partSize('fights')).trim()} gzip with what they share, loaded when one is due`);
 console.log(`parties, dancing and file basketball ${kB(partSize('together')).trim()} gzip, loaded when one is due`);

@@ -9,8 +9,6 @@ const pairs = [
   ['octopus', 'axolotl'],
   ['ares', 'aphrodite'],
   ['apollo', 'artemis'],
-  ['frankenstein', 'zeus'],
-  ['spider', 'anansi'],
 ];
 
 export const friendsOf = id => pairs.flatMap(([a, b]) => a === id ? [b] : b === id ? [a] : []);
