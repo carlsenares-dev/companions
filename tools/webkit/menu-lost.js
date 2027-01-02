@@ -3,7 +3,6 @@
 // emptied, and everybody is told, as they are when Chrome says so itself (tools/lost.test.mjs has that).
 // Returns a JSON list of { what, saw, ok }.
 const { openColoring } = await import('/maker/coloring.js');
-const { readPixels } = await import('/tools/webkit/read-canvas.js');
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: typeof saw === 'string' ? saw : JSON.stringify(saw), ok: Boolean(ok) });
 const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -19,9 +18,13 @@ async function click(key) { await until(() => on(key), key); on(key).click(); aw
 
 // ---------- what is seen ----------
 // The pictures in sight: { size, data }, or null for an empty one.
+const { getImageData } = CanvasRenderingContext2D.prototype;
 function look(canvas) {
-  const { width, height, data } = readPixels(canvas);
-  return data.some(v => v > 0) ? { size: `${width}x${height}`, data } : null;
+  const copy = document.createElement('canvas'), ctx = copy.getContext('2d');
+  copy.width = canvas.width; copy.height = canvas.height;
+  ctx.drawImage(canvas, 0, 0);
+  const { data } = getImageData.call(ctx, 0, 0, copy.width, copy.height);
+  return data.some(v => v > 0) ? { size: `${copy.width}x${copy.height}`, data } : null;
 }
 // How much of a picture is another one, in %. (Edges drawn a second time can be a hair different: WebKit.)
 function apart(a, b) {

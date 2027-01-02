@@ -5,7 +5,6 @@
 // on the real ones. Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js'), { COLORS } = await import('/ui/menu/css/look.js');
 const { check, menu, openFresh, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
-const { readPixels } = await import('/tools/webkit/read-canvas.js');
 const words = (key, vars = {}) => STRINGS[key].replace(/\{(\w+)\}/g, (_, name) => vars[name]);
 document.querySelector('#settings').scrollIntoView();
 
@@ -252,7 +251,7 @@ await part('the pictures beside the names', async () => {
   me.runtime.setOptions({ companions: them }); await me.click('everyone'); await pause(80);
   // How far the middle of what is drawn is from the middle of the name, in points; null until it's drawn.
   const off = id => {
-    const row = me.on(`roster:${id}`), canvas = row.querySelector('canvas'), { width, height } = canvas, { data } = readPixels(canvas), at = canvas.getBoundingClientRect(), name = row.querySelector('.name').getBoundingClientRect();
+    const row = me.on(`roster:${id}`), canvas = row.querySelector('canvas'), { width, height } = canvas, { data } = canvas.getContext('2d').getImageData(0, 0, width, height), at = canvas.getBoundingClientRect(), name = row.querySelector('.name').getBoundingClientRect();
     const rows = Array.from({ length: height }, (_, y) => y).filter(y => { for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3]) return true; return false; });
     return rows.length ? at.top + (rows[0] + rows.at(-1) + 1) / 2 * at.height / height - (name.top + name.height / 2) : null;
   };
@@ -317,7 +316,7 @@ await part('files held over the menu', async () => {
 
 await part('lost pictures', async () => {
   await me.click('everyone');
-  const picture = me.on('roster:bit').querySelector('canvas'), isEmpty = () => !readPixels(picture).data.some(Boolean);
+  const picture = me.on('roster:bit').querySelector('canvas'), isEmpty = () => !picture.getContext('2d').getImageData(0, 0, picture.width, picture.height).data.some(Boolean);
   await until(() => !isEmpty(), 'its picture');
   const engine = await me.load('/engine/lost.js'), ctx = picture.getContext('2d');
   ctx.save(); ctx.resetTransform(); ctx.clearRect(0, 0, picture.width, picture.height); ctx.restore();

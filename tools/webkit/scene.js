@@ -1,6 +1,5 @@
 // Runs inside scene.html (tools/check-scene.mjs): the big picture as a menu uses it. Returns a JSON list of { what, ok, ...what was
 // seen }. The address says which parts (?part=scenes&part=moves), all without it.
-const { readPixels } = await import('/tools/webkit/read-canvas.js');
 const results = [], places = document.getElementById('places');
 const pause = ms => new Promise(done => setTimeout(done, ms));
 const until = async (done, ms = 8000) => { const end = performance.now() + ms; while (!done() && performance.now() < end) await pause(20); return !!done(); };
@@ -28,7 +27,7 @@ function open([width, height] = SIZES.large, { scene = createScene, check: isGoo
     async shows(next, ms) { picture.put(place, next); await pause(30); return until(() => last()?.state === 'shown' && !host.hasAttribute('data-still') && !host.classList.contains('changing') && next.cast.every(({ id }) => last().missing?.includes(id) || win().cast?.some(me => me.design.id === id)), ms); },
     me: id => win()?.cast?.find(me => me.design.id === id), them: () => [...win()?.cast ?? []],
     // The still picture's pixels: how many colors, and how many squares have one.
-    pixels() { const canvas = host.querySelector('.little-still'); if (!canvas.width) return { colors: 0, painted: 0 }; const { data } = readPixels(canvas), all = new Set(); let painted = 0; for (let i = 0; i < data.length; i += 4) if (data[i + 3]) { painted++; all.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]); } return { colors: all.size, painted, text: [...all].slice(0, 400).join() }; },
+    pixels() { const canvas = host.querySelector('.little-still'); if (!canvas.width) return { colors: 0, painted: 0 }; const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height), all = new Set(); let painted = 0; for (let i = 0; i < data.length; i += 4) if (data[i + 3]) { painted++; all.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]); } return { colors: all.size, painted, text: [...all].slice(0, 400).join() }; },
     close() { picture.destroy(); menu.remove(); } };
 }
 const box = me => me?.bbox ?? { l: 0, r: 0, t: 0, b: 0 }, out = (me, [w, h]) => Math.max(-box(me).l, -box(me).t, box(me).r - w, box(me).b - h);

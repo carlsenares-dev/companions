@@ -18,7 +18,6 @@ import { look as lookAgain } from '/engine/lost.js';
 import { added, tinted } from '/maker/editor/marks.js';
 import { setKind } from '/maker/source.js';
 import { SIZES, WIDER, look } from './look.js';
-import { readPixels } from './read-canvas.js';
 
 const RED = '#e5484d', LIME = '#00ff01', undo = { metaKey: true }, redo = { metaKey: true, shiftKey: true }, WAIT = 25000;
 
@@ -65,7 +64,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
   }
   // What the small picture of one of theirs shows: its pixels, and the colors that are in it.
   function small(me, id) {
-    const canvas = me.one(`${own(id)} canvas`), { data } = readPixels(canvas), all = [canvas.width, canvas.height], colors = new Set();
+    const canvas = me.one(`${own(id)} canvas`), { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height), all = [canvas.width, canvas.height], colors = new Set();
     for (let i = 0; i < data.length; i += 4) { const one = data[i + 3] ? `#${[0, 1, 2].map(k => data[i + k].toString(16).padStart(2, '0')).join('')}` : ''; all.push(one); colors.add(one); }
     return { pixels: all.join(), colors };
   }

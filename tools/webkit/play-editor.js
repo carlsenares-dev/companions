@@ -19,7 +19,6 @@ import { wayRound } from '/maker/editor/canvas.js';
 import { cleanAnimation } from '/engine/own-file.js';
 import { itselfParts } from './itself.js';
 import { SIZES, WIDER, look } from './look.js';
-import { readPixels, readPicture } from './read-canvas.js';
 
 const ID = 'my-000000000001', RED = '#e5484d', BLUE = '#3db4f5';
 
@@ -197,7 +196,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
         const wide = new Set(me.all('.ed-begins:has([data-focus="begin:hop"]) .ed-begin').map(el => Math.round(el.getBoundingClientRect().width)));
         check('all of the movements are as large as each other, and the page never goes on to the side', wide.size === 1 && me.one('.ed-start').scrollWidth <= me.one('.ed-start').clientWidth, { ...how, wide: [...wide] });
         // One of them stands still, and plays once when the pointer or the keyboard comes onto it.
-        const tile = me.all('.ed-begin')[second + 1], film = me.canvas(tile), seenIn = async ms => { const all = new Set(); for (const end = performance.now() + ms; performance.now() < end; await pause(30)) all.add(readPicture(film)); return all.size; };
+        const tile = me.all('.ed-begin')[second + 1], film = me.canvas(tile), seenIn = async ms => { const all = new Set(); for (const end = performance.now() + ms; performance.now() < end; await pause(30)) all.add(film.toDataURL()); return all.size; };
         const alone = await seenIn(400); if (keys) await me.key('ArrowRight'); else tile.dispatchEvent(new PointerEvent('pointerenter')); const once = await seenIn(3000);
         check('one of them stands still, and plays under the pointer or with the keyboard on it', alone === 1 && once > 1 && (!keys || me.on() === tile), { ...how, alone, once, on: on(me) });
         await me.click('[data-focus="view:side"]');
@@ -236,7 +235,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       try {
         const still = await open('bit');
         await frame();
-        const pictures = () => still.all('.ed-begin canvas').map(el => readPicture(el)).join();
+        const pictures = () => still.all('.ed-begin canvas').map(el => el.toDataURL()).join();
         const first = pictures();
         for (const move of [false, true]) {
           if (move) await still.key('ArrowRight');
@@ -249,7 +248,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       } finally { window.matchMedia = media; }
       const me = await open('bit');
       await until(() => me.one('.ed-begin'));
-      const names = me.all('.ed-begin b').map(el => el.textContent), hop = me.one('[data-focus="begin:hop"]'), film = me.canvas(hop), seenIn = async ms => { const all = new Set(); for (const end = performance.now() + ms; performance.now() < end; await pause(30)) all.add(readPicture(film)); return all.size; };
+      const names = me.all('.ed-begin b').map(el => el.textContent), hop = me.one('[data-focus="begin:hop"]'), film = me.canvas(hop), seenIn = async ms => { const all = new Set(); for (const end = performance.now() + ms; performance.now() < end; await pause(30)) all.add(film.toDataURL()); return all.size; };
       const alone = await seenIn(1200); hop.dispatchEvent(new PointerEvent('pointerenter')); const once = await seenIn(4000), after = await seenIn(1200);
       check('what the companion can do stands still, and plays once when the pointer comes onto it', alone === 1 && once > 2 && after === 1, { alone, once, after });
       check('drawing it yourself comes first, from both sides, then what the companion can do, and the keyboard is on the first', me.begins() && names.slice(0, 3).join() === 'Front,Side,Hop' && me.on().dataset.focus === 'begin:still' && !me.told.length && cant(me, '[data-focus="use"]'), { names, on: me.on().dataset?.focus });
@@ -257,7 +256,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       check('one click: its first picture is on the grid, six are in the row, and the keyboard is on the grid', !me.begins() && me.cards().length === 6 && me.opened() === 1 && me.on() === me.paper() && seen(me, [9, 10]) !== '', { cards: me.cards().length });
       const ready = await me.ready();
       check('and it hops beside the grid without keeping a draft', ready && await me.moves(1800) >= 3 && !me.told.length && passes(me.editor.now().out, me.design), { ready, told: me.told.length });
-      const row = () => me.cards().map(el => `${el.className} ${readPicture(me.canvas(el))} ${getComputedStyle(el, '::after').content}`).join(), stood = row();
+      const row = () => me.cards().map(el => `${el.className} ${me.canvas(el).toDataURL()} ${getComputedStyle(el, '::after').content}`).join(), stood = row();
       let still = true; for (const end = performance.now() + 1500; performance.now() < end; await pause(60)) still &&= row() === stood;
       check('and nothing in the row of its pictures moves meanwhile', still);
       const eye = me.find('#1b2a40'), before = arts(me);
@@ -330,7 +329,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       const first = arts(me), key = el => el.dataset.focus;
       await me.click(me.cards()[2]);
       check('a click opens a picture, with the outline of the one before over it', me.opened() === 3 && text(me, '.ed-row-line .ed-label') === 'Picture 3 of 6' && me.one('[data-focus="do:before"]').getAttribute('aria-pressed') === 'true');
-      const alpha = ([c, r]) => { const canvas = me.one('.ed-squares'), k = canvas.width / was[0].length; return readPixels(canvas, Math.floor((c + 0.5) * k), Math.floor((r + 0.5) * k), 1, 1).data[3]; };
+      const alpha = ([c, r]) => { const canvas = me.one('.ed-squares'), k = canvas.width / was[0].length; return canvas.getContext('2d').getImageData(Math.floor((c + 0.5) * k), Math.floor((r + 0.5) * k), 1, 1).data[3]; };
       const [was, now] = [1, 2].map(i => me.onPaper(first[i].split(','))), low = was.flatMap((row, r) => [...row].flatMap((ch, c) => (ch !== '.' && now[r][c] === '.' ? [[c, r]] : [])))[0];
       const outline = () => { const el = me.one('.ed-outline'); return el.hasAttribute('hidden') ? '' : el.lastChild.getAttribute('d'); }, there = outline(); await me.click('[data-focus="do:before"]'); const none = outline(); await me.click('[data-focus="do:before"]');
       check('only the outline, nothing in the square itself, and none when that is switched off', there === wayRound(was) && alpha(low) === 0 && none === '' && outline() === there, { there, none });
@@ -351,8 +350,8 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       await until(() => arts(me).length === 24 && cant(me, '[data-focus="row:add"]'));
       const row = me.one('.ed-pictures'), box = row.getBoundingClientRect(), last = me.cards()[23].getBoundingClientRect();
       check('with 24 the row goes on to the side, the open one is in sight, and there is no room for more', me.cards().length === 24 && row.scrollWidth > row.clientWidth && last.right <= box.right + 1 && cant(me, '[data-focus="row:add"]') && me.one('[data-focus="row:add"]').title === '24 pictures is the most.' && me.one('.ed-body').scrollWidth <= me.one('.ed-body').clientWidth, { cards: me.cards().length, title: me.one('[data-focus="row:add"]').title });
-      const drawn = me.cards().map(el => readPicture(me.canvas(el))); await me.color(RED); await me.stroke([me.find('#8fdcff')]);
-      const differ = me.cards().map((el, i) => readPicture(me.canvas(el)) !== drawn[i]);
+      const drawn = me.cards().map(el => me.canvas(el).toDataURL()); await me.color(RED); await me.stroke([me.find('#8fdcff')]);
+      const differ = me.cards().map((el, i) => me.canvas(el).toDataURL() !== drawn[i]);
       check('a stroke is on its own small picture at once', differ.at(-1) && !differ.slice(0, -1).some(Boolean));
       me.close();
       // On a narrow page a click below the grid shows it.

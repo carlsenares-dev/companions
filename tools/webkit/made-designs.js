@@ -2,7 +2,6 @@
 // happens to the made one. Returns a JSON list of { what, ok, ...what was seen }.
 const { wait, tick } = await import('/engine/core.js');
 const { duelOn } = await import('/engine/fights.js');
-const { readPixels } = await import('/tools/webkit/read-canvas.js');
 const { all, cast } = runtime.inspect, { run, runPair, startDuel } = runtime.commands, bit = all.bit;
 const canvas = document.getElementById('canvas'), results = [];
 const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -14,7 +13,7 @@ const made = rgb => ({ ...designs.duck, id: 'mine', name: 'Mine',
   body: { ...designs.duck.body, palette: { ...designs.duck.body.palette, [designs.duck.body.main]: hex(rgb) } } });
 // How many pixels of the page have this color.
 function pixels([r, g, b]) {
-  const { data } = readPixels(canvas);
+  const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
   let n = 0;
   for (let i = 0; i < data.length; i += 4) if (data[i] === r && data[i + 1] === g && data[i + 2] === b && data[i + 3] === 255) n++;
   return n;
@@ -24,7 +23,7 @@ async function bitGoesOn() {
   let ticks = 0;
   run(bit, async g => { for (;;) { await tick(g); ticks++; } });
   const moved = await until(() => ticks > 10), box = bit.bbox;
-  const [x, y, w, h] = [box.l, box.t, box.r - box.l, box.b - box.t].map(Math.round), seen = readPixels(canvas, x, y, w, h).data;
+  const [x, y, w, h] = [box.l, box.t, box.r - box.l, box.b - box.t].map(Math.round), seen = canvas.getContext('2d').getImageData(x, y, w, h).data;
   let n = 0;
   for (let i = 3; i < seen.length; i += 4) if (seen[i] > 200) n++;
   run(bit, async () => {});

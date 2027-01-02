@@ -4,7 +4,6 @@
 const { one, all, frames, focusOn, words, press, onScreen } = window.steps;
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
 const { openColoring } = await import('/maker/coloring.js'), { STRINGS } = await import('/ui/strings.js'), { eyeAt, eyeAcross, eyeMoved } = await import('/ui/eyes.js');
-const { readPixels } = await import('/tools/webkit/read-canvas.js');
 const { made } = window.__companion, companions = runtime.inspect.all;
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: String(saw), ok: Boolean(ok) });
@@ -293,7 +292,7 @@ await part('its name and its arms', async () => {
   check('its arms', focusOn('made:arms:wide').getAttribute('aria-checked'), focusOn('made:arms:wide').getAttribute('aria-checked') === 'true');
 });
 
-const pixels = canvas => readPixels(canvas).data.join();
+const pixels = canvas => canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.join();
 await part('what it builds with', async () => {
   await kind('blocks');
   const { blocks } = companions[nova].design, ids = Object.keys(blocks), button = id => focusOn(`block:${id}`), row = its.row(button('own'));
