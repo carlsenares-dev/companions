@@ -63,7 +63,7 @@ const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTING
   skins: { file: '/tools/webkit/menu-skins.js', checks: 26, page: IN_ENGLISH },
   drawnMoves: { file: '/tools/webkit/menu-drawn-moves.js', checks: 45, page: IN_ENGLISH },
   apps: { file: '/tools/webkit/menu-apps.js', checks: 50, page: IN_ENGLISH },
-  texts: { file: '/tools/webkit/window-texts.js', checks: 64, page: SETTINGS, long: 1800000 },
+  texts: { file: '/tools/webkit/window-texts.js', checks: 74, page: SETTINGS, long: 1800000 },
 };
 for (const file of (await readdir(join(here, 'tools/webkit'))).filter(file => /^page-.*\.js$/.test(file)).sort()) {
   const name = file.slice(0, -3), said = (await readFile(join(here, 'tools/webkit', file), 'utf8')).split('\n')[0].match(/^\/\/ ([\w-]+): (\d+) checks?, on (the preview|the menu alone)\b/);
@@ -111,7 +111,7 @@ async function pictures(folder) {
       if (e) throw new Error(e.exception?.description || e.text);
       return result.value;
     };
-    await page.send('Emulation.setDeviceMetricsOverride', { width: 760, height: 900, deviceScaleFactor: 2, mobile: false });
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 380, height: 900, deviceScaleFactor: 2, mobile: false });
     await page.send('Page.navigate', { url: `${origin}${SETTINGS}` });
     const codes = await evaluate(`while (!window.ready) await new Promise(done => setTimeout(done, 50));
       steps.focusOn('makeentry').click();

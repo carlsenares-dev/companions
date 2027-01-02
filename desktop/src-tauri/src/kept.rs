@@ -629,6 +629,28 @@ fn named_in<T: Ord>(dir: &Path, of: impl Fn(&OsStr) -> Option<T>) -> io::Result<
     Ok(names)
 }
 
+/// The names of all that is in a folder of files and among its deleted ones, in small letters: what of an id is left, so that what is
+/// saved under it somewhere else isn't forgotten too early.
+pub(crate) struct Names(Vec<String>);
+
+impl Names {
+    /// None unless both folders are there and every name in them could be read: then nobody can say what is left.
+    pub(crate) fn of(dir: &Path) -> Option<Names> {
+        let in_it = |dir: &Path| -> io::Result<Vec<String>> {
+            fs::read_dir(dir)?.map(|entry| entry.map(|entry| entry.file_name().to_string_lossy().to_ascii_lowercase())).collect()
+        };
+        let mut names = in_it(dir).ok()?;
+        names.extend(in_it(&dir.join(DELETED)).ok()?);
+        Some(Names(names))
+    }
+
+    /// Whether nothing is left of this id. Any name with it in it is something of it, whatever else that name says: a later version
+    /// may call its files something this one doesn't know.
+    pub(crate) fn has_nothing_of(&self, id: &str) -> bool {
+        !self.0.iter().any(|name| name.contains(id))
+    }
+}
+
 /// In ms since 1970.
 fn ms(at: SystemTime) -> u64 {
     at.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis() as u64
@@ -742,11 +764,14 @@ fn clear_deleted<F: File>(dir: &Path, now: SystemTime, log: &Log) -> Vec<String>
             }
         }
     }
+    if cleared.is_empty() {
+        return Vec::new();
+    }
     // (When nobody can say what is left, nothing is over.)
-    let Ok(left) = deleted_in(dir) else { return Vec::new() };
+    let Some(names) = Names::of(dir) else { return Vec::new() };
     // (Also when the folder says less now than it did before.)
     let is_left = |one: &DeletedFile| !is_free(&deleted.join(one.file()));
-    cleared.retain(|id| is_free(&dir.join(id.file())) && !left.iter().any(|one| one.id == **id) && !all.iter().any(|one| one.id == **id && is_left(one)));
+    cleared.retain(|id| names.has_nothing_of(&id.0) && is_free(&dir.join(id.file())) && !all.iter().any(|one| one.id == **id && is_left(one)));
     cleared.into_iter().map(|id| id.0.clone()).collect()
 }
 

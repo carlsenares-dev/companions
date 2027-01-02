@@ -11,6 +11,7 @@
 // hooks.playWith (runtime/index.js); meetFriend() is the meeting, with both run tokens (its own first),
 // for the gallery.
 
+import { another } from './another.js';
 import { laterIn } from './recipient.js';
 import { clockNow } from '../clock.js';
 import { may, during, env, wait, animate, chance, rand, pick, lerp, clamp, easeOut, easeInOut } from '../core.js';
@@ -303,7 +304,7 @@ export default {
     if (friend && may(g, 'medium', [friend]) && hooks.playWith?.(me, [friend], ([gG, gF]) => meetFriend(gG, gF))) { me.scaredAt = clockNow(); return; }   // together from here
     setShape(me, 'normal', 'front');
     await wait(200, g);
-    if (chance(0.55) && may(g, 'big')) await aLeaf(g);
+    if (another(me, 'standtall', { leaf: 0.55, tail: 0.45 }, what => what === 'tail' || may(g, 'big')) === 'leaf') await aLeaf(g);
     else if (may(g, 'medium')) await itsTail(g);
     else return quiet(g);
     await wait(200, g);

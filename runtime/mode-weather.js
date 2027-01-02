@@ -26,17 +26,32 @@ function pause(stop) {
 
 export function modeWeather({ saved, options, inForce, snowsUntil, snowsAlways, snowedBetween, times, stop }) {
   let mode = modeOf();
-  function kind(edit, inMode = mode) {
-    const field = inMode === 'ambient' ? 'calm' : 'kind';
-    const value = edit?.[field] ?? saved[field];
-    return value === 'snow' || (!value && MODES[inMode].snow) ? 'snow' : 'off';
+  const fieldOf = inMode => (inMode === 'ambient' ? 'calm' : 'kind');
+  // By the switch of that mode.
+  function isOn(edit, inMode = mode) {
+    const field = fieldOf(inMode), value = edit?.[field] ?? saved[field];
+    return value === 'snow' || (!value && Boolean(MODES[inMode].snow));
   }
+  // Somebody wanted snow in that mode all the same, for once: as saved (`once`), for the shower that was asked for last, until the
+  // snow is stopped. Whoever writes it there takes it away when that shower has melted or its mode is left (README.md, Weather).
+  let text = null, once = null;
+  function isOnce(inMode) {
+    if (!saved.once) return false;
+    if (text !== saved.once) {
+      text = saved.once;
+      try { once = JSON.parse(text); } catch { once = null; }
+    }
+    const { started, ended } = options();
+    return once?.mode === inMode && once.started === started && started > ended;
+  }
+  const kind = (edit, inMode = mode) => (isOn(edit, inMode) || (!edit?.[fieldOf(inMode)] && isOnce(inMode)) ? 'snow' : 'off');
   let on = kind() === 'snow', until = 0, melt = 0;
   let retired = null, after = 0, restart = 0, previous = options(), lastOften = saved.often;
 
   function apply(now) {
     now.kind = kind();
-    if (!saved.often && MODES[mode].snow) now.often = MODES[mode].snow;
+    if (now.kind === 'snow' && !isOn()) now.often = 'never';      // (by itself: only what was asked for)
+    else if (!saved.often && MODES[mode].snow) now.often = MODES[mode].snow;
     if (retired === now.started) {
       now.started = restart;
       now.more = 0;

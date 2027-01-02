@@ -192,7 +192,7 @@ for (const [what, id, key, how, saw] of [
   ['a walk', 'bit', 'near', {}, ({ moved }) => moved > 200],
   ['a way of its own', 'bit', 'scatter', {}, ({ moved, up }) => moved > 60 || up > 60],
   ['a nap', 'bit', 'nap', {}, () => true],
-  ['the deck chair', 'bit', 'lounge', {}, ({ up }) => up > 20],
+  ['the deck chair', 'duck', 'lounge', {}, ({ up }) => up > 20],
   ['an attack', 'bit', 'attack', {}, ({ bug }) => bug],
   ['a duel', 'bit', 'fight.duel', {}, ({ others }) => others.has('chrome')],
   ['something with a friend', 'fox', 'tailtap', {}, ({ others }) => others.has('bit')],
@@ -292,7 +292,7 @@ for (const [size, view] of [['large', [866, 284]], ['small', [586, 202]]]) {
       drawn.length = 0;
       const answer = await play(id, key, how, () => { for (const other of cast()) others.add(other); for (const { kind } of props) kinds.add(kind); if (me(id).bbox) out = Math.max(out, -me(id).bbox.t / me(id).s); });
       assert.ok(out < 4, `${one}: ${out.toFixed(1)} of its pixels are out of the top`);
-      assert.deepEqual([answer.played, [...new Set(drawn)], others.has('bit'), kinds.has('pest'), kinds.has('cushionbox')], [true, [one], true, false, false], `${key} ${JSON.stringify(how)}`);
+      assert.deepEqual([answer.played, [...new Set(drawn)], others.has('bit'), kinds.has('pest'), kinds.has('stretchynet')], [true, [one], true, false, false], `${key} ${JSON.stringify(how)}`);
     }
   });
 }

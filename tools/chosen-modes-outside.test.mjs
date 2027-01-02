@@ -13,7 +13,7 @@ registerHooks({ load(url, context, next) {
 } });
 const { live, designs, WINDOW } = await import('./lib/live.mjs');
 const { ACTIVITY, activity, activityOf, gatherings, keepsStill } = await import('../engine/activity.js');
-const { MODES } = await import('../engine/mode-rules.js');
+const { row } = await import('../engine/mode-rules.js');
 const { modeOf } = await import('../engine/modes.js');
 const { doing } = await import('../engine/records.js');
 const { wait } = await import('../engine/core.js');
@@ -103,8 +103,8 @@ const OLD = { activity: 'background', together: 'never', 'companion.clawd': json
 for (const mode of MODE_NAMES) test(`the saved levels, Still and Background too, count for nothing in ${mode} and stay saved`, () => desk({ mode, saved: OLD }, async ({ all, me, runtime, store, writes }) => {
   assert.deepEqual(all(), [mode, mode, mode]);
   assert.equal(activity(), ACTIVITY.normal);
-  for (const id of IDS) assert.equal(activityOf(me(id)), MODES[mode], `${id} goes at the pace of the mode`);
-  assert.equal(gatherings().wait, MODES[mode].wait, "and so do the get-togethers, though 'never' is saved");
+  for (const id of IDS) assert.equal(activityOf(me(id)), row(mode).much, `${id} goes at the pace of the mode`);
+  assert.equal(gatherings().wait, row(mode).much.wait, "and so do the get-togethers, though 'never' is saved");
   assert.equal(runtime.getCompanion('bit').skin, 'gold', 'the rest of what was chosen counts');
   assert.deepEqual([writes, Object.fromEntries(store)], [[], OLD]);
 }));
@@ -115,7 +115,7 @@ test('a level chosen while there is a mode changes nobody', () => desk({ mode: '
   runtime.setCompanion('clippy', { activity: 'lively' });
   assert.deepEqual(all(), ['relaxed', 'relaxed', 'relaxed']);
   assert.equal(activity(), ACTIVITY.normal);
-  assert.equal(activityOf(me('clippy')), MODES.relaxed);
+  assert.equal(activityOf(me('clippy')), row('relaxed').much);
 }));
 
 test('a level that was chosen before is no choice of a mode: with less motion they keep still', () => desk({ mode: 'lively', modeChosen: false, reducedMotion: true, saved: { activity: 'lively', 'companion.bit': json({ activity: 'calm' }) } },

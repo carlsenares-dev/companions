@@ -21,7 +21,7 @@ import { asDrawing } from './block.js';
 import { leftOut } from './opened.js';
 import { isSwitched } from './play-moments.js';
 import { bringPictures } from './plays-here.js';
-import { headOf } from './rig.js';
+import { headOf, shapesOf } from './rig.js';
 export { LIMB_LETTERS, PICTURE_LETTERS, isPicture } from './plays-here.js';
 
 // ---------- which ones play ----------
@@ -134,6 +134,15 @@ function placeIn(main, { head: its, moved: [c, r] = [0, 0] }, W, H, below) {
 
 // Whether its pictures are mirrored when it faces left.
 export const mirrors = (play, { body }) => play.view === 'side' || body.faces === 'right';
+// Whether it is a small thing to see, for one that is played now and then or on the way: over in 20 seconds, and its pictures go no further
+// than its own width to each side of its body, and no higher than twice as high as it stands. The same in every skin. (One with things in it
+// isn't one: they come from somewhere.)
+export function staysClose(design, play) {
+  if (play.scene || roundMs(play) * (play.as === 'idle' ? play.times : 1) > 20000) return false;
+  const { bw, bh, leg } = shapesOf(design)[play.view === 'side' ? 'side' : 'normal'], { left, right, up } = edgesOf(play, design), half = Math.floor(bw / 2);
+  return left <= half + bw && right <= 2 * bw - half && up <= 2 * (bh + leg);
+}
+
 // The room it takes, whichever way it faces, as the table of the other moves has it (idle-reach-data.js).
 // (edges: how far out it goes, where a skin adds to its pictures: edgesIn in plays.js)
 export function roomOf(play, design, edges = edgesOf(play, design)) {

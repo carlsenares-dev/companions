@@ -64,6 +64,7 @@ use crate::cast::{Cast, Failure, Rng, ShowPlace, Side, WANDER_EVERY};
 use crate::geometry::Rect;
 use crate::made;
 use crate::modes::{Changed, Modes, Told};
+use crate::settings::SavedModes;
 use crate::system::{AppParts, AppsControl, AppsPace, Monitor, Power, Program, SessionEvent, Snapshot, SpotRules, World};
 use crate::Parts;
 
@@ -90,10 +91,6 @@ pub const OVER_FULL_SCREEN: &str = "desktop.overFullScreen";
 pub(crate) const HINTED: &str = "desktop.hinted";
 /// A primary page has drawn the notice about flashing light (`panel::FLASHING_NOTICE`).
 pub(crate) const FLASHING_TOLD: &str = "desktop.flashingTold";
-/// The settings of the weather that say whether there are snowballs to throw (runtime/weather.js).
-const WEATHER: &str = "weather";
-const WEATHER_CALM: &str = "weather.calm";
-const WEATHER_BALLS: &str = "weather.balls";
 /// The size of everybody on screen, and the app's own until one is chosen (desktop/app/store.js).
 const SIZE: &str = "desktop.size";
 const APP_SIZE: f64 = 3.0;
@@ -563,6 +560,8 @@ pub enum HostEvent {
     Stored { key: String, value: String },
     /// The screen is in another mode, or it was chosen or stays now (`modes.rs`).
     Mode(Changed),
+    /// What is saved for the modes changed (`modes::change_modes`): all of it.
+    Modes(SavedModes),
     /// There is a new made companion, or one has another design now (`made.rs`): `text` is
     /// `{ "format", "version", "design" }`, `rev` the number of the change. It comes before the companion
     /// is told to appear.
@@ -607,6 +606,8 @@ pub struct OverlayConfig {
     companions: Vec<String>,
     /// Every setting (the page's store starts from these; changes come as `Stored`).
     store: BTreeMap<String, String>,
+    /// What is saved for the modes, which isn't in `store` (changes come as `Modes`).
+    saved_modes: SavedModes,
     /// The mode the screen is in (changes come as `Mode`).
     mode: Told,
     /// Every made companion's design (changes come as `MadeSaved` and `MadeRemoved`).
@@ -945,29 +946,10 @@ struct PowerState {
 /// tell that afterwards (Windows), somebody has to look all the time (`Shared::tick`).
 #[derive(Debug, Default)]
 struct Snowballs {
-    /// It never snows of itself (`weather`), and yet it does in Ambient (`weather.calm`).
-    never: bool,
-    calm: bool,
-    /// Without any snowballs (`weather.balls`).
-    off: bool,
+    /// There can be some (`snow::can_be`).
+    possible: bool,
     /// Somebody looks.
     watched: bool,
-}
-
-impl Snowballs {
-    fn set(&mut self, key: &str, value: Option<&str>) {
-        match key {
-            WEATHER => self.never = value == Some("off"),
-            WEATHER_CALM => self.calm = value == Some("snow"),
-            WEATHER_BALLS => self.off = value == Some("false"),
-            _ => {}
-        }
-    }
-
-    /// Whether there can be any, whatever mode the screen is in: the modes bring snow of their own where nobody chose.
-    fn possible(&self) -> bool {
-        (!self.never || self.calm) && !self.off
-    }
 }
 
 /// The sizes a person chose, as the pages save them (desktop/app/store.js, `companion.<id>` in runtime/index.js): the one for
@@ -1214,7 +1196,6 @@ impl Overlays {
     pub fn stored(&self, from: &str, key: &str, value: &str) {
         {
             let mut st = self.shared.lock();
-            st.snowballs.set(key, Some(value));
             st.sizes.set(key, value);
             for o in st.overlays.iter().filter(|o| o.label != from) {
                 o.send(HostEvent::Stored { key: key.to_string(), value: value.to_string() });
@@ -1223,6 +1204,12 @@ impl Overlays {
         if key == OVER_FULL_SCREEN {
             self.set_over_full_screen(over_full_screen(Some(value)));
         }
+    }
+
+    /// Whether there can be snowballs to throw from now on. `can_be` reads what is saved (`snow::follow`).
+    pub fn snow_can_be(&self, can_be: impl FnOnce() -> bool) {
+        let mut st = self.shared.lock();
+        st.snowballs.possible = can_be();
     }
 
     pub fn modes(&self) -> &Modes {
@@ -1234,6 +1221,13 @@ impl Overlays {
     pub fn mode_changed(&self, changed: Changed) {
         for o in &self.shared.lock().overlays {
             o.send(HostEvent::Mode(changed));
+        }
+    }
+
+    /// The same for what is saved for the modes.
+    pub fn modes_saved(&self, saved: &SavedModes) {
+        for o in &self.shared.lock().overlays {
+            o.send(HostEvent::Modes(saved.clone()));
         }
     }
 
@@ -2024,7 +2018,7 @@ fn page_gone(shared: &Shared, st: &mut State, label: &str, why: &str) -> bool {
 /// Windows: the last input anywhere, `idle` ago, while there can be snowballs and somebody is on screen with them. After a time
 /// nobody looked, the person counts as having worked just now.
 fn watch_input(st: &mut State, now: Instant, idle: impl FnOnce() -> Duration) {
-    let watch = st.snowballs.possible() && st.overlays.iter().any(|o| !o.paused && o.events.is_some() && !st.cast.on(&o.monitor.id).is_empty());
+    let watch = st.snowballs.possible && st.overlays.iter().any(|o| !o.paused && o.events.is_some() && !st.cast.on(&o.monitor.id).is_empty());
     let watched = std::mem::replace(&mut st.snowballs.watched, watch);
     if !watch {
         return;
@@ -2118,6 +2112,7 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
     let made = parts.made.shown();
     // A secondary can become primary without loading a new page.
     let validate = shared.config.companions.is_none();
+    let (store, saved_modes) = parts.settings.for_page();
     if validate {
         o.made_revs = made.files.iter().map(|file| (file.id.clone(), file.rev)).collect();
     }
@@ -2134,7 +2129,8 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
         halves_canvas: HALVES_CANVAS,
         world: o.world.clone(),
         companions,
-        store: parts.settings.values(),
+        store,
+        saved_modes,
         mode: parts.overlays.modes().now(parts.settings),
         made,
         report_made: o.monitor.primary && validate,
@@ -2533,7 +2529,7 @@ pub async fn debug_log(window: WebviewWindow, overlays: tauri::State<'_, Overlay
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modes::{Mode, Wish};
+    use crate::modes::{Ask, Mode, News, Wish};
 
     #[test]
     fn places_are_measured_for_the_smallest_on_screen() {
@@ -2885,7 +2881,7 @@ mod tests {
             let mode = |config: &OverlayConfig| serde_json::to_value(config).unwrap()["mode"].clone();
             let (first, heard) = attached(parts, "overlay-0");
             assert_eq!(mode(&first), json!({ "mode": "lively", "until": null, "back": null, "chosen": false, "rev": 0 }));
-            let change = |wish| parts.overlays.modes().change(parts.settings, wish, crate::modes::clock(), |changed| parts.overlays.mode_changed(changed)).unwrap();
+            let change = |wish| parts.overlays.modes().change(parts.settings, wish, crate::modes::clock, |changed| parts.overlays.mode_changed(changed)).unwrap();
             change(Wish::Mode(Mode::Ambient));
             let (second, heard_there) = attached(parts, "overlay-1");
             assert_eq!(mode(&second), json!({ "mode": "ambient", "until": null, "back": null, "chosen": true, "rev": 1 }));
@@ -2905,7 +2901,7 @@ mod tests {
             for round in 0..200 {
                 let wanted = [Mode::Ambient, Mode::Relaxed][round % 2];
                 let (config, heard) = std::thread::scope(|scope| {
-                    scope.spawn(|| overlays.modes().change(settings, Wish::Mode(wanted), crate::modes::clock(), |changed| overlays.mode_changed(changed)).unwrap());
+                    scope.spawn(|| overlays.modes().change(settings, Wish::Mode(wanted), crate::modes::clock, |changed| overlays.mode_changed(changed)).unwrap());
                     attached(parts, "overlay-0")
                 });
                 // (As the page does it: only what is newer than what it has.)
@@ -2916,6 +2912,58 @@ mod tests {
                     }
                 }
                 assert_eq!(has["mode"], json!(wanted), "{round}");
+            }
+        });
+    }
+
+    /// Everything that page has about the modes: what it started with, or the newest of what it heard since.
+    fn saved_modes(config: &OverlayConfig, heard: &Mutex<Vec<Value>>) -> Value {
+        let mut has = serde_json::to_value(config).unwrap()["savedModes"].clone();
+        for told in only(heard, &["modes"]) {
+            if told["rev"].as_u64() > has["rev"].as_u64() {
+                has = json!({ "is": told["is"], "rev": told["rev"] });
+            }
+        }
+        has
+    }
+
+    /// Saves `n` for the modes and tells the overlays, as `modes::change_modes` does.
+    fn save_modes(parts: &Parts<'_>, n: usize) {
+        let (was, now) = (parts.settings.get("modes.all"), Some(n.to_string()));
+        let ask = Ask { was: [("modes.all".to_string(), was)].into(), now: [("modes.all".to_string(), now)].into(), ..Ask::default() };
+        let answer = parts.overlays.modes().save(parts.settings, &ask, crate::modes::clock, true, |news| {
+            let News::Saved(saved) = news else { panic!("{news:?}") };
+            parts.overlays.modes_saved(saved);
+        });
+        assert!(answer.unwrap().ok);
+    }
+
+    #[test]
+    fn every_page_starts_with_what_is_saved_for_the_modes_and_hears_of_every_change() {
+        with_two_overlays("modes", |parts| {
+            parts.settings.set("activity", "calm").unwrap();
+            let (first, heard) = attached(parts, "overlay-0");
+            assert_eq!(serde_json::to_value(&first).unwrap()["savedModes"], json!({ "is": {}, "rev": 0 }));
+            save_modes(parts, 1);
+            let (second, heard_there) = attached(parts, "overlay-1");
+            assert_eq!(serde_json::to_value(&second).unwrap()["savedModes"], json!({ "is": { "modes.all": "1" }, "rev": 1 }));
+            assert_eq!(serde_json::to_value(&second).unwrap()["store"], json!({ "activity": "calm" }), "they are not among the others");
+            save_modes(parts, 2);
+            let all = json!({ "type": "modes", "is": { "modes.all": "2" }, "rev": 2 });
+            assert_eq!(only(&heard, &["modes"]), [json!({ "type": "modes", "is": { "modes.all": "1" }, "rev": 1 }), all.clone()]);
+            assert_eq!(only(&heard_there, &["modes"]), [all]);
+        });
+    }
+
+    #[test]
+    fn a_page_that_attaches_while_the_modes_are_saved_ends_with_the_last_change() {
+        with_two_overlays("modes-race", |parts| {
+            for round in 0..40 {
+                let (config, heard) = std::thread::scope(|scope| {
+                    scope.spawn(|| save_modes(parts, round));
+                    attached(parts, "overlay-0")
+                });
+                assert_eq!(saved_modes(&config, &heard), json!({ "is": { "modes.all": round.to_string() }, "rev": round + 1 }));
             }
         });
     }
@@ -4162,7 +4210,12 @@ mod tests {
                 });
                 asked.get()
             };
-            let set = |key: &str, value: &str| d.parts.overlays.stored("settings", key, value);
+            let follow = || d.parts.overlays.snow_can_be(|| d.parts.settings.look(|saved| crate::snow::can_be(saved, crate::modes::clock(), false)));
+            let set = |key: &str, value: &str| {
+                d.parts.settings.set(key, value).unwrap();
+                follow();
+            };
+            follow();
             assert!(asked(), "nobody chose, and the modes bring snow of their own");
             set("weather", "off");
             assert!(!asked());

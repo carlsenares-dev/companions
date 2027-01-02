@@ -89,8 +89,9 @@ function shellPixels(color, door, dir) {
   for (const c of [3, 4, 5, 17, 18, 19]) px.push([c, H - 1, '#3B3F4B'], [c, H - 2, '#3B3F4B']);
   return px.map(([c, r, t]) => [dir > 0 ? c - W / 2 : W / 2 - 1 - c, r - H, t]);
 }
+// inside: whether she's in it, and seen through its window and its door; else it stands behind her.
 function carProp(me, color, dir) {
-  const car = { kind: 'metrocar', owner: me, x: me.x, y: me.y, s: me.s, door: 0, alpha: 0, bob: 0 };
+  const car = { kind: 'metrocar', owner: me, x: me.x, y: me.y, s: me.s, door: 0, alpha: 0, bob: 0, inside: false };
   let made = null, madeFor = null;
   const at = () => [car.x, car.y - 2 * car.s + car.bob];
   car.draw = now => {
@@ -98,8 +99,10 @@ function carProp(me, color, dir) {
     const ctx = env.ctx, X = Math.round(x), Y = Math.round(y);
     ctx.fillStyle = '#FFF0C9'; ctx.fillRect(X + c0 * s, Y + (HOLE.r0 - H) * s, w * s, (DOOR_TO - HOLE.r0 + 1) * s);
     ctx.fillStyle = '#F3D9A0'; ctx.fillRect(X + c0 * s, Y + (HOLE.r1 + 1 - H) * s, w * s, s);
+    if (!car.inside) side(now);
   };
-  car.drawFront = now => {
+  car.drawFront = now => { if (car.inside) side(now); };
+  function side(now) {
     const key = Math.round(car.door * 13), [x, y] = at();
     if (madeFor !== key) { made = shellPixels(color, car.door, dir); madeFor = key; }
     blit(made, x, y, car.s, now, null);
@@ -108,7 +111,7 @@ function carProp(me, color, dir) {
     ctx.globalAlpha = a * 0.4; ctx.fillStyle = '#FFFFFF';
     for (let r = 0; r < 5; r++) ctx.fillRect(Math.round(x) + (c0 + 5 - r) * car.s, Math.round(y) + (HOLE.r0 + r - H) * car.s, 2 * car.s, car.s);
     ctx.globalAlpha = a;
-  };
+  }
   props.add(car);
   return car;
 }
@@ -138,8 +141,8 @@ export default {
       await animate(170, g, t => { car.door = t; });
       if (chance(0.4)) await say(g, 'All aboard!', 700);
       pulse(me, 'sideSquash');
-      await animate(200, g, t => { me.jump = s * (IN * t + 2 * 4 * t * (1 - t)); });
-      me.jump = IN * s; p.legs = 'none';
+      await animate(200, g, t => { me.jump = s * (IN * t + 2 * 4 * t * (1 - t)); if (t > 0.5) { car.inside = true; p.legs = 'none'; } });
+      me.jump = IN * s;
       await animate(170, g, t => { car.door = 1 - t; });
       // Along the line, swaying, looking out.
       const long = way().length / s, stop = long > 80, ms = clamp(long / SPEED, 0.8, 3.4) * 1000 * (me.hurry ? 0.6 : 1);
@@ -163,8 +166,9 @@ export default {
       await ride(stop ? 0.5 : 0, 1, stop ? ms * 0.55 : ms);
       // Her stop.
       Object.assign(me, { x: end.x, y: end.y, bob: 0 });
-      car.bob = 0; p.variant = null; p.legs = 'stand';
+      car.bob = 0; p.variant = null;
       await animate(170, g, t => { car.door = t; });
+      car.inside = false; p.legs = 'stand';
       await animate(220, g, t => { me.jump = me.s * (IN * (1 - t) + 2 * 4 * t * (1 - t)); });
       me.jump = 0;
       const x0 = car.x;

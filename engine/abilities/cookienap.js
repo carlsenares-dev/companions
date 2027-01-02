@@ -11,6 +11,7 @@ import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
+import { another } from './another.js';
 
 // A prop of his standing at x where he is, kept on his surface if it moves (stage.js).
 function onSurface(me, prop, x) {
@@ -78,7 +79,7 @@ const SITS = 1;                    // rows of glass under him
 const HUG = -1.45;                 // his arms across his front, curled up in it
 
 function jarProp(me) {
-  const j = { kind: 'cookieJar', owner: me, lid: 0, lidAside: 0, lidOn: true, alpha: 1 };
+  const j = { kind: 'cookieJar', redraw: () => me.sleeping && 'still', owner: me, lid: 0, lidAside: 0, lidOn: true, alpha: 1 };
   // Its inside, misted over `a` much.
   const mist = (s, a) => {
     const ctx = env.ctx, k = ctx.globalAlpha;
@@ -121,7 +122,7 @@ export default {
       standHere(me);
       setShape(me, 'normal', 'front');
       Object.assign(p, { sit: false, legs: 'stand', armL: 'side', armR: 'side' });
-      const kind = me.napIn || (Math.random() < 0.5 ? 'tray' : 'jar');
+      const kind = me.napIn || another(me, 'cookienap', ['tray', 'jar']);
       if (kind === 'tray') {
         // A tray appears under him in a puff of flour as he hops, and he lies down on it.
         const dir = Math.random() < 0.5 ? 1 : -1, nap = { tray: null, dir };

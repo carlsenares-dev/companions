@@ -16,6 +16,7 @@ import { sprite, blit } from '../pixels.js';
 import { blendHex } from '../color.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
+import { another } from './another.js';
 import { shove, onSurface } from './weapons.js';
 import { bolt, flash, cloud, scorch } from './lightning.js';
 import { drawPill, popIn, unitOf } from './badge.js';
@@ -278,7 +279,6 @@ export default {
     if (!me.anchor) return;
     const big = may(g, 'big');
     if (!big && !may(g, 'medium')) return frost(g);
-    me.lastTrial = big ? pick(Object.keys(TRIALS).filter(k => k !== me.lastTrial)) : 'frozen';
-    await trial(g, me.lastTrial);
+    await trial(g, another(me, 'shrugoff', big ? Object.keys(TRIALS) : ['frozen']));
   },
 };
