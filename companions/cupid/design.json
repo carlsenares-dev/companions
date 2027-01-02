@@ -104,26 +104,6 @@
       "variants": {
         "flap": { "behind": [[-3, 7, ["WWWww.", ".WWwwv", "..vwv.", "...v.."]]] },
         "tuck": { "behind": [[0, 7, ["WW..", "wWW.", ".wWv", "..v."]]] },
-        "belly": {
-          "art": [
-            "...........yHy...",
-            ".........yHYyYHy.",
-            "........WWYHYYuHy",
-            ".......WWWYYyYSSY",
-            "......wWWwYYSSSSS",
-            ".....wWWwvYySSSSS",
-            "....P.vwv.PSSSccm",
-            "...pXXjXXPSSSSsS.",
-            "..pXXXXXPSSSSsS..",
-            "....xXXx.sSSSs..."
-          ],
-          "eyes": [[14, 4]],
-          "head": {"cols": [10, 16], "top": 0},
-          "behind": [
-            [1, 4, [".sS.", ".SS.", "..SS", "..sS", "..sS"]],
-            [3, 3, ["sS.", "SS.", ".SS", ".sS", ".sS"]]
-          ]
-        },
         "glide": { "behind": [[-1, 2, ["W....", "WW...", "WWW..", "wWWw.", ".vwWw", "...vw"]]] }
       }
     },
@@ -265,9 +245,9 @@
   "moves": {
     "walk": "none",
     "travel": ["flutterdown", "wingflight", "arrowflight"],
-    "no": ["lean", "jetpack", "hook", "wormhole", "parachute", "lounge", "sunglasses", "chair", "think"],
+    "no": ["lean", "jetpack", "hook", "wormhole", "parachute"],
     "attack": "lovearrow",
     "sleep": "dreamcloud",
-    "idle": ["lovematch", "polishbow", "hugmother", "cloudbelly"]
+    "idle": ["lovematch", "polishbow", "hugmother"]
   }
 }

@@ -262,9 +262,8 @@
     "sleep": "stormwake",
     "idle": [
       "wrongstitch",
-      "learnswords", "holdsflower"
-    ],
-    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
+      "learnswords"
+    ]
   },
   "skins": {
     "marble": {
