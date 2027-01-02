@@ -78,8 +78,8 @@ which things come. The rule stands there in ten lines. In short:
   nobody has won.
 - An arrow that has made peace goes before all of this, and then Ares, who comes between Aphrodite and the last blow when he can
   reach her, even against a god. She wins then, and that isn't counted.
-- Two who aren't gods are even. `ODDS.strong` is for those who could stand up to one (Clawd, Medusa, Cthulhu, the player skins) against the others. At
-  0.5 nothing is settled for them.
+- Two who aren't gods are even, but for those who could stand up to one (Clawd, Medusa, Cthulhu, the player skins): they beat the others three times
+  in four (`ODDS.strong`; at 0.5 nothing would be settled for them).
 
 Ares and Aphrodite, Apollo and Artemis, and Cupid and Aphrodite never begin a fight with each other, nor does one of them go for the
 other as an evil one (`mayBegin` in `engine/duel.js`, which is there before the fights are). Whoever asks for such a duel gets it. A Show me of a whole duel follows the rule, but it isn't counted and nobody
@@ -139,15 +139,16 @@ picked up, didn't fall asleep and weren't asked for something else meanwhile.
 `runtime/made.js` and the editor's preview (`maker/stage-show.js`) do. Import it at the start of the page: a companion can get
 its first animation at any time. A design with animations in a page without it is an error when it's added, and says so.
 
-**Colors a person chose, brought later.** What a choice of colors does (`paint` in `setCompanion`) is in `engine/paint.js`,
-which is here from the start as well. The website's script has a stand-in for it (`web/paint-later.js`), and a function in the
-place of `runtime/paint-source.js` (the option `paint`) that loads the real one and hands it to the stand-in. The runtime
-(`runtime/paint.js`) calls it, once while it loads, before a companion is made whose saved settings hold a choice, and
-when one gets a choice while it runs. Nobody is seen in other colors first: the one with a saved choice isn't there
-before the code is (`ready` waits, too), and the other stays as it looks until then, though its choice is saved at once and
-`getCompanion` has it. Then there is a `companion` change. When it can't be had, the console gets one warning and the
-companion is in its skin as its design has it; the choice stays saved, and it's asked for again with the next companion
-that comes with a choice, or gets one.
+**Colors a person chose, and clothes, brought later.** What a choice of colors does (`paint` in `setCompanion`) is in
+`engine/paint.js`, and the clothes (`outfit.body`) are in `engine/clothes.js`, which are here from the start as well. The
+website's script has a stand-in for each (`web/paint-later.js`, `web/clothes-later.js`), and a function in the place of
+`runtime/paint-source.js` (the option `paint`) that loads the real ones and hands them to the stand-ins. The runtime
+(`runtime/paint.js`) calls it, once while it loads, before a companion is made whose saved settings hold a choice, or for
+which the page chose clothes (`looks`), and when one gets a choice while it runs. Nobody is seen in other colors or without
+clothes first: the one with a saved choice isn't there before the code is (`ready` waits, too), and the other stays as it
+looks until then, though its choice is saved at once and `getCompanion` has it. Then there is a `companion` change. When it
+can't be had, the console gets one warning and the companion is in its skin as its design has it, without clothes; the
+choice stays saved, and it's asked for again with the next companion that comes with a choice, or gets one.
 
 `canvas` belongs to the host. The runtime sizes its backing store to the world's viewport
 and device scale, draws the companions, and clears it on destruction. Keep the canvas

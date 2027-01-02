@@ -1,5 +1,5 @@
-// A host that brings the code for the colors a person chose only when somebody has some (runtime/paint.js; the website does):
-// when it's asked for, that nobody is seen in other colors first, and what happens when it can't be had.
+// A host that brings the code for the colors a person chose and for clothes only when somebody has some (runtime/paint.js; the website
+// does): when it's asked for, that nobody is seen in other colors or without clothes first, and what happens when it can't be had.
 // Run: node --test tools/paint-later.test.mjs
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,16 +10,18 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { design } from './live-runtime.mjs';
+import * as realClothes from '../engine/clothes.js';
 import * as real from '../engine/paint.js';
 import { SKINS, choicesOf, lookFor } from '../engine/skins.js';
 
 const ROOT = new URL('..', import.meta.url).href;
 // Once the code is here it stays. So each test gets engine and runtime of its own: a module that is imported with "?own=1"
-// passes that on to all it imports, and has the website's stand-in for engine/paint.js.
+// passes that on to all it imports, and has the website's stand-ins for engine/paint.js and engine/clothes.js.
+const LATER = { [ROOT + 'engine/paint.js']: ROOT + 'web/paint-later.js', [ROOT + 'engine/clothes.js']: ROOT + 'web/clothes-later.js' };
 registerHooks({ resolve(specifier, context, next) {
   const found = next(specifier, context), own = context.parentURL && new URL(context.parentURL).search;
   if (!own?.startsWith('?own=') || !found.url.startsWith(ROOT)) return found;
-  return { ...found, url: (found.url === ROOT + 'engine/paint.js' ? ROOT + 'web/paint-later.js' : found.url) + own };
+  return { ...found, url: (LATER[found.url] ?? found.url) + own };
 } });
 
 const warn = console.warn;
@@ -31,9 +33,10 @@ afterEach(async () => { await live?.stop(); live = null; warnings = []; });
 // A world without the code. start(more) starts a runtime in it; asked: what it asked for, answered with arrive() or fail();
 // take: how the website's menu hands it over.
 async function world() {
-  const own = `?own=${++worlds}`, { startLive } = await import('./live-runtime.mjs' + own), { takePaint } = await import('../web/paint-later.js' + own);
+  const own = `?own=${++worlds}`, { startLive } = await import('./live-runtime.mjs' + own), { takePaint } = await import('../web/paint-later.js' + own), { takeClothes } = await import('../web/clothes-later.js' + own);
+  const take = () => { takeClothes(realClothes); takePaint(real); };
   const asked = [], paint = () => new Promise((resolve, reject) => { asked.push({ resolve, reject }); });
-  return { asked, take: () => takePaint(real), arrive: () => { takePaint(real); asked.at(-1).resolve(); }, fail: () => asked.at(-1).reject(new Error('404')),
+  return { asked, take, arrive: () => { take(); asked.at(-1).resolve(); }, fail: () => asked.at(-1).reject(new Error('404')),
     start: async more => (live = await startLive({ paint, ...more })) };
 }
 const soon = () => new Promise(resolve => { setTimeout(resolve, 20); });
@@ -191,6 +194,89 @@ test('the menu brings it along: whoever went without it has their colors then, a
   assert.equal(asked.length, 1);
 });
 
+// ---------- clothes ----------
+// Whether it has a suit on as it is drawn now, and whether it is as wide as with its cape or without.
+const inSuit = id => live.all[id].rig.px.some(([, , color]) => color === '#2E3038');
+const SUIT = { outfit: { body: 'suit' } };
+test('with a hat alone nobody asks for it', async () => {
+  const { start, asked } = await world();
+  await start({ designs: designs('clawd', 'bit'), options: { companions: ['clawd', 'bit'], looks: { bit: { outfit: { head: 'crown' } } } }, saved: { 'companion.clawd': JSON.stringify({ outfit: { head: 'tophat', body: 'none' } }) } });
+  live.runtime.setCompanion('bit', { outfit: { head: 'fedora' } });
+  await live.step(5);
+  assert.deepEqual([asked.length, live.cast.map(me => me.outfit.head), live.errors, warnings], [0, ['tophat', 'fedora'], [], []]);
+});
+for (const [whose, more] of [['a visitor chose', { saved: { 'companion.clawd': JSON.stringify(SUIT) } }], ['the page chose', { looks: { clawd: SUIT } }]]) {
+  test(`one with clothes that ${whose} isn't there before they are`, async () => {
+    const { start, asked, arrive } = await world();
+    await start({ ...brought('clawd', 'bit'), options: { companions: ['clawd', 'bit'], looks: more.looks }, saved: more.saved });
+    await live.step(20);
+    assert.deepEqual([asked.length, live.cast.map(me => me.design.id)], [1, ['bit']]);
+    arrive();
+    await live.step(5);
+    assert.deepEqual([live.cast.map(me => me.design.id), inSuit('clawd'), asked.length], [['clawd', 'bit'], true, 1]);
+    assert.deepEqual([live.errors, warnings], [[], []]);
+  });
+}
+for (const activity of ['calm', 'still']) {
+  test(`clothes for one that is on screen (${activity}): as it was until they are here, then in them, and as wide as they are`, async () => {
+    const { start, asked, arrive } = await world();
+    await start({ designs: designs('clawd', 'tux'), options: { companions: ['clawd', 'tux'], activity } });
+    await live.step(5);
+    const { standingReach } = await import(`../engine/companion.js?own=${worlds}`), wide = standingReach(live.all.tux);
+    live.runtime.setCompanion('clawd', SUIT);
+    live.runtime.setCompanion('tux', { outfit: { body: 'cape' } });
+    for (let i = 0; i < 10; i++) { await live.step(); assert.deepEqual([inSuit('clawd'), live.all.clawd.outfit.body, standingReach(live.all.tux)], [false, 'none', wide]); }
+    assert.deepEqual([asked.length, live.runtime.getCompanion('clawd').outfit.body, JSON.parse(live.saved.get('companion.clawd')).outfit.body], [1, 'suit', 'suit']);
+    arrive();
+    await live.step(2);
+    assert.deepEqual([inSuit('clawd'), live.all.tux.outfit.body, standingReach(live.all.tux) > wide, changesOf('clawd')], [true, 'cape', true, 2]);
+    live.runtime.setCompanion('clawd', { outfit: { body: 'none' } });
+    await live.step(2);
+    assert.deepEqual([inSuit('clawd'), asked.length, live.errors, warnings], [false, 1, [], []]);
+  });
+}
+test('when clothes cannot be had it goes without, the choice stays saved, and the menu brings them', async () => {
+  const { start, asked, fail, take } = await world(), starting = start({ designs: designs('clawd'), options: { companions: ['clawd'] }, saved: { 'companion.clawd': JSON.stringify(SUIT) } });
+  await soon();
+  fail();
+  await starting;
+  await live.step(5);
+  assert.deepEqual([live.cast.length, inSuit('clawd'), live.runtime.getCompanion('clawd').outfit.body, warnings.length, live.errors], [1, false, 'suit', 1, []]);
+  take();
+  await live.step(2);
+  assert.deepEqual([inSuit('clawd'), asked.length], [true, 1]);
+});
+
+// Ten seconds are soon over here.
+function hurried(t) {
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = (done, ms, ...rest) => real(done, ms === 10000 ? 60 : ms, ...rest);
+  t.after(() => { globalThis.setTimeout = real; });
+}
+const later = ms => new Promise(resolve => { setTimeout(resolve, ms); });
+test('a file that hangs at the start holds nobody up for good: they come without, and have it on when it is here', async t => {
+  hurried(t);
+  const { start, asked, arrive } = await world(), starting = start({ designs: designs('clawd', 'bit'), options: { companions: ['clawd', 'bit'] }, saved: { 'companion.clawd': JSON.stringify(SUIT) } });
+  assert.equal(await Promise.race([starting.then(() => 'there'), later(1500).then(() => 'still waiting')]), 'there');
+  await live.step(5);
+  assert.deepEqual([live.cast.length, inSuit('clawd'), live.runtime.getCompanion('clawd').outfit.body, asked.length], [2, false, 'suit', 1]);
+  arrive();
+  await live.step(2);
+  assert.deepEqual([inSuit('clawd'), asked.length, live.errors, warnings], [true, 1, [], []]);
+});
+test('nor one that is put on screen later, and whoever asked for it hears that it is there', async t => {
+  hurried(t);
+  const { start, arrive } = await world();
+  await start({ ...brought('clawd', 'bit'), options: { companions: ['bit'] }, saved: { 'companion.clawd': JSON.stringify(SUIT) } });
+  const put = Promise.resolve(live.runtime.setOnScreen('clawd', true)).then(() => 'there');
+  assert.equal(await Promise.race([put, later(1500).then(() => 'still waiting')]), 'there');
+  await live.step(5);
+  assert.deepEqual([live.cast.some(me => me.design.id === 'clawd'), inSuit('clawd')], [true, false]);
+  arrive();
+  await live.step(2);
+  assert.deepEqual([inSuit('clawd'), live.errors], [true, []]);
+});
+
 // ---------- the end while it loads ----------
 test('a runtime that ends while it loads leaves nothing behind, and the next one has the colors at once', async () => {
   const { start, asked, arrive } = await world();
@@ -234,7 +320,7 @@ test('a host that has it from the start never has to bring it', async () => {
 });
 
 // ---------- the website's build ----------
-test('the script holds none of it, nor what only the menu uses, and the menu and a file of its own bring it', async t => {
+test('the script holds none of it nor any clothes, nor what only the menu uses, and the menu and a file of its own bring both', async t => {
   const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
   execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit,duck', '--out', path.join(folder, 'c.js')], { cwd: fileURLToPath(ROOT), stdio: ['ignore', 'ignore', 'inherit'] });
@@ -246,21 +332,24 @@ test('the script holds none of it, nor what only the menu uses, and the menu and
   const reaches = (file, to) => file === to || [...text[file].matchAll(/(?:from|import)\s*"\.\/([^"]+\.js)"/g)].some(([, name]) => reaches('companions/' + name, to));
   const [its, ...more] = holding('engine/paint.js');
   assert.deepEqual([its === 'c.js', more], [false, []]);
+  assert.deepEqual(holding('engine/clothes.js'), [its]);
   assert.deepEqual(files.filter(file => !file.includes('/shared-') && reaches(file, its)).map(file => file.replace(/-[A-Z0-9]{8}\.js$/, '')).sort(), ['companions/colors', 'companions/menu']);
   // (What a page needs for companions it brings itself, for a scene it directs and for its snow is built apart from all the rest: web/build.mjs.)
   for (const module of ['engine/plans.js', 'engine/maincolors.js', 'ui/portrait.js', 'ui/content.js']) {
     const [where, ...others] = holding(module).filter(file => !/^companions\/(made|directed|snow)-/.test(file));
     assert.deepEqual([where === 'c.js', others], [false, []], module);
   }
-  // What the engine and the runtime take from it, the stand-in has.
-  assert.deepEqual(holding('web/paint-later.js'), ['c.js']);
-  const standIn = await import('../web/paint-later.js'), taken = new Set();
-  maps['c.js'].sources.forEach((source, i) => {
-    const from = source.includes('/engine/') ? './paint.js' : '../engine/paint.js';
-    for (const [, names, where] of maps['c.js'].sourcesContent[i].matchAll(/import \{([^}]+)\} from '([^']+)'/g)) if (where === from) for (const name of names.split(',')) taken.add(name.trim());
-  });
-  assert.deepEqual([...taken].filter(name => !(name in standIn)), []);
-  taken.delete('takePaint');                                // (how it's handed over, only the stand-in has that)
-  assert.ok(taken.has('chosenPalette') && taken.has('HERE'));
-  for (const name of taken) assert.ok(name in real, name);
+  // What the engine and the runtime take from them, the stand-ins have.
+  for (const [name, its, hands, some] of [['paint', real, 'takePaint', ['chosenPalette', 'HERE']], ['clothes', realClothes, 'takeClothes', ['drawClothes', 'HERE']]]) {
+    assert.deepEqual(holding(`web/${name}-later.js`), ['c.js']);
+    const standIn = await import(`../web/${name}-later.js`), taken = new Set();
+    maps['c.js'].sources.forEach((source, i) => {
+      const from = source.includes('/engine/') ? `./${name}.js` : `../engine/${name}.js`;
+      for (const [, names, where] of maps['c.js'].sourcesContent[i].matchAll(/import \{([^}]+)\} from '([^']+)'/g)) if (where === from) for (const one of names.split(',')) taken.add(one.trim().split(' as ')[0]);
+    });
+    assert.deepEqual([...taken].filter(one => !(one in standIn)), []);
+    taken.delete(hands);                                    // (how it's handed over, only the stand-in has that)
+    assert.ok(some.every(one => taken.has(one)), name);
+    for (const one of taken) assert.ok(one in its, one);
+  }
 });

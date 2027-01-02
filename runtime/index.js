@@ -86,9 +86,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const scheduler = createClock(clock), store = createStorage(storage), events = new Map(), busy = new Set(), fights = createFights(fightsFrom), together = createTogether(togetherFrom);
     let destroyed = false, started = false, initializing = true, loopFrame = null, looked = -Infinity;
     function checkLive() { if (destroyed) throw new Error('This companion runtime was destroyed.'); }
-    // The colors a person chose. The code for that is here before anybody who needs it (null: nobody of these does).
+    // The colors a person chose, and clothes (the page's choice too). The code for that is here before anybody who needs it (null:
+    // nobody of these does).
     const all = {}, paint = createPaint(paintFrom, () => Object.values(all), me => emit('change', { type: 'companion', id: me.design.id }));
-    const paintFor = ids => paint.before(ids.map(id => loadSettings(store, id))), paintHere = paintFor(Object.keys(designs));
+    const paintFor = ids => paint.before(ids.map(id => loadSettings(store, id, { outfit: options.looks?.[id]?.outfit }))), paintHere = paintFor(Object.keys(designs));
     // What a page wants of some of them for now (forNow): id -> { activity, does }, over what the person chose.
     const passing = new Map();
     // The language (language.js): the host's choice, else the saved one, else 'auto'. Its table is

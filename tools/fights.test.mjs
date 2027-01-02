@@ -10,6 +10,7 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
 const { env, startRun, wait, Cancelled } = await import('../engine/core.js');
 const { useClock, clockNow } = await import('../engine/clock.js');
+const { ODDS } = await import('../engine/who-wins.js');
 const { makeCompanion, drawCompanion, morph, snapShape, spotPoint, handPoint, reachOf, cast } = await import('../engine/companion.js');
 const { initWorld, discoverLedges, FLOOR } = await import('../engine/world.js');
 const { arrive, baseOf } = await import('../engine/travel.js');
@@ -202,7 +203,9 @@ test('one that is knocked flying in a duel is hit once, not again as it comes do
 
 test('a duel that is out of time: an attack under way is still fought out, nobody begins another, and it is over for both', async () => {
   let last = null, out = null, ended = null, more = 0, hp = null, D = null;
-  await play(['medusa', 'duck'], [90, 115], ([a, b]) => fights.duel(a, b, { hits: [7, 3], ledges: () => [FLOOR] }), t => {
+  const { strong } = ODDS;
+  ODDS.strong = 0.5;                                   // (two who are even: nobody has anything to come yet)
+  try { await play(['medusa', 'duck'], [90, 115], ([a, b]) => fights.duel(a, b, { hits: [7, 3], ledges: () => [FLOOR] }), t => {
     D ??= duelOn();
     if (!D || D.endAt === Infinity) return;
     const [medusa, duck] = D.fighters.map(me => D.f.get(me));
@@ -211,7 +214,7 @@ test('a duel that is out of time: an attack under way is still fought out, nobod
     if (last === null || ended !== null) return;
     if (medusa.attack || (duck.attack && duck.attack !== last)) more++;
     if (D.over) ended = t;
-  });
+  }); } finally { ODDS.strong = strong; }
   assert.ok(last !== null && last.done && hp, 'the duck attacked');
   assert.equal(more, 0);
   assert.ok(ended !== null && ended - out < 5000, `over ${ended - out} ms after its time was out`);

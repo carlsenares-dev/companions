@@ -680,7 +680,7 @@ export default function helpers({
     if (staying.length === 2) {
       const [a, b] = staying, room = gap(a, b, ledge);
       if (b.x - a.x >= room) return;
-      const at = (me, x) => { const to = spotAt(me, ledge, x, D, order); return to && new Map([[me, to.spot]]); };
+      const at = (me, x) => { const to = spotAt(me, ledge, x, D, staying); return to && new Map([[me, to.spot]]); };
       next = at(b, a.x + room) || at(a, b.x - room);
     }
     next ||= places;

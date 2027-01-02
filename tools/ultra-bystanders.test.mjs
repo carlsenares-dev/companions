@@ -340,7 +340,7 @@ async function trial({ id, name }, cut, ms, span) {
       record(id, 'timeout', D.ultra.on ? 'attack never ended' : 'recovery never finished', world.now - resumedAt);
     }
     // (Cut after the impact it stays won.)
-    const won = D.favor?.god === A && hitBefore;
+    const won = D.favor?.winner === A && hitBefore;
     if (cut === 'duel-off' && !(won ? D.result?.winner === A : D.result?.off)) record(id, 'duel', won ? 'it was won, and then not any more' : 'duel was not called off', remaining);
     if (cut === 'still-and-show-me' && s.show?.played !== true) record(idOf(E), 'show', `Show me did not play (${s.show?.reason ?? 'pending'})`, remaining);
     // Probe the actual screen input once the observation is complete. A held

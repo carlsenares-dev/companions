@@ -354,7 +354,9 @@ function landed(D, A, B, S, fresh) {
   if (counts || fresh) B.tint = litUp(B, !counts ? 110 : S.final || f.hp <= power ? 420 : 260);
   const comes = counts && f.hp <= power && fighterOf(D, A).hp > 0 && D.support?.askForHelp(D, B), last = f.stands && !D.gods && mayUnleash(D, f);
   const kept = !last && (comes || D.favor?.winner === B || (D.favor?.god === A && (D.favor.waits || bigToCome(D))));
-  const decides = counts && !last && !kept && !D.gods && f.hp > 0 && f.hp <= power && !D.saves?.(B, S);
+  // (Something it has for its last hit goes before that it keeps it.)
+  const nears = counts && !last && !D.gods && f.hp > 0 && f.hp <= power, spared = nears && (!kept || (!comes && D.favor.winner === B)) && !!D.saves?.(B, S);
+  const decides = nears && !kept && !spared;
   if (counts || fresh) {
     const n = decides ? 2 : 1, at = S.at ?? S;                          // (a plain blow says where: on the head, at the feet)
     fx.burst(at.x, at.y, B.s, SPARK, counts ? 12 * n : 7, counts ? 13 * n : 9, 0, counts ? 360 * n : 240);

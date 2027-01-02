@@ -58,16 +58,14 @@ test('what becomes of an attack of two on a god follows from who the god is', ()
   }
 });
 
-test('two gods are even, one of them and Clawd too, and so is everybody else as long as the chance of the strong ones is a half', () => {
+test('two gods are even, one of them and Clawd too, and so is everybody else but the strong ones, who beat the others three times in four', () => {
   const clawd = as('clawd'), medusa = as('medusa'), skin = { design: { id: 'skin', plan: 'player' } };
   for (const two of [[zeus, as('ares')], [zeus, clawd], [clawd, zeus], [bit, as('duck')], [medusa, skin]]) assert.equal(atTheBow(two, [0.2, 0.7]), null);
   assert.deepEqual(['clawd', 'medusa', 'cthulhu'].filter(id => !isStrong(as(id))), []);
   assert.deepEqual(ids.filter(id => isStrong(as(id))).sort(), ['clawd', 'cthulhu', 'medusa']);
-  assert.equal(ODDS.strong, 0.5);
-  assert.equal(atTheBow([clawd, bit], [0.2, 0.7]), null);
+  assert.equal(ODDS.strong, 0.75);
   // (Against a god the rule about gods goes first.)
   for (const strong of [medusa, skin]) assert.equal(atTheBow([strong, zeus], [0.2, 0.7]).winner, zeus);
-  ODDS.strong = 0.75;
   try {
     const N = 20000;
     for (const strong of [clawd, medusa, as('cthulhu'), skin]) for (const two of [[strong, bit], [bit, strong]]) {
@@ -76,7 +74,9 @@ test('two gods are even, one of them and Clawd too, and so is everybody else as 
       near(won / N, 0.75, 0.01, two.map(me => me.design.id).join(' against '));
     }
     assert.equal(atTheBow([medusa, skin], [0.2, 0.7]), null, 'two of them are even');
-  } finally { ODDS.strong = 0.5; }
+    ODDS.strong = 0.5;
+    assert.equal(atTheBow([clawd, bit], [0.2, 0.7]), null, 'with a half everybody is');
+  } finally { ODDS.strong = 0.75; }
 });
 
 test('what somebody asked for takes the place of what would be drawn', () => {
@@ -230,20 +230,17 @@ for (const big of [true, false]) test(`it ends with ${big ? 'the big attack' : '
   assert.deepEqual(other, []);
 });
 
-test('the chance of the strong ones, once it is another one: whoever is to win does, and nobody else counts anything', async () => {
-  ODDS.strong = 0.75;
-  try {
-    let strong = 0;
-    for (let k = 0; k < 16; k++) {
-      const one = ['clawd', 'medusa', 'cthulhu'][k % 3], other = OTHERS.filter(id => !isStrong(as(id)))[(k * 29 + 3) % (OTHERS.length - 2)];
-      let wanted = null;
-      const { D, winner, written } = await fight(...(k % 2 ? [other, one] : [one, other]), { seed: k, during: (w, D) => { wanted ??= D.favor.winner.design.id; } });
-      assert.equal(winner, wanted, `${one} against ${other}, ${k}`);
-      assert.ok(!D.help && !written.length);
-      strong += winner === one;
-    }
-    assert.ok(strong >= 8 && strong < 16, `${strong} of 16`);
-  } finally { ODDS.strong = 0.5; }
+test('a strong one against somebody else: whoever is to win does, and nobody counts anything', async () => {
+  let strong = 0;
+  for (let k = 0; k < 16; k++) {
+    const one = ['clawd', 'medusa', 'cthulhu'][k % 3], other = OTHERS.filter(id => !isStrong(as(id)))[(k * 29 + 3) % (OTHERS.length - 2)];
+    let wanted = null;
+    const { D, winner, written } = await fight(...(k % 2 ? [other, one] : [one, other]), { seed: k, during: (w, D) => { wanted ??= D.favor.winner.design.id; } });
+    assert.equal(winner, wanted, `${one} against ${other}, ${k}`);
+    assert.ok(!D.help && !written.length);
+    strong += winner === one;
+  }
+  assert.ok(strong >= 8 && strong < 16, `${strong} of 16`);
 });
 
 // Bit and Byte with the time up, each on the far side of the god from the other: what was settled about their attack, and what comes of it, from both
