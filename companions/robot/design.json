@@ -58,7 +58,7 @@
     "main": "S",
     "keep": ["e", "k", "g", "p", "P", "1", "2", "3", "4", "q", "R", "o", "O", "w", "v", "V", "h", "n", "N"],
     "blink": { "letter": "o", "off": "O", "period": 1100 },
-    "eyes": { "style": "bead", "shades": "#5B6F94", "at": [[2, 5], [6, 5]], "h": 2, "iris": "#7DF3FF", "white": "#E9FFFF" },
+    "eyes": { "style": "bead", "at": [[2, 5], [6, 5]], "h": 2, "iris": "#7DF3FF", "white": "#E9FFFF" },
     "arms": { "style": "block", "row": 6, "width": 1, "length": 3, "art": ["A", "A", "c"] },
     "legs": { "style": "none", "length": 0 },
     "clothesRow": 9,

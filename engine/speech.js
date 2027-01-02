@@ -10,7 +10,7 @@
 //   await say(g, '{name}?', 1100, { vars: { name } });   // {name} filled in, in every language
 //   await speak(g, 'A long one...', { letters: 26 });   // wider than most: up to so many letters on a line
 //   await speak(g, 'Throw it!', { hint: true, clear: () => ({ l, t, r, b }) });   // one that has to be read
-//   const b = await speak(g, 'Mind the gap.', { hint: true, button: 'Got it' });   // one that stays until it's clicked
+//   const b = await speak(g, 'Mind the gap.', { hint: true, button: 'Close' });   // one that stays until it's clicked
 //
 // Most bubbles are there to look at. A `hint` tells the person something: its letters are at least twice
 // as large as the smallest on every screen, and it covers neither the speaker nor what it is about (`clear`).

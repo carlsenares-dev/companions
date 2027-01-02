@@ -50,13 +50,10 @@ async function comeUndone(g) {
   const x0 = me.x;
   me.moving = true;
   me.rotAround = 'center';
-  // (The sheet standing on its corner is drawn in steps, which would show as teeth while it turns. So from here it's drawn as
-  // an upright square, turned to stand on the same corner.)
-  p.variant = 'blown';
   await animate(900, g, t => {
     me.x = x0 + dir * 30 * me.s * t * t;
     me.jump = me.s * (14 * t + 3 * Math.sin(t * 9));
-    me.rot = dir * (1.2 * t + 0.35 * Math.sin(t * 8) - Math.PI / 4);
+    me.rot = dir * (1.2 * t + 0.35 * Math.sin(t * 8));
     me.alpha = t < 0.6 ? 1 : (1 - t) / 0.4;
   });
   Object.assign(me, { alpha: 0, x: x0, jump: 0, rot: 0, rotAround: 'feet', moving: false });

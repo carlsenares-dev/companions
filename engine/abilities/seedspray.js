@@ -1,5 +1,5 @@
 // Pomegranate seeds (Persephone): side-on to the pest, the flower in her hand turns into a
-// pomegranate in a swirl of petals. She holds it out and squeezes, it bursts open, and she flings
+// pomegranate in a swirl of petals. She raises it high and squeezes, it bursts open, and she flings
 // its seeds at the pest in a spray of rubies, one after another, each gleaming as it flies. They
 // pelt it, a little red splash with each, and the last finishes it. The rind goes up in petals and
 // her flower is back in her hand.
@@ -30,9 +30,8 @@ export default {
     const target = () => (mite.foe ? { x: mite.x, y: mite.y } : { x: mite.x, y: groundOf(mite) - 2 * s });
     const fruit = { kind: 'pomegranate', owner: me, alpha: 1, look: null, drawFront(now) {
       if (!fruit.look) return;
-      // (Held out before her: her arm is short, and over her hand it would be over her face.)
       const h = handPoint(me, 'R');
-      blit(fruit.look === 'open' ? OPEN : FRUIT, h.x + (dir > 0 ? 0.5 * s : -0.5 * s - 5 * k), h.y - 2.5 * k, k, now, null);
+      blit(fruit.look === 'open' ? OPEN : FRUIT, h.x - 2.5 * k, h.y - 4 * k, k, now, null);
     } };
     props.add(fruit);
     try {
@@ -49,8 +48,8 @@ export default {
       fruit.look = 'whole';
       fx.star(h0.x, h0.y - 4 * s, 380);
       await wait(250, g);
-      // Held out, and she squeezes: it bursts open.
-      await animate(260, g, t => { p.armR = lerp(0, 1.9, easeOut(t)); });
+      // Up high, and she squeezes: it bursts open.
+      await animate(260, g, t => { p.armR = lerp(0, 2.7, easeOut(t)); });
       await wait(120, g);
       fruit.look = 'open';
       pulse(me, 'sideSquash');
@@ -58,7 +57,7 @@ export default {
       fx.burst(h1.x, h1.y - 3 * s, s, [RED.S, RED.R, RED.P], 10, 8, 30, 340);
       await wait(160, g);
       // The fling: the seeds fly at it one after another, each in its own arc.
-      await animate(180, g, t => { p.armR = lerp(1.9, 1.1, t * t); });
+      await animate(180, g, t => { p.armR = lerp(2.7, 1.3, t * t); });
       const from = handPoint(me, 'R'), flights = [];
       for (let i = 0; i < SEEDS; i++) {
         const last = i === SEEDS - 1;

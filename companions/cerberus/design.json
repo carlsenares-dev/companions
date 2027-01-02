@@ -49,7 +49,6 @@
     "main": "K",
     "eyes": {
       "style": "block",
-      "shades": "#5B6F94",
       "at": [
         [
           1,
@@ -308,9 +307,9 @@
           "tail": {
             "at": [
               1,
-              14
+              15
             ],
-            "angle": 87,
+            "angle": 85,
             "tip": {
               "angle": 75
             }
@@ -622,9 +621,9 @@
               "tail": {
                 "at": [
                   1,
-                  14
+                  15
                 ],
-                "angle": 87,
+                "angle": 85,
                 "tip": {
                   "angle": 75
                 }
@@ -911,9 +910,9 @@
               "tail": {
                 "at": [
                   1,
-                  14
+                  15
                 ],
-                "angle": 87,
+                "angle": 85,
                 "tip": {
                   "angle": 75
                 }
@@ -1177,9 +1176,9 @@
               "tail": {
                 "at": [
                   1,
-                  14
+                  15
                 ],
-                "angle": 87,
+                "angle": 85,
                 "tip": {
                   "angle": 75
                 }
@@ -1438,9 +1437,9 @@
               "tail": {
                 "at": [
                   1,
-                  14
+                  15
                 ],
-                "angle": 87,
+                "angle": 85,
                 "tip": {
                   "angle": 75
                 }

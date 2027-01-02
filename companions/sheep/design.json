@@ -130,10 +130,10 @@
   "moves": {
     "walk": "gambol",
     "travel": ["woolcloud", "fleecefloat"],
-    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
+    "no": ["lean"],
     "attack": "countout",
     "sleep": "woolnap",
-    "idle": ["countsheep", "staticwool", "graze", "tinycloud"]
+    "idle": ["countsheep", "staticwool", "graze"]
   },
   "skins": {
     "blacksheep": { "label": "Black sheep", "colors": { "W": "#4B4656", "l": "#6E687C", "w": "#35313E" } },

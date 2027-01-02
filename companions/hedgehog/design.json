@@ -227,10 +227,10 @@
     "walk": "patter",
     "pace": 0.9,
     "travel": ["curlroll", "leafroll"],
-    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
+    "no": ["lean"],
     "attack": "spikeball",
     "sleep": "leafnap",
-    "idle": ["snuffle", "spinecarry", "sharesnack", "bellywiggle"]
+    "idle": ["snuffle", "spinecarry", "sharesnack"]
   },
   "skins": {
     "white": {

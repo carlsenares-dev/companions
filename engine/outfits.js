@@ -347,20 +347,10 @@ const HATS = {
     b.put(Math.round(cx - 3), t - 3, shine);
     return t - 4;
   },
-  // A droopy nightcap. Pulled down (p.capDown), the brim covers the eyes. Between eyes on stalks it stands up straight behind
-  // them and isn't pulled down: its tip would lie over one of them, its brim over the face below.
+  // A droopy nightcap. Pulled down (p.capDown), the brim covers the eyes.
   nightcap(b, p) {
-    const between = !!b.eyes?.some(([c, r]) => c < b.L0 && r < b.top);
-    const cx = centered(b), t = b.top + (p.capDown && !between ? 2 : 0), blue = '#3B5BDB', stripe = '#7A93EE', white = '#F4F1EA';
+    const cx = centered(b), t = b.top + (p.capDown ? 2 : 0), blue = '#3B5BDB', stripe = '#7A93EE', white = '#F4F1EA';
     for (let c = b.L0; c <= b.R0; c++) b.put(c, t - 1, white);   // brim, as wide as the body
-    if (between) {
-      const stalks = new Set(b.bodyPx.filter(([, r]) => r < b.top).map(([c, r]) => c + ',' + r)), put = (c, r, tag) => { if (!stalks.has(c + ',' + r)) b.put(c, r, tag); };
-      rowAt(put, cx, t - 2, -3, 2, blue);
-      rowAt(put, cx, t - 3, -2, 1, stripe);
-      rowAt(put, cx, t - 4, -1, 0, blue);
-      rowAt(put, cx, t - 5, -1, 0, white);                       // pom-pom
-      return t - 5;
-    }
     rowAt(b.put, cx, t - 2, -5, 3, blue);
     rowAt(b.put, cx, t - 3, -5, 1, stripe);
     rowAt(b.put, cx, t - 4, -6, -2, blue);

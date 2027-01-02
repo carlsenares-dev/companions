@@ -166,7 +166,7 @@
           ],
           "eyes": [[9, 4]],
           "head": { "cols": [5, 11], "top": 3 },
-          "tail": { "at": [3, 10.5], "angle": 97 }
+          "tail": { "at": [3, 11.5], "angle": 88 }
         },
         "curl": {
           "art": [
@@ -203,10 +203,10 @@
   "moves": {
     "walk": "pawline",
     "travel": ["snowdive", "snowplunge"],
-    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
+    "no": ["lean"],
     "attack": "snowdive",
     "sleep": "snowcurl",
-    "idle": ["snowhunt", "tailtap", "sitdown", "eartwist"],
+    "idle": ["snowhunt", "tailtap", "sitdown"],
     "weather": ["snowhunt"]
   },
   "skins": {
@@ -412,7 +412,7 @@
               ],
               "eyes": [[9, 4]],
               "head": { "cols": [5, 11], "top": 3 },
-              "tail": { "at": [3, 10.5], "angle": 97 }
+              "tail": { "at": [3, 11.5], "angle": 88 }
             },
             "curl": {
               "art": [
