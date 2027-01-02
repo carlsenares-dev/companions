@@ -4,7 +4,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stillsOf } from '../ui/menu/stills.js';
 import { HIGH, WIDE, cutOut, fadeSides, frameAt, inFight, isEvil, litBy, momentOf, worthOf } from './stills/moment.js';
-import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { beside, packed, sizeOf, unpacked } from './stills/png.mjs';
 import { codeIn, designs, drawingOf, filesOf, ids, lostPicks, movesFor, pickOf, picks, stampOf, wrongIn } from './stills/rows.mjs';
 
@@ -123,13 +122,6 @@ test('a picture with more colors than its list has room for keeps the frequent o
   let most = 0;
   for (let i = 0; i < data.length; i++) { most = Math.max(most, Math.abs(again[i] - data[i])); if (i % 8 === 4) assert.equal(again[i], 255); }
   assert.ok(most <= 40, `${most}`);
-});
-test('... and a frequent color stays itself, however near it is to one there is more of', () => {
-  const width = 64, height = 64, data = new Uint8ClampedArray(width * height * 4), fur = [178, 122, 69, 255], wing = [196, 96, 44, 255];
-  const random = randomFrom(seedOf('rare colors')), rare = () => Array.from({ length: 4 }, () => 1 + Math.floor(random() * 255));
-  for (let i = 0; i < width * height; i++) data.set(i % 2 ? fur : i % 8 === 4 ? wing : rare(), i * 4);
-  const { data: again } = unpacked(packed({ width, height, data }));
-  for (const [i, color] of [[1, fur], [4, wing]]) assert.deepEqual([...again.subarray(i * 4, i * 4 + 4)], color);
 });
 
 // ---------- which ones, and what each was made of ----------

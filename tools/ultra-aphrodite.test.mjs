@@ -487,7 +487,7 @@ test('peak screen rectangles and pictures per frame beside the storm of Ares', a
   }
 });
 
-test('the usual nine in ten against an ordinary opponent', async () => {
+test('she wins against an ordinary opponent, whatever is drawn', async () => {
   for (const roll of [0.099, 0.1]) {
     const world = await live(['aphrodite', 'terminal'], { options: { gatherings: 'never' } });
     try {
@@ -500,7 +500,7 @@ test('the usual nine in ten against an ordinary opponent', async () => {
       });
       await world.until(() => duelOn()?.favor);
       assert.equal(duelOn().favor.god, me);
-      assert.equal(duelOn().favor.winner, roll < 0.1 ? foe : me);
+      assert.equal(duelOn().favor.winner, me);
     } finally { await world.close(); }
   }
 });

@@ -66,7 +66,7 @@
 //   };
 //
 // A design names the ones it uses in "moves" ("travel": ["burrow"], "attack": "burrow",
-// "sleep": "tailfan", "idle": ["graze"], "weather": ["snowplough"], "hop": "bounce", "walk": "waddle", "always": "monaeyes") and its ultra and fall in "fight". loadAbilities loads just those, so a new ability is one new file
+// "sleep": "curlup", "idle": ["graze"], "weather": ["snowplough"], "hop": "bounce", "walk": "waddle", "always": "monaeyes") and its ultra and fall in "fight". loadAbilities loads just those, so a new ability is one new file
 // plus its name in the designs that use it. The engine's own styles (BUILT_IN, WALKS) need no file.
 
 export const BUILT_IN = new Set(['sword', 'bed', 'sit']);

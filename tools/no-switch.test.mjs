@@ -43,15 +43,15 @@ test('a companion that never does one still doesn\'t: its design says so', () =>
 });
 
 test('a page can go without for a while, and a choice for something else doesn\'t end that', () => page(({ runtime, all: { bit } }) => {
-  const does = () => [can(bit, 'nap'), can(bit, 'dance.wave'), can(bit, 'poppixel')];
-  runtime.forNow('bit', { does: { nap: false, 'dance.wave': false, poppixel: false } });
+  const does = () => [can(bit, 'nap'), can(bit, 'dance.wave'), can(bit, 'think')];
+  runtime.forNow('bit', { does: { nap: false, 'dance.wave': false, think: false } });
   assert.deepEqual(does(), [false, false, false]);
   // (With an old "off" that comes back with the rest, and with one that goes.)
-  for (const next of [{ skin: 'gold' }, { does: { nap: false, colorcycle: false } }, { does: {} }]) {
+  for (const next of [{ skin: 'gold' }, { does: { nap: false, chair: false } }, { does: {} }]) {
     runtime.setCompanion('bit', next);
     assert.deepEqual(does(), [false, false, false], JSON.stringify(next));
   }
-  runtime.setCompanion('bit', { does: { poppixel: false } });
+  runtime.setCompanion('bit', { does: { think: false } });
   runtime.setCompanion('bit', { does: {} });
   assert.deepEqual(does(), [false, false, true], 'one with a switch goes by what was pressed');
   runtime.forNow('bit', null);

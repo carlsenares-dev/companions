@@ -149,15 +149,11 @@
     "pointer": "kobanbeckon",
     "idle": [
       "kobancall",
-      "kobanrepair",
-      "pawdown"
+      "kobanrepair"
     ],
     "no": [
       "lean",
-      "chair",
-      "lounge",
-      "sunglasses",
-      "think"
+      "chair"
     ]
   },
   "evil": {

@@ -36,6 +36,7 @@ const { Cancelled } = await import('../engine/core.js');
 const { default: giant } = await import('../engine/abilities/playergiant.js');
 const { makeBed } = await import('../engine/abilities/playerbedparts.js');
 const { layOver, liesOn } = await import('../engine/look-over.js');
+const { rollFor } = await import('./lib/rolls.mjs');
 const fights = await import('../engine/fights.js');
 const together = await import('../engine/together.js');
 const skin = testDesign('gardener');
@@ -187,7 +188,7 @@ test('the last blow cannot take hold after cancellation', () =>
 test('a booked helper cannot arrive after the duel ends', () =>
   scene(['ares', 'bit', 'byte'], async (w, c, a, b, helper) => {
     const random = Math.random;
-    Math.random = () => .5;
+    Math.random = () => rollFor({ pair: null, help: true }, { wins: 4 });
     c.startDuel(a, b);
     const h = current('duel');
     await w.until(() => h.duel);
@@ -254,7 +255,8 @@ test('the pale layer comes off from under a newer one', () =>
     assert.ok(liesOn(b, top));
   }));
 
-for (const after of [false, true]) test('cancel ' + (after ? 'after' : 'before') + ' a god wins', async () => {
+for (const when of ['before', 'in the last exchange before', 'right after the blow with which', 'after']) test('cancel ' + when + ' a god wins', async () => {
+  const after = /after/.test(when);
   const storage = new Map([['gods.wins', '2']]);
   await scene(['ares', 'bit'], async (w, c, a, b) => {
     const random = Math.random;
@@ -266,10 +268,12 @@ for (const after of [false, true]) test('cancel ' + (after ? 'after' : 'before')
     const D = h.duel;
     await w.until(() => Number.isFinite(D.endAt));
     D.endAt = w.now;
-    if (after) await w.until(() => D.result?.winner === a, 30000);
-    else assert.ok(!D.result);
+    if (when === 'after') await w.until(() => D.result?.winner === a, 30000);
+    else if (when !== 'before') await w.until(() => (after ? D.won : D.favor.ends), 30000);
+    if (when !== 'after') assert.ok(!D.result);
     cut(h);
     await clear(w, h);
+    assert.deepEqual([D.result.winner ?? null, !!D.result.off], after ? [a, false] : [null, true]);
     assert.equal(storage.get('gods.wins'), after ? '3' : '2');
   }, { storage });
 });

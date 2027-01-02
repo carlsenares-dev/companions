@@ -7,7 +7,6 @@
 
 import { clockNow } from '../clock.js';
 import { animate, hash, rand, pick } from '../core.js';
-import { blendHex } from '../color.js';
 import { props } from '../stage.js';
 import { evilLook } from '../skins.js';
 import * as fx from '../particles.js';
@@ -39,22 +38,6 @@ export function light(me, level = 'full') {
   me.pose.swap = swap;
   hold.done = () => { props.delete(hold); if (me.pose.swap === swap) me.pose.swap = null; };
   return hold;
-}
-
-// A steady flame dimmed toward the carved face's unlit color.
-export function candleDim(amount, { steady = false } = {}) {
-  return { make(under, design) {
-    const shown = under.design || design;
-    const look = Object.assign(Object.create(under), { moves: true, color(tag, c, r, now, ink) {
-      if (steady && ink && ink !== '.') return under.color(tag, c, r, now, ink);
-      const letter = steady && tag[0] === '@' && LEVELS.steady[tag.slice(1)];
-      const flame = letter ? '@' + letter : tag;
-      const color = under.color(flame, c, r, now, ink);
-      return flame === '@Y' ? blendHex(color, under.color('@k', c, r, now), typeof amount === 'function' ? amount() : amount) + color.slice(7) : color;
-    } });
-    if (steady) look.design = { ...shown, body: { ...shown.body, flicker: null } };
-    return look;
-  } };
 }
 
 // A sputter between two levels: `a` about `share` of the time, `b` the rest, changing every `every` ms.

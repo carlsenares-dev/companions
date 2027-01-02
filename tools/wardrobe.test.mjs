@@ -72,8 +72,7 @@ test('everybody who can be dressed has something to put on, and those four have 
 test('a piece drawn for one is there in every shape, and none of it is lower than its feet', () => {
   const own = Object.values(designs).flatMap(design => Object.entries(design.wardrobe ?? {}).filter(([, piece]) => piece !== true).map(([key]) => [design, key]));
   for (const [design, key] of own) for (const [shape, size] of Object.entries(shapesOf(design))) for (const view of Object.keys(VIEWS)) {
-    // (Two of its own squares can be at one place, a paw over the tail: each of them is its own, whichever is in front.)
-    const bare = new Set(drawn(design, view, 'none', size).px.map(([c, r, tag]) => `${c},${r},${tag}`)), worn = drawn(design, view, key, size).px.filter(([c, r, tag]) => !bare.has(`${c},${r},${tag}`));
+    const bare = new Map(drawn(design, view, 'none', size).px.map(([c, r, tag]) => [`${c},${r}`, tag])), worn = drawn(design, view, key, size).px.filter(([c, r, tag]) => bare.get(`${c},${r}`) !== tag);
     assert.ok(worn.length > 3, `${design.id} ${view} ${shape} ${key}: ${worn.length}`);
     assert.ok(worn.every(([, r]) => r < 0), `${design.id} ${view} ${shape} ${key}: under the ground`);
   }

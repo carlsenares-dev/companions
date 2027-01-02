@@ -14,6 +14,7 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { onFeet } from './catposes.js';
+import { headroom } from './heavyblow.js';
 import { knockFlying } from './knockback.js';
 
 const SNOW = ['#FFFFFF', '#E6EFFA', '#C6D8EE', '#A9C2E0'];   // light to shade
@@ -57,10 +58,11 @@ export async function dive(g, toX, { deep = 1, onIn, foot = null } = {}) {
   me.target = { ...side, view: 'side', face: dir };
   p.legs = 'spread'; p.tail = -0.3;
   me.rotAround = 'center';
+  const high = clamp(headroom(me) / s - 2, 4, HIGH);        // (lower under the top of the screen)
   let into = false;
   await animate(680, g, t => {
     at(lerp(x0, toX, t < 0.8 ? t / 0.8 : 1));
-    me.jump = t < 0.8 ? 4 * HIGH * s * (t / 0.8) * (1 - t / 0.8) + 3 * s * (t / 0.8) : 3 * s * (1 - (t - 0.8) / 0.2);
+    me.jump = t < 0.8 ? 4 * high * s * (t / 0.8) * (1 - t / 0.8) + 3 * s * (t / 0.8) : 3 * s * (1 - (t - 0.8) / 0.2);
     // Nose up as it springs, and over at the top: straight down.
     me.rot = dir * lerp(-0.65, 1.45, easeInOut(clamp((t - 0.12) / 0.62, 0, 1)));
     me.sink = deep * clamp((t - 0.74) / 0.26, 0, 1);

@@ -80,8 +80,10 @@ export async function scene(id, play, { defect, ultra, prepare, during, shelfId,
       }
       return random();
     };
+    // (A god ends it with its own as the time is up. Anybody else does so by itself once it has next to nothing left.)
+    const timeUp = () => { if (D.favor?.god) D.endAt = world.now; };
     runtime.commands.runPair(A, B, (gA, gB) => {
-      const done = duel(gA, gB, { shown: true, hits: [1, 9] });
+      const done = duel(gA, gB, { shown: true, hits: [1, 9], plan: { big: true, together: false } });
       D = duelOn();
       Object.assign(D.f.get(A), { stands: !during, ultra: name });
       if (during) for (const f of D.f.values()) f.calm = true;
@@ -94,7 +96,8 @@ export async function scene(id, play, { defect, ultra, prepare, during, shelfId,
       const f = D.f.get(A);
       f.stands = true;
       if (f.act) f.act.cut = true;
-    }
+    } else await world.until(() => D?.endAt < Infinity || D?.ultra);
+    timeUp();
     await world.until(() => D?.ultra, 5000);
     await world.until(() => D.ultra.targets.length === aims, 550);
     Math.random = random;

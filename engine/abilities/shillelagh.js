@@ -6,12 +6,13 @@ import { wait, animate, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
-import { holdAt, gripAngle, fist, along, itemPx, reachOf, groundOf } from './weapons.js';
+import { holdAt, gripAngle, fist, along, itemPx, reachOf, groundOf, stepUp } from './weapons.js';
 import { slash } from './swordslash.js';
 import { turnTo } from './jump.js';
 
 const STICK = 'shillelagh';
 const DUST = ['#EDE7DF', '#D8CFC2', '#C9BFB1'], STARS = ['#FFFFFF', '#FFF3A8', '#FFD93D'];
+const KNOB = 9;                  // so far in front of his middle the knob comes down (his pixels)
 const READY = [Math.PI * 0.3, Math.PI * 0.25], UP = [Math.PI * 0.95, -0.35], DOWN = [Math.PI * 0.38, Math.PI * 0.72];   // held up in front, raised over his head, brought down
 
 export default {
@@ -26,8 +27,8 @@ export default {
       // A twirl of the stick in his hand.
       await animate(420, g, t => holdAt(me, READY[0], READY[1] + 2 * Math.PI * easeOut(t)));
       await miteTo(g, mite, me.x + dir * 13 * s, 600);
-      // Up over his head, leaning back...
-      await slash(g, STICK, READY, UP, 300, { trail: false, ease: easeOut });
+      // Up over his head, leaning back... (In a duel he steps up to the other for it.)
+      await Promise.all([slash(g, STICK, READY, UP, 300, { trail: false, ease: easeOut }), stepUp(g, mite, dir, KNOB, 300)]);
       await animate(120, g, t => { me.rot = -dir * 0.08 * t; });
       // ...and BONK.
       await slash(g, STICK, UP, DOWN, 130, { ease: t => t * t });

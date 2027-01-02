@@ -11,7 +11,7 @@
     "nap": "30%-70%"
   },
   "each": {
-    "scream": { "cryfall": 1.6 },
+    "scream": { "cryfall": 1.9 },
     "fox": { "snowplunge": 2.2 },
     "ahuizotl": { "palmseat": 1.2 },
     "jiangshi": { "spellslip": 1.9 },
@@ -39,10 +39,9 @@
     "capybara": { "pests:bug": 5.9, "weather": 13.4 },
     "sloth": { "bigyawn": 2.7, "piggyback": 6.3, "fight.duel": 3.4, "pests:bug": 5.8 },
     "panda": { "somersault": 0.9 },
-    "pig": { "tailsink": 1.6 },
     "cow": { "overthemoon": 1.6, "cloverchew": 2.0 },
     "sheep": { "graze": 2.5 },
-    "chicken": { "flutter": 1.3, "scratchcorn": 5.1 },
+    "chicken": { "flutter": 0.5, "scratchcorn": 5.1 },
     "bee": { "flowerdust": 2.7 },
     "snail": { "pests:bug": 4.2, "hitchhike": 5.5 },
     "tardigrade": { "pests:bug": 5.6, "hitchhike": 6.1, "tundrift": 2.4 },
@@ -51,7 +50,7 @@
     "axolotl": { "pests:bug": 5.1, "regrow": 2.8 },
     "bat": { "flitter": 0.5, "batflight": 1.1, "countoff": 4.1, "text": 3.3, "fight.duel": 2.3 },
     "ghost": { "vanish": 2.2, "peekaboo": 4 },
-    "baby-dragon": { "flutter": 1.3, "babyflight": 1.3, "firesneeze": 2.9, "marshmallow": 4.5, "pests:bug": 3.6 },
+    "baby-dragon": { "flutter": 0.5, "babyflight": 1.3, "firesneeze": 2.9, "marshmallow": 4.5, "pests:bug": 3.6 },
     "pigeon": { "nothingthere": 2.9 },
     "goldfish": { "nicetomeetyou": 10.6 },
     "mantis-shrimp": { "eyesmeet": 5.2, "secretcolors": 3.7 },
@@ -87,7 +86,8 @@
     "frankenstein": { "wrongstitch": 2.1 },
     "nota-bot": { "notagrid": 8.7, "notaask": 1.8 },
     "ares": { "attack.hoplite.shieldbash": 1.9, "pointer": 3.6 },
-    "zeus": { "juggle": 0.9, "fight.duel": 13.8, "fight.ultra": 7.3 },
+    "zeus": { "juggle": 0.9, "fight.duel": 18.7, "fight.ultra": 7.3 },
+    "docker": { "fight.duel": 7.7 },
     "hades": { "wisp": 2.2, "pests:bug": 5.1, "fight.ultra": null },
     "cerberus": { "flameleap": 1.0, "firedash": 1.1, "serpenttail": 1.7 },
     "athena": { "starfall": 0.7, "attack.strategist.spearthrow": 1.7, "pointer": 3.6, "nap": 7.1 },
@@ -106,7 +106,7 @@
     "kitsune": { "pests:bug": 3.1 },
     "kasa-obake": { "licksurprise": 2.5, "umbrelladrift": 0.7 },
     "baku": { "spareparts": 5.2 },
-    "wolpertinger": { "flutter": 1.5 },
+    "wolpertinger": { "bed": 7.0 },
     "ratatoskr": { "worldtree": 2.1, "brushglide": 1.6 },
     "heinzel": { "pointer": 2.9, "nap": 4.3 },
     "frog": { "nap": 10.1, "pests:bug": 3.1 },
@@ -127,7 +127,6 @@
     "matryoshka": { "playwooden": 3.7 },
     "notion": { "notiondrag": 1.3 },
     "teams": { "teamsjoin": 1.6 },
-    "duo": { "weather": 10.7 },
-    "puss-in-boots": { "bootshine": 10.1 }
+    "duo": { "weather": 10.7 }
   }
 }

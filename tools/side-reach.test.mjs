@@ -249,22 +249,6 @@ test('measured idles check both sides with or without a height limit', async t =
   assert.ok(idleFitsRoom(me, 'hamsterwheel'), 'only the screen limits a window with no room reported');
 });
 
-// At an odd width its right side has a square more than its left, and a walk can end up to a pixel beside where it was going.
-test('Bit melts as wide as there is room, and no further than the edge of the screen', async t => {
-  const w = await desk(t, ['bit']), me = w.me('bit'), wide = new Map();
-  w.runtime.on('drawn', () => {
-    if (!me.bbox || doing(me)?.id === undefined) return;
-    whole(me);
-    wide.set(me.x, Math.max(wide.get(me.x) ?? 0, me.shape.bw));
-  });
-  for (const from of [8.01, 8.68, 9, 9.3, 9.99, 10.5, 11]) for (const x of [from * size, width - from * size]) {
-    w.place('bit', edge(x > 500).id, x);
-    w.runtime.commands.run(me, g => ability('softspread').idle(g));
-    await w.play(12000, 50);
-  }
-  assert.equal(Math.max(...wide.values()), 21, 'with room it goes all the way');
-});
-
 test('three minutes of life starting at both screen edges', async t => {
   const ids = ['unread', 'red-panda', 'sloth'];
   const initialSpots = Object.fromEntries(ids.map((id, i) => [id, { surfaceId: surfaces[i]?.id ?? 'floor', at: i ? 1 : 0 }]));

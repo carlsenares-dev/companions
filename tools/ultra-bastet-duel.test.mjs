@@ -1,10 +1,11 @@
-// Bastet's last resort (engine/abilities/greatpaw.js) as it comes in a duel: she nearly always wins against anybody who is no god (the gods' rule,
-// engine/fights.js), whoever it strikes flies off the side of the screen and is back on it afterwards, also one that is evil and those who watch.
+// Bastet's last resort (engine/abilities/greatpaw.js) as it comes in a duel: she wins against anybody who is no god (engine/who-wins.js),
+// whoever it strikes flies off the side of the screen and is back on it afterwards, also one that is evil and those who watch.
 // (By itself: tools/ultra-bastet.test.mjs. Another god's: tools/gods-finish.test.mjs.)
 //   node --test tools/ultra-bastet-duel.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { live } from './lib/live.mjs';
+import { rollFor } from './lib/rolls.mjs';
 
 const { duelOn } = await import('../engine/duel.js'), { duel, watch } = await import('../engine/fights.js'), { props } = await import('../engine/stage.js'), { env, tick } = await import('../engine/core.js');
 const { default: greatpaw } = await import('../engine/abilities/greatpaw.js');
@@ -58,16 +59,16 @@ async function fought({ foe = 'bit', roll = 0.5, evil = false, fans = [], at = [
 }
 const well = ids => ids.map(id => [id, 1, 0, null, 4, true, false]);
 
-test('the gods\' rule holds for her: she wins but for a rare one, and wins with the paw', async () => {
-  const won = await fought({ roll: 0.5 });
+test('the gods\' rule holds for her: she wins, with the paw or with a blow', async () => {
+  const won = await fought({ roll: rollFor({ big: true, together: false, help: false }, { god: 'bastet' }) });
   assert.equal(won.D.favor.god.design.id, 'bastet');
   assert.deepEqual([won.D.favor.winner.design.id, won.D.result.winner.design.id, won.paw, won.D.ultra.by.design.id], ['bastet', 'bastet', true, 'bastet']);
   assert.deepEqual([[...won.out], [...won.hidden], won.after], [['bit'], [], well(['bastet', 'bit'])], 'off the screen, never out of reach, and back');
   assert.equal(won.larger, 4, 'she stays as large as she is');
   assert.deepEqual(won.strikes.map(({ id, took, x }) => [id, took, x > 600 && x < 1400]), [['bit', true, true]], 'struck by the slap, where it stands');
-  const lost = await fought({ roll: 0.05 });
-  assert.deepEqual([lost.D.favor.winner.design.id, lost.D.result.winner.design.id, lost.paw], ['bit', 'bit', false]);
-  assert.deepEqual(lost.after, well(['bastet', 'bit']));
+  const blow = await fought({ roll: rollFor({ big: false, together: false, help: false }, { god: 'bastet' }) });
+  assert.deepEqual([blow.D.favor.winner.design.id, blow.D.result.winner.design.id, blow.paw, blow.D.ultra], ['bastet', 'bastet', false, null]);
+  assert.deepEqual(blow.after, well(['bastet', 'bit']));
 });
 
 test('between two frames it is where one sees it: the duel leaves it alone until it is back, and then it sits there', async () => {

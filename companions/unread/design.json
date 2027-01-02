@@ -473,11 +473,11 @@
     }
   },
   "moves": {
-    "always": "worries", "walk": "patter",
+    "walk": "patter",
     "pace": 1.3,
     "travel": ["dotpop", "slowexhale"],
     "attack": "markread",
     "sleep": "quiethours",
-    "idle": ["deepbreath", "undertherug", "cornerperch", "inboxzero"]
+    "idle": ["deepbreath", "undertherug", "cornerperch"]
   }
 }
