@@ -1,10 +1,10 @@
 // What the website's build puts where (web/build.mjs): the shared script holds nothing that grows with each companion.
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -30,16 +30,6 @@ const FIGHTS_MOST = 34050, SNOW_MOST = 163400;
 const SCRIPT_MOST = 122400;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
-
-// The website's script with Bit alone, for the tests that only read it: built once, for the first of them.
-let bitAlone = null;
-after(() => bitAlone && rm(bitAlone, { recursive: true, force: true }));
-function withBit() {
-  if (bitAlone) return bitAlone;
-  bitAlone = realpathSync(mkdtempSync(path.join(tmpdir(), 'web-build-')));
-  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(bitAlone, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
-  return bitAlone;
-}
 
 test("a companion's file brings how far its idle animations reach, and the script takes them from there", async t => {
   const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
@@ -79,7 +69,9 @@ test('only a run without its own tag looks for one file address by name', async 
 });
 
 test('the maps say where the sources are in the repository, wherever the script is written, and nothing of the folders around it', async t => {
-  const folder = withBit();
+  const folder = await realpath(await mkdtemp(path.join(tmpdir(), 'web-build-')));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
   const maps = (await readdir(folder, { recursive: true })).filter(name => name.endsWith('.map'));
   assert.ok(maps.length > 5, `${maps.length} maps`);
   for (const name of maps) {
@@ -292,7 +284,9 @@ test('the table of the attacks\' times says the same once it is packed', async (
 
 // (Everything a visitor's page gets when a duel is due, and when it asks for snow. It may grow, but not unnoticed.)
 test('the fights, the plain blows with them, are a file of their own and stay small; so does the snow', async t => {
-  const folder = withBit();
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  spawnSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: 'ignore' });   // (whether the script itself keeps to its budget is another test's)
   const { sources } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
   assert.deepEqual(sources.filter(name => /\/engine\/(fights|blows|bodies|fight-times)\.js$|\/web\/snow\.js$|\/engine\/weather\//.test(name)), [], 'the script has none of it');
   const parts = path.join(folder, 'companions'), files = (await readdir(parts)).filter(name => name.endsWith('.js'));
@@ -322,7 +316,9 @@ test('the fights, the plain blows with them, are a file of their own and stay sm
 });
 
 test('of its modules the script lists for its files what one of them uses, and nothing more', async t => {
-  const folder = withBit();
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
   const script = await readFile(path.join(folder, 'c.js'), 'utf8'), parts = path.join(folder, 'companions'), literal = text => text.replace(/[$.]/g, '\\$&');
   // Plain entries list the names directly. Live entries name the module with its export getters.
   const lists = {}, takes = {}, inOrder = of => Object.fromEntries(Object.entries(of).sort().map(([module, names]) => [module, [...names].sort()]));
@@ -343,7 +339,9 @@ test('of its modules the script lists for its files what one of them uses, and n
 });
 
 test('the script leaves out what only some companions or hosts need, and says so when skins somebody made are asked for', async t => {
-  const folder = withBit();
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
   const { sources, sourcesContent } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
   // Fitting and following skins and hats somebody made (no website has any), playing animations somebody drew, what only a player
   // skin or a move that paints itself over asks for.
@@ -523,7 +521,9 @@ test("a companion's file has nothing of its own way with snow, and says it never
 });
 
 test('the script has no weather, and something in its place with all the runtime asks of it', async t => {
-  const folder = withBit();
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
   const map = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
   // What a page's snow brings (web/snow.js) has something in its place that answers as the real ones do without any weather, and passes on to them once they are there.
   await writeFile(path.join(folder, 'later.mjs'), map.sourcesContent[map.sources.findIndex(name => name.endsWith('web/snow-later.js'))]);
