@@ -1508,6 +1508,12 @@ With a screen mode, a host that supplies the module can give `options.snowByMode
 `often` means rarely. Timing, extra snow and the other choices are shared, and count in Ambient as anywhere. Without that option or without a mode the
 ordinary choice holds. A website still requests its own snow.
 
+Where snow is off in the mode of the screen, a host can let it snow once all the same: it gives `weather.once` beside
+`weather.started`, `{"started":<the same time>,"mode":"ambient"}` as text, from its store at the start and as `once` in
+`readWeather`. In that mode snow then counts as on, for the shower that began at that `started`, until somebody stops it or asks for
+another one. None comes by itself, and the choice stays off. The host takes it away (`''`) when that snow has melted and when the
+screen is in another mode. The runtime never writes it.
+
 `runtime.inspect.inForce()` gives the weather in effect here, including the times this screen uses for Snow now,
 More and Stop. Switching modes saves nothing. A shower interrupted by a switch to off stays over on this screen,
 even through a pause or resize. Continuous snow begins gently again. A Show me keeps its own snow until it ends.

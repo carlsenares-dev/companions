@@ -87,7 +87,7 @@ debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixel
 // stay sharp, but art pixels alternate by one device pixel in size (6 and 7 at 125 %).
 // (On a Mac the page is in points, and how many pixels of the canvas one has is a setting: sharp.js.)
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
-  frozen: config.debug.freeze, clickOpensByDefault: config.clickOpensByDefault });
+  frozen: config.debug.freeze, clickOpensByDefault: config.clickOpensByDefault, savedModes: config.savedModes });
 const dpr = () => canvasDpr({ pixels: devicePixelRatio, halves: config.halvesCanvas, sharp: store.extraSharp(), size: (runtime?.getOptions() ?? store.saved()).size });
 
 // ---------- the world ----------
@@ -586,6 +586,7 @@ async function hostEvent(event) {
       modeRev = event.rev;
       runtime.commands.setMode(event.mode, { gently: event.gently, chosen: event.chosen });
       break;
+    case 'modes': store.hearModes(event); break;
     // (Paused while it waited for its turn: the app hears that now, not when the pause is over.)
     case 'showMe': if (paused) shown(event, { played: false, reason: 'paused' }); else showMe(event).catch(report); break;
     case 'madeSaved':
@@ -612,8 +613,8 @@ runtime.on('hitRegions', list => { givesWay = list.some(r => r.lets); parts = li
 if (timing) runtime.on('hitRegions', () => timing.mark('regions'));
 // Keep handoffs and their pointer moves in order while a design loads. Only loading
 // waits here: a Show me or a departure runs freely so later events can interrupt it. Pausing, the
-// world, the screen's mode, what the person does and the end of a grab never wait for a design.
-const AT_ONCE = new Set(['pause', 'resume', 'world', 'mode', 'idle', 'alone']);
+// world, the screen's mode and what is saved for the modes, what the person does and the end of a grab never wait for a design.
+const AT_ONCE = new Set(['pause', 'resume', 'world', 'mode', 'modes', 'idle', 'alone']);
 let hostQueue = Promise.resolve();
 onHostEvent = event => {
   if (hand.expect(event)) { pacer.wake(); debug?.({ kind: 'host', event: event.type, grab: event.grab }); return; }

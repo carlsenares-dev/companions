@@ -324,6 +324,20 @@ test('weather from another page reaches the runtime as stored, always with its t
   assert.deepEqual(sent, []);
 });
 
+test('snow for once comes from the app alone, and the runtime has it before the time of its shower', async () => {
+  const text = JSON.stringify({ started: 1234, mode: 'ambient' }), { s, sent } = store({ 'weather.once': text, 'weather.started': '1234' });
+  assert.equal(s.storage.get('weather.once'), text, 'at the start, as the runtime asks for it');
+  const told = [];
+  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, readWeather: ({ once, started }) => told.push([once, started]) });
+  const next = JSON.stringify({ started: 2345, mode: 'relaxed' });
+  s.apply('weather.once', next);
+  s.apply('weather.started', '2345');
+  s.apply('weather.once', '');
+  assert.deepEqual(told, [[next, '1234'], [next, '2345'], ['', '2345']]);
+  await settle();
+  assert.deepEqual(sent, []);
+});
+
 test('until somebody chose, a refused change of the snow or of the play with the pointer goes back to no choice', async () => {
   const told = [], s = createStore({ report() {}, send: async () => { throw new Error('refused'); } });
   s.bind({ getOptions: () => ({ weather: { kind: 'off', often: 'sometimes' } }), getCompanions: () => [], on() {}, readWeather: ({ kind, often, calm }) => told.push({ kind, often, calm }), readPointer: next => told.push(next) });
@@ -406,6 +420,38 @@ test('an own mode the app does not take goes back to what it was', async () => {
   }
   assert.equal(s.get('mode.bat'), 'wild');
   assert.deepEqual(s.refused(), []);
+});
+
+test('what is saved for the modes reaches the runtime in one place, at the start and with each newer number, and only while it counts', async () => {
+  const taken = { 'modes.taken': '1' }, ambient = { ...taken, 'modes.ambient': '{"on":{"snow":true}}', 'modes.of.bit': '{"wild":{"idle:juggle":true}}', 'modes.wild': '{ half a fi' };
+  function page(more) {
+    const sent = [], got = [], s = createStore({ send: async (key, value) => { sent.push([key, value]); }, ...more });
+    const runtime = { getOptions: () => ({}), getCompanions: () => [], on: () => () => {}, setModes: saved => { got.push(saved); } };
+    s.bind(runtime);
+    return { s, sent, got };
+  }
+  const page1 = page({ savedModes: { is: ambient, rev: 4 }, modesInForce: true });
+  assert.deepEqual(page1.got, [{ ambient: { on: { snow: true } }, all: {}, of: { bit: { wild: { 'idle:juggle': true } } } }]);
+  assert.deepEqual(page1.s.savedModes(), { is: ambient, rev: 4 }, 'what cannot be read is kept all the same');
+  for (const rev of [0, 3, 4, undefined]) assert.equal(page1.s.hearModes({ is: {}, rev }), false, `${rev}`);
+  assert.deepEqual([page1.got.length, page1.s.savedModes().rev], [1, 4]);
+  assert.equal(page1.s.hearModes({ is: taken, rev: 6 }), true);
+  assert.deepEqual([page1.got.at(-1), page1.s.savedModes()], [{ all: {}, of: {} }, { is: taken, rev: 6 }]);
+  // Before the settings from before are taken over, or where it isn't in force: kept, and nobody goes by it.
+  const before = page({ savedModes: { is: { 'modes.wild': '{}' }, rev: 0 }, modesInForce: true }), off = page({ savedModes: { is: ambient, rev: 0 }, modesInForce: false });
+  assert.deepEqual([before.got, off.got, off.s.savedModes().is], [[], [], ambient]);
+  before.s.hearModes({ is: ambient, rev: 1 });
+  off.s.hearModes({ is: taken, rev: 1 });
+  assert.deepEqual([before.got.length, off.got.length, off.s.savedModes().rev], [1, 0, 1]);
+  // A runtime that knows nothing of them, and an app that says nothing: as ever.
+  const plain = createStore({ send: async () => {}, modesInForce: true, savedModes: { is: ambient, rev: 1 } });
+  plain.bind({ getOptions: () => ({}), getCompanions: () => [], on: () => () => {} });
+  assert.deepEqual(createStore({ send: async () => {} }).savedModes(), { is: {}, rev: 0 });
+  // They are no settings of their own, whoever says so.
+  page1.s.apply('modes.wild', '{}');
+  assert.deepEqual([page1.s.get('modes.wild'), page1.got.length], [null, 2]);
+  await page1.s.allSent();
+  assert.deepEqual([page1.sent, off.sent], [[], []], 'and nothing is ever sent from here');
 });
 
 test('what another page switched for everyone reaches the runtime whole, and is never sent back', async () => {
