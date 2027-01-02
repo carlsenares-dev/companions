@@ -17,8 +17,8 @@ use objc2_core_foundation::{
     CFRunLoop, CFString, CFType, CGRect,
 };
 use objc2_core_graphics::{
-    CGDirectDisplayID, CGDisplayBounds, CGDisplayCopyDisplayMode, CGDisplayIsAsleep, CGDisplayMirrorsDisplay, CGDisplayMode, CGError,
-    CGGetActiveDisplayList, CGGetOnlineDisplayList, CGMainDisplayID,
+    CGDirectDisplayID, CGDisplayBounds, CGDisplayCopyDisplayMode, CGDisplayMirrorsDisplay, CGDisplayMode, CGError,
+    CGGetActiveDisplayList, CGMainDisplayID,
 };
 use objc2_foundation::{ns_string, NSNumber};
 
@@ -84,28 +84,21 @@ pub(super) fn displays() -> Vec<Display> {
         .collect()
 }
 
-/// The displays that one of CoreGraphics' lists has.
-fn listed(list: unsafe extern "C-unwind" fn(u32, *mut CGDirectDisplayID, *mut u32) -> CGError) -> Vec<CGDirectDisplayID> {
+/// The active displays (id, main, bounds), leaving out those that mirror another one.
+fn active_displays() -> Vec<(CGDirectDisplayID, bool, Rect)> {
     let mut ids = [0 as CGDirectDisplayID; MAX_DISPLAYS];
     let mut count = 0u32;
     // SAFETY: `ids` has room for MAX_DISPLAYS entries and `count` is a live local.
-    let error = unsafe { list(MAX_DISPLAYS as u32, ids.as_mut_ptr(), &mut count) };
-    if error == CGError::Success { ids[..(count as usize).min(MAX_DISPLAYS)].to_vec() } else { Vec::new() }
-}
-
-/// The active displays (id, main, bounds), leaving out those that mirror another one.
-fn active_displays() -> Vec<(CGDirectDisplayID, bool, Rect)> {
+    let error = unsafe { CGGetActiveDisplayList(MAX_DISPLAYS as u32, ids.as_mut_ptr(), &mut count) };
+    if error != CGError::Success {
+        return Vec::new();
+    }
     let main = CGMainDisplayID();
-    listed(CGGetActiveDisplayList)
-        .into_iter()
-        .filter(|&id| CGDisplayMirrorsDisplay(id) == 0)
-        .map(|id| (id, id == main, rect(CGDisplayBounds(id))))
+    ids[..(count as usize).min(MAX_DISPLAYS)]
+        .iter()
+        .filter(|&&id| CGDisplayMirrorsDisplay(id) == 0)
+        .map(|&id| (id, id == main, rect(CGDisplayBounds(id))))
         .collect()
-}
-
-/// Whether a display is on. (One that sleeps is online, but not active.)
-pub(super) fn any_awake() -> bool {
-    listed(CGGetOnlineDisplayList).into_iter().any(|id| !CGDisplayIsAsleep(id))
 }
 
 /// Device pixels per point from the display mode (3024 pixels for 1512 points is 2), for a

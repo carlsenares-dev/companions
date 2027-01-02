@@ -28,14 +28,11 @@ mod mistakes;
 mod modes;
 #[cfg(test)]
 mod modes_outside_tests;
-mod opening;
 mod overlay;
 mod panel;
 mod places;
 mod save_as;
-mod screens;
 mod settings;
-mod snow;
 mod starts;
 mod system;
 mod take_down;
@@ -223,8 +220,6 @@ pub fn run() {
             panel::set_hidden,
             modes::set_mode,
             modes::stay_in_wild,
-            modes::change_modes,
-            snow::snow_now,
             panel::set_start_with_windows,
             panel::open_settings,
             panel::app_icon,

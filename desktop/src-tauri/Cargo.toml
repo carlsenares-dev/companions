@@ -13,7 +13,7 @@ publish = false
 name = "companions_lib"
 crate-type = ["rlib"]
 
-# What only the build that the live test runs has (src/macos/no_card.rs, and what src/opening.rs reads): tests/live/build.json asks for it, and build.rs refuses it in any other.
+# What only the build that the live test runs has (src/macos/no_card.rs): tests/live/build.json asks for it, and build.rs refuses it in any other.
 [features]
 live-test = []
 

@@ -40,14 +40,6 @@ test('its code is left out of every other app, and a build of it under another i
   assert.match(read(DESKTOP, 'src-tauri/build.rs'), /fn main\(\) \{\n {4}only_for_the_live_test\(\);/);
 });
 
-test('what the settings window opens with can be asked for only there, and is read in one place', () => {
-  const all = files(join(DESKTOP, 'src-tauri/src'), /\.rs$/), name = 'COMPANIONS_DEBUG_PANEL', opening = read(DESKTOP, 'src-tauri/src/opening.rs');
-  assert.deepEqual(all.filter(file => readFileSync(file, 'utf8').includes(name)).map(file => basename(file)), ['opening.rs']);
-  assert.match(opening, /#\[cfg\(feature = "live-test"\)\]\nfn asked\(\) -> Option<Opening> \{\n {4}let file = std::env::var_os\("COMPANIONS_DEBUG_PANEL"\)/);
-  assert.match(opening, /#\[cfg\(feature = "live-test"\)\]\n {4}if let Some\(asked\) = asked\(\) \{/);
-  assert.equal(opening.split('env::var').length, 2);
-});
-
 test('a program that has it is known by a text, which is what a release is refused for', () => {
   assert.equal(its.match(/const MARK: &str = "(.*)";/)[1], LIVE_TEST);
   assert.ok(LIVE_TEST.length > IN_PIECES, 'long enough to be found in one piece');
