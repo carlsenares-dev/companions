@@ -104,7 +104,7 @@ function inOrder(key, request) {
 // ---------- the menu and its runtime ----------
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
   clickOpensByDefault: config.clickOpensByDefault, overFullScreenDefault: config.overFullScreenDefault ?? false,
-  pagesOn: config.pagesOn, savedModes: config.savedModes });
+  pagesOn: config.pagesOn });
 const designs = await loadEveryone();
 const runtime = await createRuntime({
   // Never shown and never drawn on: the runtime is never started. (No dpr: the menu's own pictures go by the screen's.)
@@ -118,7 +118,7 @@ const runtime = await createRuntime({
 });
 store.bind(runtime);
 const modes = createModes({ mode: config.mode, store, runtime, invoke, report });
-// A Show me plays where the companion lives: on its overlay, or on the first monitor that isn't paused for one
+// A Show me plays where the companion lives: on its overlay, or on the primary monitor for one
 // that isn't on screen (a visit). The partner is chosen here, where every monitor's cast is known,
 // so a friend an own thing needs (the elf's Santa) comes along from another monitor. The app
 // answers whether it played, and if not why ({ played, reason }), which the menu says.
@@ -394,7 +394,6 @@ onEvent = event => {
       store.apply(event.key, event.value);
       if (PLACE_KEYS.has(event.key)) panel.refresh();
     } else if (event.type === 'mode') modes.hear(event);
-    else if (event.type === 'modes') modes.hearSaved(event);
     else if (event.type === 'settingsWrite') written(event);
     else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved', 'fileProblems'].includes(event.type)) host.hear(event);
     else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });

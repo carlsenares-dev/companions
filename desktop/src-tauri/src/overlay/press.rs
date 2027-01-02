@@ -25,9 +25,6 @@ use super::{HostEvent, Overlay, Pointer, Shared, State};
 /// A page and the tracker tell of the same press within this.
 const APART: Duration = Duration::from_millis(100);
 
-/// Whoever is let go of further than this from where they were taken (logical pixels) was put there.
-const MOVED: f64 = 50.0;
-
 /// The numbers of a page's grabs count up from its own number times this (desktop/app/hand.js).
 const GRABS: u64 = 1 << 20;
 
@@ -41,7 +38,6 @@ struct Press {
     /// That overlay takes the mouse. Not any more after a pause or with a new page: then nobody of ours does.
     ours: bool,
     began: Instant,
-    place: (i32, i32),
     /// Its page said what was there.
     said: bool,
 }
@@ -57,8 +53,6 @@ pub(super) struct Grab {
     /// The overlay where the press began, and the one that holds it now.
     press: String,
     pub holder: String,
-    /// Where it was taken.
-    from: (i32, i32),
 }
 
 /// What a page said of a press before the tracker saw it.
@@ -78,8 +72,6 @@ struct Early {
 struct Ended {
     label: String,
     at: Instant,
-    /// Where it began, and where the button went up.
-    from: (i32, i32),
     place: (i32, i32),
 }
 
@@ -87,8 +79,6 @@ struct Ended {
 pub(super) struct Hand {
     press: Option<Press>,
     pub grab: Option<Grab>,
-    /// Its page said just now that this one is over. That was a release if the button goes up now too.
-    let_go: Option<(Grab, Instant)>,
     early: Option<Early>,
     ended: Option<Ended>,
 }
@@ -153,35 +143,12 @@ fn call_off(shared: &Shared, st: &mut State, why: &str) {
     }
 }
 
-/// The grab `grab` of the page of `label`, which took what is in it at `from`.
-fn new_grab(st: &State, label: &str, grab: u64, companion: Option<String>, from: (i32, i32)) -> Grab {
-    let here = overlay(st, label).map(|o| &o.monitor.id);
-    let companion = companion.filter(|id| st.cast.get(id).is_some_and(|m| Some(&m.monitor) == here));
-    Grab { id: grab, turn: 0, companion, press: label.to_string(), holder: label.to_string(), from }
-}
-
 /// `label` has it in the hand from now on.
 fn grabbed(shared: &Shared, st: &mut State, label: &str, grab: u64, companion: Option<String>) {
     call_off(shared, st, "another grab");
-    let from = st.hand.press.as_ref().map(|p| p.place).unwrap_or_default();
-    st.hand.grab = Some(new_grab(st, label, grab, companion, from));
-}
-
-/// The page of `label` says only now that it grabbed something, and the button is up already: it went up at `at`.
-fn grabbed_late(st: &mut State, label: &str, grab: u64, companion: Option<String>, from: (i32, i32), at: (i32, i32), now: Instant) {
-    release(st, label, grab, at);
-    let g = new_grab(st, label, grab, companion, from);
-    put_down(st, &g, at, now);
-}
-
-/// The person let go of it at `at`. On another monitor than where they took it, or some way off, they put it there, and it
-/// stays for a while (`Cast::put`). A click or a little push is nothing of that kind.
-fn put_down(st: &mut State, g: &Grab, at: (i32, i32), now: Instant) {
-    let (Some(id), Some(o)) = (&g.companion, overlay(st, &g.holder)) else { return };
-    let way = f64::from(at.0 - g.from.0).hypot(f64::from(at.1 - g.from.1));
-    if g.holder != g.press || way > MOVED * o.scale() {
-        st.cast.put(id, now);
-    }
+    let here = overlay(st, label).map(|o| o.monitor.id.clone());
+    let companion = companion.filter(|id| st.cast.get(id).is_some_and(|m| Some(&m.monitor) == here.as_ref()));
+    st.hand.grab = Some(Grab { id: grab, turn: 0, companion, press: label.to_string(), holder: label.to_string() });
 }
 
 /// The tracker's look at the buttons.
@@ -192,23 +159,18 @@ pub(super) fn look(shared: &Shared, st: &mut State, p: Pointer, now: Instant) {
     let Some(press) = &st.hand.press else { return };
     let (up, all_up) = (press.buttons & p.buttons == 0, !p.pressed());
     if up {
-        let let_go = st.hand.let_go.take().filter(|(_, at)| now.saturating_duration_since(*at) < APART).map(|(g, _)| g);
-        let grab = st.hand.grab.take();
-        if let Some(g) = &grab {
+        if let Some(g) = st.hand.grab.take() {
             release(st, &g.holder, g.id, (p.x, p.y));
             shared.log(json!({ "kind": "grab", "how": "release", "grab": g.id, "companion": g.companion, "overlay": g.holder }));
             if g.turn > 0 {
                 shared.log(json!({ "kind": "transfer", "how": "drop", "id": g.companion, "overlay": g.holder }));
             }
         }
-        if let Some(g) = grab.or(let_go) {
-            put_down(st, &g, (p.x, p.y), now);
-        }
     }
     if all_up {
         st.work.released(now);
-        let Some(Press { owner, ours, said, place, .. }) = st.hand.press.take() else { return };
-        st.hand.ended = owner.filter(|_| ours && !said).map(|label| Ended { label, at: now, from: place, place: (p.x, p.y) });
+        let Some(Press { owner, ours, said, .. }) = st.hand.press.take() else { return };
+        st.hand.ended = owner.filter(|_| ours && !said).map(|label| Ended { label, at: now, place: (p.x, p.y) });
     }
 }
 
@@ -239,7 +201,7 @@ fn begins(shared: &Shared, st: &mut State, p: Pointer, now: Instant) {
     st.hand.ended = None;
     st.work.pressed(owner.is_some(), now);
     shared.log(json!({ "kind": "press", "x": p.x, "y": p.y, "accepted_by": owner.as_slice() }));
-    st.hand.press = Some(Press { buttons: p.buttons, ours: owner.is_some(), owner, began: now, place: (p.x, p.y), said: early.is_some() });
+    st.hand.press = Some(Press { buttons: p.buttons, ours: owner.is_some(), owner, began: now, said: early.is_some() });
     if let Some(e) = early {
         st.work.grabbed(e.thing);
         if !e.over {
@@ -267,7 +229,7 @@ pub(super) fn says(shared: &Shared, st: &mut State, label: &str, said: Said, now
     if let Some(g) = st.hand.grab.as_ref().filter(|g| g.id == grab) {
         // Only whoever holds it now ends it.
         if !active && g.turn == turn && g.holder == label {
-            st.hand.let_go = st.hand.grab.take().map(|g| (g, now));
+            st.hand.grab = None;
         }
         return;
     }
@@ -286,12 +248,11 @@ pub(super) fn says(shared: &Shared, st: &mut State, label: &str, said: Said, now
         // On this overlay, or it was just judged to be the app's underneath: a page only sees what reached its window.
         Some(p) if !paused && ((p.ours && p.owner.as_deref() == Some(label)) || (p.owner.is_none() && young(p.began))) => {
             (p.owner, p.ours, p.said) = (Some(label.to_string()), true, true);
-            let from = p.place;
             let (down, at) = (st.pointer.is_some_and(|now| now.buttons & p.buttons != 0), st.pointer);
             st.work.grabbed(thing);
             match at {
                 _ if !active => {}
-                Some(at) if !down => grabbed_late(st, label, grab, companion, from, (at.x, at.y), now),
+                Some(at) if !down => release(st, label, grab, (at.x, at.y)),
                 _ => grabbed(shared, st, label, grab, companion),
             }
             return;
@@ -301,7 +262,7 @@ pub(super) fn says(shared: &Shared, st: &mut State, label: &str, said: Said, now
             if let Some(e) = st.hand.ended.take_if(|e| e.label == label) {
                 if young(e.at) {
                     st.work.ended(thing);
-                    grabbed_late(st, label, grab, companion, e.from, e.place, now);
+                    release(st, label, grab, e.place);
                     return;
                 }
             }
