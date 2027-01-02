@@ -239,10 +239,10 @@
   "moves": {
     "walk": "none",
     "travel": ["flutterdown", "wingflight"],
-    "no": ["lean", "jetpack", "hook", "wormhole", "parachute", "lounge", "sunglasses", "chair", "think"],
+    "no": ["lean", "jetpack", "hook", "wormhole", "parachute"],
     "attack": "rainbowbeam",
     "sleep": "dreamcloud",
-    "idle": ["colorcycle", "coding", "rainbowribbon", "hitchhike", "slowwings"]
+    "idle": ["colorcycle", "coding", "rainbowribbon", "hitchhike"]
   },
   "evil": {"colors": {"E": "#FF3030"}}
 }
