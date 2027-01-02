@@ -8,8 +8,8 @@ test('the website build can load mode rules in plain Node', async () => {
   const { sizeOf } = await import('../engine/mode-rules.js');
   const { admit } = await import('../engine/records.js');
   const { setMode } = await import('../engine/modes.js');
-  const { designs } = await companionParts(['clawd']);
-  const design = designs.clawd;
+  const { designs } = await companionParts(['bit']);
+  const design = designs.bit;
   const me = { design };
   assert.ok(Array.isArray(ownTravel(design)));
   setMode('ambient', [me]);

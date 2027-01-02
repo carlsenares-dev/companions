@@ -10,17 +10,15 @@ const parts = color => [color >>> 24, (color >>> 16) & 255, (color >>> 8) & 255,
 const apart = (a, b) => { const [p, q] = [parts(a), parts(b)]; return Math.max(...p.map((v, i) => Math.abs(v - q[i]))); };
 
 // The colors that stay: the most frequent first, and none that is hardly another than one that is there already. How much
-// "hardly" is grows until there is room for all, but not for the SURE most frequent ones: a wing's orange would go for the sake of the
-// fur's brown, and become the nearest red.
-const HARDLY = 2, SURE = 64;
+// "hardly" is grows until there is room for all.
 function listOf(data) {
   const often = new Map();
   for (let i = 0; i < data.length; i += 4) { const color = key(data, i); often.set(color, (often.get(color) ?? 0) + 1); }
   const all = [...often].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([color]) => color);
   let list = all;
-  for (let step = HARDLY; list.length > 256; step++) {
+  for (let step = 2; list.length > 256; step++) {
     list = [];
-    for (const [i, color] of all.entries()) if (list.every(one => apart(one, color) > (i < SURE ? HARDLY : step))) { list.push(color); if (list.length > 256) break; }
+    for (const color of all) if (list.every(one => apart(one, color) > step)) { list.push(color); if (list.length > 256) break; }
   }
   const to = new Map(list.map((color, i) => [color, i]));
   for (const color of all) if (!to.has(color)) to.set(color, list.reduce((best, one, i) => (apart(one, color) < apart(list[best], color) ? i : best), 0));

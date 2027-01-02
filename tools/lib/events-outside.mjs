@@ -67,20 +67,20 @@ let left = null;
 // After each test: closes the one a failed test left open. There can be only one at a time, so the next test would fail with it.
 export const closeLeft = async () => { await left?.close().catch(() => {}); };
 const files = new Map();                                      // (an ability's name -> what its file has)
-async function movesOf(ids, designOf) {
-  const names = ids.flatMap(id => abilityNames(designOf(id)));
+async function movesOf(ids) {
+  const names = ids.flatMap(id => abilityNames(design(id)));
   await Promise.all(names.filter(name => !files.has(name)).map(async name => { files.set(name, (await import(`../../engine/abilities/${name}.js`)).default); }));
   return Object.fromEntries(names.map(name => [name, files.get(name)]));
 }
 
-export async function open(host, { all, here = all, screen = [], options = {}, seed = 'a page', designOf = design }) {
-  const moves = await movesOf(all, designOf), { clock, step, until } = pretendClock(), page = host.page(), waiting = [], errors = [];
+export async function open(host, { all, here = all, screen = [], options = {}, seed = 'a page' }) {
+  const moves = await movesOf(all), { clock, step, until } = pretendClock(), page = host.page(), waiting = [], errors = [];
   const { random } = Math, { error } = console, putBack = () => { Math.random = random; console.error = error; };
   Math.random = randomFrom(seedOf(seed));
   console.error = e => { errors.push(e); };
   // A page begins with nobody's moves, then has those of the companions it was built with.
-  const bring = ids => registerAbilities(Object.fromEntries(ids.flatMap(id => abilityNames(designOf(id))).map(name => [name, moves[name]])));
-  const designs = ids => Object.fromEntries(ids.map(id => [id, designOf(id)]));
+  const bring = ids => registerAbilities(Object.fromEntries(ids.flatMap(id => abilityNames(design(id))).map(name => [name, moves[name]])));
+  const designs = ids => Object.fromEntries(ids.map(id => [id, design(id)]));
   registerAbilities(Object.fromEntries(Object.keys(moves).map(name => [name, null])));
   bring(here);
   let runtime;

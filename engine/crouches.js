@@ -12,9 +12,9 @@
 //   late    it crouches too, only a good while after
 const WAYS = {
   bless: ['ares', 'athena', 'poseidon', 'zeus', 'hades', 'artemis', 'hermes', 'apollo', 'aphrodite', 'persephone', 'anubis', 'bastet'],
-  salute: ['nutcracker', 'frankenstein', 'santa', 'robin-hood', 'puss-in-boots'],
+  salute: ['nutcracker', 'frankenstein', 'santa', 'robin-hood'],
   nod: ['anansi', 'medusa', 'midas', 'phoenix', 'cthulhu', 'dracula', 'krampus', 'sherlock', 'humpty-dumpty', 'unicorn', 'pegasus', 'kitsune', 'blue-jackal', 'scream'],
-  hop: ['jiangshi', 'kasa-obake', 'cactus', 'matryoshka', 'chicken-hut', 'mine', 'goldfish', 'lull', 'hourglass'],
+  hop: ['jiangshi', 'kasa-obake', 'cactus', 'matryoshka', 'chicken-hut', 'mine', 'goldfish', 'lull'],
   dip: ['cupid'],
   wink: ['mona-lisa'],
   late: ['lag'],

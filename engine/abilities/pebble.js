@@ -12,7 +12,6 @@ import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { cellPoint } from './heads.js';
 import { ownPart } from './anybody.js';
-import { drawTurned } from './weapons.js';
 
 // A pebble, 4 wide, its middle at (0, 0): light on top, a shine, darker underneath.
 const PEBBLE = [[-1, -1, '#CFCAC3'], [0, -1, '#E6E2DC'], [-2, 0, '#B3AEA7'], [-1, 0, '#A29D96'], [0, 0, '#A29D96'], [1, 0, '#8A857E'], [-1, 1, '#79746D'], [0, 1, '#6B6660']];
@@ -50,10 +49,7 @@ export function thing(me, look = 'pebble', open = null) {
       ctx.globalAlpha = alpha;
       return;
     }
-    const art = o.look === 'pebble' ? PEBBLE : o.look === 'open' ? OPEN : CLAM;
-    if (o.spin) {
-      drawTurned(art, q.x, q.y - o.lift * me.s, me.s, o.spin, null, now);
-    } else blit(art, q.x - me.s / 2, q.y - me.s / 2 - o.lift * me.s, me.s, now, null);
+    blit(o.look === 'pebble' ? PEBBLE : o.look === 'open' ? OPEN : CLAM, q.x - me.s / 2, q.y - me.s / 2 - o.lift * me.s, me.s, now, null);
   };
   props.add(o);
   return o;
@@ -63,8 +59,7 @@ export function thing(me, look = 'pebble', open = null) {
 // pixels high, over ms.
 export async function arc(g, o, a, b, ms, height = 10, gentle = false) {
   const s = g.me.s, at = p => (typeof p === 'function' ? p() : p);
-  const from = at(a);
-  Object.assign(o, { held: false, x: from.x, y: from.y });       // (there at once, not for a frame where it was last)
+  o.held = false;
   await animate(ms, g, t => {
     const p = at(a), q = at(b), u = gentle ? easeInOut(t) : t;
     o.x = lerp(p.x, q.x, u); o.y = lerp(p.y, q.y, u) - 4 * height * s * u * (1 - u);
