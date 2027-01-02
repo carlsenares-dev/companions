@@ -432,7 +432,7 @@ function fitPlaces(body, c) {
 
 // ---------- the other fields of a design ----------
 const ITEM = object({
-  art: need(drawing(32, 32, { shows: true })), grip: row(column(4), line(4, false)), front: flag,   // (held upright by an arm two squares wide, half a row puts it on whole ones)
+  art: need(drawing(32, 32, { shows: true })), grip: row(column(4), line(4)), front: flag,
   // The part of it that is never mirrored: [column, row, columns, rows], all of it in the drawing.
   reads: (value, c) => { const got = row(whole(0, 31), whole(0, 31), whole(1, 32), whole(1, 32))(value, c); return got !== WRONG && got[0] + got[2] <= c.w && got[1] + got[3] <= c.h ? got : WRONG; },
   trail: ours(list(color, 8, 1)), gorgon: ours(POINTS),

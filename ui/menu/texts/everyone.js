@@ -30,22 +30,4 @@ export const everyone = {
   // why a switch for everyone can't be used
   'everyone.nobodyCan': 'Nobody on screen can',
   'everyone.ownOff': 'Off on their own pages',
-  // where a person can change the modes: the switches of one mode stand under its name
-  'everyone.now': 'On screen now: {mode}',              // under the name of another mode than that
-  'everyone.naps': 'Naps',
-  'everyone.napsIs': 'They fall asleep when they are tired',
-  'everyone.often': 'How often',                        // it snows
-  'everyone.inEvery': 'In every mode',                  // under something that is the same in all modes
-  'everyone.pilesFast': 'Piles up fast',                // snow
-  'everyone.size.playful': 'Playful',
-  'everyone.size.big': 'Big',
-  'everyone.size.epic': 'Epic',
-  'everyone.inFights': 'In fights',                     // under Epic: when those come
-  // under what holds for everyone: how many of them have it set otherwise on their own page (the name of a single one: everyone.only, clicks.but)
-  'everyone.allButSome': 'All but {n}',
-  'everyone.onlyThese': 'Only {n}',
-  // in the place of a switch: what is off, so that this can't happen. A click leads there
-  'everyone.isOff': '{name}: off',                      // “Fights: off”
-  'everyone.offIn': 'Off in {mode}',                    // in the mode the screen has
-  'everyone.lessFlashing': 'Less flashing: on',
 };

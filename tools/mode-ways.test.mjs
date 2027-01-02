@@ -28,8 +28,7 @@ const { FLOOR, discoverLedges } = await import('../engine/world.js');
 const { isCurrent, tick } = await import('../engine/core.js');
 const { hooks } = await import('../engine/acts.js');
 const { free } = await import('../engine/abilities/company.js');
-const { baseOf, bodyAt } = await import('../engine/companion.js');
-const { unseen } = await import('../engine/cover.js');
+const { baseOf } = await import('../engine/companion.js');
 
 async function desk(t, mode = 'ambient', id = 'clawd', size = 3, pixelScale = 1) {
   rolls = loops = 0; plans = []; attempts = [];
@@ -202,120 +201,26 @@ test('rescues compare all classes, honor a switch and retry once on loss', async
   assert.ok(live && result === 'refused' && a.anchor);
 });
 
-// Windows in front of everything, [from, to] each, down to the floor.
-function covering(w, ...list) {
-  w.screen.occluders = list.map(([l, r, t = 300], i) => ({ id: 'front' + i, l, r, t, b: 899, z: 5 + i }));
-}
-const roomBeside = (me, spot, w) => {
-  const g = spot.ledge.geom(), { l, r } = bodyAt(me, g.x1 + spot.dx, g.y);
-  return Math.min(...w.screen.occluders.map(o => Math.max(o.l - r, l - o.r)));
-};
-const SHELF = { ...WINDOW, id: 'shelf', y: 200 };
-
-// (`fox`: wider than what decides whether somebody shows at all.)
-for (const [id, keepFree] of [['clawd', false], ['clawd', true], ['fox', false], ['fox', true]]) test(`under a window it walks the few steps to the free floor beside it, and no farther than that: ${id}${keepFree ? ', text kept free' : ''}`, async t => {
-  const { a, w } = await desk(t, 'ambient', id);
-  w.screen.keepFree = keepFree;
+test('under a window it walks the few steps to the free floor beside it, and no farther than that', async t => {
+  const { a, w } = await desk(t);
   w.place('bit', 'window', 1100);
-  w.screen.surfaces.push(SHELF);
-  for (const [from, to, side] of [[300, 1500, -1], [0, 620, 1]]) {
-    covering(w, [from, to]); await w.frame();
-    const { name, spot, direct } = trips.compare(a, 'moveOn').best, room = roomBeside(a, spot, w);
-    assert.deepEqual([name, baseOf(spot)], ['walk', FLOOR]);
-    assert.equal(Math.sign(spot.dx - a.x), side);
-    assert.ok(room >= 3 && room < 4, `all of it has room, and three points: ${room}`);
-    assert.ok(direct <= 300);
-  }
+  const over = (l, r) => { w.screen.occluders = [{ id: 'front', l, r, t: 300, b: 899, z: 5 }]; };
+  over(300, 1500); await w.frame();
+  const left = trips.compare(a, 'moveOn').best;
+  assert.equal(left.name, 'walk');
+  assert.equal(baseOf(left.spot), FLOOR);
+  assert.ok(left.spot.dx < 300 && left.spot.dx > 240, `${left.spot.dx}`);
+  over(0, 620); await w.frame();
+  const right = trips.compare(a, 'moveOn').best;
+  assert.equal(right.name, 'walk');
+  assert.ok(right.spot.dx > 620 && right.spot.dx < 680, `${right.spot.dx}`);
   // Both sides are too far to walk in front of that window: up to the close shelf.
-  covering(w, [0, 1350]); await w.frame();
+  w.screen.surfaces.push({ ...WINDOW, id: 'shelf', y: 200 });
+  over(0, 1350); await w.frame();
   const { best, choices } = trips.compare(a, 'moveOn');
+  assert.deepEqual([best.name, best.size], ['hop', 'small']);
   assert.equal(best.spot.ledge.id, 'shelf');
-  if (id === 'clawd') assert.deepEqual([best.name, best.size], ['hop', 'small']);     // (the other one has a way of its own)
-  assert.equal(choices.some(c => c.name === 'walk'), keepFree);
-  const { surfaces } = w.screen;
-  w.place('bit', 'floor', 100);
-  w.screen.surfaces = []; await w.frame();
-  assert.equal(trips.compare(a, 'moveOn').best?.name, keepFree ? 'walk' : undefined, 'farther only where there is nothing else');
-  w.screen.surfaces = surfaces;
-  w.place('bit', 'window', 1100);
-  // Between two windows, and between one and the end of the screen, where only some of it would fit: not there either.
-  const wide = 2 * bodyAt(a, 0, 880).r;
-  for (const gap of [[[0, 300], [300 + wide + 4, 1350]], [[wide + 1, 1350, 300]]]) {
-    w.place(id, 'floor', Math.min(480, gap.at(-1)[0] + 120));
-    covering(w, ...gap); await w.frame();
-    assert.notEqual(trips.compare(a, 'moveOn').best.spot.ledge, FLOOR, JSON.stringify(gap));
-  }
-  w.place(id, 'floor', 480);
-  covering(w, [0, 300], [300 + wide + 7, 1350]); await w.frame();
-  assert.equal(trips.compare(a, 'moveOn').best.spot.ledge, FLOOR, 'and there as soon as all of it has room');
-});
-
-for (const u of [1, 2]) test(`a window over only a point or two of it: a short step away from that, at scale ${u}`, async t => {
-  const { a, w } = await desk(t, 'ambient', 'clawd', 3, u);
-  w.place('bit', 'window', 1100);
-  w.screen.surfaces.push(SHELF);
-  for (const [over, side] of [[0.5, 1], [1, 1], [2, 1], [1, -1], [2, -1]]) {
-    const at = a.x + side * (8 * a.s - over * u);
-    covering(w, side > 0 ? [at, 1500] : [0, at]); await w.frame();
-    const { name, spot, direct } = trips.compare(a, 'moveOn').best, room = roomBeside(a, spot, w) / u;
-    assert.deepEqual([name, baseOf(spot), Math.sign(spot.dx - a.x)], ['walk', FLOOR, -side], `${over} ${side}`);
-    assert.ok(room >= 3 && room < 4 && direct > 2 && direct < 30, `${over} ${side}: ${room}, ${direct}`);
-  }
-});
-
-// Where windows hide who is behind them (`layered`): on the floor, and on a window's edge with another one in front of it.
-for (const mode of ['ambient', 'relaxed', 'lively']) for (const on of ['floor', 'window']) {
-  test(`two minutes behind a window in ${mode}, on the ${on}: ${mode === 'lively' ? 'in over the side of the screen' : 'out beside it on foot'}`, async t => {
-    const { a, b, w } = await desk(t, mode);
-    Object.assign(w.screen, { layered: true });
-    w.screen.surfaces.push(SHELF);
-    w.place('bit', 'shelf', 1400);
-    covering(w, [300, 1400]);
-    w.screen.occluders[0].t = 330;
-    if (on === 'window') w.screen.occluders.push({ id: 'desk', l: 96, r: 1504, t: 500, b: 899, z: 1 });
-    w.place('clawd', on, 480);
-    await w.frame();
-    assert.ok(unseen(a));
-    const ledge = baseOf(a.anchor), { y } = a, been = [];
-    await w.play(119000, 50);
-    assert.deepEqual([a.x, unseen(a)], [480, true], 'not earlier');
-    await w.until(() => { been.push([a.x, a.y]); return !unseen(a) && a.idle; }, 20000);
-    const beyond = been.some(([x]) => x < 0);
-    if (mode === 'lively') { assert.ok(beyond); return; }
-    assert.ok(!beyond);
-    assert.equal(baseOf(a.anchor), ledge);
-    assert.ok(been.every(([, at]) => at === y), 'it stayed on what it was on');
-    const room = 300 - bodyAt(a, a.x, a.y).r;
-    assert.ok(room >= 3 && room < 4, `${room}`);
-    assert.ok(b.anchor);
-  });
-}
-
-test('out of sight it goes elsewhere where the free part of its surface is too far or too small', async t => {
-  const { a, w } = await desk(t);
-  Object.assign(w.screen, { layered: true });
-  w.screen.surfaces.push(SHELF);
-  w.place('bit', 'window', 1550);
-  const wide = 2 * bodyAt(a, 0, 880).r;
-  for (const windows of [[[0, 1350]], [[0, 300], [300 + wide + 4, 1350]]]) {
-    covering(w, ...windows); await w.frame();
-    assert.ok(unseen(a));
-    assert.equal(trips.compare(a, 'sight').best.spot.ledge.id, 'shelf');
-  }
-});
-
-test('looking beside the windows asks the world for nothing more', async t => {
-  const { a, w } = await desk(t);
-  let looks = 0;
-  const { surfaces } = w.screen;
-  Object.defineProperty(w.screen, 'surfaces', { get: () => { looks++; return surfaces; } });
-  for (const layered of [false, true]) for (const reason of ['moveOn', 'sight']) {
-    w.screen.layered = layered;
-    covering(w, [300, 900]); await w.frame();
-    looks = 0;
-    assert.equal(trips.compare(a, reason).best.name, 'walk');
-    assert.equal(looks, 1);
-  }
+  assert.ok(!choices.some(c => c.name === 'walk'));
 });
 
 test('awake floor time survives walks, skips sleep and has one oldest claim', async t => {

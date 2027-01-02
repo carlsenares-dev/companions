@@ -90,7 +90,7 @@ const LEFT_OUT = {
   // Where a bubble goes that has to be read: only the snowball's (as any other bubble then: engine/speech.js).
   'engine/hint': 'export const hintAt = () => ({ way: null }), stayAt = hintAt, withButton = box => box, drawButton = () => {};',
   // Windows that lie over each other, and over whoever is on them (`layered` in a host's world): a page has none.
-  'engine/cover': `export const lookBehind = () => {}, leavesAll = () => {}, hiding = () => undefined, thingBehind = () => [], coversOn = thingBehind,
+  'engine/cover': `export const lookBehind = () => {}, leavesAll = () => {}, hiding = () => undefined, thingBehind = () => [],
   drawnIn = () => null, cut = (ids, draw) => draw(), coveredAt = () => false, unseen = () => false, hiddenOn = () => false, cutOff = () => false, boxesLeft = (me, boxes) => boxes, without = box => [box], showsWholeAt = () => true;`,
   'runtime/sight': 'export const comesOut = () => false, intoSight = async () => false;',
   // Companions kept off text and controls (`keepFree` in a host's world): a page says itself where they may stay (`busy`, `floor.rest`).
@@ -131,12 +131,6 @@ const MENU_WITHOUT = {
   'ui/menu/pages/make.js': 'export const make = () => null;',
   'ui/menu/css/make.js': "export default '';",
   'ui/menu/pages/clicks.js': "export const clicks = () => null, clicksSay = () => '';",
-  // (The website has the modes as they come: ui/menu/pages/everyone.js.)
-  'ui/menu/mode-ticks.js': 'export const changeable = () => false;',
-  'ui/menu/pages/everyone-modes.js': 'export const everyoneByMode = () => null;',
-  'ui/menu/css/everyone-modes.js': "export default '';",
-  'ui/menu/pages/moves-modes.js': 'export const movesByMode = () => null, listed = () => null;',
-  'ui/menu/css/moves-modes.js': "export default '';",
 };
 for (const file of Object.keys(MENU_WITHOUT)) await fs.access(path.join(ROOT, file)).catch(() => { console.error(`${file} isn't there, and web/build.mjs has something in its place (MENU_WITHOUT).`); process.exit(1); });
 

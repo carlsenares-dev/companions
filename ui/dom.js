@@ -88,7 +88,7 @@ function arrowStep(row, key) {
   return key === 'ArrowRight' ? right : -right;
 }
 
-// Only the choices take part that can be seen, even where each has other buttons beside it.
+// Only the choices take part, even where each has other buttons beside it.
 export function radioKeys(event) {
   const group = event.currentTarget;
   const selector = event.target.dataset?.choice ? '[data-choice]' : '[role="radio"]';
@@ -96,7 +96,7 @@ export function radioKeys(event) {
   const step = arrowStep(group, event.key);
   if (!step) return;
   event.preventDefault();
-  const buttons = [...group.querySelectorAll(selector)].filter(button => button.dataset?.choice === event.target.dataset?.choice && button.getClientRects().length), at = buttons.indexOf(event.target), next = buttons[(at + step + buttons.length) % buttons.length];
+  const buttons = [...group.querySelectorAll(selector)].filter(button => button.dataset?.choice === event.target.dataset?.choice), at = buttons.indexOf(event.target), next = buttons[(at + step + buttons.length) % buttons.length];
   if (next === event.target) return;
   next.focus();
   next.click();

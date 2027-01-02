@@ -4,10 +4,10 @@ import { createFightTrials, createModeTrials } from './fight-trials.js';
 import { MODES, unpack } from './choice.js';
 
 let fights = null, modes = null;
-export async function play(runtime, { id, with: partner, what, elsewhere }) {
+export async function play(runtime, { id, with: partner, what }) {
   const choice = unpack(what);
   const { ok, why, who } = MODES.includes(choice.do)
     ? await (modes ??= createModeTrials(runtime))[choice.do]()
-    : await (fights ??= createFightTrials(runtime)).start({ ...choice, left: id, right: partner }, elsewhere);
+    : await (fights ??= createFightTrials(runtime)).start({ ...choice, left: id, right: partner });
   return { played: Boolean(ok), reason: ok ? null : [why, who].filter(Boolean).join(':') };
 }

@@ -18,7 +18,7 @@ export const strip = does => h('div', { class: 'notices scroll', key: 'notices',
   close ? btn(t('ok'), () => { close(); does.redraw(); }, { focus: `notice:${i}`, kind: 'small' }) : null)));
 
 // A page gives
-//   title, tip      its name, and what the pointer says on it. small: a few words beside it. under: the same under it. signs: beside the name
+//   title, tip      its name, and what the pointer says on it. small: a few words beside it. signs: beside the name
 //   right           what stands at the right of the head: one button, or a mark
 //   picture         what the big picture shows (does.shows in menu.js); then the head stands on it. null: it has its place, and nobody is
 //                   in it. Left out: only a title
@@ -28,12 +28,11 @@ export const strip = does => h('div', { class: 'notices scroll', key: 'notices',
 //   kind            a class for what is in it
 //   body            instead of all that: an element that somebody else fills, and that scrolls (does.appsPlace)
 // and after that what is in it. label: the page's name for a screen reader, when `title` isn't a text.
-export function page(place, does, { title, tip = null, small = null, under = null, signs = null, right = null, picture, notes = [], tabs = null, above = null, kind = '', body = null, label = title }, ...content) {
+export function page(place, does, { title, tip = null, small = null, signs = null, right = null, picture, notes = [], tabs = null, above = null, kind = '', body = null, label = title }, ...content) {
   const isStage = picture !== undefined, hasBack = place.hasBack || does.isNarrow();
   if (isStage) does.shows(picture);
   const atRight = isStage && does.isHidden() ? btn([icon('seen'), t('frame.show')], does.hide, { focus: 'show' }) : right;
-  const name = h('h1', { title: tip, style: isStage ? { '--long': longOf(label) } : null }, title);
-  const head = h('header', { class: 'head', key: 'head' }, hasBack ? back(does) : null, under ? h('div', { class: 'named', key: 'named' }, name, h('small', {}, under)) : name, signs, small ? h('small', {}, small) : null, atRight ? h('div', { class: 'right', key: 'right' }, atRight) : null);
+  const head = h('header', { class: 'head', key: 'head' }, hasBack ? back(does) : null, h('h1', { title: tip, style: isStage ? { '--long': longOf(label) } : null }, title), signs, small ? h('small', {}, small) : null, atRight ? h('div', { class: 'right', key: 'right' }, atRight) : null);
   // (Another companion's page, or another step, is another page: what is held down on one is let go of on nobody else's.)
   return h('main', { class: 'page', key: [place.page, place.id, ...Object.values(place.step ?? {})].join(' '), 'aria-label': label },
     isStage ? h('section', { class: 'stage', key: 'stage' }, h('div', { class: 'little-place', key: 'little' }), head) : head,

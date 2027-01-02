@@ -4,20 +4,16 @@ desktop/app/overlay.js run commands.run 8311ba2f9b1f
 desktop/app/overlay.js firstWords firstWords( 4884059e12b2
 desktop/app/overlay.js firstWords firstWords( 4884059e12b2
 desktop/app/overlay.js play showMe.play 5b6ea6ce16a7
-desktop/app/overlay.js leave commands.leave bad233d408ef
+desktop/app/overlay.js leave commands.leave 5db2782c69bf
 desktop/app/overlay.js run commands.run 860d43610edf
 desktop/app/overlay.js hold commands.hold 931ee7e92940
 desktop/app/overlay.js drop commands.drop 4349380a654d
-desktop/app/overlay.js stays commands.stays 27231f88c0e5
-desktop/app/overlay.js idle commands.idle 5cb9c18b0b70
 desktop/app/overlay.js enter commands.enter 857e9ae82217
 desktop/app/overlay.js remove commands.remove 9c2a95b39700
 desktop/app/overlay.js setMode commands.setMode 163df086dbcf
-desktop/app/overlay.js stays commands.stays 28ab660d47dc
 desktop/app/store.js setModeOf commands.setModeOf 2c1af9b59a90
 desktop/app/trials/fight-direct.js help admit( 3ab528bffd66
 desktop/app/trials/fight-trials.js run commands.run 1813a59f6e65
-desktop/app/trials/fight-trials.js invite commands.invite fb1d62b6ba29
 desktop/app/trials/fight-trials.js scene commands.run 10fad11e7185
 desktop/app/trials/fight-trials.js startDuel commands.startDuel 2229ee37ae3c
 desktop/app/trials/fight-trials.js run commands.run a03d12895795
@@ -1189,6 +1185,7 @@ engine/abilities/steamachievement.js company import 088f3a0d45b8
 engine/abilities/steamachievement.js steamachievement playWith ca8027746449
 engine/abilities/stickclimb.js stickclimb .travel( 330a6334ef6b
 engine/abilities/stickup.js stickup .travel( da4a0b98b200
+engine/abilities/stonestill.js stonebutterfly import dedc0fa2e799
 engine/abilities/stopwatch.js gentlefive import d897f24d9992
 engine/abilities/stopwatch.js gentlefive script a48c21ec844d
 engine/abilities/stopwatch.js stopwatch playWith faf32093b154
@@ -1561,7 +1558,7 @@ engine/mode-rules.js scene startle 71bdd34b094c
 engine/mode-rules.js scene admit( 6734f1266bea
 engine/mode-rules.js look admit( 777656af2ada
 engine/mode-steps.js scene glance e3d445958ff7
-engine/mode-trips.js scene glance 39c90736e5ae
+engine/mode-trips.js scene glance 9af8103a102c
 engine/mode-verdict.js scene later 301a309f162a
 engine/mode-verdict.js scene later d0369bd6e335
 engine/paint-squares.js scene later 10c2f37d5c47
@@ -1863,7 +1860,7 @@ runtime/edges.js scene leave caf05a639cf8
 runtime/edges.js scene leave 27d93b9053d8
 runtime/index.js scene wakeRequest = bb0266950a29
 runtime/index.js scene wakeRequest = 49ef55e1144f
-runtime/index.js scene leave f6ccbd30a589
+runtime/index.js scene leave a90966f4db48
 runtime/index.js scene run 54c9fa90bf59
 runtime/index.js scene admit( 063b1953ab87
 runtime/index.js scene startRun( 355dc239984d
@@ -1932,7 +1929,7 @@ runtime/index.js scene wakeRequest = bfbe671dcd3c
 runtime/index.js click run d9faf039f130
 runtime/index.js pickUp run e23bf8ad9b17
 runtime/index.js scene wakeRequest = 895127fca10c
-runtime/index.js settle run c7d19ce4937f
+runtime/index.js settle run 19b29b7f6540
 runtime/index.js scene startRun( 0af2dfe74274
 runtime/index.js settle run a3898c280766
 runtime/index.js scene goesAway 7d2a97578dff
@@ -1941,10 +1938,9 @@ runtime/index.js scene goesAway a03d050d441f
 runtime/index.js settle run 001eaf26b0cf
 runtime/index.js settle run 15bdcad215c5
 runtime/index.js settle run a8b354a47eec
-runtime/index.js scene leave 1fc1b90403c4
-runtime/index.js leave leave d9c74ae9cbbc
-runtime/index.js scene admit( 2fe54dc21a65
-runtime/index.js scene run 984ef50ad62c
+runtime/index.js scene leave 223e4525fe6b
+runtime/index.js leave admit( 53702d2eeef1
+runtime/index.js scene run 3edb559054c3
 runtime/index.js settle run 3cb38d7f401e
 runtime/index.js settle goesAway 88ada56cc17a
 runtime/index.js enter run a95e4c490f67
@@ -1955,7 +1951,7 @@ runtime/index.js scene run 5464ec7e4bde
 runtime/index.js scene runGroup 797bf15e4bca
 runtime/index.js scene runPair 10a826ba76d5
 runtime/index.js party.host startParty 22bacd7ef4fa
-runtime/index.js scene leave 8fc92a4092cb
+runtime/index.js scene leave 059a61a0bdb6
 runtime/index.js scene makeRoom 69c85b903840
 runtime/keep-free.js hide goesAway b116846ec66d
 runtime/keep-free.js hide hideAway( 59444346ef66
@@ -1997,7 +1993,7 @@ runtime/showme-play.js scene wakeRequest = 8ba17d8469fd
 runtime/showme-play.js scene run e0b13206d01b
 runtime/showme-play.js scene run b564f1052323
 runtime/showme-play.js scene runDuel 0ca0db28272f
-runtime/showme-play.js scene runDuel c0298ee14250
+runtime/showme-play.js scene runDuel 0d6227dac1f6
 runtime/showme-play.js scene runDuel c4e5f1be12c7
 runtime/showme-play.js scene startParty a66566b8c06d
 runtime/showme-play.js scene runPair ccdc43643bb6
@@ -2013,7 +2009,7 @@ runtime/showme-play.js scene leave ce0299b4cf6f
 runtime/showme-play.js scene leave aede4362f985
 runtime/showme.js scene run e9b1535c0581
 runtime/showme.js scene run f60cb39608f9
-runtime/showme.js scene leave 0910bd28a79f
+runtime/showme.js scene leave 5a3196a5fbf7
 runtime/sight.js intoSight during( 3d193e446d91
 runtime/strike.js scene run da0d55628f99
 runtime/strike.js scene open 0e5de468b119
@@ -2057,8 +2053,6 @@ ui/menu/own-moves.js scene during( b97ad57e1640
 ui/menu/own-moves.js scene during( dfca1a9f3cb0
 ui/menu/own-moves.js scene during( 1104e19ea506
 ui/menu/own-moves.js scene during( 00da8b3f06a5
-ui/menu/pages/everyone-modes.js moreSnow commands.moreSnow a80e983a8f77
-ui/menu/pages/everyone-modes.js stopSnow commands.stopSnow 79a52a9b9c2e
 ui/menu/pages/everyone.js moreSnow commands.moreSnow 9d1963adf4bc
 ui/menu/pages/everyone.js stopSnow commands.stopSnow 0583551f4682
 ui/own-name.js scene during( 456abaef495e

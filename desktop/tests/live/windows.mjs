@@ -22,9 +22,18 @@ function macShows(on) {
   return less.trim() === String(!on) ? null : `macOS took the setting and goes on as before (less motion: ${less.trim()})`;
 }
 
-// A helper of the test's that runs as a program of its own: it gets one JSON command a line, numbered, and answers each with one JSON line
-// that has the same number. ask(what) resolves to the answer, and throws when that is an error, doesn't come, or the helper is gone.
-export function talkTo(program, { args = [], called = "The test's own window" } = {}) {
+// `args`: 'per-monitor' for one that sees the screen's own pixels after Windows' scale was changed (windows.cs).
+export async function openHelper(tmp, { args = [] } = {}) {
+  const program = path.join(tmp, process.platform === 'win32' ? 'live-test-windows.exe' : 'live-test-windows');
+  const shown = { stdio: ['ignore', 'inherit', 'inherit'] };
+  if (fs.existsSync(program)) { /* compiled for the one before */ } else if (process.platform === 'darwin') {
+    execFileSync('xcrun', ['swiftc', '-O', '-o', program, path.join(HERE, 'windows.swift')], shown);
+  } else if (process.platform === 'win32') {
+    const compiler = ['FrameworkArm64', 'Framework64', 'Framework'].map(f => path.join(process.env.SystemRoot, 'Microsoft.NET', f, 'v4.0.30319', 'csc.exe')).find(f => fs.existsSync(f));
+    if (!compiler) throw new Error("Windows' own C# compiler (csc.exe) isn't there.");
+    execFileSync(compiler, ['/nologo', '/target:exe', `/out:${program}`, ...['System.Windows.Forms', 'System.Drawing', 'System.Web.Extensions'].map(r => `/reference:${r}.dll`),
+      path.join(HERE, 'windows.cs')], shown);
+  } else throw new Error(`The live test has no windows for ${process.platform} yet.`);
   const child = spawn(program, args, { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
   const waiting = new Map();
   let next = 0, gone = null;
@@ -43,32 +52,16 @@ export function talkTo(program, { args = [], called = "The test's own window" } 
   child.stdin.on('error', () => {});
 
   async function ask(what) {
-    if (gone) throw new Error(`${called}: its helper is gone (${gone}).`);
+    if (gone) throw new Error(`The test's window helper is gone (${gone}).`);
     const n = ++next;
     const answer = await new Promise(resolve => {
       const timer = setTimeout(() => { waiting.delete(n); resolve({ error: `no answer within ${ANSWER_IN / 1000} s` }); }, ANSWER_IN);
       waiting.set(n, a => { clearTimeout(timer); resolve(a); });
       child.stdin.write(JSON.stringify({ ...what, n }) + '\n');
     });
-    if (answer.error) throw new Error(`${called}: ${what.do} failed: ${answer.error}`);
+    if (answer.error) throw new Error(`The test's own window: ${what.do} failed: ${answer.error}`);
     return answer;
   }
-  return { child, ask, isGone: () => Boolean(gone) };
-}
-
-// `args`: 'per-monitor' for one that sees the screen's own pixels after Windows' scale was changed (windows.cs).
-export async function openHelper(tmp, { args = [] } = {}) {
-  const program = path.join(tmp, process.platform === 'win32' ? 'live-test-windows.exe' : 'live-test-windows');
-  const shown = { stdio: ['ignore', 'inherit', 'inherit'] };
-  if (fs.existsSync(program)) { /* compiled for the one before */ } else if (process.platform === 'darwin') {
-    execFileSync('xcrun', ['swiftc', '-O', '-o', program, path.join(HERE, 'windows.swift')], shown);
-  } else if (process.platform === 'win32') {
-    const compiler = ['FrameworkArm64', 'Framework64', 'Framework'].map(f => path.join(process.env.SystemRoot, 'Microsoft.NET', f, 'v4.0.30319', 'csc.exe')).find(f => fs.existsSync(f));
-    if (!compiler) throw new Error("Windows' own C# compiler (csc.exe) isn't there.");
-    execFileSync(compiler, ['/nologo', '/target:exe', `/out:${program}`, ...['System.Windows.Forms', 'System.Drawing', 'System.Web.Extensions'].map(r => `/reference:${r}.dll`),
-      path.join(HERE, 'windows.cs')], shown);
-  } else throw new Error(`The live test has no windows for ${process.platform} yet.`);
-  const { child, ask, isGone } = talkTo(program, { args });
   // A window as the test holds it: `key` is its name in the app's world, `frame` where it is.
   const held = new Set();
   function hold(w) {
@@ -202,6 +195,6 @@ export async function openHelper(tmp, { args = [] } = {}) {
       : ask({ do: 'question', refuse }).then(({ text = null, why = null }) => ({ text, why }), e => ({ text: null, why: e.message }))),
     async close(window) { if (held.delete(window)) await ask({ do: 'close', id: window.id }); },
     async closeAll() { for (const w of [...held]) await this.close(w).catch(() => {}); held.clear(); },
-    async quit() { if (!isGone()) await ask({ do: 'quit' }).catch(() => {}); child.kill(); },
+    async quit() { if (!gone) await ask({ do: 'quit' }).catch(() => {}); child.kill(); },
   };
 }

@@ -48,8 +48,6 @@ export { hooks, killMite, miteTo };   // the attacks (abilities/) finish and mov
 // `only: 'text'` or `only: 'lean'` asks for that kind of spot whatever its switch says (a Show me:
 // runtime/showme.js); otherwise text and walls are only for those that sit on text and lean.
 // With lean: false the host excludes walls up front, before any are looked for.
-// `part` ([from, to]): only where its middle is between these two. `again: false`: as the world was at its last look
-// (both for engine/mode-trips.js, which looks beside the windows right after it looked everywhere).
 export function chooseSpot(me, options = {}) {
   const { near = null } = options, list = roomiest(findSpots(me, options));
   if (near) {
@@ -66,8 +64,8 @@ function anyOf(me, list, likes = roomAround(me)) {
 export const roomiest = list => { const free = list.filter(c => !c.tight); return free.length ? free : list; };
 // All it chooses from: one place on every surface and wall there is for it ({ spot, w, x, y, tight }: `w`
 // how much it likes it, `tight` where it would be close to another one), with the same options.
-export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null, apart, lean = true, standing = false, part = null, again = true } = {}) {
-  const ledges = discoverLedges({ again }), wins = windowList(), cands = [];   // (in this order: discoverLedges has the world look again)
+export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null, apart, lean = true, standing = false } = {}) {
+  const ledges = discoverLedges(), wins = windowList(), cands = [];   // (in this order: discoverLedges has the world look again)
   const besides = freeBeside(me, { least: apart }), likes = near ? null : roomAround(me);
   for (const l of only === 'lean' ? [] : ledges) {
     if (l.kind === 'pill' || (only && l.kind !== only) || !filter(l)) continue;
@@ -80,7 +78,7 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
     if (hi < lo || g.y < 9 * s || g.y > env.H) continue;
     const seat = seatX(me, g, own);
     if (seat !== null) lo = hi = seat;
-    const at = placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides, likes, part });
+    const at = placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides, likes });
     if (!at) continue;
     const rest = standing || l === FLOOR || airborne(me.design) ? 'stand' : l.kind === 'text' ? 'sit'
       : l.id.endsWith(':top') ? (chance(0.6) ? 'sit' : 'stand') : chance(0.18) && can(me, 'lounge') ? 'lounge' : 'sit';
@@ -115,9 +113,8 @@ const LOOKS = 4;               // so many places anywhere on a surface, while ot
 // (A seat, or the point closest to `near`, is one place. Standing: whether it sits there is decided when it comes to rest,
 // applyRest.) Only on a stretch too short for the whole body may the last try go partly off the screen. Where the world keeps
 // text and controls free, it looks only where nothing is: at every gap there is (clear in keep-free.js).
-function placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides, likes, part }) {
-  const all = stretchesOf(l, lo, hi, half);
-  const stretches = !import.meta.companionsEmbed && part ? all.map(([a, b]) => [Math.max(a, part[0]), Math.min(b, part[1])]).filter(([a, b]) => a <= b) : all;
+function placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides, likes }) {
+  const stretches = stretchesOf(l, lo, hi, half);
   for (const body of [bodyAt(me, 0, g.y, own), null]) {
     const free = last => stretches.flatMap(([a, b]) => clear(me, l, g.y, own, ...restOnScreen(me, own, a, b, half, last))).flatMap(([a, b]) => besides(a, b, g.y, s, body));
     let pieces = lo < hi ? free(false) : null;

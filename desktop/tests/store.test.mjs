@@ -533,18 +533,6 @@ test('big attacks are in front of windows until somebody switches that off, what
   assert.deepEqual(sent, [['desktop.bigAttacksOver', 'false']], 'only what was switched here is sent');
 });
 
-test('the app looks for updates by itself until somebody switches that off, whatever else is in the file', async () => {
-  for (const value of [undefined, 'true', 'no', '0', '', 'False']) assert.equal(store(value === undefined ? {} : { [KEYS.updatesByItself]: value }).s.updatesByItself(), true, String(value));
-  const { s, sent } = store({ [KEYS.updatesByItself]: 'false' });
-  assert.equal(s.updatesByItself(), false, 'the saved value wins');
-  s.apply(KEYS.updatesByItself, 'true');
-  assert.equal(s.updatesByItself(), true, 'switched on another page');
-  s.setUpdatesByItself(false);
-  assert.equal(s.updatesByItself(), false);
-  await settle();
-  assert.deepEqual(sent, [['desktop.updatesByItself', 'false']], 'only what was switched here is sent');
-});
-
 test('less flashing is off until somebody switches it on, and the engine has it at once: as it was saved, switched here, and on another page', async () => {
   for (const value of [undefined, 'false', 'yes', '1', '', 'True']) assert.deepEqual([store(value === undefined ? {} : { [KEYS.lessFlashing]: value }).s.lessFlashing(), lessFlashing()], [false, false], String(value));
   const { s, sent } = store({ [KEYS.lessFlashing]: 'true' });

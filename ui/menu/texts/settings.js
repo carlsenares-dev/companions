@@ -27,5 +27,4 @@ export const settings = {
   'settings.newerSystem': 'The update needs a newer system', // the update requires a newer operating system
   'settings.newerComputer': 'The update isn’t for this computer', // the release has no update file for this kind of computer
   'settings.unknown': 'Couldn’t check right now',
-  'settings.byItself': 'Check for updates automatically', // a switch under the version: the app looks every few hours without being asked
 };

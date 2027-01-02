@@ -10,7 +10,7 @@
 //                                    not yet) in <folder>; gallery/ stays as it is
 //
 // Set CHROME to a browser's path if it isn't found on its own, GALLERY_TIMEOUT to the seconds
-// everything may take (1200), and COMPANIONS_NO_SANDBOX=1, only in a restricted test runner, to start
+// everything may take (600), and COMPANIONS_NO_SANDBOX=1, only in a restricted test runner, to start
 // the browser without its sandbox.
 
 import http from 'node:http';
@@ -25,7 +25,7 @@ const OUT = path.join(ROOT, 'gallery');
 const CHECK = process.argv.includes('--check');
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
 const ONLY = arg('--only'), PREVIEW_OUT = arg('--out');
-const TIMEOUT = (Number(process.env.GALLERY_TIMEOUT) || 1200) * 1000, STILL = 180000;
+const TIMEOUT = (Number(process.env.GALLERY_TIMEOUT) || 600) * 1000, STILL = 180000;
 
 // ---------- a small web server for the repository ----------
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json',

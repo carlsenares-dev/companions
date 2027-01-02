@@ -24,11 +24,9 @@ const { pack, unpack } = await import('../app/trials/choice.js');
 let world = null, start = 0;
 afterEach(async () => { await world?.close(); world = null; });
 const SURFACES = [{ id: 'one', ownerId: 'one', kind: 'edge', x1: 200, x2: 900, y: 500 }, { id: 'two', ownerId: 'two', kind: 'edge', x1: 950, x2: 1500, y: 350 }];
-// others: who isn't there, but can come.
-async function desk(ids, { mode = 'lively', alive = true, others = [], ...more } = {}) {
+async function desk(ids, { mode = 'lively', alive = true, ...more } = {}) {
   await world?.close();
-  const companions = [...new Set([...ids.filter(Boolean), 'fox', 'cat'])];
-  world = await live([...new Set([...companions, ...others])], { size: 3, alive, start: start += 2e6, options: { mode, companions }, surfaces: SURFACES, ...more });
+  world = await live([...new Set([...ids.filter(Boolean), 'fox', 'cat'])], { size: 3, alive, start: start += 2e6, options: { mode }, surfaces: SURFACES, ...more });
   await world.play(4000, 50);
   return world;
 }
@@ -173,8 +171,7 @@ test('with less flashing there are no big attacks to start, and without a window
 
 test('it says who is in the way, and changes nothing then', async () => {
   const before = now(), w = await desk(['zeus', 'duck']), trials = createFightTrials(w.runtime), big = { left: 'zeus', right: 'duck', do: 'big', by: 'left' };
-  assert.deepEqual(await trials.start({ ...big, right: 'bit' }, ['bit']), { ok: false, why: 'elsewhere', who: 'bit' });
-  assert.deepEqual(membersHere(w), ['cat', 'duck', 'fox', 'zeus']);
+  assert.deepEqual(await trials.start({ ...big, right: 'bit' }), { ok: false, why: 'absent', who: 'bit' });
   assert.deepEqual(await trials.start({ left: 'zeus', right: 'duck', do: 'weapon', by: 'left', which: 'bow' }), { ok: false, why: 'impossible', who: null });
   assert.deepEqual(await trials.start({ left: 'zeus', right: 'duck', do: 'friend' }), { ok: false, why: 'impossible', who: null }, 'nobody was named who helps');
   await w.until(() => w.me('duck').anchor && !w.me('duck').moving);
@@ -185,98 +182,6 @@ test('it says who is in the way, and changes nothing then', async () => {
   w.runtime.setCompanion('duck', { does: { 'fight.duel': false } });
   assert.deepEqual(await trials.start(big), { ok: false, why: 'impossible', who: 'duck' });
   assert.deepEqual([duelOn(), now()], [null, before]);
-});
-
-// ---------- who comes for it ----------
-const onScreen = w => w.runtime.inspect.cast.map(me => me.design.id).sort(), membersHere = w => [...w.runtime.getOptions().companions].sort();
-const BIG = { left: 'zeus', right: 'duck', do: 'big', by: 'left' }, FRIEND = { left: 'zeus', right: 'duck', do: 'friend', by: 'right', third: 'ghost', end: 'blow' };
-// A screen of ids, and everybody else can come. heard: the changes of who is on it.
-async function visited(ids, more) {
-  const w = await desk(ids, { others: ['zeus', 'duck', 'ghost', SKIN, OTHER], ...more }), trials = createFightTrials(w.runtime), was = onScreen(w), heard = [];
-  w.runtime.on('change', c => { if (c.type === 'onScreen') heard.push([c.id, c.on]); });
-  return { w, trials, was, heard };
-}
-const gone = (w, was) => w.until(() => onScreen(w).join() === was.join(), 60000);
-
-for (const mode of ['ambient', 'lively']) for (const [c, here] of [[BIG, ['zeus']], [BIG, []], [FRIEND, ['zeus', 'duck']], [FRIEND, []]]) {
-  test(`whoever came only for it goes again, and was never switched on: ${c.do}, ${here.length} here (${mode})`, async () => {
-    const before = now(), { w, trials, was, heard } = await visited(here, { mode });
-    assert.deepEqual(await answerOf(trials.start(c)), { ok: true });
-    assert.deepEqual([c.left, c.right, c.third].filter(Boolean).filter(id => !onScreen(w).includes(id)), []);
-    assert.deepEqual(membersHere(w), was);
-    if (c.third) await w.until(() => duelOn()?.help?.me.design.id === c.third);
-    await w.until(() => !duelOn());
-    await gone(w, was);
-    await w.play(3000);
-    assert.deepEqual([onScreen(w), membersHere(w), heard, now(), w.errors], [was, was, [], before, []]);
-  });
-}
-
-test('called off, it sends its guests away as well', async () => {
-  const { w, trials, was } = await visited(['zeus']);
-  assert.deepEqual(await answerOf(trials.start(FRIEND)), { ok: true });
-  trials.stop();
-  await gone(w, was);
-  assert.deepEqual([duelOn(), w.errors], [null, []]);
-});
-
-test('when it can\'t begin, nobody stays either', async () => {
-  const { w, trials, was } = await visited([SKIN, 'zeus'], { surfaces: [] });
-  assert.deepEqual(await trials.start({ left: SKIN, right: OTHER, do: 'beds', brings: 'fall' }), { ok: false, why: 'window', who: null });
-  await gone(w, was);
-  // (Somebody picks up the one it is for before it has begun.)
-  const started = trials.start(BIG);
-  const letGo = w.pickUp('zeus');
-  assert.equal((await answerOf(started)).ok, false);
-  letGo();
-  await w.until(() => !onScreen(w).includes('duck'));
-  assert.deepEqual([duelOn(), w.errors], [null, []]);
-});
-
-test('whoever can be seen not to do it doesn\'t come at all', async () => {
-  const { w, trials, was } = await visited(['zeus']), came = [];
-  w.runtime.on('change', c => { if (c.type === 'visit') came.push(c.id); });
-  assert.equal((await trials.start({ left: 'zeus', right: 'duck', do: 'weapon', by: 'left', which: 'bow' })).why, 'impossible');
-  setLessFlashing(true);
-  try { assert.equal((await trials.start(BIG)).why, 'flashing'); } finally { setLessFlashing(false); }
-  assert.deepEqual([onScreen(w), came], [was, []]);
-});
-
-test('a guest somebody picked up or switched on meanwhile stays, the other one goes', async () => {
-  const { w, trials, heard } = await visited([]);
-  assert.deepEqual(await answerOf(trials.start(FRIEND)), { ok: true });
-  w.runtime.setOnScreen('zeus', true);
-  await w.play(100);
-  assert.ok(duelOn(), 'it goes on');
-  await w.until(() => w.me('ghost').anchor && w.me('ghost').bbox && !w.me('ghost').held && !duelOn()?.help);
-  const letGo = w.pickUp('ghost');
-  await w.play(300);
-  letGo();
-  await w.until(() => !duelOn());
-  await w.until(() => !onScreen(w).includes('duck'), 60000);
-  await w.play(20000);
-  assert.deepEqual([onScreen(w), membersHere(w), heard], [['cat', 'fox', 'ghost', 'zeus'], ['cat', 'fox', 'zeus'], [['zeus', true]]]);
-  // (It lives there like the others. Started again, it stays just the same; switched on and off in the menu, it is gone.)
-  assert.ok(w.me('ghost').living === w.me('ghost').gen || !w.me('ghost').idle);
-  assert.deepEqual(await answerOf(trials.start(FRIEND)), { ok: true });
-  trials.stop();
-  await w.until(() => !onScreen(w).includes('duck'), 60000);
-  await w.play(5000);
-  assert.ok(onScreen(w).includes('ghost'));
-  w.runtime.setOnScreen('ghost', true); w.runtime.setOnScreen('ghost', false);
-  assert.deepEqual([onScreen(w), w.errors], [['cat', 'fox', 'zeus'], []]);
-});
-
-test('a guest needed for the next one stays for that', async () => {
-  const { w, trials, was } = await visited(['zeus']), left = [];
-  assert.deepEqual(await answerOf(trials.start(BIG)), { ok: true });
-  w.runtime.on('change', c => { if (c.type === 'visit' && !c.on) left.push(c.id); });
-  assert.deepEqual(await answerOf(trials.start({ ...FRIEND, third: 'ghost' })), { ok: true });
-  await w.until(() => duelOn()?.help?.me.design.id === 'ghost');
-  assert.deepEqual(left, []);
-  await w.until(() => !duelOn());
-  await gone(w, was);
-  assert.deepEqual([left.sort(), w.errors], [['duck', 'ghost'], []]);
 });
 
 // ---------- the calm modes ----------

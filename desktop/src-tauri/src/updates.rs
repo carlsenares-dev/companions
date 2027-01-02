@@ -17,20 +17,16 @@
 //!
 //! A settings check downloads nothing, but can rule out a download, even one still on its way.
 //!
-//! When the app asks by itself, and that it doesn't while "Check for updates automatically" is off, is in
-//! `updater/turns.rs`; `Updates::turn` is one turn of the updater's thread.
-//!
 //! What happens outside is behind `Outside`: the feed, the download, the installer, the tray, the
 //! clock. The tests bring their own.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Condvar, Mutex, MutexGuard, TryLockError};
+use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, SystemTime};
 
 use serde::Serialize;
 
 use crate::starts::Starts;
-use crate::updater::turns::{Step, Turns, QUIET_POLL};
 
 /// The feed's word counts for this long.
 pub const FRESH: Duration = Duration::from_secs(5 * 60);
@@ -178,8 +174,6 @@ pub enum Look {
     Ready,
     /// No answer (what waited still waits), or the download failed (what waited wasn't offered any more).
     Failed,
-    /// "Check for updates automatically" was switched off: nobody was asked, or what was found wasn't fetched.
-    Stopped,
 }
 
 /// What somebody hears who asks for a newer version (`Updates::check`), in the words the menu knows.
@@ -222,67 +216,12 @@ pub struct Updates<O: Outside> {
     /// Settings' last answer, when it arrived and which question it answered.
     /// Held through a settings check or an installation, never a download.
     told: Mutex<Option<(Moment, u64, Found)>>,
-    /// Never held while anything is asked, downloaded or installed.
-    turns: Mutex<Turns>,
-    /// The updater's thread waits here (`rest`), until there is news for it.
-    news: Condvar,
 }
 
 impl<O: Outside> Updates<O> {
     pub fn new(outside: O) -> Updates<O> {
         let offers = Offers { asked: 0, answered: 0, current: None, ready: None, never: None };
-        let turns = Mutex::new(Turns::new(true, outside.now().steady));
-        Updates { outside, offers: Mutex::new(offers), tray: Mutex::new(()), work: Mutex::new(()), quitting: AtomicBool::new(false), told: Mutex::new(None), turns, news: Condvar::new() }
-    }
-
-    fn turns(&self) -> MutexGuard<'_, Turns> {
-        self.turns.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    /// The updater's thread begins: the first look is due a while from now, if `on` says that the app asks by itself.
-    pub fn begin(&self, on: impl FnOnce() -> bool) {
-        let now = self.outside.now().steady;
-        let mut turns = self.turns();
-        *turns = Turns::new(on(), now);
-    }
-
-    /// The switch "Check for updates automatically" was used. `on` reads what is saved, so the last one who comes here
-    /// has the last word.
-    pub fn follow(&self, on: impl FnOnce() -> bool) {
-        let now = self.outside.now().steady;
-        let mut turns = self.turns();
-        if turns.switch(on(), now) {
-            self.news.notify_all();
-        }
-    }
-
-    /// One turn of the updater's thread: does what is due, and says for how long there is nothing to do then.
-    /// `nobody`: whether nobody is there. That is only asked while an update waits.
-    pub fn turn(&self, nobody: impl FnOnce() -> bool) -> Duration {
-        let waits = self.waiting().map(|_| self.is_fresh());
-        let quiet = waits.is_some() && nobody() && self.installs_alone();
-        let now = self.outside.now().steady;
-        let step = self.turns().step(now, waits, quiet);
-        match step {
-            Step::Look => {
-                let look = self.look();
-                let now = self.outside.now().steady;
-                self.turns().looked(look, now);
-                Duration::ZERO
-            }
-            Step::Install => {
-                self.install_quietly();
-                // (It is still here: the app is ending, or somebody else is at it.)
-                QUIET_POLL
-            }
-            Step::Sleep(time) => time,
-        }
-    }
-
-    /// Waits for `time`, or until the switch is used or somebody's question found something.
-    pub fn rest(&self, time: Duration) {
-        let waiting = self.news.wait_timeout_while(self.turns(), time, |turns| !turns.news);
-        waiting.unwrap_or_else(|e| e.into_inner()).0.news = false;
+        Updates { outside, offers: Mutex::new(offers), tray: Mutex::new(()), work: Mutex::new(()), quitting: AtomicBool::new(false), told: Mutex::new(None) }
     }
 
     fn offers(&self) -> MutexGuard<'_, Offers<O::Update>> {
@@ -361,17 +300,14 @@ impl<O: Outside> Updates<O> {
         self.offers().ready.as_ref().is_some_and(|ready| is_fresh(ready.named, self.outside.now()))
     }
 
-    /// Asks the feed, and brings what waits in line with it. Only while the app may do that by itself.
+    /// Asks the feed, and brings what waits in line with it.
     pub fn look(&self) -> Look {
         let _work = self.work();
-        self.look_within(ASK, DOWNLOAD, || self.turns().may_ask())
+        self.look_within(ASK, DOWNLOAD)
     }
 
-    /// The same for somebody who holds `work`. `may` is asked before each request.
-    fn look_within(&self, ask: Duration, download: Duration, may: impl Fn() -> bool) -> Look {
-        if !may() {
-            return Look::Stopped;
-        }
+    /// The same for somebody who holds `work`.
+    fn look_within(&self, ask: Duration, download: Duration) -> Look {
         let (_, named, reply) = self.ask(ask, false);
         let (offer, update) = match reply {
             Feed::Unknown => return Look::Failed,
@@ -386,9 +322,6 @@ impl<O: Outside> Updates<O> {
         if !self.outside.may_replace(&offer) {
             return Look::Newest;
         }
-        if !may() {
-            return Look::Stopped;
-        }
         let Some(bytes) = self.outside.download(&update, download) else { return Look::Failed };
         if !self.keep(Ready { offer, update, bytes, named }) {
             return Look::Failed;
@@ -397,27 +330,18 @@ impl<O: Outside> Updates<O> {
         Look::Ready
     }
 
-    /// For somebody who holds `work`, when a person or a repair wants the update: whether what waits is what the feed
-    /// offers now. It is asked, unless it said so a moment ago. And once more after a download that took longer than its answer counts.
+    /// For somebody who holds `work`: whether what waits is what the feed offers now. It is asked, unless it
+    /// said so a moment ago. And once more after a download that took longer than its answer counts.
     fn is_offered(&self, ask: Duration, download: Duration) -> bool {
         if self.is_fresh() {
             return true;
         }
-        let looks = || self.look_within(ask, download, || true) == Look::Ready;
+        let looks = || self.look_within(ask, download) == Look::Ready;
         looks() && (self.is_fresh() || (looks() && self.is_fresh()))
     }
 
-    /// Somebody asks for a newer version. One that is found while the app doesn't ask by itself is fetched at once.
-    pub fn check(&self) -> Found {
-        let found = self.found();
-        let now = self.outside.now().steady;
-        self.turns().answered(found, now);
-        self.news.notify_all();
-        found
-    }
-
     /// Settings checks share an answer for SAME_ANSWER unless a later look supersedes it.
-    fn found(&self) -> Found {
+    pub fn check(&self) -> Found {
         let mut told = self.told.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((_, _, found)) = told.filter(|(then, answer, _)| *answer == self.offers().answered && is_within(SAME_ANSWER, *then, self.outside.now())) {
             return found;
@@ -470,7 +394,7 @@ impl<O: Outside> Updates<O> {
             return;
         }
         let _work = self.work();
-        if self.waiting().is_none() || self.is_fresh() || !self.installs_alone() || !self.turns().may_ask() {
+        if self.waiting().is_none() || self.is_fresh() || !self.installs_alone() {
             return;
         }
         self.ask(ASK_AT_QUIT, true);
@@ -537,7 +461,6 @@ impl<O: Outside> Updates<O> {
             return false;
         }
         let installed = self.outside.install(&ready.update, &ready.bytes, when);
-        self.turns().tried();
         match installed {
             Installed::Failed if !self.installs_alone() => {
                 self.keep(ready);
@@ -572,7 +495,7 @@ mod tests {
         /// Runs while the feed is asked: what somebody else does meanwhile.
         meanwhile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
         /// What happens during the next download.
-        downloading: Mutex<Option<Box<dyn FnOnce(&Made) + Send>>>,
+        downloading: Mutex<Option<fn(&Made)>>,
     }
 
     impl Made {
@@ -988,10 +911,10 @@ mod tests {
 
     /// Chosen in the tray a day later, when there is 0.3.0, whose download takes longer than the feed's word
     /// counts. `happens` meanwhile; then what was done.
-    fn slow_from_tray(happens: impl FnOnce(&Made) + Send + 'static) -> Vec<String> {
+    fn slow_from_tray(happens: fn(&Made)) -> Vec<String> {
         let updates = waiting_for(DAY);
         updates.outside.offers("0.3.0");
-        *updates.outside.downloading.lock().unwrap() = Some(Box::new(happens));
+        *updates.outside.downloading.lock().unwrap() = Some(happens);
         updates.install_from_tray();
         updates.outside.done()
     }
@@ -1022,10 +945,10 @@ mod tests {
         let (folder, starts) = starts_after("slow", 2);
         let updates = made();
         updates.outside.offers("0.2.1");
-        *updates.outside.downloading.lock().unwrap() = Some(Box::new(|made| {
+        *updates.outside.downloading.lock().unwrap() = Some(|made| {
             made.later(301);
             made.says(Feed::Nothing);
-        }));
+        });
         assert!(!updates.repair(&starts));
         assert_eq!(updates.outside.done(), ["ask 20", "download 0.2.1", "ask 20"]);
         assert!(Starts::begin(&folder.0).needs_repair());
@@ -1037,7 +960,7 @@ mod tests {
         let (folder, starts) = starts_after("cut-off", 2);
         let updates = made();
         updates.outside.offers("0.2.1");
-        *updates.outside.downloading.lock().unwrap() = Some(Box::new(|_| panic!("ended here")));
+        *updates.outside.downloading.lock().unwrap() = Some(|_| panic!("ended here"));
         assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| updates.repair(&starts))).is_err());
         assert!(!Starts::begin(&folder.0).needs_repair());
         assert!(Starts::begin(&folder.0).needs_repair());
@@ -1199,340 +1122,6 @@ mod tests {
         assert!(!updates.repair(&starts));
         assert_eq!(updates.outside.done(), ["ask 20", "download 0.2.1"]);
         assert_eq!(updates.waiting().as_deref(), Some("0.2.1"), "it waits for its quiet moment instead");
-    }
-
-    // ---------- by itself, and switched off ----------
-
-    const HOURS: u64 = 60 * 60;
-
-    /// The updater's thread for so many seconds: one turn after the other, and the time it rests goes by at once.
-    /// Whoever calls this again after a change is what wakes it.
-    fn runs(updates: &Updates<Made>, seconds: u64, nobody: bool) {
-        let mut left = seconds;
-        for _ in 0..1_000_000 {
-            let rests = updates.turn(|| nobody).as_secs();
-            updates.outside.later(rests.min(left));
-            if rests >= left {
-                return;
-            }
-            left -= rests;
-        }
-        panic!("the thread never rests");
-    }
-
-    /// Switched off or on, as it is saved.
-    fn switched(on: bool) -> Updates<Made> {
-        let updates = made();
-        updates.begin(|| on);
-        updates
-    }
-
-    #[test]
-    fn by_itself_it_looks_a_minute_after_start_and_then_every_four_hours() {
-        let updates = switched(true);
-        runs(&updates, 60, true);
-        assert_eq!(updates.outside.all(), [""; 0]);
-        runs(&updates, 1, true);
-        assert_eq!(updates.outside.all(), ["ask 60"]);
-        runs(&updates, 4 * HOURS - 1, true);
-        assert_eq!(updates.outside.all(), [""; 0]);
-        runs(&updates, 20 * HOURS, true);
-        assert_eq!(updates.outside.all(), ["ask 60"; 5]);
-        // Without an answer it asks again after an hour.
-        updates.outside.says(Feed::Unknown);
-        runs(&updates, 4 * HOURS, true);
-        updates.outside.all();
-        runs(&updates, 5 * HOURS, true);
-        assert_eq!(updates.outside.all(), ["ask 60"; 5]);
-    }
-
-    #[test]
-    fn switched_off_from_the_start_it_asks_nobody_for_days() {
-        for nobody in [true, false] {
-            let updates = switched(false);
-            updates.outside.offers("0.2.0");
-            runs(&updates, 30 * DAY, nobody);
-            updates.ask_for_quit();
-            updates.install_at_quit();
-            assert_eq!(updates.outside.all(), [""; 0]);
-        }
-    }
-
-    #[test]
-    fn switched_off_between_two_looks_there_is_no_other_one() {
-        let updates = switched(true);
-        runs(&updates, 2 * HOURS, true);
-        assert_eq!(updates.outside.all(), ["ask 60"]);
-        updates.follow(|| false);
-        updates.outside.offers("0.2.0");
-        runs(&updates, 30 * DAY, true);
-        assert_eq!(updates.outside.all(), [""; 0]);
-    }
-
-    #[test]
-    fn what_was_downloaded_before_it_was_switched_off_installs_only_without_asking_or_from_the_tray() {
-        let waits = || {
-            let updates = switched(true);
-            updates.outside.offers("0.2.0");
-            runs(&updates, 61, false);
-            assert_eq!(updates.outside.all(), ["ask 60", "download 0.2.0", "tray Waits(\"0.2.0\")"]);
-            updates.follow(|| false);
-            updates
-        };
-        // The feed named it a moment ago.
-        let updates = waits();
-        runs(&updates, 1, true);
-        assert_eq!(updates.outside.done(), ["install 0.2.0 Quiet"]);
-        let updates = waits();
-        updates.ask_for_quit();
-        updates.install_at_quit();
-        assert_eq!(updates.outside.done(), ["install 0.2.0 Quit"]);
-        // Later that would take a question.
-        let updates = waits();
-        runs(&updates, 300, false);
-        runs(&updates, 30 * DAY, true);
-        updates.ask_for_quit();
-        updates.install_at_quit();
-        assert_eq!(updates.outside.all(), [""; 0]);
-        assert_eq!(updates.waiting().as_deref(), Some("0.2.0"));
-        updates.install_from_tray();
-        assert_eq!(updates.outside.done(), ["ask 60", "install 0.2.0 Tray"], "somebody chose that");
-    }
-
-    #[test]
-    fn switched_off_while_it_looks_nothing_is_fetched() {
-        let updates = std::sync::Arc::new(switched(true));
-        updates.outside.offers("0.2.0");
-        let switch = std::sync::Arc::downgrade(&updates);
-        *updates.outside.meanwhile.lock().unwrap() = Some(Box::new(move || switch.upgrade().unwrap().follow(|| false)));
-        runs(&updates, 30 * DAY, true);
-        assert_eq!(updates.outside.all(), ["ask 60"]);
-        // The same while it waits for its turn behind somebody else's download.
-        let updates = switched(true);
-        updates.follow(|| false);
-        assert_eq!(updates.look(), Look::Stopped);
-        assert_eq!(updates.outside.all(), [""; 0]);
-    }
-
-    #[test]
-    fn a_download_under_way_when_it_is_switched_off_is_finished_and_not_begun_again() {
-        for comes in [true, false] {
-            let updates = std::sync::Arc::new(switched(true));
-            updates.outside.offers("0.2.0");
-            let switch = std::sync::Arc::downgrade(&updates);
-            *updates.outside.downloading.lock().unwrap() = Some(Box::new(move |_| switch.upgrade().unwrap().follow(|| false)));
-            if !comes {
-                *updates.outside.bytes.lock().unwrap() = None;
-            }
-            runs(&updates, 61, false);
-            runs(&updates, 30 * DAY, false);
-            assert_eq!(updates.outside.done(), ["ask 60", "download 0.2.0"]);
-            assert_eq!(updates.waiting().is_some(), comes, "it waits in the tray");
-        }
-    }
-
-    #[test]
-    fn switched_on_again_it_looks_within_a_minute_and_then_every_four_hours() {
-        let updates = switched(false);
-        runs(&updates, 3 * DAY + 7, true);
-        updates.follow(|| true);
-        runs(&updates, 60, true);
-        assert_eq!(updates.outside.all(), ["ask 60"]);
-        runs(&updates, 12 * HOURS, true);
-        assert_eq!(updates.outside.all(), ["ask 60"; 3]);
-        // Off and on before the thread has looked up, and while it looks.
-        updates.follow(|| false);
-        updates.follow(|| true);
-        runs(&updates, 60, true);
-        assert_eq!(updates.outside.all(), ["ask 60"]);
-        let updates = std::sync::Arc::new(updates);
-        let switch = std::sync::Arc::downgrade(&updates);
-        *updates.outside.meanwhile.lock().unwrap() = Some(Box::new(move || {
-            let updates = switch.upgrade().unwrap();
-            updates.follow(|| false);
-            updates.follow(|| true);
-        }));
-        runs(&updates, 4 * HOURS + 60, true);
-        assert_eq!(updates.outside.all(), ["ask 60"; 2]);
-        // What isn't a change makes no difference.
-        updates.follow(|| true);
-        runs(&updates, 3 * HOURS, true);
-        assert_eq!(updates.outside.all(), [""; 0]);
-    }
-
-    #[test]
-    fn what_somebody_finds_while_it_is_switched_off_is_fetched_and_installs_as_ever() {
-        let asked = || {
-            let updates = switched(false);
-            updates.outside.offers("0.2.0");
-            runs(&updates, DAY, true);
-            assert_eq!(updates.check(), Found::Newer);
-            runs(&updates, 400, false);
-            assert_eq!(updates.outside.all(), ["ask 20", "ask 60", "download 0.2.0", "tray Waits(\"0.2.0\")"]);
-            runs(&updates, 30 * DAY, false);
-            assert_eq!(updates.outside.all(), [""; 0], "while it waits nobody is asked");
-            updates
-        };
-        // Once it can install, the feed is asked whether that is still the one.
-        let updates = asked();
-        runs(&updates, 10, true);
-        assert_eq!(updates.outside.done(), ["ask 60", "install 0.2.0 Quiet"]);
-        let updates = asked();
-        updates.ask_for_quit();
-        updates.install_at_quit();
-        assert_eq!(updates.outside.done(), ["ask 2", "install 0.2.0 Quit"]);
-        let updates = asked();
-        updates.outside.offers("0.3.0");
-        runs(&updates, 10, true);
-        assert_eq!(updates.outside.done(), ["ask 60", "download 0.3.0", "install 0.3.0 Quiet"]);
-        // Taken back: that is the end of it, whatever comes later.
-        let updates = asked();
-        updates.outside.says(Feed::Nothing);
-        runs(&updates, 10, true);
-        assert_eq!(updates.outside.done(), ["ask 60"]);
-        updates.outside.offers("0.3.0");
-        runs(&updates, 30 * DAY, true);
-        assert_eq!(updates.outside.all(), [""; 0]);
-    }
-
-    #[test]
-    fn a_question_while_it_is_switched_off_that_finds_nothing_is_the_only_one() {
-        for feed in [Feed::Nothing, Feed::Unknown, Feed::Incompatible(Incompatible::System), Feed::Incompatible(Incompatible::Computer)] {
-            let updates = switched(false);
-            updates.outside.says(feed);
-            updates.check();
-            updates.outside.offers("0.2.0");
-            runs(&updates, 30 * DAY, true);
-            assert_eq!(updates.outside.all(), ["ask 20"]);
-        }
-    }
-
-    #[test]
-    fn what_somebody_found_is_tried_again_until_it_is_here_and_installed_once() {
-        let updates = switched(false);
-        updates.outside.offers("0.2.0");
-        *updates.outside.bytes.lock().unwrap() = None;
-        updates.check();
-        runs(&updates, 2 * HOURS, false);
-        assert_eq!(updates.outside.done(), ["ask 20", "ask 60", "download 0.2.0", "ask 60", "download 0.2.0"]);
-        *updates.outside.bytes.lock().unwrap() = Some("bytes");
-        runs(&updates, HOURS, false);
-        assert_eq!(updates.outside.done(), ["ask 60", "download 0.2.0"]);
-        // Offline at its quiet moment: once an hour.
-        updates.outside.says(Feed::Unknown);
-        runs(&updates, 3 * HOURS - 60, true);
-        assert_eq!(updates.outside.done(), ["ask 60"; 3]);
-        updates.outside.offers("0.2.0");
-        *updates.outside.installs.lock().unwrap() = Installed::Failed;
-        runs(&updates, 30 * DAY, true);
-        assert_eq!(updates.outside.done(), ["ask 60", "install 0.2.0 Quiet"], "it isn't fetched again and again");
-    }
-
-    #[test]
-    fn the_switch_ends_what_somebody_asked_for_before() {
-        let updates = switched(true);
-        updates.outside.offers("0.2.0");
-        runs(&updates, 1, false);
-        assert_eq!(updates.check(), Found::Newer);
-        updates.follow(|| false);
-        runs(&updates, 5, false);
-        assert_eq!(updates.outside.all(), ["ask 20"]);
-        // Asked again within ten seconds the answer is the same one, but now it counts.
-        assert_eq!(updates.check(), Found::Newer);
-        runs(&updates, 1, false);
-        assert_eq!(updates.outside.done(), ["ask 60", "download 0.2.0"]);
-        updates.follow(|| true);
-        updates.follow(|| false);
-        runs(&updates, 300, false);
-        runs(&updates, 30 * DAY, true);
-        assert_eq!(updates.outside.all(), [""; 0], "what is here waits in the tray");
-    }
-
-    #[test]
-    fn a_click_that_finds_nothing_any_more_ends_what_an_earlier_one_found() {
-        for feed in [Feed::Nothing, Feed::Incompatible(Incompatible::System), Feed::Incompatible(Incompatible::Computer)] {
-            let updates = switched(false);
-            updates.outside.offers("0.2.0");
-            *updates.outside.bytes.lock().unwrap() = None;
-            updates.check();
-            runs(&updates, 60, false);
-            assert_eq!(updates.outside.done(), ["ask 20", "ask 60", "download 0.2.0"]);
-            updates.outside.says(feed);
-            updates.check();
-            updates.outside.offers("0.2.0");
-            runs(&updates, 30 * DAY, true);
-            assert_eq!(updates.outside.all(), ["ask 20"]);
-        }
-    }
-
-    #[test]
-    fn after_an_install_that_failed_it_looks_again_in_an_hour() {
-        let updates = switched(true);
-        updates.outside.offers("0.2.0");
-        *updates.outside.installs.lock().unwrap() = Installed::Failed;
-        runs(&updates, 60 + HOURS - 1, true);
-        assert_eq!(updates.outside.done(), ["ask 60", "download 0.2.0", "install 0.2.0 Quiet"]);
-        runs(&updates, 60, true);
-        assert_eq!(updates.outside.done(), ["ask 60", "download 0.2.0", "install 0.2.0 Quiet"]);
-    }
-
-    #[test]
-    fn the_switch_reaches_the_updater_as_it_is_saved() {
-        use crate::updater::{by_itself, turns::SWITCH};
-        let dir = Folder::new("switch");
-        let settings = crate::Settings::open(&dir.0, crate::settings::Timing::default(), std::sync::Arc::new(|_| {})).settings;
-        let updates = made();
-        updates.begin(|| by_itself(&settings));
-        // What `store_set` does with a page's change, the app's part of it.
-        let choose = |key: &str, value: &str| {
-            assert_eq!(settings.set_from_page(key, value), Ok(true));
-            let mut told = false;
-            crate::settings::follow(key, || {}, || {}, || {
-                told = true;
-                updates.follow(|| by_itself(&settings));
-            });
-            runs(&updates, DAY, true);
-            (told, updates.outside.all().len())
-        };
-        assert_eq!(choose("activity", "calm"), (false, 6), "on, and no other setting changes that");
-        assert_eq!(choose(SWITCH, "false"), (true, 0));
-        assert_eq!(choose("activity", "lively"), (false, 0));
-        assert_eq!(choose(SWITCH, "true"), (true, 6));
-        choose(SWITCH, "false");
-        updates.begin(|| by_itself(&settings));
-        runs(&updates, DAY, true);
-        assert_eq!(updates.outside.all(), [""; 0], "after the next start, too");
-        settings.close();
-    }
-
-    #[test]
-    fn a_change_wakes_the_thread() {
-        let long = Duration::from_secs(4 * 60 * 60);
-        // Each twice: the switch is used and used again, and somebody asks and asks again.
-        let changes: [(bool, fn(&Updates<Made>, bool)); 3] = [
-            (false, |updates, again| updates.follow(|| !again)),
-            (true, |updates, again| updates.follow(|| again)),
-            (false, |updates, _| assert_eq!(updates.check(), Found::Newer)),
-        ];
-        for (on, change) in changes {
-            let updates = std::sync::Arc::new(switched(on));
-            updates.outside.offers("0.2.0");
-            // Before it rests: it doesn't miss that.
-            change(&updates, false);
-            let (rests, (rested, woken)) = (std::sync::Arc::clone(&updates), std::sync::mpsc::channel());
-            let thread = std::thread::spawn(move || {
-                for _ in 0..2 {
-                    rests.rest(long);
-                    let _ = rested.send(());
-                }
-            });
-            woken.recv_timeout(Duration::from_secs(10)).unwrap();
-            assert!(woken.recv_timeout(Duration::from_millis(50)).is_err(), "once for each change");
-            // And while it does.
-            change(&updates, true);
-            woken.recv_timeout(Duration::from_secs(10)).unwrap();
-            thread.join().unwrap();
-        }
     }
 
     #[test]

@@ -79,8 +79,7 @@ export function menuRows({ text, store, dock, start, overFullScreen, places, noI
         access && { key: ACCESS, element: access.element }, pictures && access && given && icons.on && { key: 'pictures', element: pictures }].filter(Boolean);
     },
     size: () => (isFine() ? [{ key: 'extraSharp', label: text('extraSharp'), hint: text('extraSharpCosts'), on: store.extraSharp(), set: store.setExtraSharp }] : []),
-    about: () => [version(), { key: 'updates', label: text('settings.byItself'), on: store.updatesByItself(), set: store.setUpdatesByItself },
-      { key: 'licenses', label: text('licenses'), hint: text('licensesHint'), text: text('settings.open'), go: licenses }, trials].filter(Boolean),
+    about: () => [version(), { key: 'licenses', label: text('licenses'), hint: text('licensesHint'), text: text('settings.open'), go: licenses }, trials].filter(Boolean),
   };
 }
 

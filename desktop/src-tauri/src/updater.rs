@@ -1,6 +1,5 @@
 //! Updates, quiet and automatic. A minute after start, and then every few hours, the app reads
-//! the latest release's `latest.json` (`plugins.updater` in tauri.conf.json), unless "Check for updates automatically" is
-//! switched off (`updater/turns.rs`). A newer version is
+//! the latest release's `latest.json` (`plugins.updater` in tauri.conf.json). A newer version is
 //! downloaded in the background and its signature checked against the public key there: an
 //! installer that isn't signed with the release key, or signed for another version, is refused.
 //! It installs at a quiet moment: nobody has used the computer for a few minutes, nothing is full
@@ -31,7 +30,6 @@
 //! - `COMPANIONS_DEBUG_QUIET=<seconds>`: how long the computer must be idle (default 5 minutes).
 
 pub mod needs;
-pub mod turns;
 
 use std::net::IpAddr;
 use std::path::Path;
@@ -45,13 +43,21 @@ use tauri_plugin_updater::{Error, Update, Updater, UpdaterExt};
 use crate::identity::{self, Identity};
 use crate::overlay::{self, Overlays};
 use crate::panel;
-use crate::settings::{self, Settings};
 use crate::starts::{self, Starts};
 use crate::tray;
-use crate::updates::{Feed, Incompatible, Installed, Moment, Offer, Outside, Shown, Updates, When, ASK_AT_QUIT};
+use crate::updates::{Feed, Incompatible, Installed, Look, Moment, Offer, Outside, Shown, Updates, When, ASK_AT_QUIT};
 
+/// The first look: a minute after start, so the companions come first.
+const FIRST_LOOK: Duration = Duration::from_secs(60);
+/// Then every few hours.
+const EVERY: Duration = Duration::from_secs(4 * 60 * 60);
+/// After a look that failed (offline, nothing published yet, a bad signature), and after an install
+/// that did: sooner.
+const RETRY: Duration = Duration::from_secs(60 * 60);
 /// How long nobody must have used the computer before an update installs on its own.
 const QUIET: Duration = Duration::from_secs(5 * 60);
+/// How often a ready update looks for its quiet moment.
+const QUIET_POLL: Duration = Duration::from_secs(10);
 /// A look or a download has failed when nothing has come for this long.
 const STALLED: Duration = Duration::from_secs(20);
 
@@ -299,25 +305,6 @@ fn updates(app: &AppHandle) -> Option<tauri::State<'_, Updates<Real>>> {
     app.try_state::<Updates<Real>>()
 }
 
-/// Whether the app asks for updates by itself, as it is saved.
-pub(crate) fn by_itself(settings: &Settings) -> bool {
-    turns::is_on(settings.get(turns::SWITCH).as_deref())
-}
-
-/// The switch "Check for updates automatically" was used, and is saved: what it says counts from now on.
-pub fn follow(app: &AppHandle, settings: &Settings) {
-    if let Some(updates) = updates(app) {
-        updates.follow(|| by_itself(settings));
-        log(app, json!({ "kind": "update", "event": "by itself", "on": by_itself(settings) }));
-    }
-}
-
-/// Whether this start looks for an update before anything else: the last ones weren't good, and the app may ask by
-/// itself. The settings aren't open yet, so this reads that one value in their file, as they do.
-fn repairs(starts: &Starts, dir: &Path) -> bool {
-    starts.needs_repair() && turns::is_on(settings::saved(dir, turns::SWITCH).as_deref())
-}
-
 /// First of all, from the app's setup: counts this start (`starts.rs`, in `dir`), and after starts that
 /// weren't good looks for an update and installs it. True when the app is about to start again as the new
 /// version; nothing else may start then.
@@ -335,7 +322,7 @@ pub fn repair(app: &AppHandle, switches: &Switches, dir: &Path) -> bool {
     let mut repaired = false;
     if switches.problem.is_none() && app.state::<Identity>().updates_itself() {
         let starts = Starts::begin(dir);
-        if repairs(&starts, dir) {
+        if starts.needs_repair() {
             log(app, json!({ "kind": "update", "event": "repair", "bad_starts": starts.bad_before() }));
             repaired = updates.repair(&starts);
         }
@@ -395,13 +382,7 @@ pub fn start(app: &AppHandle, switches: Switches) {
         return;
     }
     let quiet = switches.quiet;
-    let settings = app.state::<Settings>();
-    if let Some(updates) = updates(app) {
-        updates.begin(|| by_itself(&settings));
-    }
-    log(app, json!({
-        "kind": "update", "event": "on", "version": app.package_info().version.to_string(), "quiet_ms": quiet.as_millis(), "by_itself": by_itself(&settings),
-    }));
+    log(app, json!({ "kind": "update", "event": "on", "version": app.package_info().version.to_string(), "quiet_ms": quiet.as_millis() }));
     let app = app.clone();
     let spawned = std::thread::Builder::new().name("companions-updater".into()).spawn(move || watch(&app, quiet));
     if let Err(e) = spawned {
@@ -438,20 +419,58 @@ pub fn install_at_quit(app: &AppHandle) {
     }
 }
 
-/// The updater's thread: looks, waits for the quiet moment, and goes on looking meanwhile (`updater/turns.rs`).
+/// What the updater's thread does next.
+#[derive(Debug, PartialEq, Eq)]
+enum Step {
+    Look,
+    /// Install what waits.
+    Install,
+    Sleep(Duration),
+}
+
+/// `until_look`: how long until the next look is due; `failed`: the last one was; `waits`: an update
+/// waits, and whether the feed named it a moment ago; `quiet`: nobody is there.
+fn next_step(until_look: Duration, failed: bool, waits: Option<bool>, quiet: bool) -> Step {
+    match waits {
+        _ if until_look.is_zero() => Step::Look,
+        None => Step::Sleep(until_look),
+        Some(true) if quiet => Step::Install,
+        // Its moment has come, but the feed's word is old. (Offline the next look in its turn has to do.)
+        Some(false) if quiet && !failed => Step::Look,
+        Some(_) => Step::Sleep(until_look.min(QUIET_POLL)),
+    }
+}
+
+/// The updater's thread: looks, waits for the quiet moment, and goes on looking meanwhile.
 fn watch(app: &AppHandle, quiet: Duration) {
     sweep(app);
     let Some(updates) = updates(app) else { return };
+    let mut look_at = Instant::now() + FIRST_LOOK;
+    let mut failed = false;
+    let mut waited = false;
     let mut last: Option<overlay::Moment> = None;
     loop {
-        if updates.waiting().is_none() {
+        let waits = updates.waiting().map(|_| updates.is_fresh());
+        if waited && waits.is_none() {
+            // Its install failed, here or from the tray.
+            look_at = look_at.min(Instant::now() + RETRY);
             last = None;
         }
-        let time = updates.turn(|| {
-            let settings_open = app.get_webview_window(panel::LABEL).is_some();
-            is_quiet(&moment(app, &mut last), settings_open, quiet)
-        });
-        updates.rest(time);
+        waited = waits.is_some();
+        let settings_open = app.get_webview_window(panel::LABEL).is_some();
+        let nobody = waited && is_quiet(&moment(app, &mut last), settings_open, quiet) && updates.installs_alone();
+        match next_step(look_at.saturating_duration_since(Instant::now()), failed, waits, nobody) {
+            Step::Look => {
+                failed = updates.look() == Look::Failed;
+                look_at = Instant::now() + if failed { RETRY } else { EVERY };
+            }
+            Step::Install => {
+                updates.install_quietly();
+                // (It is still here: the app is ending, or somebody else is at it.)
+                std::thread::sleep(QUIET_POLL);
+            }
+            Step::Sleep(time) => std::thread::sleep(time),
+        }
     }
 }
 
@@ -591,45 +610,24 @@ mod tests {
     }
 
     #[test]
-    fn a_start_that_needs_a_repair_asks_nobody_while_the_switch_is_off() {
-        let folder = crate::starts::tests::Folder::new("switched-off");
-        let (file, off) = (folder.0.join(settings::FILE), format!(r#"{{"version":1,"values":{{"{}":"false"}}}}"#, turns::SWITCH));
-        folder.crash();
-        std::fs::write(&file, off.replace("false", "true")).unwrap();
-        assert!(!repairs(&Starts::begin(&folder.0), &folder.0), "one bad start needs none");
-        let starts = Starts::begin(&folder.0);
-        assert!(repairs(&starts, &folder.0));
-        std::fs::write(&file, &off).unwrap();
-        assert!(!repairs(&starts, &folder.0));
-        // A file the settings can't use either.
-        for text in [off.replace("}}", ""), off.replace(":1,", ":2,")] {
-            std::fs::write(&file, &text).unwrap();
-            assert!(repairs(&starts, &folder.0), "{text}");
+    fn the_thread_goes_on_looking_while_an_update_waits() {
+        let hour = Duration::from_secs(3600);
+        assert_eq!(next_step(hour, false, None, false), Step::Sleep(hour));
+        assert_eq!(next_step(hour, false, Some(true), false), Step::Sleep(QUIET_POLL), "somebody is there");
+        assert_eq!(next_step(hour, false, Some(true), true), Step::Install);
+        for (failed, waits, quiet) in [(false, None, false), (false, Some(true), false), (false, Some(true), true), (true, Some(false), true)] {
+            assert_eq!(next_step(Duration::ZERO, failed, waits, quiet), Step::Look, "due, whatever waits");
         }
-        std::fs::remove_file(&file).unwrap();
-        assert!(repairs(&starts, &folder.0));
+        let soon = Duration::from_secs(3);
+        assert_eq!(next_step(soon, false, Some(true), false), Step::Sleep(soon), "never past the next look");
     }
 
     #[test]
-    fn a_start_that_needs_a_repair_reads_the_switch_as_the_settings_do() {
-        let folder = crate::starts::tests::Folder::new("same-reader");
-        folder.crash();
-        folder.crash();
-        let starts = Starts::begin(&folder.0);
-        let key = turns::SWITCH;
-        for (text, on) in [
-            (format!(r#"{{"version":1,"values":{{"{key}":"false"}},"more":{{"{key}":"true"}}}}"#), false),
-            (format!(r#"{{"version":1,"values":{{"{key}":"true"}},"more":{{"{key}":"false"}}}}"#), true),
-            (format!(r#"{{"more":{{"{key}":"true"}},"version":1,"values":{{"{key}":"false"}}}}"#), false),
-            (format!(r#"{{"more":{{"{key}":"false"}},"version":1,"values":{{"{key}":"true"}}}}"#), true),
-            (format!(r#"{{"version":1,"values":{{"{}":"false"}}}}"#, key.replace('.', "\\u002e")), false),
-        ] {
-            std::fs::write(folder.0.join(settings::FILE), &text).unwrap();
-            assert_eq!(repairs(&starts, &folder.0), on, "before the settings are open: {text}");
-            let settings = Settings::open(&folder.0, settings::Timing::default(), std::sync::Arc::new(|_| {})).settings;
-            assert_eq!(by_itself(&settings), on, "the settings: {text}");
-            settings.close();
-        }
+    fn at_a_quiet_moment_an_old_download_is_asked_for_again_first() {
+        let hour = Duration::from_secs(3600);
+        assert_eq!(next_step(hour, false, Some(false), true), Step::Look);
+        assert_eq!(next_step(hour, true, Some(false), true), Step::Sleep(QUIET_POLL), "offline: not every few seconds");
+        assert_eq!(next_step(hour, false, Some(false), false), Step::Sleep(QUIET_POLL));
     }
 
     #[test]
