@@ -1945,6 +1945,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       try {
         stop(); destroyed = true; alive = false;
         modeEvents?.destroy();
+        if (!import.meta.companionsEmbed && import.meta.companionsModes !== false) createWhyNot.endModes();
         showsNoMore();
         showMe.dispose(); lang.reset();
         for (const me of Object.values(all)) { startRun(me); me.evil = null; }

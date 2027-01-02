@@ -13,8 +13,8 @@ import { designOf, drawTurned, EMPTY, holdAt, itemPx } from './weapons.js';
 // ---------- the lance ----------
 // An angle is measured from pointing up, toward the way he faces: LEVEL is straight ahead.
 export const LEVEL = Math.PI / 2;
-export const LONG = 16;                          // from his fist to its tip, his pixels
-export const DOWN = LEVEL + 0.245;               // as far down as it goes, carried: its tip and its ribbon are on the ground
+export const LONG = 21;                          // from his fist to its tip, his pixels
+export const DOWN = LEVEL + 0.185;               // as far down as it goes, carried: its tip and its ribbon are on the ground
 export function couch(me, angle, out = 0.5) { me.pose.grip = 'lance'; holdAt(me, out, angle); }
 export function shoulder(me) { Object.assign(me.pose, { grip: null, wrist: 0, armR: 'side' }); }
 export function lay(me) { Object.assign(me.pose, { grip: EMPTY, wrist: 0, armR: 'side' }); }

@@ -7,8 +7,9 @@ const { duel, watch } = await import('../../engine/fights.js');
 const { ability, ultrasOf } = await import('../../engine/abilities.js');
 
 // Whoever has an ultra (one made from a player skin too), and every ultra there is: { id: whose, name: which of its }.
-const skin = testDesign('gardener');
-designs[skin.id] = skin;
+// (Its giant comes against another one of those only.)
+const skin = testDesign('gardener'), rival = testDesign('keeper');
+Object.assign(designs, { [skin.id]: skin, [rival.id]: rival });
 export const attacks = [...ids.filter(id => designs[id].fight?.ultra), skin.id];
 export const ultras = attacks.flatMap(id => ultrasOf(designs[id]).map(name => ({ id, name })));
 export const FRAME = 16;
@@ -35,14 +36,14 @@ export function steps(world, cast, far) {
 // Keep the cast and the random stream identical when replaying a cut. (name: which of its ultras, its first one if not said.)
 // all: false when the attack is aimed at the opponent only. aims: how many it is aimed at in the end. screen: another size ([width, height]).
 export async function scene(id, play, { defect, ultra, prepare, during, shelfId, all = true, aims = all ? 3 : 1, name = ultrasOf(designs[id])[0], screen: [width, height] = [1600, 900] } = {}) {
-  const [foe, shelf, floor] = ['bit', shelfId ?? 'duck', shelfId === 'byte' ? 'duck' : 'byte', 'chrome'].filter(other => other !== id);
+  const [foe, shelf, floor] = [id === skin.id ? rival.id : 'bit', shelfId ?? 'duck', shelfId === 'byte' ? 'duck' : 'byte', 'chrome'].filter(other => other !== id);
   const at = x => x * width / 1600;
   const world = await live([id, foe, shelf, floor], {
     surfaces: [{ ...WINDOW, x1: at(WINDOW.x1), x2: at(WINDOW.x2), y: WINDOW.y * height / 900 }], width, height, seed: `bystanders:${id}`, options: { gatherings: 'never' },
   });
   const { runtime } = world, [A, B, C, E] = [id, foe, shelf, floor].map(world.me);
   let regions = [], D, allTargets = false;
-  const random = Math.random, move = ability(name), original = move?.ultra;
+  const random = Math.random, move = ability(name), original = move?.ultra, barred = move?.barred;
   runtime.on('hitRegions', list => { regions = list; });
   try {
     assert.ok([A, B, C, E].every(me => runtime.inspect.cast.includes(me)), 'all four companions are on screen');
@@ -61,6 +62,8 @@ export async function scene(id, play, { defect, ultra, prepare, during, shelfId,
     assert.equal(E.anchor?.ledge.id, 'floor');
     const floorY = E.anchor.ledge.geom().y;
     assert.equal(typeof original, 'function', 'design has a playable ultra');
+    // (Of two giants the one that wins is let loose, and that is drawn: here it is A's.)
+    if (id === skin.id) move.barred = () => false;
     if (ultra) move.ultra = ultra;
     else if (defect) {
       // Copy the registered move into a test wrapper and leave one cleanup mistake
@@ -81,7 +84,7 @@ export async function scene(id, play, { defect, ultra, prepare, during, shelfId,
       return random();
     };
     runtime.commands.runPair(A, B, (gA, gB) => {
-      const done = duel(gA, gB, { shown: true, hits: [1, 9] });
+      const done = duel(gA, gB, { shown: true, hits: [1, 9], beds: false });
       D = duelOn();
       Object.assign(D.f.get(A), { stands: !during, ultra: name });
       if (during) for (const f of D.f.values()) f.calm = true;
@@ -104,6 +107,7 @@ export async function scene(id, play, { defect, ultra, prepare, during, shelfId,
     return await play({ world, runtime, A, B, C, E, D, own, at: began, floorY, regions: () => regions });
   } finally {
     if ((defect || ultra) && original) move.ultra = original;
+    if (id === skin.id) move.barred = barred;
     await world.close();
   }
 }
