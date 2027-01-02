@@ -470,7 +470,7 @@ function newDuel(gA, gB, { hits = null, area = null, ledges = null, wins, bigLas
   D.inFront = () => {
     if (D.beds?.sides) return D.fighters;
     const U = D.ultra;
-    return U ? [U.by, ...(U.friendRun && isCurrent(U.friendRun) ? [U.friend] : []), ...U.targets.filter(me => !U.runs.has(me) || isCurrent(U.runs.get(me)))] : null;
+    return U ? [U.by, ...(U.friendRun && isCurrent(U.friendRun) ? [U.friend, ...(U.also ?? [])] : []), ...U.targets.filter(me => !U.runs.has(me) || isCurrent(U.runs.get(me)))] : null;
   };
   D.beforeDraw = now => {
     // Keep the first fault available even if the next frame succeeds.
@@ -542,7 +542,7 @@ export function godScore(store) {
 
 // The duel itself, with both fighters' run tokens (runGroup in runtime/index.js). Options for the
 // gallery: hits ([a, b]: how many each can take), area ({ x1, x2 }: stay inside the picture),
-// ledges (what to stand on). beds: two player skins with their beds (true) or without; else that is drawn. Such a duel (abilities/playerbedfight.js)
+// ledges (what to stand on). beds: two player skins with their beds (true) or without; else that is drawn. rivals: the same for what two rivals have with each other (rivalry in fight-help.js). Such a duel (abilities/playerbedfight.js)
 // asks for one thing of its own: joy(g), what each of them does at the end. The host supplies wins, bigLast and onGodResult(won, big, god) (godScore),
 // canHelp(me) and runHelper(me, action) for a separate, interruptible run. shown: for somebody who asked for it, so nobody comes by chance and it isn't counted. plan: what
 // is settled in a certain way instead of being drawn (atTheBow in who-wins.js).
@@ -550,6 +550,7 @@ export function duel(gA, gB, opts = {}) {
   const D = newDuel(gA, gB, opts, true);
   if (D.favor?.god && !opts.shown) D.favor.onGodResult = opts.onGodResult;
   D.alone = opts.alone;
+  D.rivals = opts.rivals;
   if (!opts.shown && !opts.alone && opts.runHelper && !D.plain && (D.favor?.god || D.fighters.some(me => me.design.id === 'aphrodite'))) {
     D.runHelper = opts.runHelper;
     D.canHelp = opts.canHelp;
@@ -562,10 +563,11 @@ async function fightOut(D) {
   duelBegins(D);
   try {
     try {
-      if (D.runHelper || D.parts || D.favor || [...D.f.values()].some(f => f.ultra)) {
+      if (D.runHelper || D.parts || D.favor || D.fighters.some((me, i) => me.design.fight?.rivals?.[D.fighters[1 - i].design.id]) || [...D.f.values()].some(f => f.ultra)) {
         const part = fightSupport();
         D.support = await (part?.then ? soon(D, part) : part);
         if (!D.live()) throw new Cancelled();
+        D.support?.rivalry(D);
       }
       await faceOff(D);
       const now = clockNow(), [first, second] = chance(0.5) ? D.fighters : [...D.fighters].reverse();
@@ -1823,13 +1825,14 @@ export function ultraOnce(gA, gB, opts = {}) {
   return fightOut(D);
 }
 
-// A pair and its opponent, already on their marks, for a strip or a film.
+// A pair and its opponent, already on their marks, for a strip or a film. (opts.also: the runs of those who come along. Without a friend: what two
+// rivals have with each other.)
 export async function togetherOnce(g, gF, gFoe, opts = {}) {
-  const D = Object.assign(newDuel(g, gFoe, { ...opts, hits: [2, 1] }), { alone: true, friendly: true, stop: true });
+  const D = Object.assign(newDuel(g, gFoe, { ...opts, hits: gF ? [2, 1] : [3, 3] }), { alone: true, friendly: true, stop: true });
   duelBegins(D);
   try {
     D.support = await fightSupport();
-    return await D.support?.togetherOnce(D, g, gF, gFoe);
+    return await D.support?.togetherOnce(D, g, gF, gFoe, opts.also);
   }
   finally { D.over = true; allOver(D); }
 }

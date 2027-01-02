@@ -1,8 +1,8 @@
-// The optional part of a duel, for big attacks and companions who join in.
-// A third companion in a duel has a run of its own.
+// The optional part of a duel, for big attacks, companions who join in, and what two rivals have with each other.
+// Whoever joins in has a run of its own.
 import { friendsOf } from './friends.js';
 import { showsWholeAt } from './cover.js';
-import { env, clamp, lerp, easeOut, tick, wait, animate, isCurrent, putSince, stoppable, frame, theirs, Cancelled } from './core.js';
+import { env, clamp, lerp, easeOut, tick, wait, animate, hash, isCurrent, putSince, stoppable, frame, nextFrame, theirs, Cancelled } from './core.js';
 import { clockNow } from './clock.js';
 import { arrive, cast, setShape, pulse, spotPoint, spotScale, snapShape, resetPose, landsOn, standHere, scaleOf, ledgesFor } from './companion.js';
 import { FLOOR, surfaceBelow, visibleOn, windowList } from './world.js';
@@ -14,6 +14,7 @@ import { BANG } from './props.js';
 import { clearProps } from './stage.js';
 import godsFinish from './gods-finish.js';
 import { lastSeen } from './abilities/miss.js';
+import { joins } from './abilities/playerplaces.js';
 import { ENDS, isGod, mayHelp } from './who-wins.js';
 import * as fx from './particles.js';
 
@@ -23,6 +24,12 @@ export function togetherOf(me, other) {
   if ((!name && !reverse) || (name && reverse) || !friendsOf(me.design.id).includes(other.design.id)) return null;
   const move = ability(name || reverse)?.together;
   return typeof move?.play === 'function' && ['beside', 'across'].includes(move.stand) ? { ...move, owner: name ? me : other } : null;
+}
+// What these two have with each other and with nobody else, where one of them names it (`rivals` in its "fight").
+export function rivalryOf(me, other) {
+  const name = me.design.fight?.rivals?.[other.design.id], reverse = other.design.fight?.rivals?.[me.design.id];
+  const scene = !(name && reverse) && ability(name || reverse)?.rivalry;
+  return typeof scene?.play === 'function' && scene.ms > 0 ? { ...scene, owner: name ? me : other } : null;
 }
 
 function ultraAppearance(me) {
@@ -166,6 +173,158 @@ export default function helpers({
     }
   }
 
+  // ---------- rivals ----------
+  // In about half of the duels of two who have something with each other (rivalryOf) it comes once, in the middle: it is a part of the duel like those
+  // of the player skins (abilities/playerplaces.js), which the two are asked for before anything else they could do. Both have to be free and far enough
+  // apart. The scene has both of them then (heldBy), so nothing keeps them apart or cuts one of them off, and it is over for both as soon as the duel is.
+  const RIVALS = { share: 0.5, after: 2500, unhurt: 6000, left: 3000, apart: 12, waits: 900, again: 1500, over: 3000 };
+  const IDLE = ['measures', 'waits', 'flinches'];     // (what can be left off for it at any moment)
+  // (asked: it comes, or doesn't, whatever would be drawn.)
+  function rivalry(D, asked = D.rivals) {
+    const scene = rivalryOf(...D.fighters);
+    // (From a number that is drawn anyway, so that the dice of the duel fall as they would without it.)
+    if (!scene || !(asked ?? hash(Math.floor(fighterOf(D, D.fighters[0]).sway * 2 ** 28), 5, 23) < RIVALS.share)) return null;
+    const R = { scene, acts: new Map(), called: false, on: false, over: false, cost: false, next: 0, kept: null };
+    const callOff = () => { if (!R.on) Object.assign(R, { called: false, next: clockNow() + RIVALS.again }).acts.clear(); };
+    const meets = ['meets its rival', g => meet(D, g, R, callOff), true];
+    joins(D, 'rivals', {
+      must: me => (R.called && !R.over && !R.acts.has(me) ? meets : null),
+      turn(me) {
+        if (R.called || R.over || !rivalsReady(D, me, R)) return null;
+        const { act } = fighterOf(D, otherOf(D, me));
+        R.called = true;
+        if (act) act.cut = true;
+        return meets;
+      },
+      frame() { if (R.on) R.kept.drawn(); },
+      undo(attack) { if (attack) callOff(); else if (R.on) { R.on = false; R.kept.looks(); } },
+    });
+    return { R, meets: g => meet(D, g, R, callOff) };
+  }
+  const otherOf = (D, me) => D.fighters[D.fighters[0] === me ? 1 : 0];
+
+  function rivalsReady(D, me, { scene, next }) {
+    const foe = otherOf(D, me), o = fighterOf(D, foe), now = clockNow(), since = now - D.start;
+    if (now < next || since < (D.hits ? RIVALS.after : RIVALS.unhurt) || now + scene.ms + RIVALS.left > D.endAt) return false;
+    if (D.ultra || D.help || D.goes || D.beds || D.peace || D.favor?.waits || foeOf(D, me) !== foe || foeOf(D, foe) !== me) return false;
+    if (o.act && !IDLE.includes(o.doing)) return false;
+    const free = q => { const f = fighterOf(D, q); return q.anchor && !q.moving && q.alpha >= 0.5 && !(f.heldBy || f.back || f.hurt || f.clash || f.attack || f.dodging); };
+    return free(me) && free(foe) && level(me, foe) && baseUnder(me)?.id === baseUnder(foe)?.id && gapBetween(me, foe) >= (scene.apart ?? RIVALS.apart) * env.S &&
+      (scene.room?.(scene.owner, otherOf(D, scene.owner)) ?? true);
+  }
+
+  // The first of the two waits for the other one, and plays it for both. Something else can come to that one first: another time, then.
+  async function meet(D, g, R, callOff) {
+    const { me } = g, foe = otherOf(D, me), first = !R.acts.size, by = clockNow() + RIVALS.waits;
+    R.acts.set(me, g);
+    while (first ? R.acts.size < 2 : R.called && (!R.over || R.on)) {
+      await tick(g);
+      if (first && (!R.called || clockNow() > by)) { callOff(); return; }
+      if (!R.on) face(me, foe);
+    }
+    if (first) await theirs(() => playRivalry(D, R))(R.scene.owner);
+  }
+
+  async function playRivalry(D, R) {
+    const { scene } = R, began = clockNow(), order = [scene.owner, otherOf(D, scene.owner)], fs = D.fighters.map(me => fighterOf(D, me));
+    const own = order.map(me => Object.assign(stoppable(R.acts.get(me), () => R.over || clockNow() > began + scene.ms + RIVALS.over), { duel: true, rivalry: true, tempo: 1 }));
+    R.kept = keepsake(D.raw);
+    R.kept.drawn();
+    R.on = true;
+    for (const f of fs) f.heldBy = R;
+    let cut = true;
+    try {
+      await both(...own.map(async g => {
+        const { me } = g, { jump, rot } = me;
+        if (jump > 1 || Math.abs(rot) > 0.01) await animate(130, g, t => Object.assign(me, { jump: jump * (1 - t * t), rot: rot * (1 - t) }));
+        Object.assign(me, { jump: 0, bob: 0, rot: 0, rotAround: 'feet' });
+        resetPose(me);
+        face(me, otherOf(D, me));
+      }));
+      await scene.play(...own, (who, at) => rivalHit(D, R, who, at));
+      cut = false;
+    } catch (e) {
+      // (It has taken much longer than it says: broken off, and the duel goes on.)
+      if (!(e instanceof Cancelled) || !D.live()) throw e;
+    } finally {
+      R.over = true;
+      try { if (D.live()) await rivalsPart(D, R, cut); else R.kept.looks(); } finally {
+        R.on = false;
+        for (const f of fs) f.heldBy = null;
+      }
+      // (The duel gets back the time it took.)
+      const now = clockNow(), took = now - began;
+      D.start += took; D.endAt += took; D.short = null;
+      D.calm = now + 600;
+      for (const f of fs) f.next += took;
+    }
+  }
+
+  // A blow in such a scene, whoever of the two it is for. It is the duel's as any other one is (landed in fights.js), but costs one hit at the most, and never
+  // the last one: then it only looks like it. True when it has cost one.
+  function rivalHit(D, R, who, at) {
+    const f = fighterOf(D, who), costs = !R.cost && f.hp > 1;
+    if (!R.on || R.over || !D.live() || who.alpha < 0.5) return false;
+    const S = Object.assign(standIn(D, otherOf(D, who), who), { close: false, power: 1, at, counted: !costs });
+    S.hit = 1;
+    if (costs) R.cost = true;
+    else { who.tint = litUp(who, 260); bang((at ?? S).x, (at ?? S).y, who.s); }
+    return costs;
+  }
+
+  // Both are themselves again, on their feet from where they were seen, and out of each other.
+  async function rivalsPart(D, R, cut) {
+    const places = R.kept.places(cut);
+    R.kept.looks();
+    await both(...D.fighters.map(me => comesToRest(D, R.acts.get(me), places.get(me))));
+    const was = me => places.get(me).from, [a, b] = [...D.fighters].sort((p, q) => p.x - q.x || was(p) - was(q)), miss = RIVALS.apart / 2 * env.S - gapBetween(a, b);
+    if (miss > 0 && level(a, b)) {
+      const left = roomToward(a, -1, D), right = roomToward(b, 1, D), goes = clamp(miss / 2, miss - right, left);
+      let done = 0;
+      await animate(220, R.acts.get(a), t => {
+        const k = easeOut(t);
+        step(D, a, -goes * (k - done)); step(D, b, (miss - goes) * (k - done));
+        done = k;
+      });
+    }
+    for (const me of [a, b]) { if (me.anchor) me.jump = 0; me.pose.legs = 'stand'; face(me, otherOf(D, me)); }
+  }
+
+  // What a few of them are like, each with its run, before something has them in hand that can change anything about them; and with each frame (drawn)
+  // where they are seen.
+  function keepsake(tokens) {
+    const net = new Map([...tokens.keys()].map(me => [me, { ...ultraAppearance(me), pose: { ...me.pose },
+      look: me.look, skin: me.chosen.skin, outfit: me.outfit, from: me.x }]));
+    const ownLook = (me, before) => { if (me.chosen.skin === before.skin && me.outfit === before.outfit) me.look = before.look; };
+    return {
+      net, drawn: () => remember(net),
+      restore(me, before, cut) {
+        me.pose.form = before.form;
+        // (Also when something else has begun for it: that waits for this. But not where a person has put it since.)
+        if (me.held || me.atHome || me.fall || putSince(tokens.get(me))) return;
+        const x = cut ? before.x : me.x, feet = cut ? before.feet : me.y - me.jump + me.bob;
+        if (Math.hypot(x - me.x, feet - me.y) > 2 || me.anchor?.ledge.kind === 'top') {
+          Object.assign(me, { x, y: feet, jump: 0, bob: 0, anchor: null, dest: null, along: null, moving: true });
+        }
+        if (me.gen !== before.gen) return;
+        const { pose, shape, target, view, face, alpha, sink, rot, rotAround } = before;
+        Object.assign(me, { pose, shape, target, view, face, alpha, sink, rot, rotAround });
+        ownLook(me, before);
+      },
+      // What nobody else puts back: its colors, its form and its size, and nothing of what it had out is left.
+      looks() {
+        for (const [me, before] of net) {
+          clearProps(me);
+          Object.assign(me, { tint: null, veil: null, lies: null, s: me.anchor ? spotScale(me, me.anchor) : before.s });
+          me.pose.form = before.form;
+          ownLook(me, before);
+        }
+      },
+      // Where each of them is now, or where it was last seen, and how.
+      places: cut => new Map([...net].map(([me, { x, feet, from }]) => [me, { x: cut ? x : me.x, y: cut ? feet : me.y - me.jump + me.bob, from, alpha: me.alpha, rot: Math.atan2(Math.sin(me.rot), Math.cos(me.rot)), rotAround: me.rotAround }])),
+    };
+  }
+
   // A place behind the opponent. Leave the approach clear for the blow too.
   // A moving window or a throw can change the answer before the fighters recover.
   function wayIn(D, me, god, side = Math.sign(god.x - foeOf(D, god).x)) {
@@ -275,6 +434,7 @@ export default function helpers({
     }
     D.help = h;
     book(D, h);
+    bookOthers(D, h, other, god);
     return true;
   }
 
@@ -292,14 +452,11 @@ export default function helpers({
   function book(D, h) {
     const { me } = h;
     h.flies = floats(me);
-    h.apart = D.fighters.map(o => keeper(o, me, {
-      free: () => inHand(D, o, me),
-      room: (who, way) => who === o ? 0 : who.anchor ? roomToward(me, way, D) : Infinity,
-    }));
+    h.apart = D.fighters.map(o => keepsOff(D, o, h));
     // Reserve it now. The runtime first waits for watch's finally, and waits for
     // our last move's cleanup in turn before handing it to its next action.
     D.runHelper(me, async raw => {
-      h.g = stoppable(raw, () => !D.live() || h.closed || me.sleeping || me.held || me.atHome);
+      h.g = stoppable(raw, () => !D.live() || h.closed || h.of?.closed || me.sleeping || me.held || me.atHome);
       untilItGoes(raw);
       try {
         for (let last = clockNow(); isCurrent(h.g);) {
@@ -320,6 +477,75 @@ export default function helpers({
     h.booked = { me, n: me.gen, began: me.gen };
   }
 
+  // It keeps off this one, who doesn't give way for it. (Whoever came along and has gone is nobody's business any more.)
+  const keepsOff = (D, o, { me, of }) => keeper(o, me, {
+    free: () => inHand(D, o, me) || !!of?.also.some(one => one.me === me && one.g && !isCurrent(one.g)),
+    room: (who, way) => who === o ? 0 : who.anchor ? roomToward(me, way, D) : Infinity,
+  });
+
+  // ---------- an attack of more than two ----------
+  // An attack of two can name others who come along (`also`): two more at the most, those who are free and friends with one of the two, and have a
+  // place beside them. They are asked as the friend is, have a run of their own like it, and are let go with it. Whoever can't come is left out, and so
+  // is one that leaves in the middle of it: the attack goes on without it.
+  const OTHERS = 2, LATE = 900, NEAR = 1500;       // (so many; ms until they have to be there; ms of running they are asked from)
+  function bookOthers(D, h, winner, loser) {
+    h.also = [];
+    const inIt = [winner, loser, h.me], friends = [winner, h.me].flatMap(me => friendsOf(me.design.id));
+    for (const id of h.move?.also ?? []) {
+      if (h.also.length === OTHERS) break;
+      if (!friends.includes(id) || inIt.some(me => me.design.id === id)) continue;
+      const [one] = cast.filter(me => me.design.id === id && isGod(me) === isGod(winner))
+        .map(me => ({ me, of: h, decision: available(D, me) })).filter(o => o.decision && placeBeside(D, o.me, h, winner, loser)?.ms <= NEAR)
+        .sort((a, b) => apart(a.me, winner) - apart(b.me, winner));
+      if (!one) continue;
+      book(D, one);
+      // (D.help.apart is looked at in every frame.)
+      h.apart.push(...one.apart, ...[h, ...h.also].map(o => keepsOff(D, o.me, one)));
+      h.also.push(one);
+    }
+  }
+
+  // Where one of them waits: on the winner's side, past everybody who is there or is to be there, or on the other side, if that is too far. And how
+  // it gets there.
+  function placeBeside(D, me, h, winner, loser) {
+    const ledge = groundOf(loser), side = Math.sign(winner.x - loser.x) || 1;
+    let far = null;
+    if (groundOf(winner)?.id !== ledge.id || !me.anchor) return null;
+    // (The friend comes down beside the other one first, and may go over to the winner's side then.)
+    const there = [[winner, winner.x], [loser, loser.x], [h.me, loser.x - side * gap(loser, h.me, ledge)], ...(h.move.stand === 'beside' ? [[h.me, winner.x + side * gap(winner, h.me, ledge)]] : []),
+      ...h.also.filter(o => o.me !== me && o.place).map(o => [o.me, spotPoint(o.me, o.place)?.x ?? o.me.x])];
+    for (const way of [side, -side]) {
+      const [last, x] = there.reduce((a, b) => (way * (b[1] - a[1]) > 0 ? b : a));
+      for (let k = 0; k < 16; k++) {
+        const found = spotAt(me, ledge, x + way * (gap(last, me, ledge) + 6 * k * env.S), D, [me]), route = found && pathTo(D, me, found);
+        if (route?.ms <= NEAR) return route;
+        if (route) { far ??= route; break; }
+      }
+    }
+    return far;
+  }
+
+  // They set off when the friend does, so that nobody has to wait for them.
+  function callOthers(D, winner, loser) {
+    for (const one of D.help.also) (one.work = (async () => {
+      while (!one.g && isCurrent(one.booked)) await new Promise(r => frame(r));
+      if (!one.g || !isCurrent(one.g)) return;
+      one.called = true;
+      const route = placeBeside(D, one.me, D.help, winner, loser);
+      one.place = route?.spot;
+      one.there = !!route && await goes(D, one.g, one, route);
+      if (one.there) face(one.me, loser);
+    })().catch(e => { if (!(e instanceof Cancelled)) throw e; })).catch(() => {});       // (an error waits for its own run)
+  }
+  const goesHome = one => { one.closed = true; };
+  // Who is there by now. Whoever isn't, or has gone again, goes back to its own life.
+  async function othersThere(D, g, ledge) {
+    const { also } = D.help, by = clockNow() + LATE, here = one => one.there && isCurrent(one.g) && baseUnder(one.me)?.id === ledge.id;
+    while (also.some(one => one.called && one.there === undefined && isCurrent(one.g)) && clockNow() < by) await tick(g);
+    also.filter(one => !here(one)).forEach(goesHome);
+    return also.filter(here);
+  }
+
   // The helper can go away at any frame without cancelling the two fighters.
   async function withHelper(D, move) {
     if (!helping(D)) return;
@@ -335,23 +561,8 @@ export default function helpers({
     let route = h.move && approach(D, h, foeOf(D, god), god);
     if (!route && sideHit) { h.move = null; route = wayIn(D, me, god); }
     if (!route) { h.closed = true; return; }
-    const { spot, leap, ms, side } = route;
-    standHere(me);
-    mark(me, BANG);
-    pulse(me, 'stretch');
-    face(me, spotPoint(me, spot));
-    await wait(160, g);
-    if (!spotPoint(me, spot)) { h.closed = true; return; }
-    if (leap) await bound(g, spot, route.clearance);
-    else {
-      const start = me.anchor.dx;
-      await animate(ms, g, t => {
-        if (baseUnder(me)?.id !== spot.ledge.id) { h.closed = true; throw new Cancelled(); }
-        step(D, me, lerp(start, spot.dx, t) - me.anchor.dx, h);
-      });
-      me.jump = 0;
-      me.pose.legs = 'stand';
-    }
+    const { side } = route;
+    if (!await goes(D, g, h, route)) return;
     if (baseUnder(me)?.id !== baseUnder(god)?.id || (me.x - god.x) * side <= 0 || !inReach(me, god, ASIDE + 6)) {
       h.closed = true; return;
     }
@@ -371,6 +582,26 @@ export default function helpers({
       });
       me.pose.legs = 'stand';
     }
+  }
+
+  // Off it goes to that place, in one leap or running. Whether it got there: with the window gone on the way it is let go.
+  async function goes(D, g, h, { spot, leap, ms, clearance }) {
+    const { me } = g;
+    standHere(me);
+    mark(me, BANG);
+    pulse(me, 'stretch');
+    face(me, spotPoint(me, spot));
+    await wait(160, g);
+    if (!spotPoint(me, spot)) { h.closed = true; return false; }
+    if (leap) { await bound(g, spot, clearance); return true; }
+    const start = me.anchor.dx;
+    await animate(ms, g, t => {
+      if (baseUnder(me)?.id !== spot.ledge.id) { h.closed = true; throw new Cancelled(); }
+      step(D, me, lerp(start, spot.dx, t) - me.anchor.dx, h);
+    });
+    me.jump = 0;
+    me.pose.legs = 'stand';
+    return true;
   }
 
   // No stand-in, no hold and no damage.
@@ -511,6 +742,7 @@ export default function helpers({
     face(god, other);
     face(other, god);
     while (!h.g && h.booked && isCurrent(h.booked)) await tick(by);
+    callOthers(D, other, god);
     await withHelper(D, g => comeToHelp(D, g));
     if (!D.live() || D.peace) return false;
     // (The two don't try it on Aphrodite while Ares can come to her.)
@@ -521,6 +753,7 @@ export default function helpers({
       if (winner === god && !await standAgain(D)) return false;       // (and then the god ends it)
     }
     h.move = null;
+    h.also.forEach(goesHome);
     if (winner === god) {
       const f = fighterOf(D, other), big = bigToCome(D);
       face(god, other);
@@ -608,11 +841,11 @@ export default function helpers({
   };
 
   // Keep the order they came in. For each middle mark, the nearest usable
-  // marks on its two sides leave the most room for the rest of the cast.
+  // marks on its two sides, one after the other outwards, leave the most room for the rest of the cast.
   function layout(D, members, ledge, preferred) {
     const at = ledge.geom();
     if (!at) return null;
-    const [left, middle, right] = members;
+    const mid = members.length >> 1, middle = members[mid];
     const places = (x, dir) => {
       const positions = [clamp(x, at.x1, at.x2)];
       for (let dx = env.S; dx <= at.x2 - at.x1; dx += env.S) {
@@ -632,17 +865,22 @@ export default function helpers({
     for (const x of places(preferred.get(middle), 0)) {
       const b = spotAt(middle, ledge, x, D, members);
       if (!b) continue;
-      const a = find(left, Math.min(preferred.get(left), x - gap(left, middle, ledge)), -1) ||
-        find(left, x - gap(left, middle, ledge), -1);
-      const c = find(right, Math.max(preferred.get(right), x + gap(right, middle, ledge)), 1) ||
-        find(right, x + gap(right, middle, ledge), 1);
-      if (a && c) return new Map([[left, a.spot], [middle, b.spot], [right, c.spot]]);
+      const marked = new Map([[middle, b.spot]]), side = (list, dir) => {
+        let last = middle, from = x;
+        return list.every(me => {
+          const next = from + dir * gap(me, last, ledge), own = preferred.get(me);
+          const found = find(me, dir < 0 ? Math.min(own, next) : Math.max(own, next), dir) || find(me, next, dir);
+          if (found) { marked.set(me, found.spot); last = me; from = found.x; }
+          return found;
+        });
+      };
+      if (side(members.slice(0, mid).reverse(), -1) && side(members.slice(mid + 1), 1)) return marked;
     }
     return null;
   }
 
-  function marks(D, h, winner, loser, ledge, x) {
-    const members = [winner, loser, h.me], preferred = new Map(members.map(me => [me, me === h.me ? x : me.x]));
+  function marks(D, h, winner, loser, ledge, x, others = []) {
+    const members = [winner, loser, h.me, ...others.map(one => one.me)], preferred = new Map(members.map(me => [me, me === h.me ? x : me.x]));
     const order = members.sort((a, b) => preferred.get(a) - preferred.get(b));
     const places = layout(D, order, ledge, preferred);
     return places && { order, places };
@@ -676,21 +914,19 @@ export default function helpers({
   async function spread(D, order, places, ledge, tokens) {
     const staying = order.filter(me => isCurrent(tokens.get(me)) && baseUnder(me)?.id === ledge.id).sort((a, b) => a.x - b.x);
     if (staying.length < 2 || !ledge.geom()) return;
-    let next = staying.length === 3 && layout(D, staying, ledge, new Map(staying.map(me => [me, me.x])));
+    let next = staying.length > 2 && layout(D, staying, ledge, new Map(staying.map(me => [me, me.x])));
     if (staying.length === 2) {
       const [a, b] = staying, room = gap(a, b, ledge);
       if (b.x - a.x >= room) return;
-      const at = (me, x) => { const to = spotAt(me, ledge, x, D, staying); return to && new Map([[me, to.spot]]); };
+      const at = (me, x) => { const to = spotAt(me, ledge, x, D, order); return to && new Map([[me, to.spot]]); };
       next = at(b, a.x + room) || at(a, b.x - room);
     }
     next ||= places;
     await both(...staying.map(async me => {
       const spot = next.get(me), g = tokens.get(me), { x, y } = me;
       if (!spot) return;
-      // (Farther takes longer: nobody darts off.)
-      const far = Math.abs((spotPoint(me, spot)?.x ?? x) - x) / env.unit;
       try {
-        await animate(Math.max(240, 2.2 * far), g, t => {
+        await animate(240, g, t => {
           const p = spotPoint(me, spot);
           if (!p) return;
           if (t === 1) {
@@ -713,28 +949,18 @@ export default function helpers({
     if (!helping(D) || !ledge || baseUnder(h.me)?.id !== ledge.id || baseUnder(loser)?.id !== ledge.id) return false;
     const side = Math.sign(winner.x - loser.x);
     if (h.move.stand === 'across' ? (h.me.x - loser.x) * side >= 0 : (h.me.x - winner.x) * side <= 0) return false;
-    const plan = marks(D, h, winner, loser, ledge, h.me.x);
+    const others = h.also.length ? await othersThere(D, g, ledge) : [];
+    let plan = marks(D, h, winner, loser, ledge, h.me.x, others);
+    // (Room for the three of them comes first.)
+    while (!plan && others.length) { goesHome(others.pop()); plan = marks(D, h, winner, loser, ledge, h.me.x, others); }
     if (!plan) return false;
 
     face(winner, loser);
     face(h.me, loser);
-    const tokens = new Map([...D.raw, [h.me, h.booked ?? h.g]]);
-    const net = new Map([...tokens.keys()].map(me => [me, { ...ultraAppearance(me), pose: { ...me.pose },
-      look: me.look, skin: me.chosen.skin, outfit: me.outfit }]));
-    const drawn = () => remember(net);
+    for (const { me } of others) face(me, loser);
+    const tokens = new Map([...D.raw, ...[h, ...others].map(o => [o.me, o.booked ?? o.g])]);
+    const { net, drawn, restore } = keepsake(tokens);
     drawn();
-    const restore = (me, before, cut) => {
-      // (Also when something else has begun for it: that waits for this. But not where a person has put it since.)
-      if (me.held || me.atHome || me.fall || putSince(tokens.get(me))) return;
-      const x = cut ? before.x : me.x, feet = cut ? before.feet : me.y - me.jump + me.bob;
-      if (Math.hypot(x - me.x, feet - me.y) > 2 || me.anchor?.ledge.kind === 'top') {
-        Object.assign(me, { x, y: feet, jump: 0, bob: 0, anchor: null, dest: null, along: null, moving: true });
-      }
-      if (me.gen !== before.gen) return;
-      const { pose, shape, target, view, face, alpha, sink, rot, rotAround } = before;
-      Object.assign(me, { pose, shape, target, view, face, alpha, sink, rot, rotAround });
-      if (me.chosen.skin === before.skin && me.outfit === before.outfit) me.look = before.look;
-    };
     const release = me => {
       const before = net.get(me);
       if (before) restore(me, before, true);
@@ -765,15 +991,27 @@ export default function helpers({
     };
     // Both have a token that ends as soon as either of them has gone. The one whose attack it is comes first.
     const play = (g, targets, strike, stopped) => {
-      const [mine, other] = [g, h.g].map(own => Object.assign(stoppable(own, stopped), { duel: true, together: true }));
-      return h.move.owner === winner ? h.move.play(mine, other, targets, strike) : h.move.play(other, mine, targets, strike);
+      const [mine, other, ...more] = [g, h.g, ...others.map(one => one.g)].map(own => Object.assign(stoppable(own, stopped), { duel: true, together: true }));
+      if (more.length) D.ultra.also = others.map(one => one.me);
+      return h.move.owner === winner ? h.move.play(mine, other, targets, strike, more) : h.move.play(other, mine, targets, strike, more);
     };
     const attack = perform(D, winner, 'attacks together', act => unleash(D, act, { g: h.g, play, drawn, recover, release }), true);
     h.work = attack.catch(() => {}); // The fighter's run reports any error. The friend's run only waits for cleanup.
+    // Of those who came along each can leave, and is itself again at once then. The others go on.
+    for (const one of others) one.work = (async () => {
+      const U = D.ultra, { me } = one, before = net.get(me);
+      while (U.on && isCurrent(one.g)) await nextFrame(one.g);
+      if (U.on && D.live() && helping(D)) {
+        net.delete(me);
+        U.also = U.also?.filter(o => o !== me);
+        await comesBack(me, before, true).catch(e => { if (!(e instanceof Cancelled)) throw e; });
+      } else await h.work;
+    })();
     await both(attack, awe(D, f.g));
     if (!D.live()) return false;
     if (!D.ultra.struck.has(loser)) return false;
-    await knockout(D, f, wins(D, g, () => cheer(g, helping(D) ? h.me : loser)), withHelper(D, gF => cheer(gF, winner)));
+    await knockout(D, f, wins(D, g, () => cheer(g, helping(D) ? h.me : loser)), withHelper(D, gF => cheer(gF, winner)),
+      ...others.map(one => isCurrent(one.g) && (one.work = cheer(one.g, winner).catch(e => { if (!(e instanceof Cancelled)) throw e; }))));
     if (!D.live()) return false;
     // The usual hit reaction can travel. Give all three their space again.
     D.ultra.separating = true;
@@ -800,18 +1038,26 @@ export default function helpers({
   async function bringGodFriend(D, h, god, loser) {
     D.help = h;
     book(D, h);
+    bookOthers(D, h, god, loser);
     try {
       while (!h.g && isCurrent(h.booked)) await tick(fighterOf(D, god).g);
+      callOthers(D, god, loser);
       await withHelper(D, g => comeToHelp(D, g, loser, false));
       return await finishTogether(D, god, loser);
     } finally { h.closed = true; D.help = null; }
   }
 
-  async function togetherOnce(D, g, gF, gFoe) {
+  // (also: the runs of those who come along. Without a friend it is what two rivals have with each other: whether it was played.)
+  async function togetherOnce(D, g, gF, gFoe, also = []) {
+    if (!gF) {
+      const rivals = rivalry(D, true);
+      if (rivals) { rivals.R.called = true; await both(...D.fighters.map(me => perform(D, me, 'meets its rival', rivals.meets, true))); }
+      return !!rivals?.R.over;
+    }
     const move = togetherOf(g.me, gF.me);
     if (!move || !D.live() || !isCurrent(gF)) return false;
     D.favor = { winner: g.me };
-    D.help = { me: gF.me, g: gF, move, apart: [], room: Infinity };
+    D.help = { me: gF.me, g: gF, move, apart: [], room: Infinity, also: also.map(own => ({ me: own.me, g: own, there: true })) };
     const ended = await finishTogether(D, g.me, gFoe.me, true);
     // A strip ends before helpedUp would clear the knockout tint.
     if (ended && isCurrent(gFoe)) gFoe.me.tint = null;
@@ -849,6 +1095,6 @@ export default function helpers({
     me.pose.armL = me.pose.armR = 'side';
   }
 
-  return { awe, askForHelp, savesAphrodite, lastExchange, togetherOnce, takeAim, follows, comesToRest, recover,
+  return { awe, askForHelp, savesAphrodite, lastExchange, togetherOnce, rivalry, takeAim, follows, comesToRest, recover,
     step, face, mark, bang, litUp, roomToward, rangeOf, standIn };
 }

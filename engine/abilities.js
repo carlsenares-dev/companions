@@ -51,7 +51,9 @@
 //     barred: (D, f) => ...,                               // ... that needs room: true while there is none for it in this duel, so it isn't let loose then
 //     quick: true,                                          // a way to travel that has it off its place at once, out of a big attack's way (getaway.js)
 //     leaves: (me, x, y, lands) => { ... },                 // what flies up where it leaps out of one's way, or comes down (its own, beside its travel)
-//     together: { stand, thrown, play: async (g, gF, targets, strike) => { ... } }, // a friend's last blow together ("with" in "fight"; thrown: it has thrown whom it beats down itself, so that one only sits)
+//     together: { stand, thrown, also, play: async (g, gF, targets, strike, others) => { ... } }, // a friend's last blow together ("with" in "fight"; thrown: it has thrown whom it beats down itself, so that one only sits;
+//                                                           // also: who comes along where they are free, ids, two of them at the most: others has their runs, or is empty)
+//     rivalry: { ms, apart, room, play: async (g, gFoe, hit) => { ... } }, // what happens once in a duel of just these two ("rivals" in "fight"): runtime/README.md, "Two rivals"
 //     fall: async (g, from) => { ... },                     // its own way of going down when it's beaten ("fall" in its "fight")
 //     snow: async g => { ... },                             // what only it does where snow lies ("weather" in its moves: weather/moves.js), three to eight seconds, also in a Show me
 //                                                           // without any snow; false before its first frame where there is no room for it. The snow itself it touches through insnow.js
@@ -85,7 +87,7 @@ export const readyUltras = design => ultrasOf(design).filter(name => ability(nam
 export function abilityNames(design) {
   const m = design.moves || {};
   const fight = design.fight;
-  return [...(m.travel || []), m.attack, m.sleep, ...(m.idle || []), ...(m.weather || []), m.hop, WALKS.has(m.walk) ? null : m.walk, m.pointer, m.always, ...ultrasOf(design), fight?.fall, ...Object.values(fight?.with ?? {})].filter(name => name && !BUILT_IN.has(name) && !name.includes('.'));
+  return [...(m.travel || []), m.attack, m.sleep, ...(m.idle || []), ...(m.weather || []), m.hop, WALKS.has(m.walk) ? null : m.walk, m.pointer, m.always, ...ultrasOf(design), fight?.fall, ...Object.values(fight?.with ?? {}), ...Object.values(fight?.rivals ?? {})].filter(name => name && !BUILT_IN.has(name) && !name.includes('.'));
 }
 
 export async function loadAbilities(designs) {

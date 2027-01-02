@@ -14,10 +14,10 @@ export const mayBegin = (a, b) => a !== b && !never(a, b) && !never(b, a);
 let current = null;
 // Null when there's none.
 export const duelOn = () => (current?.live() ? current : null);
-// Whether it's taken by the duel: one of the two, or the friend that is coming to help one of them, who has a run of its own.
+// Whether it's taken by the duel: one of the two, or the friend that is coming to help one of them and who comes along, who have runs of their own.
 export function dueling(me) {
-  const D = duelOn(), h = D?.help;
-  return !!D && (D.fighters.includes(me) || (h?.me === me && !h.closed && !!h.booked && isCurrent(h.booked)));
+  const D = duelOn();
+  return !!D && (D.fighters.includes(me) || [D.help, ...(D.help?.also ?? [])].some(h => h?.me === me && !h.closed && !!h.booked && isCurrent(h.booked)));
 }
 // Whom the big attack in it is about, from its beginning until all of the duel is over, also what comes once it's decided (the other one is
 // helped up): the one whose ultra it is, a friend it does it with, and all it is aimed at. Null when there's none, or none yet.
