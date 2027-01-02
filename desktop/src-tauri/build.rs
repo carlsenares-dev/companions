@@ -83,6 +83,8 @@ fn main() {
         "set_hidden",
         "set_mode",
         "stay_in_wild",
+        "change_modes",
+        "snow_now",
         "set_start_with_windows",
         "app_icon",
         "installed_apps",
