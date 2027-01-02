@@ -246,10 +246,10 @@
   "moves": {
     "walk": "patter",
     "travel": ["bamboobend", "bowingcane"],
-    "no": ["lean"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "attack": "bellyflop",
     "sleep": "tailnap",
-    "idle": ["standtall", "leafnibble"]
+    "idle": ["standtall", "leafnibble", "branchflop"]
   },
   "skins": {
     "yunnan": {

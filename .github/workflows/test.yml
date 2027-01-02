@@ -70,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1/12, 2/12, 3/12, 4/12, 5/12, 6/12, 7/12, 8/12, 9/12, 10/12, 11/12, 12/12, "the app's"]
+        part: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6, "the app's"]
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -281,13 +281,7 @@ jobs:
     name: The settings menu (${{ matrix.name }})
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    # (Windows in two, its computers are many; of Macs there are few, so each of theirs plays all of it.)
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(github.event.pull_request.draft
-          && '[{ "name":"Windows, texts", "os":"windows-latest", "only":"texts" }, { "name":"Windows, all else", "os":"windows-latest", "only":"--without texts" }]'
-          || '[{ "name":"macOS", "os":"macos-latest", "only":"" }, { "name":"Windows, texts", "os":"windows-latest", "only":"texts" }, { "name":"Windows, all else", "os":"windows-latest", "only":"--without texts" }]') }}
+    strategy: *systems
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75        # (every text of the menu in ten languages, at four sizes, takes a quarter of an hour alone)
     steps:
@@ -297,9 +291,9 @@ jobs:
       # in both, the Mac here takes half an hour for it.)
       - name: The settings menu, in the app's own engine
         if: ${{ !cancelled() }}
-        run: node tools/check-menu.mjs ${{ matrix.only }} --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
+        run: node tools/check-menu.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
       - name: Companions somebody made, in Chrome and (macOS) WebKit
-        if: ${{ !cancelled() && matrix.only != 'texts' }}
+        if: ${{ !cancelled() }}
         run: node tools/check-made-designs.mjs
 
   # The app's tests in Node play on Linux for every change (`checks`). On the systems the app is for they take half an
@@ -308,12 +302,7 @@ jobs:
     name: The app's tests in Node (${{ matrix.name }})
     needs: changes
     if: needs.changes.outputs.by-hand == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(github.event.pull_request.draft
-          && '[{ "name":"Windows, 1/2", "os":"windows-latest", "part":"1/2" }, { "name":"Windows, 2/2", "os":"windows-latest", "part":"2/2" }]'
-          || '[{ "name":"macOS", "os":"macos-latest", "part":"1/1" }, { "name":"Windows, 1/2", "os":"windows-latest", "part":"1/2" }, { "name":"Windows, 2/2", "os":"windows-latest", "part":"2/2" }]') }}
+    strategy: *systems
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     steps:
@@ -322,9 +311,7 @@ jobs:
       - run: npm ci
         working-directory: web
       - run: node desktop/scripts/stage.mjs
-      - run: node --test --test-shard="$PART" desktop/tests/*.test.mjs
-        env:
-          PART: ${{ matrix.part }}
+      - run: node --test desktop/tests/*.test.mjs
 
   # (In one job: there are few macOS runners, so each job may wait long for one. And neither system waits
   # for the other.)

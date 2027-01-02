@@ -8,12 +8,11 @@ import { duelOn, duelApart } from '../engine/duel.js';
 import { duel, togetherOnce } from '../engine/fights.js';
 import { friendsOf } from '../engine/friends.js';
 import { cleanDesign } from '../engine/design-check.js';
-import { togetherOf } from '../engine/fight-help.js';
+import { helpRoll, togetherOf } from '../engine/fight-help.js';
 import { isCurrent, wait } from '../engine/core.js';
-import { rollFor } from './lib/rolls.mjs';
 
 const wins = 'gods.wins', fixtureUltra = 'plainultra';
-const own = { ...designs };
+const own = { ...designs }, lowRoll = .5, godRoll = .5002;
 const asGod = design => ({ ...design, fight: { ...design.fight, god: true, ultra: fixtureUltra } });
 const narrow = { id: 'window', kind: 'edge', x1: 420, x2: 1180, y: 680 };
 const tint = c => c;
@@ -40,14 +39,19 @@ test('one friend names the attack, both directions resolve it, and made designs 
   }
 });
 
-// Two who do their attack together. A: two who aren't gods against one (and where they can't, the friend helps). B: a god and another one against somebody
-// ordinary.
-const SETTLED = { A: { pair: 'hits', help: true }, B: { pair: null, big: true, together: true, help: false } };
-const KINDS = Object.keys(SETTLED);
-async function match({ kind = 'B', stand = 'across', side = 1, ledge = 'floor', shown = false,
+test('a third of the original rolls select a pair, even at zero wins', () => {
+  const samples = 9999;
+  for (const wins of [0, 1, 4, 99]) {
+    let pairs = 0;
+    for (let i = 0; i < samples; i++) pairs += helpRoll((i + .5) / samples, wins).together;
+    assert.equal(pairs, samples / 3);
+  }
+});
+
+async function match({ kind = 'A', stand = 'across', side = 1, ledge = 'floor', shown = false,
   solo = false, twoGods = false, alone = false, busy = false, lateFriend = false, tight = false, reverse = false, edge = {}, options = {} } = {}, check) {
   const [a, b, friend] = kind === 'A' ? ['bit', 'ares', 'byte'] : ['bit', 'cat', 'byte'];
-  const before = kind === 'A' ? 4 : 0, roll = rollFor(SETTLED[kind], { wins: before }), storage = new Map([[wins, String(before)]]);
+  const roll = kind === 'A' ? lowRoll : godRoll, storage = new Map([[wins, kind === 'A' ? '4' : '0']]);
   const plays = [], accepted = [], saved = [];
   let soloBlows = 0;
   registerAbilities({
@@ -105,7 +109,7 @@ async function match({ kind = 'B', stand = 'across', side = 1, ledge = 'floor', 
   }
 }
 
-for (const kind of KINDS) for (const stand of ['beside', 'across']) {
+for (const kind of ['A', 'B']) for (const stand of ['beside', 'across']) {
   test(`${kind} plays ${stand} on either side, on the floor and on a window`, async () => {
     for (const side of [-1, 1]) for (const ledge of ['floor', 'window']) {
       await match({ kind, stand, side, ledge, reverse: side === -1 }, async ({ A, B, F, D, world, plays, accepted, saved, storage, end }) => {
@@ -131,7 +135,7 @@ for (const kind of KINDS) for (const stand of ['beside', 'across']) {
   });
 }
 
-for (const kind of KINDS) for (const who of ['friend', 'fighter', 'opponent']) {
+for (const kind of ['A', 'B']) for (const who of ['friend', 'fighter', 'opponent']) {
   test(`${kind} handles the ${who} leaving before, at the start, before the blow and after it`, async () => {
     for (const moment of ['booked', 'start', 'before', 'after']) {
       await match({ kind }, async ({ A, B, F, D, world, plays, accepted, saved, storage, end, remove, soloBlows }) => {
@@ -142,15 +146,10 @@ for (const kind of KINDS) for (const who of ['friend', 'fighter', 'opponent']) {
         if (plays.length) assert.ok(plays[0].slice(0, 2).every(g => !isCurrent(g)), 'both attack tokens stop at once');
         const result = await end();
         if (who === 'friend') {
-          // (A: before the blow has landed it is the god who ends it.)
-          const god = kind === 'A' && moment !== 'after';
-          assert.equal(result.winner, god ? B : A);
-          assert.equal(storage.get(wins), kind === 'B' ? '1' : god ? '5' : '0');
+          assert.equal(result.winner, A);
+          assert.equal(storage.get(wins), kind === 'A' ? '0' : '1');
           assert.equal(soloBlows(), kind === 'B' && moment === 'booked' ? 1 : 0);
           if (kind === 'B' && ['start', 'before'].includes(moment)) assert.equal(D.ultra.struck.size, 0);
-        } else if (moment === 'after') {
-          assert.deepEqual([result.winner, result.loser], [A, B], 'it was won with the blow');
-          assert.equal(storage.get(wins), kind === 'A' ? '0' : '1');
         } else {
           assert.equal(result.off, true);
           assert.equal(storage.get(wins), kind === 'A' ? '4' : '0');
@@ -167,8 +166,8 @@ for (const kind of KINDS) for (const who of ['friend', 'fighter', 'opponent']) {
   });
 }
 
-test('a pair of gods that has run to its end delivers its pending blow, then refuses a late call', async () => {
-  await match({ kind: 'B', options: { automatic: true } }, async ({ A, B, D, plays, saved, accepted, end }) => {
+test('a completed pair delivers its pending blow, then refuses a late call', async () => {
+  await match({ kind: 'A', options: { automatic: true } }, async ({ A, B, D, plays, saved, accepted, end }) => {
     assert.equal((await end()).winner, A);
     assert.equal(plays.length, 1);
     assert.deepEqual(accepted, []);
@@ -177,36 +176,8 @@ test('a pair of gods that has run to its end delivers its pending blow, then ref
   });
 });
 
-for (const stand of ['beside', 'across']) test(`an attack on a god that ends without having struck hasn't hit, and the god ends it: ${stand}`, async () => {
-  await match({ kind: 'A', stand, options: { automatic: true } }, async ({ A, B, D, plays, saved, accepted, storage, end }) => {
-    const { winner, loser } = await end();
-    assert.deepEqual([winner, loser], [B, A]);
-    assert.equal(plays.length, 1);
-    assert.deepEqual(accepted, []);
-    assert.ok(!D.ultra?.struck.has(B) && D.f.get(B).hp > 0);
-    assert.equal(saved[0](B), false, 'and not afterwards either');
-    assert.equal(storage.get(wins), '5');
-  });
-});
-
-// (Their own window: with it gone before the impact they all fall, so the duel is off and nobody has won. After the impact nothing changes any more.)
-for (const moment of ['booked', 'start', 'before', 'after']) test(`the window closes under the two and the god: ${moment}`, async () => {
-  await match({ kind: 'A', ledge: 'window' }, async ({ A, B, D, world, plays, accepted, storage, end }) => {
-    await world.until(() => moment === 'booked' ? D.help?.booked : plays.length, 8000);
-    if (moment === 'before') await world.play(560);
-    if (moment === 'after') await world.until(() => accepted.length);
-    const hit = accepted.length;
-    world.screen.surfaces.length = 0;
-    const { winner = null } = await end();
-    assert.equal(winner, hit ? A : null);
-    if (moment !== 'before') assert.equal(hit > 0, moment === 'after');
-    assert.equal(storage.get(wins), hit ? '0' : '4');
-    assert.ok(accepted.length <= 1);
-  });
-});
-
 for (const thrown of [false, true]) test(`beaten by two it sits there until the winner helps it up${thrown ? ', and an attack that has thrown it down itself does it no second time' : ''}`, async () => {
-  for (const kind of KINDS) for (const stand of ['beside', 'across']) await match({ kind, stand, options: { thrown } }, async ({ A, B, D, world, accepted, end }) => {
+  for (const [kind, stand] of [['A', 'beside'], ['A', 'across'], ['B', 'beside'], ['B', 'across']]) await match({ kind, stand, options: { thrown } }, async ({ A, B, D, world, accepted, end }) => {
     let high = 0, sat = 0, stood = 0, near = null, claps = 0;
     world.runtime.on('drawn', () => {
       if (!accepted.length) return;
@@ -229,7 +200,7 @@ for (const friendly of [true, false]) test(`thrown down by the attack of the two
   const frame = (g, gF, part, t) => {
     if (part === 'after') Object.assign(Object.assign(foe, { jump: 14 * foe.s * Math.sin(Math.PI * t), rot: 2 * Math.PI * t, rotAround: 'center' }).pose, { eyes: 'closed' });
   };
-  for (const kind of KINDS) for (const stand of ['beside', 'across']) await match({ kind, stand, options: { thrown: true, after: 480, frame } }, async ({ A, B, D, world, accepted, end }) => {
+  for (const [kind, stand] of [['A', 'beside'], ['A', 'across'], ['B', 'beside'], ['B', 'across']]) await match({ kind, stand, options: { thrown: true, after: 480, frame } }, async ({ A, B, D, world, accepted, end }) => {
     foe = B;
     D.friendly = friendly;
     let frames = 0, awake = 0, stood = 0, lit = 0, reeled = 0, gone = false;
@@ -263,21 +234,20 @@ for (const options of [{ kind: 'B', solo: true }, { kind: 'B', shown: true }, { 
     await match(options, async ({ A, D, plays, end }) => {
       const result = await end();
       assert.deepEqual(plays, []);
-      if (!options.twoGods) assert.equal(result.winner, A);
+      if (!options.shown && !options.twoGods) assert.equal(result.winner, A);
       assert.equal(D.help, undefined, 'no helper was booked');
     });
   });
 }
 
-test('a friend with no room for the attack of the two helps as any friend does, and the god wins', async () => {
+test('a friend with no room for the attack of the two helps as any friend does', async () => {
   // (Its place beside the fighter would be past the end of the window.)
-  await match({ kind: 'A', stand: 'beside', ledge: 'window', edge: { x1: 652 } }, async ({ B, F, D, plays, storage, end }) => {
+  await match({ kind: 'A', stand: 'beside', ledge: 'window', edge: { x1: 652 } }, async ({ A, F, D, plays, end }) => {
     const result = await end();
     assert.deepEqual(plays, []);
     assert.equal(D.help?.me, F);
-    assert.ok(D.help.hit && !D.ultra?.friend);
-    assert.equal(result.winner, B);
-    assert.equal(storage.get(wins), '5');
+    assert.ok(D.help.hit && !D.ultra);
+    assert.equal(result.winner, A);
   });
 });
 

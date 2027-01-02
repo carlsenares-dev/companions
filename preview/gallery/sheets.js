@@ -261,6 +261,7 @@ import { shave } from '../../engine/abilities/noglass.js';
 import { words } from '../../engine/abilities/learnswords.js';
 import { frame } from '../../engine/abilities/framed.js';
 import { music as nightMusic } from '../../engine/abilities/nightmusic.js';
+import { dine } from '../../engine/abilities/supper.js';
 import { scene as tellFibs } from '../../engine/abilities/fibs.js';
 import { onTheTrail } from '../../engine/abilities/footprints.js';
 import { concert } from '../../engine/abilities/violin.js';
@@ -2776,25 +2777,26 @@ const STRIPS = [
   missedStrip(queenbloom, 'queenbloom', 'Queen of spring', 'persephone', 76, 240, 136,
     'The other god leaps away just as the first bud breaks through the ground. The flower snaps shut on air and wilts.',
     [['ares', 160, 'vs Ares'], ['zeus', 223, 'vs Zeus,\nat the edge']]),
-  ...[false, true].map(big => ({
-    ...DUEL, id: big ? 'help-ares' : 'help-blow', title: big ? 'Ares fights back' : 'Ares fights back with a blow',
-    S: 2, w: 168, h: 94, frames: big ? 30 : 24, whole: true, start: ['floor', 80], cast: ['ares', 'bit', 'byte'],
-    about: big ? 'Byte comes to help Bit. Ares shakes it off and strikes both. Byte gets up first and lends Bit a hand.' :
-      'Byte comes to help Bit and strikes Ares from behind. He shakes it off and ends it with a blow. Byte lends Bit a hand.',
+  ...['bit', 'ares'].map(winner => ({
+    ...DUEL, id: 'help-' + winner, title: winner === 'bit' ? 'Byte gives Bit an opening' : 'Ares fights back',
+    S: 2, w: 168, h: 94, frames: winner === 'bit' ? 18 : 30, whole: true, start: ['floor', 80], cast: ['ares', 'bit', 'byte'],
+    about: winner === 'bit' ? 'Byte runs in from behind Ares. As he turns, Bit lands the last blow.' :
+      'Byte comes to help Bit. Ares shakes it off and strikes both. Byte gets up first and lends Bit a hand.',
     rows: ds => [{ design: ds.ares, label: 'Ares\nvs Bit', with: [{ design: ds.bit, start: ['floor', 132] }, { design: ds.byte, start: ['floor', 16] }] }],
     async run(g, w, [foe, friend]) {
       friend.me.idle = true;
       let helping;
-      const fight = fights.duel(g, foe, { hits: [1, 1], area: pictureOf(w), ledges: () => [FLOOR], wins: 4, plan: { pair: null, help: true, big, together: false },
+      const fight = fights.duel(g, foe, { hits: [1, 1], area: pictureOf(w), ledges: () => [FLOOR], wins: 4,
         runHelper(me, action) { helping = action(friend); } });
       const D = fights.duelOn();
+      D.favor.roll = winner === 'bit' ? .5 : .5001;
       while (!D.over) {
         await tick(g);
         D.apart(clock.now());
         if (Number.isFinite(D.endAt)) D.endAt = clock.now();
       }
       await Promise.all([fight, helping]);
-      if (!D.help?.lifted || D.result?.winner?.design.id !== 'ares' || !!D.ultra !== big) throw new Error('Missing rescue');
+      if (!D.help?.hit || D.result?.winner?.design.id !== winner) throw new Error('Missing rescue');
     },
   })),
   ...[false, true].map(wide => {
@@ -3048,6 +3050,10 @@ const STRIPS = [
       arrive(g.me, blockSpot(1, 13, w));
       return travelTo(floorSpot(50, w), g, 'wallclimb');
     } },
+  // Its race against nobody (abilities/snailrace.js).
+  { ...ACT, id: 'snail-race', title: 'Dewdrop runs a race', S: 3, w: 56, h: 30, frames: 50, wrap: 10, start: ['floor', 20], longest: 30000, cast: ['snail'],
+    about: 'A number, a line, a flag. It gives everything, and a snail\'s length later it has won.',
+    rows: ds => [{ design: ds.snail, label: '' }, { design: ds.snail, label: 'The other way\nround', scene: { blocks: [[0, 54, 4]], start: [0, 32] } }], run: g => ability('snailrace').idle(g) },
   // The sloth's ride on a friend's head (abilities/piggyback.js, the ride in hitchhike.js).
   { ...DUEL, id: 'sloth-ride', title: 'Poco hitches a ride', S: 3, w: 150, h: 56, frames: 12, wrap: 6, start: ['floor', 24], cast: ['sloth', 'capybara'],
     about: 'Poco the sloth is slow, so now and then, to get somewhere a long way off, it holds up its arms to a friend like a little one asking to be carried ("Up?"). The friend comes over and crouches, Poco floats up onto its head in its slow-motion hop, sits there with its legs dangling and dozes off all the way, and floats down beside its friend at the other end.',
@@ -3069,6 +3075,10 @@ const STRIPS = [
       ...['birthday', 'fossil', 'cactus'].map(key => ({ design: ds.dino, label: ds.dino.skins[key].label, setup: me => { me.look = lookFor(me.design, key); me.stripPlay = { crash: false }; } })),
       { design: ds.dino, label: 'Beaten in\na duel', setup: me => { me.stripPlay = { beaten: true }; } }],
     run: (g, w, [other]) => (other ? dinoTogether(g, other, g.me.stripPlay) : g.me.stripPlay.beaten ? dinoGameOver(g) : dinoGame(g, g.me.stripPlay)) },
+  // Its falling stars (abilities/littlemeteor.js).
+  { ...ACT, id: 'dino-meteor', title: 'Dino and the little meteor', S: 3, w: 46, h: 54, frames: 60, wrap: 12, start: ['floor', 15], longest: 30000, cast: ['dino'],
+    about: 'A falling star, how lovely. Then it remembers.',
+    rows: ds => [{ design: ds.dino, label: '' }, { design: ds.dino, label: 'At the end of\na window', scene: { blocks: [[0, 42, 4]], start: [0, 28] } }], run: g => ability('littlemeteor').idle(g) },
   // The Android robot and Tux, old friends (abilities/highfive.js).
   { ...DUEL, id: 'android-tux', title: 'The Android robot and Tux', S: 3, w: 100, h: 40, start: ['floor', 26], cast: ['android', 'tux'],
     about: 'Android runs on Linux, so the Android robot and Tux are old friends. When it finds Tux on screen, it calls him over: Tux comes up beside it, they face each other and jump for a high five, stars bursting between their hands, then both turn to you with a hand up. Now and then they just wave to each other from where they are, and a heart floats up between them.',
@@ -3395,6 +3405,9 @@ const STRIPS = [
     about: 'Its number creeps up, faster and faster, and then it breathes out, three times, and there is nothing left but a smile. Or it lets them hop under a rug, one by one, and one comes out again.',
     rows: ds => [['A deep\nbreath', 'deepbreath'], ['Under\nthe rug', 'undertherug']].map(([label, move]) => ({ design: ds.unread, label, setup: me => { me.stripMove = move; } })),
     run: g => ability(g.me.stripMove).idle(g) },
+  { ...ACT, id: 'unread-inbox', title: 'Unread at inbox zero', S: 3, w: 56, h: 50, frames: 50, wrap: 10, start: ['floor', 26], longest: 30000, cast: ['unread'],
+    about: 'A letter it opens is one less. At 0 it doesn\'t know what to do with itself, until one more comes.',
+    rows: ds => [{ design: ds.unread, label: '' }, { design: ds.unread, label: 'At the end of\na window', scene: { blocks: [[0, 52, 4]], start: [0, 37] } }], run: g => ability('inboxzero').idle(g) },
   { ...ACT, id: 'unread-corner', title: 'Unread at the top right corner', S: 3, w: 80, h: 48, frames: 21, wrap: 7, start: ['floor', 62], cast: ['unread', 'clawd', 'mail'],
     about: 'That is where a badge belongs. It hops up onto a friend and sits there, its number goes up, and with every pat from the friend it goes down again.',
     rows: ds => ['mail', 'clawd'].map(id => ({ design: ds.unread, label: `On\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 26] }] })),
@@ -4118,7 +4131,7 @@ const STRIPS = [
   { ...ACT, id: 'cheshire-sleep', title: 'The Cheshire Cat asleep', S: 4, w: 30, h: 28, frames: 20, wrap: 10, start: ['floor', 16], cast: ['cheshire-cat'],
     about: 'Only the grin is left, and breathes.',
     rows: ds => [{ design: ds['cheshire-cat'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 6000, bed: false }) },
-  // Dracula (abilities/facedown.js, enterfreely.js, noglass.js, nightmusic.js, boxofearth.js).
+  // Dracula (abilities/facedown.js, enterfreely.js, noglass.js, nightmusic.js, supper.js, boxofearth.js).
   { ...ACT, id: 'dracula-wall', title: 'Dracula crawls down the wall', S: 3, w: 60, h: 100, frames: 24, wrap: 12, start: [0, 14], blocks: [[2, 26, 74]], cast: ['dracula'],
     about: 'Face down, his cloak spread out. On the way he looks round.',
     rows: ds => [{ design: ds.dracula, label: '' }], run: (g, w) => travelTo(floorSpot(44, w), g, 'facedown') },
@@ -4134,6 +4147,11 @@ const STRIPS = [
     about: 'What music they make.',
     rows: ds => [{ design: ds.dracula, label: 'Alone' }, { design: ds.dracula, label: `With\n${ds.bit.name}`, with: [{ design: ds.bit, start: ['floor', 40] }] }],
     run: (g, w, [friend]) => nightMusic(friend ? [g, friend] : [g]) },
+  { ...ACT, id: 'dracula-supper', title: 'Dracula lays the table', S: 3, w: 70, h: 32, frames: 48, wrap: 8, start: ['floor', 18], longest: 40000, cast: ['dracula', 'bit', 'chicken', 'capybara'],
+    about: 'He has dined already, and doesn\'t sup.',
+    rows: ds => [{ design: ds.dracula, label: 'Alone' }, { design: ds.dracula, label: `With\n${ds.bit.name}`, with: [{ design: ds.bit, start: ['floor', 48] }] },
+      ...[ds.chicken, ds.capybara].map(guest => ({ design: ds.dracula, label: `With\n${guest.name}`, scene: { start: ['floor', 54] }, with: [{ design: guest, start: ['floor', 20] }] }))],
+    run: (g, w, [friend]) => dine(friend ? [g, friend] : [g]) },
   { ...ACT, id: 'dracula-sleep', title: 'Dracula in his box of earth', S: 4, w: 44, h: 32, frames: 30, wrap: 10, start: ['floor', 20], cast: ['dracula'],
     about: 'His moustache doesn\'t quite fit in.',
     rows: ds => [{ design: ds.dracula, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 6000, bed: false }) },

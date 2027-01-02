@@ -71,27 +71,10 @@ test('the last job passes only when every job passed or had nothing to test', ()
 
 test('only a draft runs without macOS, and it runs with it once it is ready', () => {
   const text = fs.readFileSync(path.join(import.meta.dirname, '../.github/workflows/test.yml'), 'utf8');
-  const lists = [...text.matchAll(/include: \$\{\{ fromJSON\(github\.event\.pull_request\.draft\s+&& '(.*)'\s+\|\| '(.*)'\) \}\}/g)].map(([, ...both]) => both.map(list => JSON.parse(list)));
-  assert.deepEqual(lists[0].map(list => list.map(s => s.name)), [['Windows'], ['macOS', 'Windows']]);
-  assert.equal(lists.length, 3);
-  for (const [draft, others] of lists) {
-    assert.deepEqual(others.filter(s => s.os === 'macos-latest').map(s => s.name), ['macOS']);
-    assert.deepEqual(draft, others.filter(s => s.os === 'windows-latest'));
-    assert.equal(draft.length + 1, others.length);
-  }
+  const [, draft, others] = text.match(/include: \$\{\{ fromJSON\(github\.event\.pull_request\.draft\s+&& '(.*)'\s+\|\| '(.*)'\) \}\}/);
+  assert.deepEqual(JSON.parse(draft).map(s => s.name), ['Windows']);
+  assert.deepEqual(JSON.parse(others).map(s => s.name), ['macOS', 'Windows']);
   assert.match(text, /^ {2}pull_request:\n {4}types: \[.*\bready_for_review\b.*\]$/m);
-});
-
-test('what is cut into parts is played whole, on every system', () => {
-  const text = fs.readFileSync(path.join(import.meta.dirname, '../.github/workflows/test.yml'), 'utf8');
-  const whole = parts => assert.deepEqual(parts, parts.map((_, i) => `${i + 1}/${parts.length}`));
-  whole(text.match(/^ {8}part: \[(.*), "the app's"\]$/m)[1].split(', '));
-  const lists = [...text.matchAll(/\|\| '(\[\{.*\}\])'\) \}\}/g)].map(([, list]) => JSON.parse(list));
-  for (const os of ['macos-latest', 'windows-latest']) {
-    const [, menu, node] = lists.map(list => list.filter(s => s.os === os));
-    whole(node.map(s => s.part));
-    assert.ok(['', 'texts|--without texts'].includes(menu.map(s => s.only).join('|')), os);
-  }
 });
 
 test('the workflow has the jobs ci.mjs knows, each for its area, and the last one waits for all', () => {

@@ -199,7 +199,7 @@
     "no": ["lean"],
     "attack": "dinostomp",
     "sleep": "flatnap",
-    "idle": ["dinogame", "tinyarms", "nightfall"],
+    "idle": ["dinogame", "tinyarms", "nightfall", "littlemeteor"],
     "weather": ["snowshove"]
   },
   "fight": { "fall": "gameover" },

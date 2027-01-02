@@ -229,7 +229,7 @@
     "no": ["lean"],
     "attack": "shellhide",
     "sleep": "shellnap",
-    "idle": ["lettuce", "rainshower", "hitchhike"]
+    "idle": ["lettuce", "rainshower", "hitchhike", "snailrace"]
   },
   "skins": {
     "black": { "colors": { "q": "#5A5866", "h": "#4A4854" } },
