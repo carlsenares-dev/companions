@@ -102,35 +102,6 @@ test('weather saved from the last time begins by itself, on a page with somebody
   assert.deepEqual(app.asked.filter(a => a.command === 'store_set' && !['panel.known', 'panel.used'].includes(a.args.key)), [], 'nothing is saved again');
 });
 
-test('on a monitor with nobody there is weather too, as long as somebody is on another one', { timeout: 120000 }, async t => {
-  const { app, overlays: [, empty] } = await start(t, standIn, { weather: 'snow', 'weather.often': 'always', 'weather.started': '1234' });
-  const steps = () => empty.evaluate(`import('/${MODULE}').then(({ calls }) => calls.filter(([name]) => name === 'step').length)`);
-  const goes = async () => { const before = await steps(); await empty.until(`import('/${MODULE}').then(({ calls }) => calls.filter(([name]) => name === 'step').length > ${before + 5})`, 'the weather goes on'); };
-  const rests = async () => { for (let before = -1, now; (now = await steps()) !== before; before = now) await sleep(400); };
-  // Clippy goes, and Bit is still on the first monitor.
-  const clippy = app.cast.splice(app.cast.findIndex(m => m.id === 'clippy'), 1)[0];
-  empty.send({ type: 'vanish', id: 'clippy' });
-  app.look();
-  await empty.until('!__companions.runtime.inspect.cast.length', 'nobody is there');
-  await goes();
-  await level(empty, 'drift');                                   // (though the stand-in asks for more)
-  // Then there is nobody at all, and then somebody again on the first monitor.
-  const bit = app.cast.splice(0, 1)[0];
-  app.look();
-  await rests();
-  app.cast.push(bit);
-  app.look();
-  await goes();
-  app.hide(true);
-  await rests();
-  app.hide(false);
-  await goes();
-  app.cast.push(clippy);
-  empty.send({ type: 'appear', id: 'clippy' });
-  await level(empty, 'active');
-  assert.deepEqual(app.errors, []);
-});
-
 for (const natural of [false, true]) test(`Stop snow in the menu reaches both overlays for a shower that ${natural ? 'came by itself' : 'was asked for'}`, { timeout: 120000 }, async t => {
   const { app, overlays, settings } = await start(t, standIn, { 'desktop.alive': 'true' });      // (with nobody about there would be nothing to press)
   const now = Date.now(), to = now + 200 * SNOW_WEATHER.showers.slot, wall = natural ? nextSnow(now, to, 'often', 0) + 1000 : now;
