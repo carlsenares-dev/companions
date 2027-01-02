@@ -83,7 +83,8 @@ impl Companions {
 /// needs the same arguments from each). Tauri's defaults (no mini menu, no SmartScreen), plus two
 /// that save memory (measured): the network service runs inside the browser process instead of
 /// a process of its own (about 40 MB), and pages of one site share a renderer, so a second
-/// monitor's overlay or the settings window doesn't start another one (about 40 MB each).
+/// monitor's overlay doesn't start another one (about 40 MB each). A renderer has one thread for all
+/// its pages, so the settings window is of another site (`panel.rs`, `build`).
 /// The place for what a page makes and soon throws away gets at most 8 MB for each half of it: it
 /// grows by itself otherwise and stays that large, and a page that draws makes something in every frame.
 /// Other systems ignore them.

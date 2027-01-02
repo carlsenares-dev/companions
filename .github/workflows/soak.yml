@@ -7,9 +7,10 @@
 # They look for what stays behind; a finding makes the job red, and its log says how to play it again. The same seed
 # plays the same runs, so another one each time finds more.
 #
-# settings: a measurement, not a check (desktop/tests/live/answers.mjs): how fast the settings window answers a click
-# on an entry of its companion list, at the commit `before` and at the commit `after`, both built and run on the same
-# machine, on macOS and on Windows. The numbers are in the run's summary.
+# settings: a measurement, not a check (desktop/tests/live/answers.mjs): whether the companions stand still while the
+# settings window opens, and how fast it answers a click on an entry of its companion list, at the commit `before` and
+# at the commit `after`, both built and run on the same machine, on macOS and on Windows. The numbers are in the run's
+# summary.
 #
 # app: the built desktop app over hours (desktop/tests/live/long.mjs), on macOS and on Windows: whether its memory or its
 # load grows, and whether its companions get stuck or lost. A finding makes the job red; the numbers are in the run's

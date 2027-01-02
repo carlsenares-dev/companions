@@ -29,8 +29,9 @@ const ROOM = 60;   // free above a window for anyone at the size they start with
 export const PICK = { as: 'idle', move: 'tailchase', least: 5000 };
 const FIRST_APPS = 12;   // how many of the apps on the computer, the first in the list, are looked at
 const PAGE_ENDS = 30000;   // the longest the page process of a settings window that is closed may stay (ms)
-const GIVEN_BACK = 120000;   // the longest a page that is shared may keep what closed settings windows took (ms)
+const GIVEN_BACK = 120000;   // the longest it may take until what closed settings windows took is given back (ms)
 const SETTLES = 60000;   // how long that is waited for after the first one, to know what stays (ms)
+const BUSY = 3000;   // so long the settings window's page has work without a break (ms; a line about everyone comes once a second, or oftener)
 const AGAIN = 5, LEAVES = 5;   // so many settings windows more are opened and closed then, and each may leave so many MB at most
 // The settled samples differed by 0 to 25 MB in completed runs with these timings. An extra
 // 5 MB per close can still pass at the low end; a larger uniform increase on those samples
@@ -1416,8 +1417,8 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       await fall(on, own);
       return on.join(', ');
     });
-    // On macOS each window's page has a process of its own, which goes on for as long as anything in the app holds the page.
-    // On Windows all pages of the app may share one, which stays and gives memory back late: there it must not add up.
+    // On macOS each window's page has a process of its own, which goes on for as long as anything in the app holds the page. On Windows
+    // the system doesn't say whose page is in which, and the browser's own process is there for all of them: there it must not add up.
     if (system === 'Windows') await check('a settings window that is opened and closed again and again takes no more memory each time', async () => {
       if (isOpen()) throw new NotTested('the one before is still open');
       const used = () => app.processes({ closely: true }).reduce((sum, p) => sum + (p.memory ?? 0), 0) / 1e6, at = used(), left = [];
@@ -1453,14 +1454,31 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       await openSettings();
       await sleep(3000);                     // (its page has drawn everything)
       const had = its(pages({ closely: true }));
-      if (!had.length) throw new NotTested('the system names no process of its own for its page');
       await closeSettings();
+      if (!had.length) throw new NotTested('the system names no process of its own for its page');
       const from = now(), took = () => `${u((now() - from) / 1000)} s after it closed`;
       while (its(pages()).length) {
         if (now() - from > PAGE_ENDS) throw new Error(`the process of its page is still there ${took()}, with ${mb(its(pages({ closely: true })))}`);
         await sleep(1000);
       }
       return `${mb(had)}, gone ${took()}`;
+    });
+    // Pages that share a process share its one thread: while one of them works the others draw nothing. So somebody is sent off while the
+    // settings window's page has work, and has to be on the way before that is done.
+    await check("while the settings window's page is busy, the companions go on", async () => {
+      if (isOpen()) throw new NotTested('the one before is still open');
+      await openSettings();
+      await byHand({ do: 'press', on: 'add' });
+      const at = app.log.read(), was = app.log.last('where', e => e.overlay === label()), typed = await byHand({ do: 'type', into: 'find', text: 'b', busy: BUSY });
+      app.command({ do: 'go', id: ONE, to: 'floor' });
+      await sleep(BUSY + 2000);
+      await closeSettings();
+      const from = typed.t + 50, to = from + BUSY, lines = app.log.since(at).filter(e => e.kind === 'where' && e.overlay === label() && e.t > from && e.t < to);
+      const times = [from, ...lines.map(e => e.t), to], longest = Math.max(...times.slice(1).map((t, i) => t - times[i]));
+      if (longest > BUSY / 2) throw new Error(`for ${u(longest)} of the ${BUSY} ms in which its page was busy the overlay said nothing`);
+      if (!app.log.find(e => e.kind === 'go' && e.id === ONE, at)?.entry.found) throw new NotTested(`${ONE} finds no other place on the floor`);
+      if (new Set([was, ...lines].map(e => JSON.stringify(companionIn(e, ONE)))).size < 2) throw new Error(`${ONE} was sent off and did not move in the ${BUSY} ms in which its page was busy`);
+      return `never more than ${u(longest)} ms without a line about them`;
     });
   });
 
