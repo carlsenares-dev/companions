@@ -35,7 +35,9 @@ const { takeOver, takenOver } = await import('../app/take-over.js');
 
 const MODES = ['ambient', 'relaxed', 'lively', 'wild'], LOUDER = ['lively', 'wild'], MOST = 16 * 1024;
 const read = async path => JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'));
-const ours = Object.fromEntries(await Promise.all((await read('../../companions/index.json')).map(async id => [id, { id, ...await read(`../../companions/${id}/design.json`) }])));
+const shipped = Object.fromEntries(await Promise.all((await read('../../companions/index.json')).map(async id => [id, { id, ...await read(`../../companions/${id}/design.json`) }])));
+// Bit stands for somebody who can do all that is for everybody: what its own file leaves out changes with each rework of it.
+const ours = { ...shipped, bit: { ...shipped.bit, moves: { ...shipped.bit.moves, no: [] } } };
 const skins = Object.keys(TEST_SKINS).map(testDesign);
 const does = switches => JSON.stringify({ skin: 'gold', does: switches });
 const of = (taken, id) => modesIn(taken.now).of[id] ?? {}, on = (taken, mode) => modesIn(taken.now)[mode]?.on ?? {};
@@ -130,7 +132,7 @@ test('playing with the pointer in Ambient: on by its own word, but not where it 
 
 test('one companion: off is off in every mode, on is on where it is loud, and in the calmer two unless its size is off there', () => {
   const sizes = { ambient: ['calm'], relaxed: ['calm', 'playful'], lively: ['calm', 'playful', 'big', 'epic'], wild: ['calm', 'playful', 'big', 'epic'] }, seen = new Set();
-  for (const design of [...Object.values(ours), ...skins]) for (const { id } of [...actionsFor(design), ...attackMoves(design)]) {
+  for (const design of [...Object.values(ours), shipped.bit, ...skins]) for (const { id } of [...actionsFor(design), ...attackMoves(design)]) {
     if (!hasSwitch(id)) continue;
     const key = `companion.${design.id}`, name = nameOf(design, { id }), known = { designs: { [design.id]: design } }, about = aboutName(design, name);
     // (Beside a choice among its attacks those that came later are off: the test of those.)
@@ -205,10 +207,10 @@ test('the only attack somebody has never had a switch, and one that is there no 
 // ---------- what was there under `modes.` ----------
 test('a size that is saved for a calmer mode already counts there, and not what the mode comes with', () => {
   const saved = { 'modes.ambient': '{"on":{"calm":false,"playful":true}}', 'modes.relaxed': '{"on":{"playful":false,"big":true,"calm":"no"}}' }, sizes = { ambient: ['playful'], relaxed: ['calm', 'big'] }, seen = new Set();
-  for (const design of Object.values(ours)) for (const { id } of actionsFor(design)) {
+  for (const design of [...Object.values(ours), shipped.bit]) for (const { id } of actionsFor(design)) {
     const about = aboutName(design, nameOf(design, { id }));
     if (!hasSwitch(id) || !about.bySize) continue;
-    const got = of(takenOver({ ...saved, [`companion.${design.id}`]: does({ [id]: true }) }, { designs: ours }), design.id);
+    const got = of(takenOver({ ...saved, [`companion.${design.id}`]: does({ [id]: true }) }, { designs: { ...ours, [design.id]: design } }), design.id);
     assert.deepEqual(MODES.filter(mode => got[mode]?.[about.name]), MODES.filter(mode => LOUDER.includes(mode) || sizes[mode].includes(about.size)), `${design.id} ${id}, ${about.size}`);
     seen.add(about.size);
   }

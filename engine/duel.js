@@ -5,12 +5,6 @@ import { isCurrent } from './core.js';
 // not have loaded yet, or never does (runtime/fights.js). So who duels is kept here, once for the page, and an ability
 // takes it from here, never from fights.js.
 
-// Who begins one with whom is here, too, as that is asked before there are any fights (who wins it is in who-wins.js). These never begin one with each
-// other, nor does one of them go for the other as an evil one. (Somebody who asks for it gets it.)
-const NEVER = { ares: 'aphrodite', cupid: 'aphrodite', apollo: 'artemis' };
-const never = (a, b) => NEVER[a.design.id] === b.design.id;
-export const mayBegin = (a, b) => a !== b && !never(a, b) && !never(b, a);
-
 let current = null;
 // Null when there's none.
 export const duelOn = () => (current?.live() ? current : null);

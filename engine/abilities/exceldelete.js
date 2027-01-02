@@ -22,15 +22,10 @@ export default {
     let open=0,cleared=false,fade=1;
     const cell={kind:'excelBadCell',owner:me,drawFront(){
       const ctx=env.ctx,u=unitOf(s),box={l:onPixel(x-half),t:onPixel(y-h),r:onPixel(x+half),b:onPixel(y+s)};
-      // (Whoever hops out of it: the selection is as much smaller, so that it has nothing of that one.)
-      if (foe?.bbox && mite.mode==='off') {
-        const aside=Math.sign(foe.x-x)||dir,into=aside>0?box.r-foe.bbox.l+s:foe.bbox.r+s-box.l,by=onPixel(Math.min(half*0.7,Math.max(0,into)));
-        if (aside>0) box.r-=by; else box.l+=by;
-      }
       ctx.save();ctx.globalAlpha*=open*fade;
       ctx.fillStyle=cleared?PALE:'#DCF1E344';ctx.fillRect(box.l,box.t,box.r-box.l,box.b-box.t);
       selection(ctx,box,u,GREEN);
-      drawPill(ctx,{x:onPixel((box.l+box.r)/2),y:y-h-2*s,u,color:cleared?GREEN:'#F9FFFB',edge:GREEN,icon:cleared?'check':'cross',ink:cleared?'#FFFFFF':GREEN});
+      drawPill(ctx,{x,y:y-h-2*s,u,color:cleared?GREEN:'#F9FFFB',edge:GREEN,icon:cleared?'check':'cross',ink:cleared?'#FFFFFF':GREEN});
       ctx.restore();
     }};
     props.add(cell);

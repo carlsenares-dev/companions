@@ -12,6 +12,7 @@ import * as fx from '../particles.js';
 import { squeeze } from './squeak.js';
 import { restingX } from './anybody.js';
 import { bubble } from './swim.js';
+import { killMite } from '../acts.js';
 
 const WATER = { foam: '#F2FBFF', light: '#8AD8F7', mid: '#4EBBEA', deep: '#2D93D2' };
 const SPRAY = ['#FFFFFF', '#CDEFFF', '#8AD8F7'];
@@ -90,14 +91,13 @@ export default {
       fx.burst(mite.x, mite.y - 2 * s, s, SPRAY, 14, 12, 40, 500);
       const washed = (async () => {
         const mx = mite.x, my = mite.y;
-        if (mite.foe) mite.hit = 1;                       // (in a duel the crash is the blow)
         mite.ledge = null;
         await animate(700, g, t => {
           mite.x = mx + dir * 22 * s * easeOut(t); mite.y = my - 3 * s * Math.sin(t * Math.PI);
           mite.face = Math.floor(t * 10) % 2 ? 1 : -1;
           if (!mite.foe) mite.alpha = 1 - t * t;          // in a duel (fights.js) it's washed back, not away
         });
-        if (mite.foe) mite.down();
+        if (mite.foe) killMite(mite);
         else { mite.alive = false; props.delete(mite); }
       })();
       washed.catch(() => {});                                     // awaited below; cut short, it just stops

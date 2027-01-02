@@ -57,8 +57,6 @@ export default {
       let struck = false;
       await animate(560, g, t => {
         for (const b of briars) {
-          // (None comes up under somebody who leaps over her: that one lands on her other side.)
-          if (mite.mode === 'off' && mite.way === 'over' && Math.sign(b.dx) === -dir) { b.up *= 0.6; continue; }
           const k = clamp((t * AT.length - b.t * 0.85) / 1.2, 0, 1);
           if (k > 0 && b.up === 0) fx.burst(x0 + b.dx, y0(), s, DIRT, 3, 6, 40, 260);
           b.up = easeOut(k);
@@ -76,7 +74,7 @@ export default {
       await wait(420, g);
       // Back down into the ground; a few petals settle.
       p.armL = p.armR = 'side';
-      await animate(380, g, t => { for (const b of briars) b.up = Math.min(b.up, 1 - t); });
+      await animate(380, g, t => { for (const b of briars) b.up = 1 - t; });
       const { bh, leg } = me.shapes.normal;
       petals(me, me.x, me.y - (bh + leg) * 0.75 * s, { n: 6, vy: -4, spread: 6, fall: 10, life: 1000 });
     } finally {

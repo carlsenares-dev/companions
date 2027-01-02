@@ -5,7 +5,6 @@ import { clockNow } from '../clock.js';
 import { baseOf, groundLift, resetPose } from '../companion.js';
 import { killMite } from '../acts.js';
 import * as fx from '../particles.js';
-import { roomFor, sizeOf } from './caught.js';
 
 export const IMPACT = ['#FFFFFF', '#FFF3A0', '#FFD84A'];
 
@@ -54,15 +53,14 @@ export function knockFlying(...args) {
   return flight;
 }
 async function fly(g, mite, dir, { far = 18, high = 12, ms = 700, turns = 0 } = {}) {
-  const s = mite.s, x0 = mite.x, y0 = mite.y, F = mite.foe, tall = F ? sizeOf(F).h * F.s : mite.tall * s;
-  const up = roomFor(high, F ? y0 + tall / 2 : y0, tall, s);      // (lower under the top of the screen)
+  const s = mite.s, x0 = mite.x, y0 = mite.y;
   mite.hit = 1;
   mite.ledge = null;
   fx.burst(x0, y0 - 2 * s, s, IMPACT, 10, 12, 0, 360);
   fx.star(x0 + dir * 2 * s, y0 - 4 * s, 420);
   await animate(ms, g, t => {
     mite.x = x0 + dir * far * s * t;
-    mite.y = y0 - 4 * up * s * t * (1 - t);
+    mite.y = y0 - 4 * high * s * t * (1 - t);
     mite.face = Math.floor(t * 12) % 2 ? 1 : -1;      // tumbling
     mite.hit = t < 0.3 ? 1 : 0;
     if (turns) tumble(mite, t, turns);

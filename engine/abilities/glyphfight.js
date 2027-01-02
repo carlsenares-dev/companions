@@ -14,7 +14,6 @@ import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { squish, wobble, turn, arcHeight } from './bounce.js';
-import { groundOf } from './weapons.js';
 import { flipTo, setLetter, dotProp } from './glyphlooks.js';
 
 const FAR = 20;                  // a pest further off than this (its pixels) is far
@@ -127,7 +126,7 @@ const fullStop = {
       await animate(200, g, t => { dot.alpha = t; });
       await animate(380, g, t => { dot.x = x + Math.sin(t * Math.PI * 4) * 0.6 * s; });
       // Down it drops, faster and faster.
-      const on = topOf(mite), ground = mite.foe ? groundOf(mite) : mite.y, land = ground - (mite.foe ? on.h : 0);
+      const on = topOf(mite), land = mite.y - (mite.foe ? on.h : 0);
       p.eyes = dir > 0 ? 'right' : 'left';
       await animate(clamp((land - top) / s * 6, 260, 520), g, t => { dot.x = x; dot.y = lerp(top, land, t * t); });
       // Thud.
@@ -139,7 +138,7 @@ const fullStop = {
       dot.flat = 0;
       await wait(200, g);
       mite.hit = 0;
-      if (mite.foe) await animate(260, g, t => { dot.y = land - Math.sin(t * Math.PI) * 6 * s + t * (ground - land); });
+      if (mite.foe) await animate(260, g, t => { dot.y = land - Math.sin(t * Math.PI) * 6 * s + t * (mite.y - land); });
       squish(me, 1);
       await wait(320, g);
       squish(me, 0);

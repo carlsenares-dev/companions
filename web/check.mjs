@@ -2401,38 +2401,6 @@ try {
     reportLogs(gone, 'chosen colors: destroy() while they load');
     await gone.eval('localStorage.clear(); sessionStorage.clear();');
     await gone.close();
-
-    // Clothes are in the same file. Each frame shows some of the suit or none of it: chosen by the page before the start, and for one on screen.
-    const suited = page => page.eval(`window.__suit = [];
-      Companions.on('hitRegions', list => {
-        const at = list.find(r => r.id === 'clawd'), canvas = ${SHADOW}?.querySelector('canvas');
-        if (!at || !canvas) return;
-        const { data } = canvas.getContext('2d').getImageData(at.x, at.y, at.width, at.height);
-        let there = false, suit = false;
-        for (let i = 0; i < data.length; i += 4) { there ||= data[i + 3] === 255; suit ||= (data[i] << 16 | data[i + 1] << 8 | data[i + 2]) === 0x2E3038; }
-        if (there && suit !== __suit.at(-1)) __suit.push(suit);
-      });`);
-    const dressed = await openPage('/web/test/spots.html');
-    await dressed.waitFor('return !!window.Companions;');
-    await suited(dressed);
-    await dressed.eval("await Companions.start({ companions: ['clawd'], looks: { clawd: { outfit: { body: 'suit' } } } });");
-    await dressed.waitFor('return __suit.length > 0;', 5000);
-    await sleep(1000);
-    const from = await dressed.eval('return __suit.join();');
-    check(from === 'true' && files(dressed) === 1, 'clothes: those a page chose are on from the first frame', `${from}, loaded ${files(dressed)} times`);
-    reportLogs(dressed, 'clothes');
-    await dressed.close();
-    const plain = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] } });
-    await plain.waitFor('return window.__started && Companions.regions().length === 1;');
-    await suited(plain);
-    await plain.waitFor('return __suit.length > 0;', 5000);
-    const before = files(plain);
-    await plain.eval("Companions.setCompanion('clawd', { outfit: { body: 'suit' } });");
-    await plain.waitFor('return __suit.at(-1) === true;', 5000);
-    check(before === 0 && files(plain) === 1 && await plain.eval('return __suit.join();') === 'false,true', 'clothes: one on screen has them on once their file is here', `${await plain.eval('return __suit.join();')}, loaded ${before} and ${files(plain)} times`);
-    reportLogs(plain, 'clothes: chosen later');
-    await plain.eval('localStorage.clear(); sessionStorage.clear();');
-    await plain.close();
   }
 
   // Changing tasks while either half of the settings is on its way cancels just that opening.

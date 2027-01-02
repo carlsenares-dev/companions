@@ -10,11 +10,9 @@ import { duelOn } from '../engine/duel.js';
 import { hooks } from '../engine/hooks.js';
 import { spotPoint } from '../engine/companion.js';
 import { FLOOR } from '../engine/world.js';
-import { rollFor } from './lib/rolls.mjs';
 
-// What is settled as a duel begins, with four wins: Byte comes to Bit, and the god ends it with its big attack or a blow; or the two do theirs together.
-const BIG = { pair: null, help: true, big: true }, BLOW = { ...BIG, big: false }, TWO = { pair: 'hits' };
-async function match({ pair = ['zeus', 'bit'], extras = ['byte'], wants = BIG, evil = null, at = [310, 1320], ends = true }, check) {
+const small = .5, god = .5001;          // (what is thrown as a duel begins: with four wins Byte helps Bit, and which of the two wins)
+async function match({ pair = ['zeus', 'bit'], extras = ['byte'], roll = god, evil = null, at = [310, 1320], ends = true }, check) {
   const ids = [...pair, ...extras], storage = new Map([['gods.wins', '4']]);
   const world = await live(ids, { storage, surfaces: [], alive: !!evil, options: { gatherings: 'never' } });
   try {
@@ -23,7 +21,6 @@ async function match({ pair = ['zeus', 'bit'], extras = ['byte'], wants = BIG, e
     await world.play(330);
     if (evil) world.me(evil).evil = { until: Infinity, chased: new Set(), calmDown() {} };
     const random = Math.random;
-    const roll = rollFor(wants, { wins: 4, god: pair.find(id => id !== 'bit') });
     Math.random = () => roll;
     try {
       world.runtime.commands.startDuel(A, B);
@@ -45,8 +42,8 @@ async function match({ pair = ['zeus', 'bit'], extras = ['byte'], wants = BIG, e
 const lit = me => me.tint && `${me.design.id} still has a tint`;
 for (const [name, options, when] of [
   ['struck by a god with a friend beside it', {}, D => D.ultra?.struck.size],
-  ['just hit by the friend that came', { wants: BLOW }, D => D.help?.hit],
-  ['in the attack of two', { pair: ['ares', 'bit'], wants: TWO }, D => D.ultra?.friend],
+  ['just hit by the friend that came', { roll: small }, D => D.help?.hit],
+  ['in the attack of two', { pair: ['ares', 'bit'], roll: small }, D => D.ultra?.friend],
 ]) test(`nobody keeps a light of the blow: ${name}`, async () => {
   for (const [who, how] of [[0, 'hand'], [1, 'hand'], [2, 'hand'], [0, 'off'], [1, 'off'], [2, 'run']]) await match(options, async ({ world, D, all, still, commands }) => {
     await world.until(() => when(D), 20000);
@@ -75,7 +72,7 @@ for (const [how, put] of Object.entries(elsewhere)) for (const clicked of [false
   for (const [name, options, when, wait] of [
     ['in the plain part', { extras: [], ends: false }, () => true, 1500],
     ['in a big attack', {}, D => D.ultra?.on, 3000],
-    ['in an attack of two', { pair: ['ares', 'bit'], wants: TWO }, D => D.ultra?.friend, 4500],
+    ['in an attack of two', { pair: ['ares', 'bit'], roll: small }, D => D.ultra?.friend, 4500],
   ]) for (let i = 0; i < 2 + (options.extras?.length ?? 1); i++) await match(options, async ({ world, D, all, still, commands }) => {
     await world.until(() => when(D), 20000);
     await world.play(wait);
@@ -182,14 +179,14 @@ test('an evil one that loses to a god goes down once, though a friend is there t
   });
 });
 
-test('Bit and Byte leave Aphrodite alone while Ares could come to her, and she wins', async () => {
-  for (const [near, could] of [[430, true], [null, false]]) await match({ pair: ['bit', 'aphrodite'], extras: near ? ['byte', 'ares'] : ['byte'], wants: TWO, at: [310, near] },
+test('Bit and Byte leave the last blow to one of them while Ares can come to Aphrodite, and he does', async () => {
+  for (const [near, comes] of [[430, true], [null, false]]) await match({ pair: ['bit', 'aphrodite'], extras: near ? ['byte', 'ares'] : ['byte'], roll: small, at: [310, near] },
     async ({ world, D, A, B, storage, still }) => {
       let two = false;
       world.runtime.on('drawn', () => { two ||= D.ultra?.friend === world.me('byte'); });
       await still();
-      assert.deepEqual([two, D.result.winner], could ? [false, B] : [true, A]);
-      assert.equal(storage.get('gods.wins'), could ? '5' : '0');
+      assert.deepEqual([two, !!D.help?.rescue, D.result.winner], comes ? [false, true, B] : [true, false, A]);
+      assert.equal(storage.get('gods.wins'), comes ? '4' : '0');
     });
 });
 
@@ -200,8 +197,8 @@ function drawn(runtime, me, as) {
 }
 for (const [name, options, winner] of [
   ['a god beats one with a friend', {}, 0],
-  ['a god beats one with a friend by a blow', { wants: BLOW }, 0],
-  ['the two beat a god together', { pair: ['ares', 'bit'], wants: TWO }, 1],
+  ['one beats a god with a friend', { roll: small }, 1],
+  ['the two beat a god together', { pair: ['ares', 'bit'], roll: small }, 1],
 ]) test(`${name}: both show their own way to win and to lose, once, and nobody waits long for it`, async () => {
   const took = [];
   for (const own of [false, true]) await match(options, async ({ world, D, A, B, H, still }) => {
