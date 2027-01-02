@@ -154,7 +154,7 @@ export const TIMES = {
   'pixelfight.squash': [590, 1700, 'g'],
   'playerfight.blocks': [770, 1410, 'g'],
   'playerfight.bow': [160, 660, 'g'],
-  'playerfight.box': [400, 4700, 'g'],
+  'playerfight.box': [510, 4460, 'g'],
   'playerfight.mace': [1010, 4820, 'g'],
   'playerfight.rod': [850, 1340, 'g'],
   'playerfight.sword': [740, 1180, 'n'],

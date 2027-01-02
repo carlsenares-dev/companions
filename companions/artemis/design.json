@@ -244,8 +244,7 @@
     "attack": "huntress",
     "travel": ["moonbeam", "deerchariot", "bound"],
     "sleep": "moonnap",
-    "idle": ["moonrise", "feeddeer", "bowstring", "newfletching"],
-    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
+    "idle": ["moonrise", "feeddeer", "bowstring"]
   },
   "skins": {
     "diana": {

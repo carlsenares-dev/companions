@@ -456,10 +456,10 @@
     "walk": "henwalk",
     "hop": "henflap",
     "travel": ["henflap", "flutter"],
-    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
+    "no": ["lean"],
     "attack": "henpeck",
     "sleep": "strawnap",
-    "idle": ["scratchcorn", "proudegg", "stillhead", "dustbath"]
+    "idle": ["scratchcorn", "proudegg", "stillhead"]
   },
   "skins": {
     "movie": {

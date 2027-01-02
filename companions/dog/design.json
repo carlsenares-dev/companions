@@ -230,10 +230,10 @@
   "moves": {
     "walk": "happytrot",
     "travel": ["zoomies", "earflap"],
-    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
+    "no": ["lean"],
     "attack": "barkoff",
     "sleep": "dreamrun",
-    "idle": ["fetchball", "headtilt", "sitdown", "chinonball"],
+    "idle": ["fetchball", "headtilt", "sitdown"],
     "weather": ["snowplough"],
     "pointer": "fetchball"
   },

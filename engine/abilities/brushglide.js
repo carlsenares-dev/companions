@@ -1,10 +1,9 @@
 import { animate, easeOut, env, lerp } from '../core.js';
-import { sprite } from '../pixels.js';
+import { sprite, blit } from '../pixels.js';
 import { props } from '../stage.js';
 import { bodyPoint } from './snooze.js';
 import { asDrawn, lookAs } from './insultscroll.js';
 import { STREAM, flick } from './scurry.js';
-import { drawTurned } from './weapons.js';
 import { letDown } from './letdown.js';
 
 // The long hairs fan forward over the short fur of the tail.
@@ -17,8 +16,6 @@ TTTTTTTTTtttTHH
 TTTTTTttt...tTH
 TTTttt........H
 `, { H: '@H', T: '@T', t: '@t' }, -1, -11);
-const fans = [];                                     // as far as it is spread: made once for each width
-const fanOf = spread => fans[spread] ??= fringe.filter(([c]) => c < spread);
 
 export default {
   label: 'Tail glide',
@@ -33,7 +30,7 @@ export default {
       ctx.translate(Math.round(q.x), Math.round(q.y));
       ctx.rotate(me.rot); ctx.scale(me.face, 1);
       ctx.rotate(p.tail - 0.48);
-      drawTurned(fanOf(spread), me.s / 2, me.s / 2, me.s, 0, me.look, now);   // (in one piece: square by square its seams would show)
+      blit(fringe.filter(([c]) => c < spread), 0, 0, me.s, now, me.look);
       ctx.restore();
     } };
     return letDown(spot, g, from, {

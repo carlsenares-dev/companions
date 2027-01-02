@@ -2132,8 +2132,6 @@ const DOWN = [
     'ahuizotl chicken-hut fox hedgehog recycle-bin goldfish humpty-dumpty panda gopher'],
 ];
 
-const wayDown = design => ownTravel(design).find(name => ability(name)?.down);
-
 // Cupid as his love arrows show him: without his big attack, which has strips of its own.
 const onlyArrows = cupid => ({ ...cupid, fight: { ...cupid.fight, ultra: undefined } });
 
@@ -2366,7 +2364,7 @@ const STRIPS = [
   ...DOWN.map(([id, title, about, who]) => ({
     id: 'down-' + id, title: 'Ways down: ' + title, about, cast: who.split(' '), S: 2, w: 84, h: 116, frames: 14, start: [0, 18], blocks: [[2, 26, 78]],
     rows: ds => Object.values(ds).map(design => ({ design, label: design.name })),
-    run: (g, w) => travelTo(floorSpot(60, w), g, wayDown(g.me.design)),
+    run: (g, w) => travelTo(floorSpot(60, w), g, g.me.design.moves.travel.find(name => ability(name).down)),
   })),
   { id: 'player-calm', title: 'Player skins at rest', S: 3, w: 80, h: 66, frames: 10, start: [0, 29], blocks: [[0, 58, 34]], cast: ['bit'],
     about: 'A slow greeting, a figure that blinks, things found in pockets, a gift, cake and a suit to try on. They cross a short gap crouched and land in a little pool.',
@@ -2706,6 +2704,14 @@ const STRIPS = [
     about: 'The hook goes round over its head and off it flies. One pull, and the other one stands right in front of it, for as long as it takes to blink. Somebody much heavier stays where they are, and then it is the rod that pulls. With nothing on the hook it falls on its bottom, and the hook comes back and lands on its own head.',
     rows: ds => [weaponRow('rod', 'keeper', 'caught', ds.clawd, 78), weaponRow('rod', 'knight', 'somebody heavy', ds.docker, 78), weaponRow('rod', 'gardener', 'nothing on it', ds.duck, 74, { fate: 'out' }),
       weaponRow('rod', 'knight', 'a cushion on it', testDesign('gardener'), 76, { fate: 'out', way: 'block' })] },
+  { ...WEAPON, id: 'player-net', title: 'Player skins: the stretchy net', S: 3, w: 104, h: 66, frames: 40, start: ['floor', 26], cast: ['clawd', 'duck', 'docker'],
+    about: 'A net of elastic cord in its own colors flies out of a hoop and round the other one, and its buttons hold it to the ground. Whoever is in it gets as far as the cords let them and no further, and back they fly, right into the hoop: from this side, from the other side, and straight up. Down again with all the cords have, most of the buttons jump off, and the last one hits the skin on the head.',
+    rows: ds => [weaponRow('box', 'gardener', 'caught', ds.clawd, 54), weaponRow('box', 'keeper', 'caught', ds.duck, 54), weaponRow('box', 'knight', 'caught', ds.docker, 56),
+      weaponRow('box', 'keeper', 'past it', testDesign('gardener'), 54, { fate: 'out' }), { ...weaponRow('box', 'gardener', 'a bug', null, 0, { pest: 'bug' }), with: [] }],
+    run: (g, w, others) => (g.me.shows.pest ? acts.pestFight(g, g.me.anchor, g.me.shows.pest, playerfight.moves.find(m => m.id === 'box').move.attack) : WEAPON.run(g, w, others)) },
+  { ...WEAPON, id: 'player-net-low', title: 'Player skins: the stretchy net with little room', S: 3, w: 104, h: 24, frames: 40, start: ['floor', 26], cast: ['clawd', 'docker'],
+    about: 'Close under the top of the screen it goes low under the one in the net, which flies over it, and the last blow sends that one off to the side: both stay in the picture.',
+    rows: ds => [weaponRow('box', 'gardener', 'Clawd', ds.clawd, 54), weaponRow('box', 'knight', 'a wide one', ds.docker, 56)] },
   { ...WEAPON, id: 'player-blocks', title: 'Player skins: cushions in a fight', w: 88, h: 100, start: ['floor', 30], cast: ['clawd', 'terminal', 'duck'],
     about: 'Three cushions under its own feet, and down it comes from up there, sitting on the biggest of all. Beside the other one that throws it off again, right back into its own tower. And in the last moment before a blow it holds two of them up, or one over its head: there it lands, and feathers fly.',
     rows: ds => [weaponRow('blocks', 'gardener', 'on top', ds.clawd, 54), weaponRow('blocks', 'keeper', 'past it', ds.duck, 54, { fate: 'out' }),
@@ -4670,14 +4676,12 @@ const motionStrip = {
   start: ['floor', 15], run: g => wait(2600, g),
 };
 
-// A row for each of its own ways to travel that the up and down rows don't show (Ares's leap). A second way down that is on one
-// of the sheets of ways down (DOWN), with more room and more pictures, has none here.
+// A row for each of its own ways to travel that the up and down rows don't show (Ares's leap).
 function moreTravelStrips(design) {
   const me = makeCompanion(design, 1), shown = new Set([preferredWay(me, 'up'), preferredWay(me, 'down')]);
-  if (DOWN.some(([, , , who]) => who.split(' ').includes(design.id))) shown.add(wayDown(design));
-  return ownTravel(design).filter(way => !shown.has(way) && ability(way)?.travel).map(way => ({
-    ...(ability(way).down ? TRAVEL_DOWN : TRAVEL_UP), id: `travel-own-${way}`, own: true, title: ability(way).label, about: 'One more way of its own to get somewhere far.',
-    run: (g, w) => travelTo(ability(way).down ? floorSpot(44, w) : blockSpot(0, 33, w), g, way),
+  return ownTravel(design).filter(way => !shown.has(way) && ability(way)?.travel && !ability(way).down).map(way => ({
+    ...TRAVEL_UP, id: `travel-own-${way}`, own: true, title: ability(way).label, about: 'One more way of its own to get somewhere far.',
+    run: (g, w) => travelTo(blockSpot(0, 33, w), g, way),
   }));
 }
 
@@ -4855,12 +4859,6 @@ async function kobanProof() {
   return sheet;
 }
 
-// A strip's companions in the order of companions/index.json, as the whole gallery has them (who isn't in it yet comes last).
-async function castInOrder(ids) {
-  const order = await (await fetch(new URL('../../companions/index.json', import.meta.url))).json(), at = id => (order.indexOf(id) + 1 || order.length + 1);
-  return loadDesigns([...ids].sort((a, b) => at(a) - at(b)));
-}
-
 export async function buildPreviewSheets(ids, onProgress = () => {}, attacks = null) {
   const strips = [...STRIPS, danceMadeStrip, ...momentStrips, fightMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
   const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-glass': snowGlassSheet, 'snow-at-you': snowAtYouSheet, 'snow-play': snowPlaySheet, 'snow-shown': snowShownSheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
@@ -4869,7 +4867,7 @@ export async function buildPreviewSheets(ids, onProgress = () => {}, attacks = n
   const add = async make => { const s = await make(); sheets.push(s); await onProgress(s); };
   for (const id of ids) if (shared[id]) await add(async () => shared[id](await loadDesigns()));
   for (const strip of strips) {
-    const ds = strip.cast ? await (strip.cast === 'all' ? loadDesigns() : castInOrder(strip.cast)) : plain(await loadDesigns(Object.keys(REFERENCE)));
+    const ds = strip.cast ? await loadDesigns(strip.cast === 'all' ? null : strip.cast) : plain(await loadDesigns(Object.keys(REFERENCE)));
     if (attacks && strip.id === 'duel-attacks') await add(() => selectedAttacks(strip, ds, attacks));
     else await add(() => stripSheet(strip, ds, `${strip.id}.png`));
   }
@@ -4884,7 +4882,7 @@ export async function buildPreviewSheets(ids, onProgress = () => {}, attacks = n
     await add(async () => ({ ...await movesSheet(design), file: `${design.id}/moves.png` }));
     for (const id of ['walk', 'sleep']) await add(async () => stripSheet(zoomed(STRIPS.find(s => s.id === id), zoomFor(design)), one, `${design.id}/${id}.png`));
     for (const strip of STRIPS.filter(s => s.previewFor === design.id)) {
-      await add(async () => stripSheet(strip, await castInOrder(strip.cast), `${design.id}/${strip.id}.png`));
+      await add(async () => stripSheet(strip, await loadDesigns(strip.cast), `${design.id}/${strip.id}.png`));
     }
     if (design.id === 'lucky-cat') await add(kobanProof);
   }
