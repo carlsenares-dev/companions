@@ -1,0 +1,387 @@
+{
+ "id": "puss-in-boots",
+ "name": "Puss in Boots",
+ "group": "Classics",
+ "kind": "cat in boots",
+ "about": "Perrault's cat. He owns nothing but his boots, and talks as if he owned the screen. He names friends Marquis of Carabas, puts up signs with a crown on them, and asks an ogre the one question no ogre should answer. His boots walk a little ahead of him. He comes after, and says that was the plan.",
+ "body": {
+  "kind": "art",
+  "fit": "careful",
+  "art": [
+   "...PPPPP.......",
+   "..PqPPPPHH..F..",
+   ".PPQFQPHHHHFF..",
+   ".PQFFOOOOOFpF..",
+   "HHFpFhhhhhFpFHH",
+   "..FFFFFFFFFFF..",
+   "..FFFFFFFFFFF..",
+   "..FFFFFWFFFFF..",
+   "..WWFFWWWFFWW..",
+   "..FWWWWnWWWWF..",
+   "...WWWWmmWWW...",
+   "....FWWWWWF....",
+   "....BBBGBBB...."
+  ],
+  "palette": {
+   "F": "#544E62",
+   "f": "#3B3747",
+   "W": "#FBF5EA",
+   "w": "#D9CCC0",
+   "p": "#E88FA0",
+   "n": "#E8798B",
+   "m": "#6E6478",
+   "k": "#262230",
+   "R": "#DF3F3C",
+   "r": "#A62634",
+   "L": "#F4705F",
+   "D": "#C03138",
+   "d": "#8A1E2D",
+   "H": "#33589A",
+   "h": "#22406F",
+   "O": "#F8C642",
+   "P": "#E5463C",
+   "Q": "#A32433",
+   "q": "#F4826A",
+   "B": "#9A6234",
+   "b": "#6E4223",
+   "G": "#F8C642"
+  },
+  "main": "R",
+  "tones": {"R": 0, "L": 0.1, "r": -0.14, "D": -0.07, "d": -0.2, "H": -0.07, "h": -0.17, "P": 0.05, "Q": -0.12, "q": 0.15},
+  "paint": [
+   "R",
+   "r",
+   "L",
+   "D",
+   "d",
+   "H",
+   "h",
+   "P",
+   "Q",
+   "q"
+  ],
+  "eyes": {"style": "bead", "at": [[4, 6], [9, 6]], "w": 2, "h": 3, "iris": "#D7E356", "white": "#FFFFFF", "lid": "@k"},
+  "arms": {"style": "block", "row": 11, "at": 4, "width": 2, "length": 3, "sleeve": 2, "art": ["FF", "FF", "WW"]},
+  "legs": {
+   "style": "block",
+   "cols": [2, 8],
+   "width": 5,
+   "length": 4,
+   "art": ["LLLLL", ".RRr.", ".RRr.", "RRRRr"],
+   "sideArt": [["DDDDD", ".DDd.", ".DDd.", ".DDDD"], ["LLLLL", ".RRr.", ".RRr.", ".RRRR"]]
+  },
+  "head": {"cols": [2, 12], "top": 5},
+  "hat": {"letters": ["H", "h", "O", "P", "Q", "q"], "head": {"cols": [2, 12], "top": 5}},
+  "dress": [
+   "F",
+   "f",
+   "W",
+   "w",
+   "m",
+   "p",
+   "n",
+   "B",
+   "b",
+   "G"
+  ],
+  "clothesRow": 11,
+  "mouths": [[7, 10]],
+  "nose": [7, 9],
+  "behind": [[12, 7, ["..WW", "..FF", "..FF", "..FF", ".FF.", "FF.."]]],
+  "variants": {
+   "bare": {
+    "art": [
+     "...............",
+     "..F.........F..",
+     "..FFF......FF..",
+     "..FFF.....FpF..",
+     "..FpF.....FpF..",
+     "..FFFFFFFFFFF..",
+     "..FFFFFFFFFFF..",
+     "..FFFFFWFFFFF..",
+     "..WWFFWWWFFWW..",
+     "..FWWWWnWWWWF..",
+     "...WWWWmmWWW...",
+     "....FWWWWWF....",
+     "....BBBGBBB...."
+    ]
+   },
+   "unshod": {
+    "art": [
+     "...PPPPP.......",
+     "..PqPPPPHH..F..",
+     ".PPQFQPHHHHFF..",
+     ".PQFFOOOOOFpF..",
+     "HHFpFhhhhhFpFHH",
+     "..FFFFFFFFFFF..",
+     "..FFFFFFFFFFF..",
+     "..FFFFFWFFFFF..",
+     "..WWFFWWWFFWW..",
+     "..FWWWWnWWWWF..",
+     "...WWWWmmWWW...",
+     "....FWWWWWF....",
+     "....BBBGBBB....",
+     "....FF...FF....",
+     "....WW...WW...."
+    ]
+   },
+   "sit": {
+    "art": [
+     "...PPPPP.......",
+     "..PqPPPPHH..F..",
+     ".PPQFQPHHHHFF..",
+     ".PQFFOOOOOFpF..",
+     "HHFpFhhhhhFpFHH",
+     "..FFFFFFFFFFF..",
+     "..FFFFFFFFFFF..",
+     "..FFFFFWFFFFF..",
+     "..WWFFWWWFFWW..",
+     "..FWWWWnWWWWF..",
+     "...WWWWmmWWW...",
+     "....FWWWWWF....",
+     "..FFFBBGBBFFF..",
+     ".FFFFFFFFFFFFF.",
+     ".FWWWF...FWWWF.",
+     ".FpWpF...FpWpF."
+    ],
+    "arms": false,
+    "behind": [[-2, 9, ["WW..", "FF..", "FF..", "FF..", ".FFF", "..FF"]]]
+   },
+   "sitbare": {
+    "art": [
+     "...............",
+     "..F.........F..",
+     "..FFF......FF..",
+     "..FFF.....FpF..",
+     "..FpF.....FpF..",
+     "..FFFFFFFFFFF..",
+     "..FFFFFFFFFFF..",
+     "..FFFFFWFFFFF..",
+     "..WWFFWWWFFWW..",
+     "..FWWWWnWWWWF..",
+     "...WWWWmmWWW...",
+     "....FWWWWWF....",
+     "..FFFBBGBBFFF..",
+     ".FFFFFFFFFFFFF.",
+     ".FWWWF...FWWWF.",
+     ".FpWpF...FpWpF."
+    ],
+    "arms": false,
+    "behind": [[-2, 9, ["WW..", "FF..", "FF..", "FF..", ".FFF", "..FF"]]]
+   },
+   "toes": {
+    "art": [
+     "...PPPPP.......",
+     "..PqPPPPHH..F..",
+     ".PPQFQPHHHHFF..",
+     ".PQFFOOOOOFpF..",
+     "HHFpFhhhhhFpFHH",
+     "..FFFFFFFFFFF..",
+     "..FFFFFFFFFFF..",
+     "..FFFFFWFFFFF..",
+     "..WWFFWWWFFWW..",
+     "..FWWWWnWWWWF..",
+     "...WWWWmmWWW...",
+     "....FWWWWWF....",
+     "..FFFBBGBBFFF..",
+     "FWFWFFFFFFFWFWF",
+     "FWWWFF...FFWWWF",
+     ".pWpF.....FpWp."
+    ],
+    "arms": false,
+    "behind": [[-2, 9, ["WW..", "FF..", "FF..", "FF..", ".FFF", "..FF"]]]
+   },
+   "nap": {
+    "art": [
+     "...PPPPP..........",
+     "..PqPPPPHH..F.....",
+     ".PPQFQPHHHHFF.....",
+     ".PQFFOOOOOFpF.....",
+     "HHFpFhhhhhFpFHH...",
+     "..FFFFFFFFFFF.....",
+     "..FFFFFFFFFFF.....",
+     "..FFFFFWFFFFF.....",
+     "..WWFFWWWFFWW.....",
+     "..FWWWWnWWWWF.....",
+     ".LLWWLLLLLWWLL....",
+     ".LLWWLLLLLWWLL....",
+     "..RRRRRRRRRRr.....",
+     "..RRRRRRRRRRr.....",
+     "..RRRRRRRRRRRRr...",
+     "..RRRRRRRRRRRRRRr.",
+     "..RRRRRRRRRRRRRRRr",
+     "..rrrr..rrrrrrrrrr"
+    ],
+    "arms": false,
+    "behind": []
+   }
+  },
+  "side": {
+   "art": [
+    "..PPPP.........",
+    ".PPqPPPHH......",
+    "PPQ.QPHHHH.F...",
+    "PQ.HOOOOOOFFF..",
+    "..HHhhhhhhFpFHH",
+    "...FFFFFFFFFF..",
+    "..FFFFFFFFFFF..",
+    "..FFFFFFFFFFF..",
+    "..FFFFFFFWWWWn.",
+    "..FFFFFFWWWWm..",
+    "....FFFWWWmm...",
+    "....FFFFWW.....",
+    "....BBBBGB....."
+   ],
+   "eyes": [[9, 6]],
+   "legs": [2, 6],
+   "armCol": 6,
+   "back": {"col": 3, "rows": [10, 12]},
+   "head": {"cols": [2, 12], "top": 5},
+   "nose": [13, 8],
+   "mouths": [[12, 9]],
+   "tail": {"at": [3, 11.5], "art": ["FF", "FF", "FF", "FF", "FF", "FF"], "angle": 90, "tip": {"angle": 90, "art": ["FF", "FF", "FF", "FF", "WW"]}},
+   "variants": {
+    "bare": {
+     "art": [
+      "...............",
+      "...............",
+      "...........F...",
+      "..........FFF..",
+      "..........FpF..",
+      "...FFFFFFFFFF..",
+      "..FFFFFFFFFFF..",
+      "..FFFFFFFFFFF..",
+      "..FFFFFFFWWWWn.",
+      "..FFFFFFWWWWm..",
+      "....FFFWWWmm...",
+      "....FFFFWW.....",
+      "....BBBBGB....."
+     ]
+    },
+    "unshod": {
+     "art": [
+      "..PPPP.........",
+      ".PPqPPPHH......",
+      "PPQ.QPHHHH.F...",
+      "PQ.HOOOOOOFFF..",
+      "..HHhhhhhhFpFHH",
+      "...FFFFFFFFFF..",
+      "..FFFFFFFFFFF..",
+      "..FFFFFFFFFFF..",
+      "..FFFFFFFWWWWn.",
+      "..FFFFFFWWWWm..",
+      "....FFFWWWmm...",
+      "....FFFFWW.....",
+      "....BBBBGB.....",
+      "....fF..FF.....",
+      "....wWW.WWW...."
+     ]
+    }
+   }
+  }
+ },
+ "moves": {
+  "no": ["lounge", "lean", "sunglasses", "chair", "think"],
+  "walk": "bootsahead",
+  "travel": ["bootsfirst"],
+  "attack": "bagtrap",
+  "sleep": "bootnap",
+  "idle": ["carabas", "ogremouse", "claimsit", "bootshine"]
+ },
+ "outfits": ["head", "body"],
+ "wardrobe": {
+  "suit": true,
+  "hoodie": true,
+  "cape": {
+   "front": {
+    "behind": [
+     -3,
+     -1,
+     [
+      "..oo.........oo..",
+      "..oiiiiiiiiiiio..",
+      "..oiiiiiiiiiiio..",
+      ".ooiiiiiiiiiiioo.",
+      ".ooiiiiiiiiiiioo.",
+      "oooiiiiiiiiiiiooo",
+      "oooiiiiiiiiiiiooo"
+     ]
+    ],
+    "on": ["oo......goo", "..........."]
+   },
+   "side": {"behind": [-2, 0, ["...oiii", "..ooiii", "..ooiii", ".oooiii", ".oooiii", "ooooiii"]], "on": ["..og........", "............"]}
+  },
+  "armor": true,
+  "scarf": true,
+  "chain": true
+ },
+ "skins": {
+  "miller": {
+   "label": "Miller's cat",
+   "colors": {
+    "F": "#D8C7A8",
+    "f": "#B7A482",
+    "W": "#FFFDF7",
+    "w": "#E4DACA",
+    "m": "#9A8868",
+    "k": "#6E5E48",
+    "R": "#A9713F",
+    "r": "#74491F",
+    "L": "#CB9660",
+    "D": "#8D5B30",
+    "d": "#5E3A18",
+    "H": "#8C9DB3",
+    "h": "#687991",
+    "O": "#8A5A2E",
+    "P": "#E2B64C",
+    "Q": "#AF7F26",
+    "q": "#F7DE95"
+   },
+   "eyes": {"iris": "#5D7F3A"}
+  },
+  "lord": {
+   "label": "Great lord",
+   "colors": {
+    "F": "#D3C5E0",
+    "f": "#AE9FC2",
+    "W": "#FFFFFF",
+    "w": "#E3DCEA",
+    "m": "#A79BB5",
+    "k": "#6E5F80",
+    "R": "#F0B93A",
+    "r": "#B47A18",
+    "L": "#FFE08A",
+    "D": "#D09A28",
+    "d": "#96630F",
+    "H": "#6B3FA0",
+    "h": "#4A2875",
+    "O": "#FFD65C",
+    "P": "#FFCF4A",
+    "Q": "#C98A1E",
+    "q": "#FFF1B8",
+    "B": "#6B3FA0",
+    "G": "#FFD65C"
+   },
+   "eyes": {"iris": "#4C8FE0"}
+  },
+  "peacock": {
+   "label": "Peacock",
+   "colors": {
+    "F": "#2F4A63",
+    "f": "#213549",
+    "R": "#1FA39A",
+    "r": "#12696B",
+    "L": "#5FD6C2",
+    "D": "#178A86",
+    "d": "#0E5558",
+    "H": "#2456B8",
+    "h": "#183B85",
+    "O": "#F2C84B",
+    "P": "#3DBB6B",
+    "Q": "#1C7A5A",
+    "q": "#FFD24A"
+   },
+   "eyes": {"iris": "#FFC93C"}
+  }
+ }
+}

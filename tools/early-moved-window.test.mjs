@@ -51,9 +51,10 @@ const MOVES = {
   'lucky-cat': ['kobancall', 'kobanrepair', 'kobanroll', 'kobanslide'],
   'robin-hood': ['robinbush', 'robingold', 'robinrope', 'robinshare', 'robinshots'],
   'red-hood': ['baddisguise', 'bigeyes', 'wolfgulp', 'wolfride'],
+  'puss-in-boots': ['bagtrap', 'bootsfirst', 'bootshine', 'carabas', 'claimsit', 'ogremouse'],
 };
 // Those that also have a way of going with a friend.
-const TOGETHER = ['allmad', 'attachment', 'bigeyes', 'dinnerserved', 'fallin', 'fibs', 'filefriend', 'footprints', 'foxscarf', 'framed', 'goodasnew', 'greatfall', 'handalong', 'herald', 'jarscream', 'kobancall',
+const TOGETHER = ['allmad', 'attachment', 'bigeyes', 'carabas', 'dinnerserved', 'fallin', 'fibs', 'filefriend', 'footprints', 'foxscarf', 'framed', 'goodasnew', 'greatfall', 'handalong', 'herald', 'jarscream', 'kobancall',
   'landahoy', 'learnswords', 'littlehelpers', 'mayi', 'minefield', 'monapaints', 'monastill', 'monastolen', 'multicursor', 'newrole', 'nextdoor', 'nightmusic', 'nobodyatall', 'noglass', 'notaask', 'oldonecall',
   'oldonetap', 'paysextra', 'pipette', 'remotecontrol', 'robinshare', 'sharedbuds', 'silentscream', 'stopwatch', 'straighten', 'violin', 'walnut', 'wireseat'];
 // What a move puts down on the window, or holds there: its kind.
