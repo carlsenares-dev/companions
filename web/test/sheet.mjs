@@ -532,16 +532,6 @@ const CHECKS = {
     await page.openSheet();
     check(await page.see("return !$('.sheet-loading') && $$('.sheet-close').length === 1 && $$('.companions-menu').length === 1;"), 'again: the next opening tries again, and the menu is there once');
     await page.close();
-    // One of their files is enough for that, and it is the only one that the next opening asks for.
-    const torn = await open({ blocked: ['*/designs-1-*'] });
-    await torn.press('.opener');
-    const said = await torn.seen("$('.sheet-loading')?.textContent === 'The companions could not be loaded.'", 8000), before = torn.requests.length;
-    await torn.press('.sheet-close');
-    await torn.send('Network.setBlockedURLs', { urls: [] });
-    await torn.openSheet();
-    const since = torn.requests.slice(before).filter(url => url.includes('/designs-')).map(url => url.split('/').at(-1));
-    check(said && since.length === 1 && since[0].startsWith('designs-1-'), 'again: with one file of the designs missing the sheet says so too, and the next opening brings just that one', { said, since });
-    await torn.close();
     // Where the page's policy lets neither a request nor a picture through, the moves stand with their names, and all else is as ever.
     const none = await open({ from: strict });
     await none.openSheet();

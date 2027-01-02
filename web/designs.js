@@ -1,9 +1,8 @@
 // Where the companions come from: `catalog()` lists every one (for menus), `load(ids, { moves })`
 // brings their designs, and with `moves` the abilities they use (the runtime's load option,
 // runtime/README.md). Unbundled (from a static server) everything is fetched from companions/ and
-// engine/abilities/. The release build replaces this module with one that loads files from next to
-// the script, only when they're needed: each companion's own, or the few with the designs of those
-// asked for (build.mjs).
+// engine/abilities/. The release build replaces this module with one that loads each companion's
+// own file from next to the script, only when it's needed (build.mjs).
 import { loadEveryone } from '../engine/designs.js';
 import { loadAbilities } from '../engine/abilities.js';
 
