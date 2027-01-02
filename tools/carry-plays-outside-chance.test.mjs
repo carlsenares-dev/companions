@@ -3,7 +3,6 @@
 // each square of each picture is (lib/carry-outside.mjs), and after every step each square that is different has to be one of the companion's.
 // One thing is allowed now and then, a known limit (maker/README.md): in a picture somebody changed by hand a stroke is on other squares of the companion
 // than it should be. Never on what somebody colored, never in a picture as it was begun, and not more often than one day in RARE.
-// Which of ours a day is about goes by its number and their names (winners in lib/strokes.mjs): a new companion changes only the days it wins.
 //   node --test tools/carry-plays-outside-chance.test.mjs                     some days: about a minute
 //   node tools/carry-plays-outside-chance.test.mjs 300 2000                   from this one on, so many (or CARRY_FROM and CARRY_DAYS)
 //   CARRY_DAY=317 node --test ...                                             that one alone (or 317,402; also as an argument), and it says what is done in it
@@ -17,7 +16,7 @@ import { addSkin, fill, move, paint, resize, viewOf } from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { anyWalker } from './lib/drawn-sources.mjs';
 import { coloredFor } from './lib/made-skins.mjs';
-import { everybody, strokesOn, winners } from './lib/strokes.mjs';
+import { everybody, strokesOn } from './lib/strokes.mjs';
 
 const [first, many] = process.argv.slice(2), ONE = process.env.CARRY_DAY ?? (first?.includes(',') ? first : undefined), DAYS = Number(many ?? process.env.CARRY_DAYS) || 200, FROM = Number(first ?? process.env.CARRY_FROM ?? 0);
 const days = ONE ? ONE.split(',').map(Number) : Array.from({ length: DAYS }, (_, i) => FROM + i);
@@ -78,7 +77,7 @@ function movedAs(i, was, now, to) {
 
 const sum = { answers: 0, carried: 0, squares: 0, missing: 0, silent: 0, asked: 0, other: 0 }, quiet = [], elsewhere = [], RARE = 250;
 function live(day) {
-  const q = chances(day), { whole, one, chance } = q, words = [], [name, get] = chance(0.12) ? (n => [`any one, ${n}`, () => anyWalker(n)])(whole(0, 5000)) : chance(0.2) ? (who => [who, () => person(who)])(one(PEOPLE)) : winners(all, `day ${day}`)[0];
+  const q = chances(day), { whole, one, chance } = q, words = [], [name, get] = chance(0.12) ? (n => [`any one, ${n}`, () => anyWalker(n)])(whole(0, 5000)) : chance(0.2) ? (who => [who, () => person(who)])(one(PEOPLE)) : one(all);
   words.push(name);
   let source = get();
   if (!source || !build(source, { name: 'Pebble' }).design) return null;

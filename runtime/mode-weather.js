@@ -1,8 +1,8 @@
 // Only hosts with a weather slot and a screen mode can opt in. Keep the
 // clock local even when several screens share the same saved times.
 import { cast } from '../engine/companion.js';
-import { modeOf, screenMode } from '../engine/modes.js';
-import { row } from '../engine/mode-rules.js';
+import { modeOf } from '../engine/modes.js';
+import { MODES } from '../engine/mode-rules.js';
 import { doing } from '../engine/records.js';
 import { props } from '../engine/stage.js';
 
@@ -27,13 +27,10 @@ function pause(stop) {
 export function modeWeather({ saved, options, inForce, snowsUntil, snowsAlways, snowedBetween, times, stop }) {
   let mode = modeOf();
   const fieldOf = inMode => (inMode === 'ambient' ? 'calm' : 'kind');
-  // By the switch of that mode: its own, where what a person changed about the modes counts. Else there is one for Ambient and one for
-  // the others.
+  // By the switch of that mode.
   function isOn(edit, inMode = mode) {
-    const verdict = !import.meta.companionsEmbed && screenMode.verdict;
-    if (verdict) return verdict.isOn(inMode, 'snow');
     const field = fieldOf(inMode), value = edit?.[field] ?? saved[field];
-    return value === 'snow' || (!value && row(inMode).may.snow);
+    return value === 'snow' || (!value && Boolean(MODES[inMode].snow));
   }
   // Somebody wanted snow in that mode all the same, for once: as saved (`once`), for the shower that was asked for last, until the
   // snow is stopped. Whoever writes it there takes it away when that shower has melted or its mode is left (README.md, Weather).
@@ -54,7 +51,7 @@ export function modeWeather({ saved, options, inForce, snowsUntil, snowsAlways, 
   function apply(now) {
     now.kind = kind();
     if (now.kind === 'snow' && !isOn()) now.often = 'never';      // (by itself: only what was asked for)
-    else if (!saved.often && (row(mode).may.snow || !import.meta.companionsEmbed && screenMode.verdict)) now.often = row(mode).clocks.snow;
+    else if (!saved.often && MODES[mode].snow) now.often = MODES[mode].snow;
     if (retired === now.started) {
       now.started = restart;
       now.more = 0;
@@ -87,23 +84,14 @@ export function modeWeather({ saved, options, inForce, snowsUntil, snowsAlways, 
   return {
     kind, apply,
     pause: () => pause(stop),
-    // Another mode on the screen, or (`change`) the same one with its switches changed: what falls by a switch that is off now ends, and by
-    // one that is on now none of what fell before comes again. Answers whether there was anything to do.
-    mode(next, wall, change) {
-      const old = inForce(wall), was = isOn();
-      // (What was asked for in the mode that is left ends with it, also where the new one has snow.)
-      const wasOnce = !import.meta.companionsEmbed && screenMode.verdict && next !== mode && on && !was;
+    mode(next, wall) {
+      const old = inForce(wall);
       mode = next;
-      change?.();
-      if (change && isOn() === was) return false;
       if (on && kind() === 'off') {
         const end = snowsUntil(wall, old.often, old.started, old.ended);
         if (end < Infinity) until = Math.max(until, end);
-      } else if ((!on || wasOnce) && kind() === 'snow') resume(wall);
-      return true;
+      } else if (!on && kind() === 'snow') resume(wall);
     },
-    // Before the first picture there is nothing to end, and what falls already is to be seen.
-    begin(change) { change(); on = kind() === 'snow'; },
     update(wall, edit, present, received) {
       const was = on;
       on = kind() === 'snow';

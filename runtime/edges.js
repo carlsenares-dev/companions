@@ -5,7 +5,7 @@
 // the side, from above it falls and opens its parachute, from below it jumps up onto the floor.
 import { doing } from '../engine/records.js';
 import { modeOf } from '../engine/modes.js';
-import { louder, row } from '../engine/mode-rules.js';
+import { louder } from '../engine/mode-rules.js';
 import { trips } from '../engine/mode-trips.js';
 import { spotPoint } from '../engine/companion.js';
 import { env, clamp, rand, still, Cancelled } from '../engine/core.js';
@@ -23,7 +23,7 @@ const outside = me => (Math.max(me.shapes.normal.bw, me.shapes.side.bw) / 2 + 2)
 // A spot just past an edge, for the ways of travel that go to a spot.
 const past = (x, y) => ({ ledge: { id: 'edge:past', kind: 'edge', ownerId: null, weight: 0, geom: () => ({ x1: x - 1, x2: x + 1, y }) }, dx: 1, rest: 'stand' });
 // Its own way of travelling, if it has one it may use (a flier's flight).
-const ownWay = (me, ok = () => true) => readyTravel(me.design).find(w => can(me, w, true) && ability(w)?.travel && ok(ability(w)));
+const ownWay = (me, ok = () => true) => readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel && ok(ability(w)));
 
 function floorSpot(me, x) {
   const f = FLOOR.geom(), s = me.s;
@@ -55,14 +55,11 @@ export async function leaveSide(g, side) {
   me.alpha = 0;
 }
 
-// Whether it wanders off to another screen by itself, as its mode has it.
-const wanders = me => row(modeOf(me)).travel.leaves;
-
 // A monitor crossing is optional. A visitor leaving after a show still
 // uses leaveSide directly, without borrowing the monitor's decision.
 export function planExit(me, side, away) {
   if (import.meta.companionsModes === false || !modeOf(me)) return {};
-  if (!wanders(me)) return null;
+  if (modeOf(me) === 'ambient') return null;
   if (away) return { size: 'small' };
   if (!me.anchor || me.inLeap || me.moving) return null;
   const top = side === 'top', bottom = side === 'bottom', right = side === 'right';
@@ -93,14 +90,14 @@ export function planExit(me, side, away) {
 
 async function cross(g, plan) {
   const { me } = g, { spot, approach, leg, goal, valid } = plan;
-  if (!valid() || !wanders(me)) throw new Cancelled();
+  if (!valid() || modeOf(me) === 'ambient') throw new Cancelled();
   if (spot) {
     Object.assign(doing(me), { approach, valid });
     if (await travelTo(spot, g, approach.way, false, 'crossing') !== 'there') throw new Cancelled();
     still(g);
     if (me.anchor?.ledge !== FLOOR || Math.abs(me.anchor.dx - spot.dx) > 2 * env.unit) throw new Cancelled();
   }
-  if (!valid() || !wanders(me)) throw new Cancelled();
+  if (!valid() || modeOf(me) === 'ambient') throw new Cancelled();
   const { way } = leg;
   const actual = trips.edgeLeg(me, goal, way);
   if (!actual || louder(actual.size, leg.size)) throw new Cancelled();
@@ -113,7 +110,7 @@ async function cross(g, plan) {
   } else await ownTrip(way, goal, g);
   still(g);
   const end = spotPoint(me, goal);
-  if (!valid() || !wanders(me) || Math.hypot(me.x - end.x, me.y - end.y) > 2 * env.unit) throw new Cancelled();
+  if (!valid() || modeOf(me) === 'ambient' || Math.hypot(me.x - end.x, me.y - end.y) > 2 * env.unit) throw new Cancelled();
   me.alpha = 0;
 }
 

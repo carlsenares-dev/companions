@@ -12,7 +12,6 @@ import { STILL, keepsStill, pace } from '../engine/activity.js';
 import { asChosen } from '../engine/settings.js';
 import { modeOf, order, screenMode } from '../engine/modes.js';
 import { row, events, louder, outside, pointerAllowed, sizeOf } from '../engine/mode-rules.js';
-import { isOn } from '../engine/mode-verdict.js';
 import { playsFor } from '../engine/plays-here.js';
 import { GENERAL_WAYS, wayDown } from '../engine/travel.js';
 import { createModeQuestions, endModes, setModes } from './mode-questions.js';
@@ -119,4 +118,4 @@ export function createWhyNot({ all, isReady, snowsIn }) {
   return createModeQuestions({ all, isReady, snowsIn, before: whyNot });
 }
 // (They hang on this one name: that is all there is of this file where a page has no modes.)
-Object.assign(createWhyNot, { setModes, endModes, isOn });
+Object.assign(createWhyNot, { setModes, endModes });

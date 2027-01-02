@@ -183,12 +183,8 @@ function switchedOn(me, id) {
 // Does this companion do it (by default, or as the person set it, for it or for everyone)? No for what it can't do at
 // all, also another companion's own way: a move several share asks about each one's (tools/catalog.test.mjs
 // checks that every action the code asks about is there).
-// asked: a person wants it, or it has to get somewhere safe (only what its mode says asks for that: mode-verdict.js).
-export function can(me, id, asked) {
-  if (!possible(me.design, id)) return false;
-  // (What a menu asks about is no companion on a screen: asChosen in settings.js.)
-  if (!import.meta.companionsEmbed && screenMode.verdict && me.chosen) return screenMode.verdict.may(me, id, asked);
-  if (forEveryone(id) === false) return false;
+export function can(me, id) {
+  if (!possible(me.design, id) || forEveryone(id) === false) return false;
   return IS_ALWAYS.has(id) || switchedOn(me, id);
 }
 
@@ -210,9 +206,8 @@ export function canByDefault(design, id) {
   return IS_ALWAYS.has(id) || (design.does?.[id] ?? onByDefault(design, actionOf(design, id)));
 }
 
-// The attacks that are on, of one that has several. All of them if none is. event: for 'bugs' or for 'fights' (where its mode says that for each).
-export function attacksOn(me, event) {
-  if (!import.meta.companionsEmbed && screenMode.verdict && me.chosen) return screenMode.verdict.attacks(me, event) ?? attackMoves(me.design);
+// The attacks that are on, of one that has several. All of them if none is.
+export function attacksOn(me) {
   const all = attackMoves(me.design), on = all.filter(({ id }) => can(me, id));
   return on.length ? on : all;
 }

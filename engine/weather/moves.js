@@ -170,15 +170,13 @@ export function snowFor(me, side = 0, { ledge, x } = { ledge: me.anchor && baseO
 
 // Whether the two could have a snowball fight where they are: both in the snow on the same surface, not right beside each other.
 export const inIt = (me, o) => sameSurface(me, o) && standsInIt(o) && Math.abs(o.x - me.x) > ((me.shape.bw + o.shape.bw) / 2 + ROOM) * me.s;
-// (Somebody wants to see it: then a friend may as well.)
-export const isAsked = me => doing(me)?.asked || undefined;
 // Who would have one with it: the nearest one free there. (Neither where that would spoil something, before a snowman that is being built or across one: `apart` and `across` in index.js.)
 const apart = me => hooks.weather?.apart?.(me) ?? false, across = (me, o) => hooks.weather?.across?.(me, o) ?? false;
-export const friendFor = me => (apart(me) ? undefined : rival(me, o => can(o, 'weather', isAsked(me)) && (hooks.joins?.(o, me) ?? true) && inIt(me, o) && !apart(o) && !across(me, o)));
+export const friendFor = me => (apart(me) ? undefined : rival(me, o => can(o, 'weather') && (hooks.joins?.(o, me) ?? true) && inIt(me, o) && !apart(o) && !across(me, o)));
 // Begins it, for somebody who has a friend already (the Snowman), if both play in the snow and stand in it like that. Whether it did.
 export const bothHaveSnow = (me, o) => snowFor(me, Math.sign(o.x - me.x)) && snowFor(o, Math.sign(me.x - o.x));
 export function fights(me, friend) {
-  const began = can(me, 'weather') && can(friend, 'weather', isAsked(me)) && standsInIt(me) && inIt(me, friend) && bothHaveSnow(me, friend) && fight(me, friend, { game: snowFight });
+  const began = can(me, 'weather') && can(friend, 'weather') && standsInIt(me) && inIt(me, friend) && bothHaveSnow(me, friend) && fight(me, friend, { game: snowFight });
   // Only this version of the Snowman's game depends on the weather.
   const play = began && modeOf(me) && doing(me);
   if (play?.id === 'snowballfight') play.snow = true;

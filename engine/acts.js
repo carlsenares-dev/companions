@@ -5,8 +5,8 @@
 
 import { admit, during, cleans } from './records.js';
 import { trips } from './mode-trips.js';
-import { modeOf, modesAvailable, screenMode } from './modes.js';
-import { losesRoll, ownOne, quietOne, naps } from './mode-rules.js';
+import { modeOf, modesAvailable } from './modes.js';
+import { losesRoll, quietOne, naps } from './mode-rules.js';
 import { clockNow, later } from './clock.js';
 import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted, isCurrent } from './core.js';
 import { arrive, baseOf, roomIn, setShape, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, liftOf } from './companion.js';
@@ -535,7 +535,7 @@ export const attackWith = style => (style === 'sword' ? swordAttack : ability(st
 export function attackOf(me, here = false) {
   const plays = playsFor(me.design), play = plays?.[here ? 'playHere' : 'playNow'](me, 'attack');
   if (play) return plays.attackIn(play);
-  const on = attacksOn(me, 'bugs');
+  const on = attacksOn(me);
   return on.length < attackMoves(me.design).length ? oneOf(on.map(({ move }) => move)) : attackWith(attackStyle(me.design));
 }
 // An attack with one of these moves of an ability, picked much as the abilities pick among all of theirs: each as often as its numbers
@@ -710,7 +710,7 @@ export const ownWays = me => ownIdle(me.design).filter(id => can(me, id) && abil
 async function somethingOfItsOwn(g, small = false) {
   const { me } = g, ways = ownWays(me);
   let decision;
-  if (modesAvailable && (small || modeOf(me) === 'ambient')) decision = small ? quietOne(me, ways, admit) : ownOne(me, ways, admit);
+  if (modesAvailable && (small || modeOf(me) === 'ambient')) decision = quietOne(me, ways, admit);
   else {
     if (!ways.length) return;
     const id = ways.find(id => ability(id).due?.(me)) ?? pick(ways);
@@ -776,17 +776,14 @@ export async function aliveLoop(g, state) {
     // (The one that waited comes once its code is here and it can. Whoever is taken from this life of its own meanwhile, by a hand, say, meets none.)
     const draw = {};
     const things = nextThings(me, draw), waited = due && pestsReady() && things.find(([, weight, act]) => weight && act === due);
-    // (Once bugs were switched on the first one comes in its own time: runtime/mode-director.js.)
-    const first = !import.meta.companionsEmbed && screenMode.events?.bugIsDue?.(me) && things.find(([, weight, act]) => weight && act === aBug);
-    const [id, , act, big, name, others, paired] = waited || first || weighted(things, t => t[1]);
+    const [id, , act, big, name, others, paired] = waited || weighted(things, t => t[1]);
     const decision = admit(me, { id: name ?? id, turn: ['weather', 'babies', 'pests'].includes(id) }, others);
     if (!decision) { after = 1; continue; }
     draw.noSite?.();
-    if (modesAvailable && !first && losesRoll(decision, paired)) { await somethingOfItsOwn(g, true); after = 1; continue; }
+    if (modesAvailable && losesRoll(decision, paired)) { await somethingOfItsOwn(g, true); after = 1; continue; }
     me.idle = false;
     if ((act === aBug || act === aGlitch) && !pestsReady()) { due ??= act; after = 1; continue; }
     if (waited) due = null;
-    if (first) screenMode.events.bugCame(me);
     await during(g, decision, act);
     after = big;
   }

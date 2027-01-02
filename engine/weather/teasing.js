@@ -14,7 +14,6 @@ import { hooks } from '../hooks.js';
 import { baseOf, heightOf, idleIsHeld, pulse, setShape, standHere } from '../companion.js';
 import { can } from '../catalog.js';
 import { gatherings } from '../activity.js';
-import { screenMode } from '../modes.js';
 import { calm, pointerAt, restingFor } from '../pointer.js';
 import { eyesOn } from '../pointer-moves.js';
 import * as fx from '../particles.js';
@@ -77,7 +76,7 @@ export function createTeasing({ kind, cast, free, resting, less = () => false })
     if (began !== snowfall) { snowfall = began; n = 0; }
     if (out && !isCurrent(out)) out = null;
     if (out || began === null || idleIsHeld() || less() || !joins(me)) return null;
-    if (n >= own.most || !(now - last > pause(own.again)) || !free() || (!import.meta.companionsEmbed && screenMode.verdict ? !can(me, 'pointer', false) : me.does?.pointer === false) || !atRest() || now - looked < own.looksFor) return null;
+    if (n >= own.most || !(now - last > pause(own.again)) || !free() || me.does?.pointer === false || !atRest() || now - looked < own.looksFor) return null;
     const ready = plays() && aim(me) && snowFor(me, Math.sign(pointerAt().x - me.x) || 1);
     if (ready && !accept()) return null;
     looked = now;

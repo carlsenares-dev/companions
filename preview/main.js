@@ -86,7 +86,7 @@ const languages = {
   },
 };
 const starting = savedOnScreen(), first = firstFiles(starting, files, store);
-const pickedModes = previewModes(params.get('mode'), store, globalThis, { changeable: params.has('changeable') });
+const pickedModes = previewModes(params.get('mode'), store);
 const runtime = await createRuntime({ canvas, designs: await loadEveryone(), world,
   input: createBrowserInput({ target: scene }), storage: store, languages,
   weather: () => import('../engine/weather/index.js'),

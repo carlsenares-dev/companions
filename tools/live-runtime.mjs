@@ -34,7 +34,6 @@ class PaintedContext {
     return { l: Math.min(...xs), t: Math.min(...ys), r: Math.max(...xs), b: Math.max(...ys) };
   }
   setTransform(...m) { this.at = m; }
-  resetTransform() { this.at = [1, 0, 0, 1, 0, 0]; }
   transform(a, b, c, d, e, f) { const [A, B, C, D, E, F] = this.at; this.at = [A * a + C * b, B * a + D * b, A * c + C * d, B * c + D * d, A * e + C * f + E, B * e + D * f + F]; }
   translate(x, y) { this.transform(1, 0, 0, 1, x, y); }
   scale(x, y) { this.transform(x, 0, 0, y, 0, 0); }
@@ -67,7 +66,6 @@ export const design = id => JSON.parse(readFileSync(new URL(`../companions/${id}
 
 // A clock for createRuntime that only moves when it's told to: step(n, ms) draws n frames, 33 ms apart or `ms`, and
 // lets everything they set off run in between; until(done) steps until that is true, or false after `most`.
-// pass(ms) lets time go by without a frame.
 export function pretendClock() {
   let time = 1000, id = 0;
   const callbacks = new Map();
@@ -80,7 +78,7 @@ export function pretendClock() {
     }
   };
   const until = async (done, most = 900) => { for (let i = 0; i < most && !done(); i++) await step(); return !!done(); };
-  return { step, until, pass: ms => { time += ms; }, now: () => time,
+  return { step, until, now: () => time,
     clock: { now: () => time, requestFrame: cb => { callbacks.set(++id, cb); return id; }, cancelFrame: n => callbacks.delete(n) } };
 }
 
@@ -90,7 +88,7 @@ export function pretendClock() {
 // pointers the runtime let go of itself. `through` can put a host's own input between that and the runtime. `screen` is what
 // the world says there is: put new lists in it to move or close a window.
 export async function startLive({ designs, through = input => input, surfaces = [], undersides = [], occluders = [], home = null, dpr = 1, saved: before = {}, ...rest }) {
-  const { clock, step, until, pass } = pretendClock();
+  const { clock, step, until } = pretendClock();
   const changes = [], errors = [], released = [], saved = new Map(Object.entries(before)), consoleError = console.error;
   const random = Math.random, putBack = () => { console.error = consoleError; Math.random = random; };
   console.error = e => { errors.push(e); };
@@ -109,6 +107,6 @@ export async function startLive({ designs, through = input => input, surfaces = 
     await gone;
     putBack();
   };
-  return { runtime, canvas, screen, changes, errors, released, saved, step, until, pass, stop, input: event => input?.(event), all: runtime.inspect.all, cast: runtime.inspect.cast,
+  return { runtime, canvas, screen, changes, errors, released, saved, step, until, stop, input: event => input?.(event), all: runtime.inspect.all, cast: runtime.inspect.cast,
     failed: () => changes.filter(c => c.type === 'failed'), painted: color => canvas.ctx.colors.has(color) };
 }

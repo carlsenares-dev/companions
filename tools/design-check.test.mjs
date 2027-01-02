@@ -138,7 +138,7 @@ kinds('items', [5, [], null, Object.fromEntries(Array.from({ length: 9 }, (_, i)
 kinds('items.shield', [5, null, [], { grip: [0, 0] }], { gone: ['items.shield', 'body.arms.gripL'] });
 kinds('items.shield.art', [...DRAWINGS, BLANK, art(33, 3), art(3, 33)], { gone: ['items.shield', 'body.arms.gripL'] });
 right.push(['items.shield.art', art(32, 32)]);
-range('items.shield.grip.0', -4, 7, { gone: 'items.shield.grip' }); range('items.shield.grip.1', -4, 7, { gone: 'items.shield.grip', whole: false });
+range('items.shield.grip.0', -4, 7, { gone: 'items.shield.grip' }); range('items.shield.grip.1', -4, 7, { gone: 'items.shield.grip' });
 kinds('items.shield.grip', [[1], [1, 2, 3], 5, null]);
 kinds('items.shield.front', [1, 'yes', null]);
 kinds('items.shield.reads', [[0, 0, 5, 1], [0, 0, 1, 5], [3, 0, 2, 1], [0, 3, 1, 2], [-1, 0, 1, 1], [0, 0, 0, 1], [0, 0, 1, 0], [0, 0, 1e9, 1], [1e9, 0, 1, 1], [0.5, 0, 1, 1], [0, 0, 1], 5, null]);

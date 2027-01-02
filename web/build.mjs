@@ -131,12 +131,6 @@ const MENU_WITHOUT = {
   'ui/menu/pages/make.js': 'export const make = () => null;',
   'ui/menu/css/make.js': "export default '';",
   'ui/menu/pages/clicks.js': "export const clicks = () => null, clicksSay = () => '';",
-  // (The website has the modes as they come: ui/menu/pages/everyone.js.)
-  'ui/menu/mode-ticks.js': 'export const changeable = () => false;',
-  'ui/menu/pages/everyone-modes.js': 'export const everyoneByMode = () => null;',
-  'ui/menu/css/everyone-modes.js': "export default '';",
-  'ui/menu/pages/moves-modes.js': 'export const movesByMode = () => null, listed = () => null;',
-  'ui/menu/css/moves-modes.js': "export default '';",
 };
 for (const file of Object.keys(MENU_WITHOUT)) await fs.access(path.join(ROOT, file)).catch(() => { console.error(`${file} isn't there, and web/build.mjs has something in its place (MENU_WITHOUT).`); process.exit(1); });
 

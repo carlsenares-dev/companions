@@ -288,12 +288,9 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     return true;
   }
   // The one place where the runtime gets it, at the start and after each change. (One that goes by the settings from before has no `setModes`.)
-  let handed = false;
   function handModes() {
-    const count = modesCount(modes.is, modesInForce);
-    if (!runtime?.setModes || !count && !handed) return;      // (once it had them, it also hears that they don't count any more)
-    handed = count;
-    try { runtime.setModes(modesIn(modes.is), { inForce: modesInForce }); } catch (e) { report(e); }
+    if (!runtime?.setModes || !modesCount(modes.is, modesInForce)) return;
+    try { runtime.setModes(modesIn(modes.is)); } catch (e) { report(e); }
   }
 
   // A change from another page: kept, and applied to the runtime without being sent again.

@@ -247,7 +247,6 @@ pub struct AppsControl(Arc<Control>);
 struct Control {
     state: Mutex<Wanted>,
     refresh: std::sync::atomic::AtomicBool,
-    spaces: std::sync::atomic::AtomicBool,
     /// The finder's wake-up, while it runs.
     waker: Mutex<Option<Box<dyn Fn() + Send>>>,
     /// The window watcher's, while it runs: for changed rules alone.
@@ -298,17 +297,6 @@ impl AppsControl {
     /// Taken before reading the desktop. A request during that read belongs to the next pass.
     pub fn take_refresh(&self) -> bool {
         self.0.refresh.swap(false, std::sync::atomic::Ordering::SeqCst)
-    }
-
-    /// Whether the window watcher also looks what the system does with the Spaces (macOS: `Snapshot::overview` and `sliding`). Only
-    /// overlays in a Space of their own need that.
-    pub fn watch_spaces(&self, on: bool) {
-        self.0.spaces.store(on, std::sync::atomic::Ordering::SeqCst);
-    }
-
-    #[cfg_attr(windows, allow(dead_code))]
-    pub fn spaces(&self) -> bool {
-        self.0.spaces.load(std::sync::atomic::Ordering::SeqCst)
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, Wanted> {

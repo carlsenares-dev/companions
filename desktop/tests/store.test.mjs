@@ -434,12 +434,12 @@ test('what is saved for the modes reaches the runtime in one place, at the start
     return { s, sent, got };
   }
   const page1 = page({ savedModes: { is: ambient, rev: 4 }, modesInForce: true });
-  assert.deepEqual(page1.got, [{ ambient: { on: { snow: true } }, all: {}, of: { bit: { wild: { 'idle:juggle': true } } }, taken: true }]);
+  assert.deepEqual(page1.got, [{ ambient: { on: { snow: true } }, all: {}, of: { bit: { wild: { 'idle:juggle': true } } } }]);
   assert.deepEqual(page1.s.savedModes(), { is: ambient, rev: 4 }, 'what cannot be read is kept all the same');
   for (const rev of [0, 3, 4, undefined]) assert.equal(page1.s.hearModes({ is: {}, rev }), false, `${rev}`);
   assert.deepEqual([page1.got.length, page1.s.savedModes().rev], [1, 4]);
   assert.equal(page1.s.hearModes({ is: taken, rev: 6 }), true);
-  assert.deepEqual([page1.got.at(-1), page1.s.savedModes()], [{ all: {}, of: {}, taken: true }, { is: taken, rev: 6 }]);
+  assert.deepEqual([page1.got.at(-1), page1.s.savedModes()], [{ all: {}, of: {} }, { is: taken, rev: 6 }]);
   // Before the settings from before are taken over, or where it isn't in force: kept, and nobody goes by it.
   const before = page({ savedModes: { is: { 'modes.wild': '{}' }, rev: 0 }, modesInForce: true }), off = page({ savedModes: { is: ambient, rev: 0 }, modesInForce: false });
   assert.deepEqual([before.got, off.got, off.s.savedModes().is], [[], [], ambient]);
@@ -453,10 +453,6 @@ test('what is saved for the modes reaches the runtime in one place, at the start
   // They are no settings of their own, whoever says so.
   page1.s.apply('modes.wild', '{}');
   assert.deepEqual([page1.s.get('modes.wild'), page1.got.length], [null, 2]);
-  // Without the mark that they count any more, the settings from before do again: that is said as well.
-  page1.s.hearModes({ is: { 'modes.wild': '{"on":{}}' }, rev: 7 });
-  page1.s.hearModes({ is: {}, rev: 8 });
-  assert.deepEqual(page1.got.slice(2), [{ wild: { on: {} }, all: {}, of: {} }]);
   await page1.s.allSent();
   assert.deepEqual([page1.sent, off.sent], [[], []], 'and nothing is ever sent from here');
 });

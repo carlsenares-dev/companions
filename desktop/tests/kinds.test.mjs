@@ -5,8 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { KINDS, LIMITS, MOST_MADE, THING } from '../../engine/made-file.js';
-import { row } from '../../engine/mode-rules.js';
-import { order } from '../../engine/modes.js';
+import { MODES } from '../../engine/mode-rules.js';
 import { MODES_IN_FORCE, SAVED_MODES, modesCount } from '../../engine/saved-modes.js';
 import { SNOW_TIMES } from '../../engine/weather/snow-times.js';
 
@@ -48,7 +47,7 @@ test('the app and the pages say the same of the snow: in which modes there is so
   const snow = read('src/snow.rs'), [, count, names] = snow.match(/^const GIVEN: \[Mode; (\d+)\] = \[(.*)\];$/m);
   const given = names.split(', ').map(name => name.match(/^Mode::(\w+)$/)[1].toLowerCase());
   assert.equal(given.length, Number(count));
-  assert.deepEqual(given, order.filter(mode => row(mode).may.snow));
+  assert.deepEqual(given, Object.keys(MODES).filter(mode => MODES[mode].snow));
   const { showers: { asked }, melting: { lies, melts } } = SNOW_TIMES;
   assert.deepEqual(JSON.parse(snow.match(/^const SHOWER: \[u64; 3\] = (\[.*\]);$/m)[1]).map(minutes => minutes * 60000), [asked, lies, melts]);
 });

@@ -362,13 +362,6 @@ test('a line comes at once on a change, a few a second on the way, one a second 
   assert.equal(sent.length, before + 2, 'no frames, still one a second');
   assert.equal(companionIn(sent.at(-1), 'bit').outside, 20);
 });
-test('often: ten lines a second of somebody who stays there, with frames and without any', () => {
-  const sent = [], reporter = createReporter({ cast: () => [me()], view: () => ({ ...SCREEN, paused: false }), send: line => sent.push(line), often: true });
-  for (let now = 0; now < 1000; now += 20) reporter.frame(now);
-  assert.equal(sent.length, 10, 'with frames');
-  for (let now = 1000; now < 2000; now += reporter.beatEvery) reporter.beat(now);
-  assert.equal(sent.length, 20, 'without any');
-});
 test('of one a person made it says when the drawing fingerprint changes', () => {
   const sent = [], about = { looks: 'a1' };
   const reporter = createReporter({ cast: () => [me()], view: () => ({ ...SCREEN, paused: false }), send: line => sent.push(line), about: () => ({ ...about }) });

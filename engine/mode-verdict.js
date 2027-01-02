@@ -39,12 +39,11 @@
 import { STILL } from './activity.js';
 import { ACTIONS, EVENTS, attackMoves, can, canByDefault, forEveryone, hasSwitch, ownIdle } from './catalog.js';
 import { lessFlashing } from './less-flashing.js';
-import { KINDS, MODE_EVENTS, MODE_SIZES, aboutName, nameNow, nameOf, namesFor, sizeOfName } from './mode-names.js';
-import { louder, pointerAllowed, row, sizeOf, switchOf } from './mode-rules.js';
-import { modeOf, order, screenMode } from './modes.js';
+import { MODE_EVENTS, MODE_SIZES, aboutName, nameNow, nameOf, namesFor, sizeOfName } from './mode-names.js';
+import { pointerAllowed, row, switchOf } from './mode-rules.js';
+import { order } from './modes.js';
 import { goesWith, isLeftOut, playName } from './play-pictures.js';
 import { playsFor } from './plays-here.js';
-import { doing } from './records.js';
 import { MODES_IN_FORCE } from './saved-modes.js';
 import { asChosen } from './settings.js';
 
@@ -55,7 +54,7 @@ const SHARED = new Set(['parties', 'fights', 'evil', 'snow']);
 const ON_WITH_MODES = new Set(ACTIONS.filter(action => action.on === false).map(({ id }) => `does:${id}`));
 
 // A companion's own rows for an event: one of them has to be ticked for what else belongs to it.
-export const ROWS_OF = { parties: ['party.join', 'party.host'], fights: ['fight.duel'], bugs: ['pests'], evil: ['fight.evil'], naps: ['nap'], pointer: ['pointer'], snow: ['weather'] };
+const ROWS_OF = { parties: ['party.join', 'party.host'], fights: ['fight.duel'], bugs: ['pests'], evil: ['fight.evil'], naps: ['nap'], pointer: ['pointer'], snow: ['weather'] };
 const isRow = (event, name) => ROWS_OF[event].some(id => name === `does:${id}`);
 
 // What goes with an event and has no name of its own: [the event, the rows of whoever does it]. Without rows anybody does it, also one who
@@ -72,7 +71,7 @@ const own = (all, key) => (isObject(all) && Object.hasOwn(all, key) ? all[key] :
 const parted = name => { const at = name.indexOf(':'); return [name.slice(0, at), name.slice(at + 1)]; };
 
 // ---------- what somebody chose ----------
-let saved = {}, counts = false, snows = () => null, changes = 0;
+let saved = {}, counts = false, snows = () => null;
 
 // saved: what a person changed, as modesIn in saved-modes.js gives it, with `taken: true` where the switches from before have been taken over:
 //   { <mode>: { on: { <event or size>: true or false }, its }, of: { <companion>: { <mode>: { <name>: true or false } } }, all: { <mode>: { … } }, taken }
@@ -83,8 +82,6 @@ export function change(next, { inForce = MODES_IN_FORCE, snowsIn = snows } = {})
   saved = isObject(next) ? structuredClone(next) : {};
   snows = snowsIn;
   counts = inForce && own(saved, 'taken') === true;
-  changes++;
-  if (counts) screenMode.verdict = verdict; else delete screenMode.verdict;
 }
 
 export const isOn = (mode, what) => (counts ? changed : before).isOn(mode, what);
@@ -92,7 +89,7 @@ export const isOn = (mode, what) => (counts ? changed : before).isOn(mode, what)
 const changed = {
   isOn(mode, what) {
     const set = own(own(own(saved, mode), 'on'), what);
-    return isTick(set) ? set : row(mode)?.on[what] ?? false;      // (a mode of a person's own has no row yet)
+    return isTick(set) ? set : row(mode).on[what];
   },
   tick({ design }, name, mode) {
     const one = tickIn(own(own(own(saved, 'of'), design.id), mode), name), all = tickIn(own(own(saved, 'all'), mode), name);
@@ -146,7 +143,7 @@ export function about(me, name) {
 // The same for an action of the engine, with the rows that stand over it. Without a name and an event: nothing switches it.
 function asked(me, what) {
   if (typeof what === 'string' && what.includes(':')) return about(me, what);
-  const { id, kind, snow } = typeof what === 'string' ? { id: what } : what, name = nameOf(me.design, { kind: KINDS.includes(kind) ? kind : undefined, id });
+  const { id, kind, snow } = typeof what === 'string' ? { id: what } : what, name = nameOf(me.design, { kind, id });
   if (Object.hasOwn(EVENT_OF, id)) return { name: null, events: [EVENT_OF[id][0]], rows: EVENT_OF[id][1], bySize: false };
   if (snow || switchOf({ id }) === 'weather') return { ...(name && name !== 'does:weather' && about(me, name)), name, events: ['snow'], rows: ROWS_OF.snow, bySize: false };
   if (id.startsWith('dance.')) return { name: null, events: ['parties'], rows: ROWS_OF.parties, bySize: false };
@@ -246,131 +243,6 @@ export function against(me, what, where) {
 export function mayDo(me, what, where) {
   const found = forOne(asked(me, what), where.event);
   return found && !!reasons(me, found, where).next().done;
-}
-
-// ---------- for whoever picks ----------
-// What they ask, where what a person changed counts (screenMode.verdict in modes.js: they can't import this file, a website goes without).
-// Each one is asked in the mode it goes by, and the screen's is the one there is.
-//   isOn(mode, what)                          as above
-//   may(me, id, asked)                        whether it does that, for `can` in catalog.js. asked: a person wants it, or it has to get
-//                                             somewhere safe: then only what is switched off for this very thing stands against it
-//   allows(me, what, others, outer, size)     whether that may begin or go on, for everybody who has a part in it
-//   goesOn(record)                            the same for what is under way
-//   takesPart(me, event, rows)                whether it has a part in an event: the rows it needs one of (without: those of ROWS_OF)
-//   attacks(me, event)                        those of its attacks (attackMoves in catalog.js) that it uses for 'bugs' or for 'fights'. null: all it has for that
-//   mayGrow(me, id)                           whether something calm that it does by itself may become more than that
-const verdict = { isOn, may, allows, goesOn, takesPart, attacks, mayGrow };
-
-// How loud the engine takes something to be (mode-rules.js), as the size a mode switches.
-const SIZE = { small: 'calm', medium: 'playful', big: 'big' };
-const isCalmer = (a, b) => MODE_SIZES.indexOf(a) < MODE_SIZES.indexOf(b);
-// What everybody knows and nobody has a switch for.
-const isFree = ({ name, events }) => !name && !events.length;
-
-// It snows there only because somebody asked for that.
-const isAskedFor = screen => !isOn(screen, 'snow') && !!snows(screen);
-const now = me => { const screen = screenMode.mode; return { mode: modeOf(me), screen, withFriend: false, snowing: isAskedFor(screen) }; };
-
-// Asked many times a minute for each of them, and the answer is the same until a switch or a mode is another.
-const answers = new WeakMap();
-function answersOf(me) {
-  const mode = modeOf(me), screen = screenMode.mode, its = answers.get(me);
-  if (its && its.changes === changes && its.mode === mode && its.screen === screen && its.design === me.design) return its;
-  const fresh = { changes, mode, screen, design: me.design, alone: new Map(), together: new Map(), snow: new Map() };
-  answers.set(me, fresh);
-  return fresh;
-}
-// (Not kept: what goes by the skin it wears, by "Less flashing" or by a shower that somebody asked for.)
-const isKept = ({ name, events }) => !/^(play|epic|attack):/.test(name ?? '') && (!events.includes('snow') || isOn(screenMode.mode, 'snow'));
-function mayIt(me, what, withFriend) {
-  const its = answersOf(me), kept = what.snow ? its.snow : withFriend ? its.together : its.alone, known = kept.get(what.id);
-  if (known !== undefined) return known;
-  const found = asked(me, what), is = !!found && !!reasons(me, found, { ...now(me), withFriend }).next().done;
-  if (found && isKept(found)) kept.set(what.id, is);
-  return is;
-}
-
-function may(me, id, isAsked = doing(me)?.asked) {
-  // (A dance that everybody knows goes with what it is danced for.)
-  if (id.startsWith('dance.')) return true;
-  if (!isAsked) return mayIt(me, { id }, false);
-  const found = asked(me, id);
-  return !!found && (!found.name || isBlow(found) || tick(me, { ...found, bySize: false }, modeOf(me)).on);
-}
-
-function mayGrow(me, id) {
-  const mode = modeOf(me), found = asked(me, id);
-  return isOn(mode, 'playful') || isOn(mode, 'big') || !!found?.name && isByHand(me, found);
-}
-
-function takesPart(me, event, rows = ROWS_OF[event]) {
-  return !shut(me, event, { name: null, rows }, now(me));
-}
-
-// The event that something under way belongs to (`kind` in runtime/mode-events.js), where its record has one.
-const UNDER_WAY = { party: 'parties', duel: 'fights', evil: 'evil' };
-
-// A friend has its own say: in the event, or else in the size the thing has now. In the same mode, what was switched on for the one who does it
-// is switched on for both. Who is hunted, or sleeps beside somebody, needs no row of its own for that.
-function goesAlong(by, o, { name, events, bySize, rows }, size) {
-  if (o === by) return true;
-  if (events.length && !bySize) return events.some(event => takesPart(o, event, event === 'evil' || event === 'naps' ? [] : rows));
-  return modeOf(o) === modeOf(by) || (name ? !bySize || isOn(modeOf(o), size) : isOn(modeOf(o), size));
-}
-// Everybody else in it: who is asked along, who set it off, and who is in what it is a part of.
-function allGoAlong(by, me, what, others, outer, found, size) {
-  const cause = what.by ?? outer?.by, owner = outer?.turn?.owner;
-  if (!goesAlong(by, me, found, size) || cause && !goesAlong(by, cause, found, size)) return false;
-  for (const o of others) if (!goesAlong(by, o, found, size)) return false;
-  for (let r = outer; r; r = r !== owner ? owner : null) for (const o of r.runs.keys()) if (!goesAlong(by, o, found, size)) return false;
-  return true;
-}
-
-// what: an action, or (`raise`) a part of the one under way around it, `outer`, which then goes by that. size: how loud it is now.
-function allows(me, what, others, outer, size) {
-  if (what.kind === 'crossing') return !louder(size, row(modeOf(me)).travel.limit);
-  // (An evil one fights because it hunts. Whoever fights back does because it fights.)
-  if (what.id === 'fight.duel' && me.evil?.event) return takesPart(me, 'evil') && others.every(o => takesPart(o, 'fights'));
-  let found = what.raise ? null : asked(me, what), by = me, its = what;
-  if (!found && !what.raise) return false;
-  // What has no switch goes with what it is a part of.
-  if (!found || isFree(found)) for (let r = outer; r; r = r.outer) {
-    const around = asked(r.asker, r);
-    if (!around || isFree(around)) continue;
-    found = around; by = r.asker; its = r;
-    break;
-  }
-  if (!found || isFree(found)) return size === 'small' || !SIZE[size] || isOn(modeOf(me), SIZE[size]) && allGoAlong(me, me, what, others, outer, FREE, SIZE[size]);
-  // What an event under way needs comes with it, whatever its size. (Whoever comes along only now is asked as for its beginning.)
-  const event = its === what && UNDER_WAY[outer?.event?.kind];
-  if (event) return (found.events.includes(event) ? mayIt(me, what, false) : takesPart(me, event, []) && may(me, what.id, true)) && others.every(o => takesPart(o, event, []));
-  const isPart = its !== what, withFriend = others.length > 0 || isPart && its.runs.size > 1;
-  if (!mayIt(by, its, withFriend)) return false;
-  let is = withFriend && found.name ? sizeOfName(by.design, found.name, true) ?? found.size : found.size;
-  // Louder than it is by itself, it has grown, and needs the size it has now.
-  if (found.bySize && isPart && louder(size, sizeOf(by, { id: its.id, snow: its.snow }, withFriend ? 2 : 1)) && isCalmer(is, SIZE[size])) {
-    is = SIZE[size];
-    if (!isOn(modeOf(by), is) && !isByHand(by, found)) return false;
-  }
-  return allGoAlong(by, me, what, others, outer, found, is);
-}
-const FREE = { name: null, events: [], bySize: false };
-const isByHand = (me, found) => ['hand', 'all'].includes(tick(me, found, modeOf(me)).by);
-
-function goesOn(r) {
-  const others = [...r.runs.keys()].filter(o => o !== r.asker), grown = louder(r.size, sizeOf(r.asker, { id: r.id, snow: r.snow }, r.runs.size));
-  return allows(r.asker, { id: r.id, kind: r.kind, snow: r.snow, by: r.by, raise: grown }, others, grown ? r : r.outer, r.size);
-}
-
-// (What somebody drew as its blow isn't among them: whoever picks has that first. Where only that is ticked and can't be done now, the first one it
-// always had comes.)
-function attacks(me, event) {
-  const all = usable(me, event), names = usedFor(me, event, modeOf(me));
-  if (!names || names.length === all.length) return null;
-  const among = its => attackMoves(me.design).filter(({ id }) => its.some(({ name }) => name === id.replace('.', ':'))), on = among(names);
-  if (on.length) return on;
-  const could = among(all);
-  return could.length ? [could.find(({ move }) => !move.later) ?? could[0]] : null;
 }
 
 // ---------- what is in force ----------

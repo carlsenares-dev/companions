@@ -27,8 +27,7 @@ use objc2_foundation::{
     NSString,
 };
 
-use super::super::{Power, SessionEvent, SessionNow};
-use super::display;
+use super::super::{Power, SessionEvent};
 use super::observers::Observers;
 
 /// How often the power is read when nothing announces a change (about 0.06 ms a reading).
@@ -167,26 +166,13 @@ fn observe(tx: &Sender<Msg>) -> Observers {
     observers
 }
 
-/// Whether this session is the one at the computer, and whether it is locked. The lock flag isn't always supplied, and there is none while
-/// the session isn't locked.
-fn flags() -> (Option<bool>, Option<bool>) {
-    let Some(session) = CGSessionCopyCurrentDictionary() else { return (None, None) };
+/// The lock flag isn't always supplied. Its absence never counts as an unlock.
+fn reconcile(tell: &mut dyn FnMut(SessionEvent)) {
+    let Some(session) = CGSessionCopyCurrentDictionary() else { return };
     // SAFETY: the session dictionary has string keys and CF object values.
     let session: &CFDictionary<CFString, CFType> = unsafe { session.cast_unchecked() };
     let flag = |key: &'static str| session.get(&CFString::from_static_str(key))?.downcast_ref::<CFBoolean>().map(|b| b.as_bool());
-    (flag("kCGSSessionOnConsoleKey"), flag("CGSSessionScreenIsLocked"))
-}
-
-/// The lock flag's absence never counts as an unlock here.
-fn reconcile(tell: &mut dyn FnMut(SessionEvent)) {
-    let (active, locked) = flags();
-    super::super::session_status(active, locked, tell);
-}
-
-/// Asked instead of told. From any thread.
-pub fn session_now() -> SessionNow {
-    let (active, locked) = flags();
-    SessionNow { awake: display::any_awake(), active, locked }
+    super::super::session_status(flag("kCGSSessionOnConsoleKey"), flag("CGSSessionScreenIsLocked"), tell);
 }
 
 fn session_thread(mut on_event: Box<dyn FnMut(SessionEvent) + Send>, rx: Receiver<Msg>) {
@@ -261,6 +247,5 @@ mod tests {
         // (Read after it, and a kind by itself is never newer than any input.)
         assert!(typed_ms().unwrap() + 50 >= any && pressed + 50 >= any);
         let _ = power();
-        let _ = session_now();
     }
 }

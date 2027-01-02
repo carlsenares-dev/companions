@@ -44,8 +44,7 @@ export function withTick(text, mode, name, on) {
 export const modesCount = (saved, inForce = MODES_IN_FORCE) => inForce && Object.hasOwn(saved, TAKEN);
 
 // All of it in one, as the runtime takes it (`setModes`): { <mode>: { on, its }, of: { <companion>: { <mode>: { <name>: true } } },
-// all: { <mode>: { <name>: true } } }, and `taken: true` where the settings from before have been taken over: without that the runtime
-// goes by those. What can't be read isn't in there.
+// all: { <mode>: { <name>: true } } }. What can't be read isn't in there.
 export function modesIn(saved) {
   const texts = Object.entries(saved).filter(([key]) => key.startsWith(SAVED_MODES)).map(([key, text]) => [key.slice(SAVED_MODES.length), read(text)]);
   const readable = texts.filter(([, value]) => value), isOf = ([name]) => name.startsWith(OF);
@@ -53,6 +52,5 @@ export function modesIn(saved) {
     all: {},
     ...Object.fromEntries(readable.filter(one => !isOf(one))),
     of: Object.fromEntries(readable.filter(isOf).map(([name, value]) => [name.slice(OF.length), value])),
-    ...(Object.hasOwn(saved, TAKEN) && { taken: true }),
   };
 }

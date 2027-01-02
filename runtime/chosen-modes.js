@@ -49,9 +49,9 @@ export function createChosenModes({ modeChosen, looks }, { all, passing, events,
       delete passing.get(id)?.activity;                        // (a choice of its own counts at once, over what a page wanted there)
       if (!Object.hasOwn(all, id)) return true;                // (it counts once this one comes)
       const me = all[id];
-      const before = modeOf(me), wasStill = keepsStill(me), refused = events().refused?.(me);
+      const before = modeOf(me), wasStill = keepsStill(me);
       again(me);
-      if (modeOf(me) !== before && !wasStill && !keepsStill(me)) events().changeOne(me, { ...how, before: refused });
+      if (modeOf(me) !== before && !wasStill && !keepsStill(me)) events().changeOne(me, how);
       emit('change', { type: 'companion', id });
       return true;
     },

@@ -45,19 +45,16 @@ const off = (...names) => Object.fromEntries(names.map(name => [name, false])), 
 const inAll = value => Object.fromEntries(order.map(mode => [mode, value]));
 
 // ---------- the rows ----------
-test('a row has a word for every size and event, and a clock for everything that somebody can switch on', () => {
+test('a row has a word for every size and event, and what comes at all in a mode has a clock there', () => {
   for (const mode of order) {
     const { on, may, clocks, travel } = row(mode);
     assert.deepEqual(Object.keys(on).sort(), [...MODE_SIZES, ...MODE_EVENTS].sort());
     for (const [kind, event] of [['party', 'parties'], ['duel', 'fights'], ['evil', 'evil'], ['ball', 'playful']]) {
       assert.equal(may[kind], on[event], `${mode} ${kind}`);
-      const { every, after } = clocks[kind], [from, to] = [every].flat();
-      assert.ok(from > 0 && (to ?? from) >= from, `${mode} ${kind}`);
-      // (Ten minutes at most until the first one, whether that is a time of its own or the usual one. A ball game has no switch of its own.)
-      if (kind !== 'ball') assert.ok([after ?? every].flat().at(-1) <= 10, `${mode} ${kind}`);
+      assert.equal(clocks[kind].every !== null, may[kind], `${mode} ${kind}`);
     }
     assert.deepEqual([may.naps, may.pointer, may.snow, may.babies], [on.naps, on.pointer, on.snow, on.big], mode);
-    assert.ok(clocks.naps.tired > 0 && clocks.bug.after[1] <= 10 && clocks.snow, mode);
+    assert.equal(clocks.naps.tired !== null, may.naps, mode);
     assert.equal(travel.steps, travel.far === 0, mode);
   }
   assert.equal(row(null), undefined);

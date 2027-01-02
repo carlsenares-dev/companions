@@ -6,28 +6,19 @@ import { can } from '../engine/catalog.js';
 import { cast } from '../engine/companion.js';
 import { clockNow, env, pick, rand } from '../engine/core.js';
 import { pace } from '../engine/activity.js';
-import { modeOf, order, screenMode } from '../engine/modes.js';
+import { modeOf } from '../engine/modes.js';
 import { row, sizeOf } from '../engine/mode-rules.js';
 import { doing, why, bystander } from '../engine/records.js';
 import { partyOn } from '../engine/party.js';
 import { duelOn, mayBegin } from '../engine/duel.js';
 
 const kinds = ['party', 'duel', 'ball', 'evil'];
-// The event each of them is, for a person's switches. (A ball game has none above it: who plays is a question for when one is due.)
-const EVENTS = { party: 'parties', duel: 'fights', evil: 'evil' };
 const draw = value => 60000 * (Array.isArray(value) ? rand(...value) : value);
 
 export function createDirector(events, rt) {
   const { state, together, fights, own, joins, free, join, run, startParty, startDuel, turnEvil, runPair } = rt;
   const timers = events.timers = [];
-  let on, here, last, ended = -Infinity;  // (on: the screen's mode, here: its row)
-  const firstBugs = new Map();            // by mode: { elapsed, due }, from when somebody switched bugs on there until the first one came
-  // Whether it comes at all in this mode of the screen.
-  function comes(kind) {
-    const verdict = !import.meta.companionsEmbed && screenMode.verdict;
-    return verdict ? !EVENTS[kind] || verdict.isOn(on, EVENTS[kind]) : here.may[kind];
-  }
-  const clockOf = (kind, interval) => ({ kind, part: kind === 'party' || kind === 'ball' ? together : fights, last: -Infinity, elapsed: 0, interval });
+  let here, last, ended = -Infinity;      // (here: the row of the screen's mode)
 
   function finishOpening() {
     if (!events.opening) return;
@@ -41,14 +32,13 @@ export function createDirector(events, rt) {
 
   events.reset = (mode, open) => {
     finishOpening();
-    on = mode;
     here = row(mode);
     last = clockNow();
     const previous = timers.splice(0);
-    for (const kind of kinds) if (comes(kind)) {
+    for (const kind of kinds) if (here.may[kind]) {
       const { first, every } = here.clocks[kind], was = previous.find(t => t.kind === kind);
       const interval = draw(!was && first || every);
-      const timer = was ?? clockOf(kind);
+      const timer = was ?? { kind, part: kind === 'party' || kind === 'ball' ? together : fights, last: -Infinity };
       timer.elapsed = was ? was.elapsed / was.interval * interval : 0;
       timer.interval = interval;
       timers.push(timer);
@@ -57,51 +47,19 @@ export function createDirector(events, rt) {
   };
   events.reset(modeOf(), true);
 
-  if (!import.meta.companionsEmbed) Object.assign(events, {
-    // As it begins: nothing has had any time yet.
-    anew() { timers.length = 0; events.reset(modeOf(), true); },
-    // The switches of the modes were changed. Only the clock of what was switched in the screen's mode changes: it goes with what was queued
-    // for it, or it begins. noBugs: the modes that had bugs off until now.
-    switched(noBugs) {
-      for (const kind of kinds) {
-        const i = timers.findIndex(timer => timer.kind === kind), timer = timers[i];
-        if (timer && !comes(kind)) {
-          timers.splice(i, 1);
-          events.opening?.due.delete(kind);
-          if (timer.pending && !timer.pending.record) timer.pending.end();
-        } else if (!timer && comes(kind)) {
-          const { after, every } = here.clocks[kind];
-          timers.push(clockOf(kind, draw(after ?? every)));
-          timers.sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind));
-        }
-      }
-      if (!screenMode.verdict) firstBugs.clear();
-      else for (const mode of order) {
-        if (!rt.switches.isOn(mode, 'bugs')) firstBugs.delete(mode);
-        else if (noBugs.includes(mode)) firstBugs.set(mode, { elapsed: 0, due: draw(row(mode).clocks.bug.after) });
-      }
-    },
-    // Bugs have no clock. Only the first one is due at some time once they were switched on: the next turn of somebody who chases them.
-    bugIsDue: me => { const first = firstBugs.get(modeOf(me)); return !!first && first.elapsed >= first.due; },
-    bugCame(me) { firstBugs.delete(modeOf(me)); },
-    firstBugs,
-  });
-
   // Sleep and a visit home can postpone a start, but the clock runs.
   // Stop at the first possible cast until the kind is due.
   function players(kind, ready) {
     const choices = [];
-    const verdict = !import.meta.companionsEmbed && screenMode.verdict;
-    // (By the verdict each one's own switch for it says that, `can`. Who is hunted has none.)
     const fits = me => own(me) && !rt.staysAway(me) && (kind === 'party' || kind === 'evil' || !me.babies.length)
-      && (verdict ? kind !== 'evil' || verdict.takesPart(me, 'evil', []) : row(modeOf(me)).may[kind]) && (!ready || joins(me));
+      && row(modeOf(me)).may[kind] && (!ready || joins(me));
     const first = { party: 'party.host', duel: 'fight.duel', ball: 'basketball.throw', evil: 'fight.evil' }[kind];
     for (const a of cast) {
-      if (!fits(a) || !can(a, first, false) || ready && !why(a, first, [], null)) continue;
+      if (!fits(a) || !can(a, first) || ready && !why(a, first, [], null)) continue;
       if (kind === 'party') choices.push([a]);
       else for (const b of cast) {
         if (a === b || !fits(b)) continue;
-        if (kind === 'duel' && !can(b, first, false) || kind === 'ball' && !can(b, 'basketball.catch', false)) continue;
+        if (kind === 'duel' && !can(b, first) || kind === 'ball' && !can(b, 'basketball.catch')) continue;
         if (kind !== 'ball' && !mayBegin(a, b)) continue;
         if (ready && kind !== 'evil' && !why(a, first, [b], null)) continue;
         choices.push([a, b]);
@@ -119,7 +77,7 @@ export function createDirector(events, rt) {
     const spend = visible => {
       if (h.over || h.record.over || timer.pending !== h) return;
       timer.last = clockNow();
-      if (comes(kind)) timer.interval = draw(here.clocks[kind].every);
+      if (here.may[kind]) timer.interval = draw(here.clocks[kind].every);
       timer.elapsed = 0;
       timer.until = timer.pending = null;
       h.visible = visible;
@@ -195,12 +153,10 @@ export function createDirector(events, rt) {
   };
 
   function schedule(now, paused, blocked) {
-    // (However long the computer slept, that was one step.)
-    const dt = !import.meta.companionsEmbed && screenMode.verdict ? Math.min(1000, now - last) : now - (last ?? now);
+    const dt = now - (last ?? now);
     last = now;
     events.reserved = false;
     if (paused) return;
-    if (!import.meta.companionsEmbed) for (const [mode, first] of firstBugs) if (first.elapsed < first.due && cast.some(me => modeOf(me) === mode && own(me) && !rt.staysAway(me) && can(me, 'pests', false))) first.elapsed += dt;
     const opening = events.opening;
     if (opening && !blocked) {
       openWild(now, opening);

@@ -58,7 +58,7 @@ test('two windows change different keys while replies and events overtake each o
     assert.deepEqual(win.modes.saved(), afterTwo);
     assert.deepEqual(win.heard, [afterTwo]);
     assert.equal(win.told.length, 2, 'one runtime update beyond attach');
-    assert.deepEqual(win.told.at(-1), { all: {}, of: { bit: { wild: { [JUGGLE]: false } } }, 'own-morgen': { future: [3] }, taken: true });
+    assert.deepEqual(win.told.at(-1), { all: {}, of: { bit: { wild: { [JUGGLE]: false } } }, 'own-morgen': { future: [3] } });
   }
 });
 
@@ -190,7 +190,7 @@ test('a newer event before the runtime binds wins whole, including deletions, wi
     overlay.bind();
     overlay.hear(earlier);
     assert.deepEqual(overlay.modes.saved(), fresh);
-    assert.deepEqual(overlay.told, modesInForce ? [{ all: {}, of: { bit: { wild: { [JUGGLE]: false } } }, taken: true }] : []);
+    assert.deepEqual(overlay.told, modesInForce ? [{ all: {}, of: { bit: { wild: { [JUGGLE]: false } } } }] : []);
   }
 });
 
