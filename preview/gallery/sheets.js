@@ -2187,23 +2187,8 @@ const QUIET = [
   ['rest-figures', 'Having a rest: figures',
     [['scream', 'earsfree'], ['pinocchio', 'nosesand'], ['poseidon', 'shoreseat'], ['red-hood', 'cakebreak'], ['kasa-obake', 'finedrizzle'], ['anansi', 'catscradle'],
     ['cthulhu', 'feelerstroke'], ['kratt', 'bucketshine']], REST],
-  ['rest-screen', 'Having a rest: born on a screen',
-    [['bit', 'softspread'], ['byte', 'backtoback'], ['qubit', 'slowswirl'], ['voxel', 'edgerock'], ['glyph', 'italics'], ['lag', 'lateyawn'],
-    ['loose-shadow', 'eveningshadow'], ['explorer', 'airpapers'], ['recycle-bin', 'oldnews'], ['paint', 'paintsunset'], ['floppy', 'dustpuff'], ['odd-sock', 'warmradiator']], REST],
-  ['rest-more-apps', 'Having a rest: more apps, and mascots',
-    [['clippy', 'straightwire'], ['discord', 'bubbleseat'], ['clock', 'halfpastsix'], ['vscode', 'foldaway'], ['duo', 'owlturn'], ['obsidian', 'slowfacets'],
-    ['teams', 'quietchat'], ['notion', 'moontodo'], ['ziggy', 'warmpatch'], ['camelia', 'slowwings'], ['lisp-alien', 'flaglean']], REST],
-  ['rest-more-animals', 'Having a rest: more animals',
-    [['dog', 'chinonball'], ['fox', 'eartwist'], ['hedgehog', 'bellywiggle'], ['otter', 'bellypebble'], ['red-panda', 'branchflop'], ['pig', 'postrub'],
-    ['sheep', 'tinycloud'], ['chicken', 'dustbath'], ['octopus', 'spillnoodles'], ['hermit-crab', 'outofshell'], ['jellyfish', 'heartpulse'], ['axolotl', 'toeplay']], REST],
-  ['rest-more-figures', 'Having a rest: more figures',
-    [['elf', 'shoeout'], ['krampus', 'furcomb'], ['gingerbread', 'milkfeet'], ['jack-o-lantern', 'lowcandle'], ['ghost', 'pegged'], ['lucky-cat', 'pawdown'],
-    ['nota-bot', 'untick'], ['humpty-dumpty', 'wallsit'], ['nutcracker', 'atease'], ['sherlock', 'bubblepipe'], ['frankenstein', 'holdsflower']], REST],
-  ['rest-tales', 'Having a rest: out of old tales',
-    [['robin-hood', 'hatnap'], ['mona-lisa', 'windowsill'], ['artemis', 'newfletching'], ['cupid', 'cloudbelly'], ['persephone', 'wreath'], ['baku', 'dreamcrumb'],
-    ['jiangshi', 'armssink'], ['wolpertinger', 'antlershine'], ['chicken-hut', 'soupsteam'], ['ahuizotl', 'tailpat']], REST],
 ];
-const quietStrips = QUIET.map(([id, title, list, about = 'In a calm mode they do things of their own, too, only softly: nothing jumps out, nobody else is in it, and it is soon over.']) => ({ S: 4, w: /^rest-.*(animals|tales)$/.test(id) ? 52 : 40, h: 36, frames: 12, start: ['floor', 20], mode: 'ambient', longest: 25000, id: `quiet-${id}`, title,
+const quietStrips = QUIET.map(([id, title, list, about = 'In a calm mode they do things of their own, too, only softly: nothing jumps out, nobody else is in it, and it is soon over.']) => ({ S: 4, w: id === 'rest-animals' ? 52 : 40, h: 36, frames: 12, start: ['floor', 20], mode: 'ambient', longest: 25000, id: `quiet-${id}`, title,
   cast: [...new Set(list.map(([who]) => who))], about,
   rows: ds => list.map(([who, thing]) => ({ design: ds[who], label: ds[who].name, setup: me => { me.stripMove = thing; } })), run: g => ability(g.me.stripMove).idle(g) }));
 
@@ -2940,6 +2925,16 @@ const STRIPS = [
       await hopAcross(spot, g, from, { lost: true });
       arrive(me, spot);
     } },
+  // RGB's attack (abilities/mixbeam.js), each of its ways there, and one that got away. The pictures are close together
+  // around the blow.
+  { ...DUEL, id: 'rgb-lights', title: 'RGB: three lights', w: 104, h: 62, frames: 12, start: ['floor', 24], cast: ['rgb', 'clawd'],
+    about: 'One light alone does nothing to anybody, so the three split up. One stays, one leaps past the other companion and one goes up over it, or they climb on each other, or each is light itself for a moment and goes right through it. Where two of their lights meet it\'s yellow, cyan or magenta. With the third it\'s white, and that is the blow: it opens up into all of them, and the other one\'s own colors come apart, too. Then they find back together. If the other one has got away they meet where it was, and go on past each other.',
+    rows: ds => [['beam', 'From apart'], ['tower', 'As a tower'], ['flash', 'Right\nthrough'], ['beam', 'It got\naway', 'out']].map(([move, label, fate = 'hit']) => {
+      let S = null;
+      return { design: ds.rgb, label, with: [{ design: ds.clawd, start: ['floor', 70] }], setup: me => { me.stripMove = { move, fate, began: q => { S = q.S; } }; },
+        moments: total => { const at = S.firstAt - START; return [-1500, -1050, -650, -380, -100, 16, 80, 170, 300, 450, 620].map(t => Math.max(0, at + t)).concat(total); } };
+    }),
+    run: (g, w, [foe]) => fights.attackOnce(g, foe, { ...g.me.stripMove, area: pictureOf(w), ledges: () => [FLOOR] }) },
   // RGB mixing up Bit's color (abilities/bitmix.js); Voxel swapping dimensions with Bit
   // (abilities/flatland.js) and stacking itself up on a friend (abilities/voxelstack.js); the two
   // in a duel, and Voxel evil.

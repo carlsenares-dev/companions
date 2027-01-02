@@ -73,7 +73,7 @@ test('one with a button is on the screen with all of it, beside whoever says it,
       const S = Math.round(size * unit), W = width * unit, H = height * unit, rects = [];
       Object.assign(env, { S, unit, W, H, ctx: { fillStyle: '', fillRect(x, y, w, h) { rects.push({ l: x, t: y, r: x + w, b: y + h, color: this.fillStyle }); } } });
       for (const [x, y] of [[W / 2, H - 20], [6 * S, H - 20], [W - 6 * S, 40 * S], [W / 2, 14 * S], [W - 6 * S, 12 * S]]) {
-        const me = { alpha: 1, bbox: { l: x - 6 * S, r: x + 6 * S, t: y - 12 * S, b: y } }, bubble = bubbleOf(me, NOTICE, { letters: 26, hint: true, button: 'Got it' });
+        const me = { alpha: 1, bbox: { l: x - 6 * S, r: x + 6 * S, t: y - 12 * S, b: y } }, bubble = bubbleOf(me, NOTICE, { letters: 26, hint: true, button: 'Close' });
         assert.equal(bubble.area(), null, 'not drawn yet');
         rects.length = 0; bubble.drawFront();
         const q = { l: Math.min(...rects.map(r => r.l)), t: Math.min(...rects.map(r => r.t)), r: Math.max(...rects.map(r => r.r)), b: Math.max(...rects.map(r => r.b)) };

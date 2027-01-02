@@ -190,10 +190,10 @@
     "walk": "scoot",
     "hop": "bounce",
     "travel": ["typeover", "bubbledown"],
-    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
+    "no": ["lean"],
     "attack": "glyphfight",
     "sleep": "zsleep",
-    "idle": ["moodletters", "spellword", "hideintext", "dotbit", "asciibyte", "formatted", "italics"]
+    "idle": ["moodletters", "spellword", "hideintext", "dotbit", "asciibyte", "formatted"]
   },
   "evil": { "eyes": { "white": "#FFD6D6", "iris": "#FF2A3A" }, "colors": { "m": "#FF2A3A" } },
   "skins": {
