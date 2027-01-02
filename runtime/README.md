@@ -933,6 +933,9 @@ is on is then in front of the companion, too (`engine/cover.js`):
 - **It stays there.** Covered, all of it, it goes on living where it is, by itself, and nobody picks it for anything together. After two
   minutes in one go it comes in again over the nearer side of the screen, if there is a place where it can be seen; an evil one does at
   once, and a Show me brings it out first (`runtime/sight.js`). Half covered it lives as always.
+  In Ambient and Relaxed it doesn't leave the screen for that: it walks out along what it is on, to where all of it has room with 3 points
+  between it and the window, when that is at most 300 points away (`besideWindows` in `engine/mode-trips.js`), and else goes quietly to another place. So
+  does one there that a window covers in a world without `layered`.
 - **Nobody gets there.** Where the windows in front would hide half of its body or more, at the size it has there, a surface takes nobody (`hiddenOn` in
   `engine/cover.js`): not in a fall, not from a person's hand (`byHand` or not), not on a trip of its own. The one it is on, or was on just before without a person taking it up, still does.
 - `inspect.behind()` says whether anybody is cut off by a window in the world as it is now, for a host that draws fewer frames while everybody rests.
@@ -1147,6 +1150,11 @@ Only one pair can duel at a time, including preparation and a last resort shown 
 Another pair's `startDuel` does nothing and its Show me answers `partner`. Asking a fighter to
 change partners interrupts the first duel.
 
+`runtime.commands.invite(id)` brings somebody who isn't on screen for something the host is about to start (not on a website): a visitor as for a
+Show me, so neither the saved list nor the menu hears of it, but it lives like the others until `seeOff(id)`. Load it first (`ready`). True if it is
+here as one. Seen off, it leaves as a Show me's visitor does, once what it does with others is over. One that was put on screen or that a person picked up
+meanwhile stays. Known limit: picked up, it isn't in `getOptions().companions`, so a host's menu shows it as off; switched on and off there, it goes.
+
 Set `options.mode` at startup to `ambient`, `relaxed`, `lively` or `wild`.
 `runtime.commands.setMode(mode)` switches modes and stops automatic actions the new mode
 excludes. Pass `{ gently: true }` as the second argument to let those actions finish.
@@ -1317,15 +1325,22 @@ A relay applies the change without writing it back. The companion's own mode tak
 over the screen mode. The everyone and companion Pointer play switches still apply.
 
 A host with one runtime per screen (the desktop app has one per monitor) moves companions between
-them with four more commands (`runtime/edges.js`); carrying settings along is the host's job
+them with these commands (`runtime/edges.js`); carrying settings along is the host's job
 (`getCompanion` there, `setCompanion` here):
 
-- `leave(id, side)`: a free companion goes off screen over `'left'`, `'right'`, `'top'` or
+- `leave(id, side, { quiet })`: a free companion goes off screen over `'left'`, `'right'`, `'top'` or
   `'bottom'` its own way (it walks, rolls or hops along the floor, flies up, hops down) and is
   then off this runtime. Resolves to the point it left from, or `null` when it stays (busy, in a
   game or party, held, asleep, or interrupted on the way). With a mode the whole way out,
-  including any approach to the floor, must fit before the companion moves. Ambient always
+  including any approach to the floor, must fit before the companion moves. In Ambient it always
   stays, even when already out of sight. A change to Ambient before removal also returns null.
+  With `quiet: true` its mode and its way don't keep it, in any mode: where it can't go over the edge, it goes with a
+  puff from where it is, as when it is taken off the screen. It stays all the same when it is busy, between two steps of a far trip in
+  Ambient, or while somebody else has the turn for something as big as its way out.
+- `stays()`: whoever is on the way out stops where it is and stays; its `leave` gives `null`. For a host that is about to
+  stop the runtime: otherwise it goes on to the edge once that runs again.
+- `idle(ms)`: how long ago the person last did anything, for a runtime that is stopped and so hears no input (`idle` events, above): what
+  `weatherNeeds()` says depends on it.
 - `enter(id, { side, at })`: it comes in over that side, `at` 0..1 along the top or bottom: along
   the floor from a side, falling (with its parachute) from above, jumping up from below.
   Once it has left, the receiving mode never refuses it. Ambient and Relaxed choose a quiet
@@ -1480,7 +1495,7 @@ they still decide themselves.
 - `partner(id, key)` → the one it takes when none is asked for: the first of `partners`, or for
   an own thing done with a particular friend (an ability's `partners`: the elf helps
   Santa) that friend, the one on screen first. `null` when there's none.
-- `play(id, key, { with, what })` → a promise of `{ played, reason }` once the move is over. When it
+- `play(id, key, { with, what, ultra })` → a promise of `{ played, reason }` once the move is over. When it
   couldn't, `played` is false and `reason` a word for why: `room` (no free spot on screen for it;
   known limit: on a floor so narrow that a way works only from one side of it, one standing in the
   middle gets this too),
@@ -1499,6 +1514,8 @@ they still decide themselves.
   Still and Hidden); and `step: async g => { ... }`: the host's own version of a move that one does alone, played in
   its place with the companion's run token (the website's trip to a point its page chose); and `ended: () => boolean`: whether the host
   has called it off while something still loaded for it, then it doesn't begin (`replaced`).
+  For `'fight.ultra'` alone there is `ultra`: which of its last resorts, by its name in the design. Without it, or with one it
+  doesn't have, they come one after the other.
   For `'weather'` alone there is `what`: `'fight'` (a snowball fight) or `'snowman'`. It is that or nothing, never something
   else by chance, and any other word throws. With it `with` is who does it too, and with `with` alone it is chosen as ever,
   but whatever needs a friend is done with that one. This can be anybody who plays in the snow, though `partners` offers nobody:
@@ -1574,6 +1591,12 @@ createRuntime({ ..., weather: () => import('./engine/weather/index.js'), saving:
   hinting: () => tellingAboutTheSettings });
 ```
 
+A host with a page for each of several screens also says with `elsewhere: () => true` that somebody is on another one (without it: no; not on the website). Then this screen has
+weather with nobody on it, too: by the same clock, so the same snow as on the others. Nobody throws or builds there, and nothing there can be grabbed. Such a host needn't draw all the time:
+`runtime.inspect.weatherNeeds()` says, also while the runtime is paused, `'frames'` while it snows, for the minute after that and while it melts or is cleared away, `'look'` while
+what may lie there keeps still or nothing of a snowfall shows there (a frame is due only when something around it has changed), and null when there is none (`desktop/app/running.js`).
+`runtime.inspect.weatherSeen()` says whether any of it is to be seen on that screen now.
+
 **The big snowballs** cover much of the screen for some seconds, so there are none unless the host says that nobody else could be watching it, for example in a
 call. A host that can tell loads `./engine/weather/with-big.js` in place of `index.js` (the same with their code in it) and brings `bigSnow: { alone, covers }`, which the weather gets as `host.bigSnow` (null without it):
 
@@ -1637,7 +1660,7 @@ choices. `getOptions().weather` gives those choices, omitting `calm` when unset.
   Switched off and on again in the middle of a shower, as much lies there as on a page that begins at that moment; where some of the old snow still goes, that much is there
   within the same two seconds, whoever asked for it.
 - `ended`: when snow was last stopped, also on the wall clock, 0 for never. `runtime.commands.stopSnow()` clears falling and lying snow as when switched off and returns `true`.
-  It returns `false` when weather is off, nobody is on the page, or the clock says there is no snow left to stop. Weather stays on at the chosen frequency.
+  It returns `false` when weather is off, nobody is on the page (nor `elsewhere`), or the clock says there is no snow left to stop. Weather stays on at the chosen frequency.
   Showers that began at or before `ended` are skipped in full, including ones that came by themselves: by own times all of that stretch, also one still to come in it, and the next stretch has its own again; and always, it stays dry until a shower or more snow is asked for or somebody chooses how often. A new shower can be asked for at once, at least 1 ms after the stop.
   `weather.started` holds both as `<started>:<ended>` after a stop. A single time still saves as before, and the saved form can be passed as `started`.
   Changing the start alone keeps the stop. A stop more than a second ahead of the clock is ignored.
@@ -1686,17 +1709,20 @@ from the engine, as an ability does. What it returns is called in this order:
   paused, and none can be added while it's off. With `balls` false the same goes for its things, and the rest of the weather goes
   on. Switched off and on again between two steps, either of them, it hears of both, in this order.
 - `step(now)`: once in each frame, when the world was read and nobody has moved yet. `now` is the runtime's time. It may
-  have jumped, after a pause or while nobody was on screen. (Off, with nobody left on screen, it is destroyed at once.)
+  have jumped, after a pause or while nobody was on screen. (Off, with nobody left on screen nor `elsewhere`, it is destroyed at once.)
 - `over()`: only while it's off, after each step. True when nothing is left: the runtime then calls `destroy()`.
 - `drawBehind(now)`: over the castle and the things that hang behind everything (a negative `layer`), under all other
   things and the companions. `drawFeet(now)`: over the companions, under what is drawn in front of them. `drawFront(now)`:
-  over everything. They draw with `env.ctx`, and leave it as it was. A frame can be drawn a second time when a companion
-  failed in it: then these are called again, without a step.
+  over everything. They draw with `env.ctx`, and leave it as it was. A frame can be drawn a second time, when a companion
+  failed in it or with `redraw`, also while paused: then these are called again, without a step.
 - `level()`: what the next frame needs, for a host that paces its frames (`runtime.inspect.weatherLevel()` asks for it):
   `'still'`, `'drift'` (it moves slowly all the time, as falling snow does: the desktop draws it 15 times a second),
   `'active'` or `'fast'`. A host takes one it doesn't know as `'active'`.
 - `counts()`: what there is of it now, only for a measurement (`runtime.inspect.weatherCounts()`, else null): `flakes` in
   the air, `heaps` that show, and how many pictures of heaps it has made (`strips`). It may leave this out.
+- `any()`: whether there is any of it to be seen, lying, falling or standing. Only `weatherNeeds()` and `weatherSeen()` ask. Left out, there is none once the last snowfall is over.
+- `brings()`: whether anything of a snowfall would show just now, in the air or on an edge. Only `weatherNeeds()` asks. Left out, it does.
+- `nobody()`: before each step with nobody on the page: what needs somebody ends (the big snowballs). It may leave this out.
 - `lies(me)`: whether snow to play in lies where that companion is. A Show me asks for it with weather on, once its companion is
   where it plays, and brings some when there is none and none falls. Left out, it always does.
 - `destroy()`: gives back all it holds. It puts its functions for the companions in `hooks.weather` (`engine/hooks.js`)
@@ -1803,7 +1829,7 @@ Without any (paused, a battery, too many companions) lots fall by themselves.
 What lies there then settles (`engine/weather/hills.js`): in low patches first, which grow together into a thin uneven layer, then into one or two broad hills, other ones on every edge and in every snowfall; toward the ends of an edge it runs out. What somebody leaves there (a ball that burst, a lump, a snowman that fell apart, what was dug up) slides instead of standing there like a wall: within about a second it goes over the end in small lumps, down past the window's side, of which half stay where they come down, until it slopes down there, too (`engine/weather/ends.js`; `level()` is `'active'` meanwhile). The same where an end is new and the snow was cut off at it, a quarter of a second after the window has come to a stand: it was made narrower, a window in front of its end or right beside it went, a camera notch is beside it now. Not where another window is in front or stands right beside it, where only the page ends (`from`, `to`), or at the bottom of the screen. Settling only moves snow:
 what somebody takes, puts or treads somewhere is never lost, and a hollow or a heap has soft slopes a moment later. What lies there never gets lower because it begins to snow again or because more is asked for, whatever windows did meanwhile: the hills of the new snowfall come up through it. It only melts, is taken, trodden on or knocked off, and what stands up steeply slides down. Where it goes is decided only while it snows. Under a dry sky no snow grows, whatever windows do: what one covered as it snowed is bare when that is gone, and only the steep side beside it slides down a little, until it snows there again. When one window goes, its snow falls; when several go at once, or one goes as another comes that covers the whole page (`coversAll` in `engine/world.js`: a film, a talk, one that is zoomed), nothing falls and nobody below is buried. A window that was away comes back with the snow it had, also when it comes small and grows to its size within a moment. Whoever asks how deep it is somewhere asks again after a while. A test that needs snow of some depth lays it with `tools/lib/snow-lays.mjs`.
 
-While the runtime is paused, or nobody is on screen, none of them is called, and nothing of the weather is drawn. It
+While the runtime is paused, or nobody is on screen nor `elsewhere`, none of them is called, and nothing of the weather is drawn. It
 keeps what it has until then.
 
 An error in any of them ends the weather and costs nobody else anything: it's reported once, `destroy()` is called, and

@@ -237,7 +237,7 @@ function span(me, base, D) {
   // (By the side of the screen: with all that is drawn of it now, or was before in this duel: it doesn't go out and in again with each move of
   // its arms. Where it is out over that already it comes in a bit at a time.)
   if (bySide(me)) {
-    const f = D?.f.get(me), far = Math.max(drawnTo(me) / me.s, f?.drawn ?? 0);
+    const f = D?.f?.get(me), far = Math.max(drawnTo(me) / me.s, f?.drawn ?? 0);
     if (f) f.drawn = far;
     const [a, b] = far > reachOf(me) ? onScreen(me, me.s, lo, hi, far) : [lo, hi];
     lo = clamp(me.x + 3 * env.S, lo, a); hi = clamp(me.x - 3 * env.S, b, hi);

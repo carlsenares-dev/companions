@@ -4,7 +4,7 @@
 // is on its way, and one a second otherwise. Everything is in the page's pixels, like the worlds in
 // the log.
 
-const EVERY = 1000, MOVING = 200;   // ms between lines, and while someone is on its way
+const EVERY = 1000, MOVING = 200, OFTEN = 100;   // ms between lines, while someone is on its way, and for a check that looks at a moment (COMPANIONS_DEBUG=often)
 const round = v => Math.round(v * 10) / 10;
 
 // How far a body reaches off the screen, on the side where it's most (0: it is wholly on it).
@@ -43,8 +43,10 @@ export function whereabouts(me, view, about = null) {
 }
 
 // `cast()` who is on this screen, `view()` its size and whether it is paused, `send(line)`, `about(me)`
-// what else to say about one. Call frame(now) after each frame, and beat(now) about once a second for when none are drawn.
-export function createReporter({ cast, view, send, about = () => null }) {
+// what else to say about one. Call frame(now) after each frame, and beat(now) every `beatEvery` ms for when none are drawn.
+// often: ten lines a second, whatever anyone does.
+export function createReporter({ cast, view, send, about = () => null, often = false }) {
+  const rest = often ? OFTEN : EVERY;
   let last = -Infinity, sent = '';
   function report(now, atLeast) {
     const { width, height, paused } = view(), companions = cast().map(me => whereabouts(me, { width, height }, about(me)));
@@ -55,7 +57,8 @@ export function createReporter({ cast, view, send, about = () => null }) {
     send({ kind: 'where', width, height, paused, companions });
   }
   return {
-    frame: now => report(now, cast().some(me => me.moving) ? MOVING : EVERY),
-    beat: now => report(now, EVERY - 50),
+    frame: now => report(now, cast().some(me => me.moving) ? Math.min(MOVING, rest) : rest),
+    beat: now => report(now, rest - 50),
+    beatEvery: rest,
   };
 }

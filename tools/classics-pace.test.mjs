@@ -8,7 +8,7 @@ import { makeStage, ability, loadAbilities, hooks } from './lib/pretend-stage.mj
 const { gatherings } = await import('../engine/activity.js');
 const WITH_FRIENDS = { 'cheshire-cat': ['allmad'], 'white-rabbit': ['fallin', 'herald'], 'humpty-dumpty': ['greatfall', 'paysextra'], pinocchio: ['fibs'], nutcracker: ['walnut'], sherlock: ['footprints', 'violin'], dracula: ['noglass', 'nightmusic', 'supper'],
   frankenstein: ['learnswords'], scream: ['silentscream', 'jarscream'], snake: ['framed'], mine: ['minefield', 'nextdoor'],
-  cthulhu: ['oldonecall', 'oldonetap'], 'mona-lisa': ['monapaints', 'monastill', 'monastolen'], 'nota-bot': ['notaask'], 'robin-hood': ['robinshare'], 'don-quixote': ['dulcinea'], 'red-hood': ['bigeyes'], 'puss-in-boots': ['carabas'],
+  cthulhu: ['oldonecall', 'oldonetap'], 'mona-lisa': ['monapaints', 'monastill', 'monastolen'], 'nota-bot': ['notaask'], 'robin-hood': ['robinshare'], 'don-quixote': ['dulcinea'], 'tin-man': ['silkheart'], scarecrow: ['toomuchstraw'], 'red-hood': ['bigeyes'], 'puss-in-boots': ['carabas'],
   'lucky-cat': ['kobancall'] };
 const read = id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url), 'utf8'));
 
@@ -33,13 +33,14 @@ for (const [id, moves] of Object.entries(WITH_FRIENDS)) test(`${id}: ${moves.joi
   };
   try {
     for (const first of moves) {
-      delete me.metAt;
+      for (const one of [me, ...moves.map(ability)]) delete one.metAt;
       assert.equal(await asks(first), true, `${first}: a friend is there`);
-      const since = me.metAt;
+      // (When that was is kept by who asked, or by the move for all who can start it.)
+      const keeps = ability(first).metAt === undefined ? me : ability(first), since = keeps.metAt;
       for (const next of moves) {
-        me.metAt = since - 5.5 * 60000 * gatherings().wait;
+        keeps.metAt = since - 5.5 * 60000 * gatherings().wait;
         assert.equal(await asks(next), false, `${next}, five and a half minutes after ${first}`);
-        me.metAt = since - 8 * 60000 * gatherings().wait;
+        keeps.metAt = since - 8 * 60000 * gatherings().wait;
         assert.equal(await asks(next), true, `${next}, eight minutes after ${first}`);
       }
     }

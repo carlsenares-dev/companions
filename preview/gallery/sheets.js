@@ -52,7 +52,6 @@ import { play as playWithPointer } from '../../engine/pointer-play.js';
 import { ability, importMoves, registerAbilities } from '../../engine/abilities.js';
 import { hopWithFriend, name as hopWithFriendName, withAttack } from '../../tools/lib/together-attack.mjs';
 import wrath from '../../engine/abilities/wrath.js';
-import stonestill from '../../engine/abilities/stonestill.js';
 import heartquake from '../../engine/abilities/heartquake.js';
 import sunwheel from '../../engine/abilities/sunwheel.js';
 import heartscale from '../../engine/abilities/heartscale.js';
@@ -281,6 +280,8 @@ import { fall as humptyFalls } from '../../engine/abilities/greatfall.js';
 import { lesson as aWordPaid } from '../../engine/abilities/paysextra.js';
 import { share as robinShares } from '../../engine/abilities/robinshare.js';
 import { declares } from '../../engine/abilities/dulcinea.js';
+import { mended } from '../../engine/abilities/silkheart.js';
+import { stuffed } from '../../engine/abilities/toomuchstraw.js';
 import { looks as redLooks } from '../../engine/abilities/bigeyes.js';
 import { named as marquis } from '../../engine/abilities/carabas.js';
 import { guess } from '../../engine/abilities/fiftyfifty.js';
@@ -2552,20 +2553,6 @@ const STRIPS = [
   missedStrip(wrath, 'wrath', 'Wrath of Ares', 'ares', 50, 210, 110,
     'Another god sees the spear come and leaps out from under it at the last moment, each in its own way. The spear comes down on the bare ground, and the war god is gone sooner than he came.',
     [['zeus', 135, 'vs Zeus'], ['hermes', 120, 'vs Hermes']]),
-  // Medusa's still life (abilities/stonestill.js), her last resort: on her opponent, and on everyone; and the ways it goes past the other one.
-  { ...DUEL, id: 'stonestill', title: 'Still life', S: 2, w: 200, h: 84, frames: 30, whole: true, start: ['floor', 46], cast: ['medusa', 'panda', 'clawd', 'duck'],
-    about: 'Medusa shuts her eyes, and it gets darker. Then she opens them, and the light of her eyes runs over the ground. What it touches turns to stone: the ground, a butterfly (tock), the feet of her opponent. It tugs at them. The stone climbs, and one arm is still on its way up as it closes over the face. A plinth, and a statue on it. Nothing moves. She slithers up to it and taps it with one finger. Tick. One crack. And then all of it falls at once.',
-    rows: ds => [{ design: ds.medusa, label: 'Medusa\nvs one', with: [{ design: ds.panda, start: ['floor', 138] }] },
-      { design: ds.medusa, label: 'Medusa\nvs everyone', with: [{ design: ds.panda, start: ['floor', 104] }, { design: ds.clawd, start: ['floor', 16] }, { design: ds.duck, start: ['floor', 164] }] }],
-    run: (g, w, others) => stonestill.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  missedStrip(stonestill, 'stonestill', 'Still life', 'medusa', 40, 200, 84,
-    'The other one is gone before the light is there. All it finds is the shadow that was left behind, and that turns to stone.',
-    [['ares', 120, 'vs Ares'], ['hermes', 120, 'vs Hermes']]),
-  { ...DUEL, id: 'stonestill-averted', title: 'Still life: averted', S: 2, w: 200, h: 84, frames: 30, whole: true, start: ['floor', 46], cast: ['medusa', 'zeus', 'athena', 'ares', 'aphrodite'],
-    about: 'Hands over the eyes in time: the light goes by, and only the shadow behind turns to stone. And whoever holds up a shield, or a mirror, sends it back: now it is Medusa who turns to stone, from the tip of her tail up, and her snakes last, one after the other.',
-    rows: ds => [[ds.zeus, 'dodged', 'Covers\nits eyes'], [ds.athena, 'returned', 'Athena\'s\nshield'], [ds.ares, 'returned', 'Ares\'s\nshield'], [ds.aphrodite, 'returned', 'A mirror']].map(([design, how, label]) => (
-      { design: ds.medusa, label, setup: me => { me.goesSo = how; }, with: [{ design, start: ['floor', 138] }] })),
-    run: (g, w, [{ me }]) => stonestill.ultra(g, [me], () => { throw new Error('It struck one that has kept it off'); }, () => ({ x: me.x, y: me.y, how: g.me.goesSo })) },
   { ...DUEL, id: 'heartquake', title: 'Crushing kiss', S: 2, w: 224, h: 124, frames: 24, whole: true, start: ['floor', 52], cast: ['aphrodite', 'terminal', 'clawd', 'duck'],
     about: 'Aphrodite checks her reflection and blows a kiss. It floats. It lands. Thump thump. Thump THUMP. She files a nail. Her admirers peel themselves off the floor, each quite sure the kiss was meant for them.',
     rows: ds => [{ design: ds.aphrodite, label: 'Aphrodite\nvs one', with: [{ design: ds.terminal, start: ['floor', 119] }] },
@@ -4596,6 +4583,63 @@ const STRIPS = [
   { ...ACT, id: 'robin-sleep', title: 'Robin Hood asleep', S: 4, w: 48, h: 36, frames: 40, wrap: 8, start: ['floor', 24], cast: ['robin-hood'],
     about: 'Nobody would look for him there. The feather goes up and down.',
     rows: ds => [{ design: ds['robin-hood'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 11000, bed: false }) },
+  // The Tin Woodman (abilities/tinparts.js, rustystep.js, kindtree.js, funnelcatch.js, rustsovernight.js, ladybird.js, oilshimself.js, silkheart.js, heartbeat.js).
+  { ...ACT, id: 'tin-tree', title: 'The Tin Woodman and a tree', S: 3, w: 104, h: 76, frames: 36, wrap: 6, start: ['floor', 20], blocks: [[66, 102, 30]], cast: ['tin-man'],
+    about: 'He is a woodcutter and has an axe. He can\'t. The tree sees him over.',
+    rows: ds => [{ design: ds['tin-man'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 86, w), g, 'kindtree') },
+  { ...ACT, id: 'tin-tree-down', title: 'The tree lets the Tin Woodman down', S: 3, w: 104, h: 62, frames: 30, wrap: 6, start: [0, 16], blocks: [[2, 44, 26]], cast: ['tin-man'],
+    about: 'It bows a little further this time.',
+    rows: ds => [{ design: ds['tin-man'], label: '' }], run: (g, w) => travelTo(floorSpot(84, w), g, 'kindtree') },
+  { ...ACT, id: 'tin-walk', title: 'The Tin Woodman on his way', S: 3, w: 104, h: 30, frames: 30, wrap: 6, start: ['floor', 12], cast: ['tin-man'],
+    about: 'Slower and slower, until he sticks. One drop on the knee.',
+    rows: ds => [{ design: ds['tin-man'], label: '' }], run: (g, w) => travelTo(floorSpot(92, w), g, 'walk') },
+  { ...ACT, id: 'tin-pest', title: 'The Tin Woodman and a pest', S: 4, w: 64, h: 40, frames: 42, wrap: 7, start: ['floor', 20], cast: ['tin-man'],
+    about: 'He can\'t. So the funnel goes over it, and out it shoots at the top. Poor thing.',
+    rows: ds => [{ design: ds['tin-man'], label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('funnelcatch').attack(g, mite); } } },
+  { ...ACT, id: 'tin-ladybird', title: 'A ladybird visits the Tin Woodman', S: 4, w: 64, h: 42, frames: 30, wrap: 6, start: ['floor', 38], cast: ['tin-man'],
+    about: 'Nobody move. Then he has to creak himself loose to wave.',
+    rows: ds => [{ design: ds['tin-man'], label: '' }], run: g => ability('ladybird').idle(g) },
+  { ...ACT, id: 'tin-oil', title: 'The Tin Woodman oils himself', S: 5, w: 40, h: 34, frames: 36, wrap: 6, start: ['floor', 18], cast: ['tin-man'],
+    about: 'The hat is a funnel. One can see the oil run down inside him.',
+    rows: ds => [{ design: ds['tin-man'], label: '' }], run: g => ability('oilshimself').idle(g) },
+  { ...ACT, id: 'tin-heart', title: 'The Tin Woodman\'s silk heart', S: 4, w: 70, h: 40, frames: 36, wrap: 6, start: ['floor', 20], cast: ['tin-man', 'scarecrow', 'spider'],
+    about: 'It loses sawdust. A friend sews it up. It must be nice to have one, he says.',
+    rows: ds => [...[ds.scarecrow, ds.spider].map(friend => ({ design: ds['tin-man'], label: `With\n${friend.name}`, with: [{ design: friend, start: ['floor', 52] }] })), { design: ds['tin-man'], label: 'Alone' }],
+    run: (g, w, friends) => mended([g, ...friends]) },
+  { ...ACT, id: 'tin-listens', title: 'The Tin Woodman listens for a heart', S: 5, w: 40, h: 30, frames: 36, wrap: 6, start: ['floor', 18], cast: ['tin-man'],
+    about: 'Nothing. He looks away, and there it is.',
+    rows: ds => [{ design: ds['tin-man'], label: '' }], run: g => ability('heartbeat').idle(g) },
+  { ...ACT, id: 'tin-sleep', title: 'The Tin Woodman rusts overnight', S: 4, w: 44, h: 36, frames: 36, wrap: 6, start: ['floor', 20], longest: 60000, cast: ['tin-man'],
+    about: 'He never sleeps, he says. In the morning only his eyes move.',
+    rows: ds => [{ design: ds['tin-man'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 30000, bed: false }) },
+  // The Scarecrow (abilities/strawparts.js, floppystep.js, birdlift.js, haystack.js, polehang.js, birdscare.js, brightidea.js, toomuchstraw.js, chewsstraw.js).
+  { ...ACT, id: 'straw-birds', title: 'Birds carry the Scarecrow', S: 3, w: 104, h: 76, frames: 36, wrap: 6, start: ['floor', 20], blocks: [[66, 102, 26]], cast: ['scarecrow'],
+    about: 'They let go of him a little too early. He sorts himself out, the wrong way round first.',
+    rows: ds => [{ design: ds.scarecrow, label: '' }], run: (g, w) => travelTo(blockSpot(0, 86, w), g, 'birdlift') },
+  { ...ACT, id: 'straw-walk', title: 'The Scarecrow on his way', S: 3, w: 104, h: 30, frames: 36, wrap: 6, start: ['floor', 12], cast: ['scarecrow'],
+    about: 'As if his joints were string. It never hurts him.',
+    rows: ds => [{ design: ds.scarecrow, label: '' }], run: (g, w) => travelTo(floorSpot(92, w), g, 'walk') },
+  { ...ACT, id: 'straw-pest', title: 'The Scarecrow and a pest', S: 4, w: 64, h: 40, frames: 42, wrap: 7, start: ['floor', 20], cast: ['scarecrow'],
+    about: 'It doesn\'t mind his face. So out with all the straw there is in him.',
+    rows: ds => [{ design: ds.scarecrow, label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('haystack').attack(g, mite); } } },
+  { ...ACT, id: 'straw-scares', title: 'The Scarecrow scares no birds', S: 4, w: 64, h: 42, frames: 36, wrap: 6, start: ['floor', 32], cast: ['scarecrow'],
+    about: 'He does what he can. Then he holds quite still, so as not to scare them.',
+    rows: ds => [{ design: ds.scarecrow, label: '' }], run: g => ability('birdscare').idle(g) },
+  { ...ACT, id: 'straw-idea', title: 'The Scarecrow has an idea', S: 5, w: 40, h: 42, frames: 36, wrap: 6, start: ['floor', 20], cast: ['scarecrow'],
+    about: 'Fire! Phew. So he never finds out.',
+    rows: ds => [{ design: ds.scarecrow, label: '' }], run: g => ability('brightidea').idle(g) },
+  { ...ACT, id: 'straw-stuffed', title: 'The Scarecrow and too much straw', S: 4, w: 70, h: 34, frames: 42, wrap: 6, start: ['floor', 20], cast: ['scarecrow', 'tin-man', 'clawd'],
+    about: 'One has no heart and weeps, the other has no brain and knows what to do. With others it is he who leaks.',
+    rows: ds => [...[ds['tin-man'], ds.clawd].map(friend => ({ design: ds.scarecrow, label: `With\n${friend.name}`, with: [{ design: friend, start: ['floor', 50] }] })), { design: ds.scarecrow, label: 'Alone' }],
+    run: (g, w, friends) => stuffed([g, ...friends]) },
+  { ...ACT, id: 'straw-chews', title: 'The Scarecrow chews a straw', S: 5, w: 40, h: 28, frames: 36, wrap: 6, start: ['floor', 20], cast: ['scarecrow'],
+    about: 'It is his own. He puts it back.',
+    rows: ds => [{ design: ds.scarecrow, label: '' }], run: g => ability('chewsstraw').idle(g) },
+  { ...ACT, id: 'straw-sleep', title: 'The Scarecrow hangs on his pole', S: 4, w: 44, h: 42, frames: 24, wrap: 6, start: ['floor', 20], longest: 40000, cast: ['scarecrow'],
+    about: 'The larger eye was never painted a lid. It is meant for the birds.',
+    rows: ds => [{ design: ds.scarecrow, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 9000, bed: false }) },
   // Don Quixote (abilities/quixoteparts.js, droopinglance.js, windmill.js, lanceround.js, vigil.js, helmettest.js, smallgiant.js, dulcinea.js, bigbook.js).
   { ...ACT, id: 'quixote-windmill', title: 'Don Quixote charges a windmill', S: 3, w: 104, h: 84, frames: 36, wrap: 6, start: ['floor', 26], blocks: [[66, 102, 36]], cast: ['don-quixote'],
     about: 'A giant, clearly. It picks him up and sets him down one window higher. Won.',
@@ -4943,6 +4987,12 @@ async function movesSheet(design) {
     if (design.id === 'don-quixote' && id === 'bug') return { ...row, roomy: 2 };
     if (design.id === 'don-quixote' && id === 'travel-up') return { ...row, blocks: [[30, 62, 24]] };
     if (design.id === 'don-quixote' && id === 'travel-down') return { ...row, blocks: [[2, 26, 16]] };
+    // The tree lifts the Tin Woodman well over the edge he is going to.
+    if (design.id === 'tin-man' && id === 'travel-up') return { ...row, blocks: [[30, 62, 20]] };
+    if (design.id === 'tin-man' && id === 'travel-down') return { ...row, blocks: [[2, 26, 16]] };
+    // The birds let go of the Scarecrow well over the edge he is going to.
+    if (design.id === 'scarecrow' && id === 'travel-up') return { ...row, blocks: [[30, 62, 18]] };
+    if (design.id === 'scarecrow' && id === 'travel-down') return { ...row, blocks: [[2, 26, 14]] };
     // Anansi spins his web only where it has room to both sides and over him.
     if (design.id === 'anansi' && id === 'nap') return { ...row, start: ['floor', 22], h: 36 };
     return row;
