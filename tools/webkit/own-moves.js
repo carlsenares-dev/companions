@@ -159,9 +159,8 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       const before = await row(stands), earlier = small(before, one); before.close();
       const now = await row(tinted(stands, 'front', 'legs', LIME)), is = small(now, one), colors = [earlier, is].map(({ colors }) => [RED, LIME].map(color => colors.has(color)).join());
       check('in the small picture ready legs have the color they have now, as in the preview', colors.join(' ') === 'true,false false,true', { colors });
-      // (In WebKit the process that draws really ends: page.swift. In Chrome, and where canvases are in memory and outlive that, the picture
-      // is emptied, and everybody is told.)
-      const real = window.canvasesInMemory ? null : window.webkit?.messageHandlers.drawing, canvas = now.one(`${own(one)} canvas`);
+      // (In WebKit the process that draws really ends: page.swift. In Chrome the picture is emptied, and everybody is told.)
+      const real = window.webkit?.messageHandlers.drawing, canvas = now.one(`${own(one)} canvas`);
       if (real) { await pause(2100); await real.postMessage('end'); await pause(300); } else canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
       const empty = small(now, one).colors.size === 1;
       if (real) window.dispatchEvent(new Event('focus')); else lookAgain(true);

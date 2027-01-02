@@ -2166,9 +2166,7 @@ empty one, or one from an earlier run, which is emptied) gets the report, the lo
 screen, with whatever is on it, for each failed check. A check passes, fails or is **not tested**: what
 it needs didn't come about on this computer (the window never went full screen, the screen is too
 small), which the report counts and shows on its own. With `--all` that counts as a failure: the test
-runners manage every check. Where a picture of the screen misses something of the app, `painted.mjs` shows a canvas and a line of text in
-an ordinary web view: a machine that doesn't bring those onto its screen either (GitHub's with macOS 27) can't show the app, and the check
-is **not judged**, which fails nothing.
+runners manage every check.
 
 The checks are in `tests/live/checks.mjs`, how they drive the app in `tests/live/driving.mjs` and the system's window for
 saving in `tests/live/saving.mjs`, how they read
@@ -2182,10 +2180,8 @@ in `tests/live/places.mjs`, how the app's pages are asked in `tests/live/pages.m
 with a good app and then with one thing after another going wrong. `tools/clickable.test.mjs` checks with the real
 engine what is at the places that are clicked.
 
-`.github/workflows/test.yml` runs it on macOS 26, macOS 27 and Windows for every change that can reach the app
-(for a draft pull request, a try, on Windows only: macOS machines are few), and keeps the built app for three days (artifact `companions-app-macOS`,
-`-macOS 27` or `-Windows`). GitHub's machines with 27 bring no canvas and no text of any web view onto their screen, so there the picture of the
-screen is not judged. It runs in a
+`.github/workflows/test.yml` runs it on macOS and Windows for every change that can reach the app
+(for a draft pull request, a try, on Windows only: macOS machines are few), and keeps the built app for three days (artifact `companions-app-macOS` or `-Windows`). It runs in a
 public repository only: a private one would pay for every run. Its last job, "All tests", fails unless
 every job passed or had nothing to test (`tools/ci.mjs`), so that one name can be required.
 
@@ -2475,6 +2471,22 @@ doesn't allow is in it with the reason. Red is only an app or a script that brok
 to do so on a computer of your own, `tests/live/presses.mjs` says what is done, `tests/live/pressed.mjs` what the numbers mean, and
 `tests/live/pressing-page.js` is the box: it is put into the checkout that is built for this only, so the app has nothing of it.
 `tests/live-pressing.test.mjs` tests them on a made-up desktop and in a headless browser.
+
+### When the displays change
+
+Whether the overlays are right again when a second display comes and goes, twice, and when the only one gets another size and its own
+back. Each time the overlays from before are closed and new ones opened. The app has to live on, every display has to have one overlay
+as large as it, and whoever is on it has to be drawn, move and take a press, which beside them goes through to the window behind. While
+there are two, a companion is carried from one to the other. And once the app only starts and quits, without any change. By hand only, and
+only on a Mac that GitHub lends out, as it changes the displays:
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=macos -f script=desktop/tests/live/displays.mjs [-f commit=<all 40 digits>]
+```
+
+The report says which exceptions were thrown in the app and by whom, and has what macOS wrote when it crashed. `tests/live/displays.mjs`
+runs it, `tests/live/displays.swift` changes the displays, and `tests/live/screens.mjs` says what is tried;
+`tests/live-displays.test.mjs` tests that on a made-up desktop.
 
 ### What an app made with Electron says about a screen reader
 

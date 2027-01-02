@@ -151,6 +151,14 @@ pub fn show_in_front(window: &WebviewWindow) {
     platform::show_in_front(window);
 }
 
+/// Takes a window of ours off the screen, an overlay or another one. From any thread.
+pub fn hide(window: &WebviewWindow) {
+    #[cfg(target_os = "macos")]
+    platform::hide(window);
+    #[cfg(not(target_os = "macos"))]
+    let _ = window.hide();
+}
+
 /// Keeps an ordinary window of ours out of full screen. Main thread only.
 #[cfg(target_os = "macos")]
 pub fn no_full_screen(window: &WebviewWindow) {

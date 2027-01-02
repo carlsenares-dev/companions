@@ -1,7 +1,6 @@
 // Runs inside the preview (tools/check-menu.mjs): the process that draws canvases ends while the menu is open (engine/lost.js,
 // ui/lost.js). In WebKit it really does: page.swift ends it, and every canvas is empty. In Chrome the menu's canvases are only
-// emptied, and everybody is told, as they are when Chrome says so itself (tools/lost.test.mjs has that). So it is in a WebKit
-// where page.swift makes all canvases in memory: the end of that process takes nothing from those.
+// emptied, and everybody is told, as they are when Chrome says so itself (tools/lost.test.mjs has that).
 // Returns a JSON list of { what, saw, ok }.
 const { openColoring } = await import('/maker/coloring.js');
 const results = [];
@@ -40,7 +39,7 @@ const pictures = () => [...menu.querySelectorAll('canvas')].filter(inSight).map(
 const all = () => { const seen = pictures(); return seen.length > 0 && seen.every(Boolean); };
 
 // ---------- the process that draws is gone ----------
-const real = window.canvasesInMemory ? null : window.webkit?.messageHandlers.drawing, engine = await import('/engine/lost.js');
+const real = window.webkit?.messageHandlers.drawing, engine = await import('/engine/lost.js');
 // (Whether it's really gone is told by a canvas that nobody draws again: the menu can be quicker than this looks.)
 async function lose() {
   await pause(2100);                                          // (it's looked for every two seconds at most)

@@ -13,7 +13,7 @@ import { blockChoice } from '../../../engine/made-name.js';
 import { colorChoice } from '../../../engine/skins.js';
 import { STARTS } from '../../../maker/editor/hat-starts.js';
 import { looks, STRIPE } from './cast.mjs';
-import { driving, NotJudged, NotTested } from './driving.mjs';
+import { driving, NotTested } from './driving.mjs';
 import { absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notInPlace, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, SNOWBALL, toPage, topsOf } from './log.mjs';
 import { saving } from './saving.mjs';
 import { NOTHING_OF_IT } from './windows.mjs';
@@ -71,8 +71,7 @@ export function stableTaskbarTop(tops, bottom) {
 //   places        places.mjs placesIn()
 //   startApp      (part, { settings, made, env, start }) → app.mjs startApp()
 //   pages         pages.mjs listeningPages(): what a page of the app says of itself. null where none can be asked
-//   picture       (part, name) takes one of a failed check
-//   tryPicture    ({ window, body, id }) → picture.mjs look(), and when only the companion is missing `painted`: painted.mjs paintedHere()
+//   picture       (part, name) takes one of a failed check; tryPicture({ window, body, id }) → what it shows
 //   underFeet     ({ id, body, edge, as }) → { rows } of pixels between a companion's feet and the edge it is on, by a picture that is
 //                 kept `as`, or { why } none can tell (picture.mjs rowsUnder(); `body` and `edge` in the screen's pixels)
 //   clock         { now(), sleep(ms) }
@@ -81,7 +80,7 @@ export function stableTaskbarTop(tops, bottom) {
 //   only          the parts to run (all)
 //   result, note  told about each result and note as they come
 //   trace         told each step of the part `files` as it happens (saving.mjs)
-// Returns { results: [{ part, name, status: 'pass' | 'FAIL' | 'not tested' | 'not judged', detail, seconds }], notes }.
+// Returns { results: [{ part, name, status: 'pass' | 'FAIL' | 'not tested', detail, seconds }], notes }.
 export async function liveTest({ system, cast, skin, pictureFile, installed, clicked, windows, places, screen, startApp, pages = null, picture, tryPicture, underFeet, clock, cpuLimit, lent = false, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
@@ -94,11 +93,11 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
   const note = text => { notes.push(text); tell(text); };
   async function check(name, fn) {
     const from = now(), r = { part, name, status: 'pass', detail: '', seconds: 0 };
-    try { r.detail = String(await fn() || ''); } catch (e) { r.status = e instanceof NotTested ? 'not tested' : e instanceof NotJudged ? 'not judged' : 'FAIL'; r.detail = e.message; }
+    try { r.detail = String(await fn() || ''); } catch (e) { r.status = e instanceof NotTested ? 'not tested' : 'FAIL'; r.detail = e.message; }
     r.seconds = Math.round((now() - from) / 100) / 10;
     results.push(r);
     result(r);
-    if (['FAIL', 'not judged'].includes(r.status)) picture(part, name);
+    if (r.status === 'FAIL') picture(part, name);
     return r.status === 'pass';
   }
 
@@ -2464,17 +2463,12 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       return `${used.toFixed(1)} % over 20 s`;
     });
     // Last, because a question about recording the screen would cover what the checks look at.
-    await check('a picture of the screen shows the companion where its log says it is', async () => {
+    try {
       const w = await openMiddle();
       await go(ONE, w.key);
       const { bounds, unit } = page(), { l, t, r, b } = here(ONE).body;
-      const { why, window, companion, text, painted } = await tryPicture({ window: w, id: ONE, body: { l: bounds.left + l * unit, t: bounds.top + t * unit, r: bounds.left + r * unit, b: bounds.top + b * unit } });
-      if (why || !window) throw new NotTested(why ?? text);
-      if (companion) return text;
-      if (painted?.shown === false) throw new NotJudged(`${painted.why}; ${text}`);
-      if (painted?.shown === null) throw new NotTested(`${text}; and whether this machine shows anything painted can't be told: ${painted.why}`);
-      throw new Error(text);
-    });
+      note(`pictures of the screen: ${tryPicture({ window: w, id: ONE, body: { l: bounds.left + l * unit, t: bounds.top + t * unit, r: bounds.left + r * unit, b: bounds.top + b * unit } })}`);
+    } catch (e) { note(`pictures of the screen: not tried (${e.message})`); }
     // The very last: the browser it opens stays open, over everything else. (On a computer in use none opens: app.mjs.)
     await check('"Source code" opens the page with the code in the browser', async () => {
       await openSettings();

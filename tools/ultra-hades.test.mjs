@@ -37,7 +37,7 @@ class Context {
     const [x, y, w, h] = box, [, b, , d, , f] = this.m;
     if (w && h && this.globalAlpha) top = Math.min(top, ...[[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([X, Y]) => b * X + d * Y + f));
   }
-  createImageData(w, h) { return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; }
+  getImageData(x, y, w, h) { return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; }
   putImageData(image) { this.image = image; this.uploads = (this.uploads ?? 0) + 1; }
 }
 for (const name of ['clearRect', 'beginPath', 'rect', 'clip', 'moveTo', 'lineTo', 'closePath', 'fill', 'stroke', 'strokeRect', 'ellipse', 'arc', 'quadraticCurveTo', 'bezierCurveTo', 'setLineDash', 'fillText']) Context.prototype[name] = () => {};
