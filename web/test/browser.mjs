@@ -41,9 +41,6 @@ export function findBrowser() {
 // Without sound: what a page plays would come out of the speakers of whoever sits at this computer. (--mute-audio alone still opens the
 // speakers, and plays silence; --disable-audio-output doesn't, and a page's sound clock runs on.)
 const QUIET = ['--mute-audio', '--disable-audio-output', '--no-first-run', '--no-default-browser-check'];
-// A hidden one keeps no cache of the scripts it has translated: Chrome writes that to the disk again and again, nearly 50 MB for a test of three
-// seconds, into a profile that is thrown away after it. (The tests take as long without.)
-const HIDDEN = ['--headless=new', '--disable-gpu', '--v8-cache-options=none'];
 // Without its look at the USB devices, some five seconds after the start: when it is closed in that very moment, a Mac's USB driver can take
 // the whole computer down (seen with Chrome 159 on macOS 26).
 const OFF = ['WebUsbDeviceDetection'];
@@ -53,7 +50,7 @@ const FEATURES = '--disable-features=';
 // restricted test runners). Chrome heeds the last --disable-features alone, so all the names go into one.
 export function browserArgs(args, { isHidden = true, env = process.env } = {}) {
   const off = [...OFF, ...args.filter(arg => arg.startsWith(FEATURES)).flatMap(arg => arg.slice(FEATURES.length).split(','))];
-  return [...(env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), ...(isHidden ? HIDDEN : []), ...QUIET, FEATURES + off.join(','),
+  return [...(env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), ...(isHidden ? ['--headless=new', '--disable-gpu'] : []), ...QUIET, FEATURES + off.join(','),
     ...args.filter(arg => !arg.startsWith(FEATURES))];
 }
 

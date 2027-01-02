@@ -167,10 +167,10 @@
     "walk": "patter",
     "pace": 0.9,
     "travel": ["tailcopter", "tailsink"],
-    "no": ["lean"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "attack": "tailspring",
     "sleep": "curlnap",
-    "idle": ["truffles", "mudbath", "tailspring"]
+    "idle": ["truffles", "mudbath", "tailspring", "postrub"]
   },
   "skins": {
     "piggybank": {

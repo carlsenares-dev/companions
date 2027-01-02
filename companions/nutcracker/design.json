@@ -95,8 +95,8 @@
     "travel": ["toycannon", "walnutsail"],
     "attack": "walnutshot",
     "sleep": "sentrynap",
-    "idle": ["walnut", "mouseking"],
-    "no": ["lean"]
+    "idle": ["walnut", "mouseking", "atease"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"]
   },
   "outfits": ["head", "body"],
   "skins": {

@@ -16,12 +16,12 @@ export function handle(ctx, x, y, u, color = GREY) {
   for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) box(ctx, x + 2 * c * u, y + 2 * r * u, u, u, color);
 }
 
-export function checkbox(ctx, x, y, u, done = 0) {
-  box(ctx, x, y, 5 * u, 5 * u, done >= 1 ? BLUE : GREY);
-  if (done < 1) box(ctx, x + u, y + u, 3 * u, 3 * u, PAPER);
+export function checkbox(ctx, x, y, u, done = 0, size = 5, color = BLUE) {
+  box(ctx, x, y, size * u, size * u, done >= 1 ? color : GREY);
+  if (done < 1) box(ctx, x + u, y + u, (size - 2) * u, (size - 2) * u, PAPER);
   if (done > 0) {
-    const mark = [[0, 2], [1, 3], [2, 2], [3, 1], [4, 0]];
-    for (const [c, r] of mark.slice(0, Math.ceil(done * mark.length))) box(ctx, x + c * u, y + r * u, u, u, done >= 1 ? PAPER : BLUE);
+    const mark = Array.from({ length: size }, (_, c) => [c, size - 2 - Math.abs(c - Math.floor(size / 3))]);
+    for (const [c, r] of mark.slice(0, Math.ceil(done * mark.length))) box(ctx, x + c * u, y + r * u, u, u, done >= 1 ? PAPER : color);
   }
 }
 
