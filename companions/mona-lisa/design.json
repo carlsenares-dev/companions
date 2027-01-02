@@ -186,8 +186,9 @@
    "monamissing",
    "monastill",
    "monastolen",
-   "monapaints"
+   "monapaints", "windowsill"
   ],
+  "no": ["lounge", "lean", "sunglasses", "chair", "think"],
   "attack": "monastilllife",
   "sleep": "monaoneeye"
  },

@@ -2132,6 +2132,8 @@ const DOWN = [
     'ahuizotl chicken-hut fox hedgehog recycle-bin goldfish humpty-dumpty panda gopher'],
 ];
 
+const wayDown = design => ownTravel(design).find(name => ability(name)?.down);
+
 // Cupid as his love arrows show him: without his big attack, which has strips of its own.
 const onlyArrows = cupid => ({ ...cupid, fight: { ...cupid.fight, ultra: undefined } });
 
@@ -2364,7 +2366,7 @@ const STRIPS = [
   ...DOWN.map(([id, title, about, who]) => ({
     id: 'down-' + id, title: 'Ways down: ' + title, about, cast: who.split(' '), S: 2, w: 84, h: 116, frames: 14, start: [0, 18], blocks: [[2, 26, 78]],
     rows: ds => Object.values(ds).map(design => ({ design, label: design.name })),
-    run: (g, w) => travelTo(floorSpot(60, w), g, g.me.design.moves.travel.find(name => ability(name).down)),
+    run: (g, w) => travelTo(floorSpot(60, w), g, wayDown(g.me.design)),
   })),
   { id: 'player-calm', title: 'Player skins at rest', S: 3, w: 80, h: 66, frames: 10, start: [0, 29], blocks: [[0, 58, 34]], cast: ['bit'],
     about: 'A slow greeting, a figure that blinks, things found in pockets, a gift, cake and a suit to try on. They cross a short gap crouched and land in a little pool.',
@@ -4668,12 +4670,14 @@ const motionStrip = {
   start: ['floor', 15], run: g => wait(2600, g),
 };
 
-// A row for each of its own ways to travel that the up and down rows don't show (Ares's leap).
+// A row for each of its own ways to travel that the up and down rows don't show (Ares's leap). A second way down that is on one
+// of the sheets of ways down (DOWN), with more room and more pictures, has none here.
 function moreTravelStrips(design) {
   const me = makeCompanion(design, 1), shown = new Set([preferredWay(me, 'up'), preferredWay(me, 'down')]);
-  return ownTravel(design).filter(way => !shown.has(way) && ability(way)?.travel && !ability(way).down).map(way => ({
-    ...TRAVEL_UP, id: `travel-own-${way}`, own: true, title: ability(way).label, about: 'One more way of its own to get somewhere far.',
-    run: (g, w) => travelTo(blockSpot(0, 33, w), g, way),
+  if (DOWN.some(([, , , who]) => who.split(' ').includes(design.id))) shown.add(wayDown(design));
+  return ownTravel(design).filter(way => !shown.has(way) && ability(way)?.travel).map(way => ({
+    ...(ability(way).down ? TRAVEL_DOWN : TRAVEL_UP), id: `travel-own-${way}`, own: true, title: ability(way).label, about: 'One more way of its own to get somewhere far.',
+    run: (g, w) => travelTo(ability(way).down ? floorSpot(44, w) : blockSpot(0, 33, w), g, way),
   }));
 }
 
