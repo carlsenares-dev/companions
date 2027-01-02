@@ -60,7 +60,7 @@
 
 import { bystander } from './records.js';
 import { clockNow } from './clock.js';
-import { duelBegins, duelEnds } from './duel.js';
+import { duelBegins, duelEnds, mayBegin } from './duel.js';
 import helpers from './fight-help-source.js';
 import { env, clamp, rand, chance, pick, lerp, weighted, easeOut, tick, wait, animate, frame, nextFrame, stoppable, isCurrent, putSince, theirs, Cancelled } from './core.js';
 import { cast, setShape, pulse, spotPoint, snapShape, resetPose, onScreen, spanOf, landsOn, groundLift } from './companion.js';
@@ -83,7 +83,7 @@ import { inTurn } from './arms.js';
 import { playsFor } from './plays-here.js';
 import { arcHeight } from './abilities/bounce.js';
 import { attackOf, chooseSpot, standHere, happyHop, lookAround, wave } from './acts.js';
-import { atTheBow, even, mayBegin } from './who-wins.js';
+import { atTheBow, even, godsOf } from './who-wins.js';
 
 // ---------- the look of it ----------
 // The anger mark that pops up when it picks a fight, and a question mark when its fight is called off.
@@ -346,7 +346,8 @@ function landed(D, A, B, S, fresh) {
     if (D.fighters.every(me => fighterOf(D, me).hp > 0)) {
       const saved = kept && f.hp <= power;
       if (saved) {
-        D.favor.lastHit = true;
+        // (Without the file it is in there is no last exchange: they go on, and this one keeps its last hit every time.)
+        D.favor.lastHit = !!D.support;
         // A cut can reset the leap before the hit reaction begins. Keep the height at impact.
         if (f.act) f.act.savedFeet = B.y - B.jump;
       }
@@ -362,13 +363,15 @@ function landed(D, A, B, S, fresh) {
 }
 
 // Who has won counts from the blow or the big attack that strikes, and only here, once: whatever comes after it, somebody who goes or one more blow,
-// changes nothing. The gods' wins are counted with it. (Of two who are even it is what the end finds: finish.)
+// changes nothing. The gods' wins are counted with it, and without one there is nothing to count. (Of two who are even it is what the end finds: finish.)
 function commit(D, winner, big = false) {
   const { favor } = D;
   if (!favor || D.gods || D.won || !D.live()) return;
   D.won = { winner, loser: foeOf(D, winner) };
   favor.onGodResult?.(winner === favor.god, big, favor.god.design.id);
 }
+// Cut short, by whatever it was: what was won by then is won.
+const cutShort = D => (D.won ? { ...D.won, ...(D.won.loser.evil && { ko: true }) } : { off: true });
 
 // A blow that makes peace (an attack sets `peace` on the stand-in before it: Cupid's love arrow):
 // the duel is over at once, nobody beaten. The other drops what it's doing, nothing lands any more,
@@ -483,7 +486,8 @@ const fighting = D => D.live() && !D.stop && !D.favor?.lastHit && !D.gods?.due &
 // 0 as it begins, 1 when it has gone on for long: they tire, and get out of the way less often.
 const worn = D => clamp((clockNow() - D.start - 5000) / 9000, 0, 1);
 
-// All gods share one count, and beside it is kept whose last win was by its big attack. Another screen may have finished a fight since this one began.
+// All gods share one count, and beside it is kept whose last win was by its big attack (whoever else stands there is left out, and not written again).
+// Another screen may have finished a fight since this one began.
 export function godScore(store) {
   function wins() {
     const value = store.get('gods.wins');
@@ -491,7 +495,7 @@ export function godScore(store) {
   }
   function bigLast() {
     const value = store.get('gods.big');
-    return typeof value === 'string' && /^[a-z]+( [a-z]+){0,40}$/.test(value) ? value.split(' ') : [];
+    return typeof value === 'string' ? godsOf(value.split(' ')) : [];
   }
   return {
     wins: wins(),
@@ -537,10 +541,10 @@ async function fightOut(D) {
       fighterOf(D, first).next = now; fighterOf(D, second).next = now + rand(900, 1600);       // (not both at once)
       await both(...D.fighters.map(theirs(me => fighter(D, me))));
     } catch (e) {
-      if (!(e instanceof Cancelled)) { D.over = true; D.result = { off: true }; throw e; }
+      if (!(e instanceof Cancelled)) { D.over = true; throw e; }
     } finally { D.undo?.(); }
     if (!D.cancelled) await finish(D);
-  } finally { D.over = true; duelEnds(D); }
+  } finally { D.result ??= cutShort(D); D.over = true; duelEnds(D); }
 }
 
 // (Where it is a file of its own that has to come first: they wait a moment for it at the most, and only as long as both are there.)
@@ -1845,20 +1849,19 @@ async function finish(D) {
       // (Two gods: whoever has more left lets its own loose, as one does that is to win.)
       if (D.gods) { const god = left(A) === left(B) ? D.gods.last ?? A : left(A) > left(B) ? A : B; D.favor = { god, winner: god, checked: true }; }
       if (D.support) settled = await D.support.lastExchange(D);
-      else D.settled = { winner: D.favor.winner, loser: foeOf(D, D.favor.winner) };
+      // (Without it nobody has struck the last blow: a god hasn't won then, and isn't beaten either.)
+      else D.settled = god && !D.gods ? { draw: true } : { winner: D.favor.winner, loser: foeOf(D, D.favor.winner) };
     }
     catch (e) {
-      if (!(e instanceof Cancelled)) { D.over = true; D.result = { off: true }; throw e; }
+      if (!(e instanceof Cancelled)) { D.over = true; throw e; }
       settled = false;
     }
   }
   if (D.cancelled) return;
-  // (Nobody was struck in it, as with a window gone from under one of them, and both are still there: it has won all the same.)
-  if (!settled && D.live() && !D.peace && !D.gods && !D.help?.rescue && D.favor) { D.settled = { winner: D.favor.winner, loser: foeOf(D, D.favor.winner) }; settled = true; }
   const here = D.fighters.filter(me => isCurrent(D.raw.get(me)));
-  // (Cut short: what was won by then is won.)
+  // (Also when nobody was struck in the last exchange, with both still there.)
   if (here.length < 2 || (!settled && !D.peace)) {
-    D.result = D.won ? { ...D.won, ...(D.won.loser.evil && { ko: true }) } : { off: true };
+    D.result = cutShort(D);
     // (Also the one that has something else to do now: that waits until here, and lets it fall first.)
     D.fighters.forEach(D.release);
   }
@@ -1867,7 +1870,6 @@ async function finish(D) {
   else if (D.peace) D.result = { peace: true, by: D.peace.by };
   else if (left(A) === left(B)) D.result = { draw: true };
   else D.result = { winner: left(A) > left(B) ? A : B, loser: left(A) > left(B) ? B : A };
-  if (D.result.winner) commit(D, D.result.winner);
   D.over = true;
   await both(...D.fighters.map(theirs(async me => {
     const g = D.raw.get(me);

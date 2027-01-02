@@ -445,6 +445,11 @@ export default function helpers({
     await landForReply(D, fighterOf(D, me).g);
     Object.assign(me, { rot: 0, bob: 0 });
   }
+  // Both are to be on their feet, wherever a blow or an attack of two that hasn't struck has left them: false when it is over by then.
+  async function standAgain(D) {
+    await both(...D.fighters.map(theirs(me => readyToFinish(D, me))));
+    return D.live() && !D.peace;
+  }
   // The last blow comes at it: it sees it, and doesn't get away any more.
   async function takesBlow(D, f) {
     f.high = Infinity;
@@ -459,19 +464,24 @@ export default function helpers({
   // True when somebody was struck in it. (Peace can come in between, from an arrow that was under way: then it is over.)
   async function exchange(D) {
     const { god, winner } = D.favor, loser = foeOf(D, winner), f = fighterOf(D, loser);
-    await both(...D.fighters.map(theirs(me => readyToFinish(D, me))));
-    if (!D.live() || D.peace) return false;
+    if (!await standAgain(D)) return false;
     // (Both are on their feet: now or never.)
     if (!D.help && D.favor.god && !D.gods) askForHelp(D, null, true);
     Object.assign(D.favor, { lastHit: false, ends: !D.gods });      // (ends: nothing but the winner's own blow counts any more)
     D.rest = false;
     if (D.help) return helpedExchange(D);
-    const big = winner === god && (!!D.gods || bigToCome(D));
-    const pair = big && godTogether(D);
+    const pair = winner === god && bigToCome(D) && godTogether(D);
     if (pair) {
       if (await pair) return true;
       if (!D.live()) return false;
+      // (They had begun, and the other god has gone before it struck: that was its big attack, and it ends it with a blow.)
+      if (D.ultra) {
+        D.ultra = null;
+        D.favor.big = false;
+        if (!await standAgain(D)) return false;
+      }
     }
+    const big = winner === god && (!!D.gods || bigToCome(D));
     const gods = !!D.gods;
     if (gods) await triesFirst(D, D.gods.saved ??= saves(D, loser));
     if (!D.live()) return false;
@@ -507,11 +517,8 @@ export default function helpers({
     if (h.move && !saves(D, god)) {
       const ended = await finishTogether(D, other, god);
       if (ended || !D.live()) return ended;
-      if (winner === god) {
-        // It hasn't struck. Both stand again, wherever that has left them, and the god ends it.
-        await both(...D.fighters.map(theirs(me => readyToFinish(D, me))));
-        if (!D.live() || D.peace) return false;
-      }
+      D.ultra = null;
+      if (winner === god && !await standAgain(D)) return false;       // (and then the god ends it)
     }
     h.move = null;
     if (winner === god) {
@@ -763,10 +770,8 @@ export default function helpers({
     h.work = attack.catch(() => {}); // The fighter's run reports any error. The friend's run only waits for cleanup.
     await both(attack, awe(D, f.g));
     if (!D.live()) return false;
-    const hit = D.ultra.struck.has(loser);
-    if (!hit && winner !== D.favor.god) { D.ultra = null; return false; }
-    const glad = [wins(D, g, () => cheer(g, helping(D) ? h.me : loser)), withHelper(D, gF => cheer(gF, winner))];
-    await (hit ? knockout(D, f, ...glad) : both(...glad));
+    if (!D.ultra.struck.has(loser)) return false;
+    await knockout(D, f, wins(D, g, () => cheer(g, helping(D) ? h.me : loser)), withHelper(D, gF => cheer(gF, winner)));
     if (!D.live()) return false;
     // The usual hit reaction can travel. Give all three their space again.
     D.ultra.separating = true;

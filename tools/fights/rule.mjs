@@ -54,7 +54,7 @@ function tell(every) {
     const of = (name, its, seen) => console.log(`  ${name}: settled in ${pct(its.length, gods.length)}, seen in ${pct(its.filter(seen).length, its.length)} of those`);
     const sole = r => !r.plan.help && !(r.pair && r.plan.pair);
     of('the big attack, with nobody to help', gods.filter(r => sole(r) && r.plan.big), r => r.big?.by === godOf(r));
-    of('a blow, with nobody to help', gods.filter(r => sole(r) && !r.plan.big), r => !r.big);
+    of('a blow, with nobody to help', gods.filter(r => sole(r) && !r.plan.big), r => r.winner === godOf(r) && !r.big);
     of('somebody comes to help', gods.filter(r => r.plan.help && !(r.pair && r.plan.pair)), r => r.hit);
     for (let wins = 0; wins < ODDS.help.length; wins++) { const its = gods.filter(r => r.wins === wins); console.log(`  after ${wins}: help settled in ${pct(its.filter(r => r.plan.help).length, its.length)}, and somebody came in ${pct(its.filter(r => r.plan.help && r.came).length, its.filter(r => r.plan.help).length)} of those`); }
     const pair = gods.filter(r => r.pair);

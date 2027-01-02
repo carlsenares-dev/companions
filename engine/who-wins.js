@@ -1,5 +1,5 @@
-// Who begins a fight with whom, who wins it and how: every chance and every rule about that is here and nowhere else. fights.js plays it, and
-// counts it, in one place (commit); whoever helps and every attack only tell it whether they have struck.
+// Who wins a fight and how: every chance and every rule about that is here and nowhere else. fights.js plays it, and counts it, in one place (commit);
+// whoever helps and every attack only tell it whether they have struck. (Who begins one with whom has to be known before there are any fights: duel.js.)
 //
 //   1. A god is beaten by nothing but a big attack that hits. An ordinary blow never takes its last hit, and the time doesn't either.
 //   2. It is settled at the bow, each thing by a draw of its own (atTheBow), and nothing is drawn again after that.
@@ -8,7 +8,7 @@
 //   5. It does so with its big attack one time in two, never twice running; else with an ordinary blow, as it does where that attack has no room, or
 //      with less flashing.
 //   6. The more the gods win in a row, the more often somebody comes to help the other one. With a god beaten that begins again.
-//   7. What counts is the blow or the attack that strikes: before it, with one of the two gone, nobody has won; after it nothing changes it.
+//   7. What counts is the blow or the attack that strikes: without one, whatever the reason, nobody has won; after it nothing changes it.
 //   8. Two gods are even, and so are a god and Clawd (gods-finish.js).
 //   9. Before all of this: an arrow that has made peace, and then Ares, who comes for Aphrodite. He can turn it, and that isn't counted.
 //  10. Two who aren't gods are even, too, but for those who could stand up to one (strong), who beat the others more often (ODDS.strong).
@@ -24,12 +24,15 @@ export const ODDS = {
 };
 
 // What becomes of a big attack on a god, in 100: it hits, the god dodges it, blocks it, or sends it back. That follows from who the god is: those with
-// a shield (and Zeus, who catches it), the quick ones, and the others. One row for each kind of attack there is.
+// a shield (and Zeus, who catches it), the quick ones, and the others. One row for each kind of attack there is. (KINDS has every god there is.)
 const OUTCOMES = ['hits', 'dodged', 'blocked', 'returned'];
 const AGAINST = {
   pair: { shield: [50, 5, 25, 20], quick: [50, 40, 10, 0], other: [50, 20, 30, 0] },
 };
-const KINDS = { ares: 'shield', athena: 'shield', zeus: 'shield', hermes: 'quick', artemis: 'quick', cupid: 'quick' };
+const KINDS = { ares: 'shield', athena: 'shield', zeus: 'shield', hermes: 'quick', artemis: 'quick', cupid: 'quick',
+  anubis: 'other', aphrodite: 'other', apollo: 'other', bastet: 'other', hades: 'other', persephone: 'other', poseidon: 'other' };
+// Those of these names that are a god's, each of them once.
+export const godsOf = names => Object.keys(KINDS).filter(id => names.includes(id));
 export function becomes(attack, god, draw) {
   let left = 100 * draw;
   return OUTCOMES.find((_, i) => (left -= AGAINST[attack][KINDS[god] ?? 'other'][i]) < 0) ?? OUTCOMES[0];
@@ -45,12 +48,6 @@ export const isGod = me => !!fightOf(me).god;
 export const even = (a, b) => [a, b].every(me => isGod(me) || fightOf(me).godmode);
 const STRONG = ['medusa', 'cthulhu'];
 export const isStrong = me => !!fightOf(me).godmode || me.design.plan === 'player' || STRONG.includes(me.design.id);
-
-// These two never begin one with each other, nor does one of them go for the other as an evil one. (Somebody who asks for it gets it.)
-const NEVER = [['ares', 'aphrodite'], ['apollo', 'artemis'], ['cupid', 'aphrodite']];
-export const mayBegin = (a, b) => a !== b && !NEVER.some(two => two.includes(a.design.id) && two.includes(b.design.id));
-// Those of them who have somebody here to begin one with.
-export const withSomebody = (some, all = some) => some.filter(me => all.some(o => mayBegin(me, o)));
 
 // Who comes to help: no god, but a friend, and later on whoever is watching.
 export const mayHelp = (me, { friend, watches, wins }) => !isGod(me) && (friend || (wins >= ODDS.anybody && watches));

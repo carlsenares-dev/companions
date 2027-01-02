@@ -91,9 +91,9 @@ export function equip(c, all) {
 }
 
 // Where a god meets one that isn't: { plan, wins } for the duel. What isn't in the plan is drawn as anywhere; the wins are only taken as given for this
-// one fight, and nothing of it is counted.
+// one fight, and nothing of it is counted. (Somebody comes into it only where that was chosen: a friend, two together, or after three wins.)
 export function ending(c) {
-  const alone = { pair: null, help: false, together: false }, by = { chance: {}, three: { wins: 3 }, big: { plan: { ...alone, big: true } }, blow: { plan: { ...alone, big: false } } };
+  const alone = { pair: null, help: false, together: false }, by = { chance: { plan: alone }, three: { wins: 3 }, big: { plan: { ...alone, big: true } }, blow: { plan: { ...alone, big: false } } };
   if (c.do === 'fight') return by[c.end] ?? {};
   if (c.do === 'big') return by.big;
   if (c.do === 'friend') return { wins: 4, plan: { ...alone, help: true, big: c.end === 'big' } };

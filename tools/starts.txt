@@ -1887,7 +1887,7 @@ runtime/index.js watch join 78fcc0af421c
 runtime/index.js hunt run 938d4a9ff64b
 runtime/index.js hunt why( 3056dcd475cb
 runtime/index.js keepAway run 900941037d29
-runtime/index.js fight.duel why( a90c01c26b71
+runtime/index.js fight.duel why( c3a138da4e57
 runtime/index.js fight.evil admit( 613263039ef8
 runtime/index.js scene wakeRequest = bfbe671dcd3c
 runtime/index.js click run d9faf039f130

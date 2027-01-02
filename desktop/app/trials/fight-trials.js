@@ -37,7 +37,7 @@ export function createFightTrials(runtime) {
     // (Only what was chosen, with who is here: nothing is put right any more.)
     const c = settled(Object.fromEntries(ids.map(id => [id, all[id].design])), wanted);
     if (['do', 'left', 'right', 'third', 'by', 'which'].some(key => (wanted[key] ?? null) !== null && wanted[key] !== c[key]) || (c.third && !ids.includes(c.third))) return no('impossible');
-    if (lessFlashing() && FLASHES.includes(c.do)) return no('flashing');
+    if (lessFlashing() && (FLASHES.includes(c.do) || (c.do === 'fight' && c.end === 'big'))) return no('flashing');
     const members = ids.map(id => all[id]), tired = members.find(away);
     if (tired) return no('busy', tired.design.id);
     const other = duelOn() && !duelOn().fighters.some(me => members.includes(me) || now?.members.includes(me)) && duelOn().fighters[0];

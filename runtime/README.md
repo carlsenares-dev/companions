@@ -55,7 +55,7 @@ gets one warning, there are no duels, that Show me answers `failed`, and it's as
 earliest, or for the next Show me or command. `runtime/fights.js` is where the runtime has them. Who duels can be asked at
 any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
 
-**Who wins a duel** is settled in one place, `engine/who-wins.js`: who may begin one with whom, every chance, and the order in
+**Who wins a duel** is settled in one place, `engine/who-wins.js`: every chance, and the order in
 which things come. The rule stands there in ten lines. In short:
 
 - Against somebody who isn't one a god is beaten only by a big attack that hits. An ordinary blow never takes its last
@@ -72,14 +72,17 @@ which things come. The rule stands there in ten lines. In short:
 - Only an impact the attack itself reports (`strike`) beats a god. One that ends without it, because the friend leaves, say, or the window goes, hasn't hit.
 - A god whose big attack has no room, or isn't to be had with less flashing, ends it with a blow.
 - The result counts from the blow or the attack that strikes (`commit` in `engine/fights.js`, which writes the count, too). When one of
-  the two leaves before that, nobody has won and the count stays. After it, it stands.
+  the two leaves before that, or the mode changes, nobody has won and the count stays. After it, it stands. When another god has come for a big
+  attack together and leaves before it strikes, the god ends it with a blow.
+- The last exchange is in a file that loads by itself (`engine/fight-help.js`). When it can't be had, an ordinary blow of the god ends it, and with the time up
+  nobody has won.
 - An arrow that has made peace goes before all of this, and then Ares, who comes between Aphrodite and the last blow when he can
   reach her, even against a god. She wins then, and that isn't counted.
 - Two who aren't gods are even. `ODDS.strong` is for those who could stand up to one (Clawd, Medusa, Cthulhu, the player skins) against the others. At
   0.5 nothing is settled for them.
 
 Ares and Aphrodite, Apollo and Artemis, and Cupid and Aphrodite never begin a fight with each other, nor does one of them go for the
-other as an evil one (`mayBegin`). Whoever asks for such a duel gets it. A Show me of a whole duel follows the rule, but it isn't counted and nobody
+other as an evil one (`mayBegin` in `engine/duel.js`, which is there before the fights are). Whoever asks for such a duel gets it. A Show me of a whole duel follows the rule, but it isn't counted and nobody
 comes by chance. A big attack shown by itself always hits. With help, too, the winner and the loser do what somebody drew
 for how they win and lose.
 
@@ -99,6 +102,7 @@ go. Whoever is struck is knocked out for a moment and is helped up. Only an evil
 
 Known limits of a duel:
 
+- Two screens that end a god's fight at the same moment count one of the two wins.
 - Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. A duel
   without a favored fighter can end in a draw after about 22 seconds there.
 - Two that shoot, on a short window with another short one right below it: when one goes down there, they can stand above each other
