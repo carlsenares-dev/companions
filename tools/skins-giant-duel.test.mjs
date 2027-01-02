@@ -1,5 +1,5 @@
-// The giant that fights, in whole duels (engine/fights.js asks engine/abilities/playergiantfight.js): it only comes where there is room for
-// it, and of two skins both giants are up and the one it was drawn for wins. And only the duel itself brings down whoever was up there.
+// The two giants that fight, in whole duels (engine/fights.js asks engine/abilities/playergiantfight.js): only between two skins, only where
+// there is room for both, and the one it was drawn for wins. And only the duel itself brings down whoever was up there.
 //   node --test tools/skins-giant-duel.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,11 +38,13 @@ async function duel(a, b, seed, screen) {
 }
 const some = async (a, b, n, screen) => { const all = []; for (let k = 0; k < n; k++) all.push(await duel(...(k % 2 ? [b, a] : [a, b]), k, screen)); return all; };
 
-test('a skin has its giant in a duel where there is room for one, and none where there is not', async () => {
-  const roomy = await some(gardener.id, 'bit', 24), low = await some(gardener.id, 'bit', 24, { height: 270 });
+test('two skins have their giants in a duel where there is room for both, and none where there is not; against anybody else a skin has none', async () => {
+  const roomy = await some(gardener.id, keeper.id, 40), low = await some(gardener.id, keeper.id, 24, { height: 270 }), other = await some(gardener.id, 'bit', 24);
   assert.ok(roomy.some(d => d.by), `${roomy.filter(d => d.by).length} of ${roomy.length}`);
-  assert.ok(roomy.every(d => !d.by || (d.giants === 1 && d.winner === d.by)));
-  assert.deepEqual(low.filter(d => d.by || d.giants), []);
+  assert.ok(roomy.every(d => !d.by || (d.giants === 2 && d.winner === d.by)));
+  assert.deepEqual([...low, ...other].filter(d => d.by || d.giants), []);
+  // (They go on to an end like any other, and each of the two wins some.)
+  assert.deepEqual([...new Set(other.map(d => d.winner))].sort(), ['bit', gardener.id].sort());
 });
 
 test('two skins: both giants are up, and the one it was drawn for wins', async () => {
@@ -55,6 +57,20 @@ test('two skins: both giants are up, and the one it was drawn for wins', async (
     won.add(by);
   }
   assert.deepEqual([...won].sort(), [gardener.id, keeper.id].sort());
+});
+
+test('shown by itself on somebody who is no skin, it is cushions out of its pockets and no giant', async () => {
+  const world = await live([gardener.id, 'bit'], { surfaces: [], size: 4, width: 1600, height: 900, seed: 'pockets', options: { gatherings: 'never' } });
+  try {
+    world.place(gardener.id, 'floor', 500); world.place('bit', 'floor', 1000);
+    await world.play(200);
+    let answer = null, D = null, giants = 0;
+    world.runtime.showMe.play(gardener.id, 'fight.ultra', { with: 'bit' }).then(a => { answer = a; });
+    await world.until(() => { D ??= duelOn(); giants = Math.max(giants, [...props].filter(p => p.kind === 'giant' && p.phase === 'stands').length); return answer; }, 60000);
+    assert.deepEqual([answer.played, D.ultra?.by.design.id, D.result.winner.design.id, giants], [true, gardener.id, gardener.id, 0]);
+    await world.play(3000);
+    assert.deepEqual([world.errors.map(String), [...props].filter(p => p.kind === 'giant').length], [[], 0]);
+  } finally { await world.close(); }
 });
 
 // The one number drawn for it as the duel begins, between their chances and below both.
@@ -94,9 +110,9 @@ async function unleashed(a, b, seed, then) {
 }
 
 test('called off with one of them up there, it falls from there once, and nobody else moves it', async () => {
-  for (const other of ['bit', keeper.id]) for (const picked of ['me', 'foe']) for (const later of [100, 500]) await unleashed(gardener.id, other, `${other}${picked}${later}`, async ({ world, me, foe, giants }) => {
-    // One: with the other one in its fist. Two: with both up on their giants.
-    await world.until(() => (other === 'bit' ? giants()[0]?.grip : giants().filter(p => p.phase === 'stands').length === 2), 9000);
+  for (const other of [keeper.id]) for (const picked of ['me', 'foe']) for (const later of [100, 500, 1500, 2600]) await unleashed(gardener.id, other, `${other}${picked}${later}`, async ({ world, me, foe, giants }) => {
+    // With both up on their giants.
+    await world.until(() => giants().filter(p => p.phase === 'stands').length === 2, 9000);
     await world.play(later);
     const [held, left] = picked === 'me' ? [me, foe] : [foe, me], what = `${other}, ${picked} picked up after ${later} ms`;
     // (Counted as they begin: two can begin in the same frame.)
@@ -112,17 +128,23 @@ test('called off with one of them up there, it falls from there once, and nobody
   });
 });
 
-test('struck by the last blow of two giants, one flies into its own cushions, and only there it is down', async () => {
+test('struck by the last blow of two giants, one comes down on top of its own, is thrown off it into the cushions, and only there it is down', async () => {
   for (const friendly of [true, false]) await unleashed(gardener.id, keeper.id, `down${friendly}`, async ({ world, D, me, foe }) => {
     D.friendly = friendly;
     const f = D.f.get(foe);
     await world.until(() => f.struck, 9000);
-    const from = { x: foe.x, y: foe.y };
-    let frames = 0, highest = from.y, fastest = 0, was = from.y, fell = false;
-    await world.until(() => { frames++; highest = Math.min(highest, foe.y); fastest = Math.max(fastest, Math.abs(foe.y - was)); was = foe.y; fell ||= !!foe.fall; return foe.anchor; }, 5000);
+    // (feet: where they are on screen. lowest: how far down it has got.)
+    const feet = () => foe.y - foe.jump, from = feet();
+    let frames = 0, lowest = from, up = 0, fastest = 0, was = from, fell = false, rode = 0;
+    await world.until(() => {
+      const y = feet();
+      frames++; lowest = Math.max(lowest, y); up = Math.max(up, lowest - y); fastest = Math.max(fastest, Math.abs(y - was)); was = y; fell ||= !!foe.fall;
+      if (up < 30) rode = lowest - from;                     // (its giant is struck, and up there that is up and down a little)
+      return foe.anchor;
+    }, 5000);
     const what = friendly ? 'friends' : 'not friends';
     assert.ok(frames > 50 && frames < 75, `${what}: ${frames} frames in the air`);
-    assert.ok(highest < from.y - 60 && fastest < 70 && !fell, `${what}: up from ${Math.round(from.y)} to ${Math.round(highest)}, ${Math.round(fastest)} at once at most, ${fell}`);
+    assert.ok(rode > 60 && up > 40 && fastest < 70 && !fell, `${what}: ${Math.round(rode)} down on its head, ${Math.round(up)} up from there, ${Math.round(fastest)} at once at most, ${fell}`);
     assert.equal(Math.round(foe.y), 880, `${what}: on the floor`);
     let gone = false;
     await world.until(() => { gone ||= foe.alpha < 0.5; return !duelOn(); }, 30000);

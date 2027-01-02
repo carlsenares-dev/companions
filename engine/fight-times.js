@@ -112,7 +112,6 @@ export const TIMES = {
   'jackalpack': [750, 1120, 'l'],
   'kitsunebi': [1680, 3010],
   'kobanroll': [1340, 2000, 'l'],
-  'lanceround': [720, 1620, 'l'],
   'lastpercent': [1120, 2110],
   'lidtrap': [340, 620],
   'linenwrap': [610, 2030],

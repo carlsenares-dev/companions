@@ -39,7 +39,6 @@ const MOVES = {
   coffee: ['steamballoon'],
   ferris: ['alwayssideways'],
   pinocchio: ['birdnose', 'fibs', 'nosepoke', 'noseride'],
-  'don-quixote': ['bigbook', 'dulcinea', 'helmettest', 'lanceround', 'smallgiant', 'windmill'],
   sherlock: ['burningglass', 'deduce', 'footprints', 'threepipes', 'threeyears', 'violin'],
   dracula: ['enterfreely', 'facedown', 'nightmusic', 'noglass'],
   frankenstein: ['learnswords', 'patpat', 'sewover', 'wrongstitch'],
