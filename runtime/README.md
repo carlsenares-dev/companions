@@ -55,36 +55,30 @@ gets one warning, there are no duels, that Show me answers `failed`, and it's as
 earliest, or for the next Show me or command. `runtime/fights.js` is where the runtime has them. Who duels can be asked at
 any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
 
-**Who wins a duel** is settled in one place, `engine/who-wins.js`: every chance, and the order in
-which things come. The rule stands there in ten lines. In short:
+When a god with a loaded ultra duels an ordinary opponent, it usually wins. The opponent wins
+10% of the time by default, or at the chance set by its built-in `fight.daring` value. That
+is the result picked at the start, unless someone can help in the last exchange. A god that needs
+to turn the fight around uses its ultra. An opponent that needs to turn it around lands an
+ordinary counter. Peace and interruptions can still end the duel. Clawd's `godmode` makes him
+an equal opponent for this rule, as is another god (below). The rule applies to built-in `fight.god`
+designs with a loaded ultra. An ordinary opponent with an ultra of its own, such as a player
+skin's giant, keeps to ordinary blows in this matchup. Show me uses the ordinary duel and ultra
+demonstrations.
 
-- Against somebody who isn't one a god is beaten only by a big attack that hits. An ordinary blow never takes its last
-  hit, and when the time is up it still has the last exchange. Another god is even with it, and so is Clawd (`godmode`).
-- Everything is settled at the bow, each thing by a draw of its own: whether somebody comes to help (0%, 15%, 35%, 60% or 85%
-  after zero, one, two, three or at least four wins of the gods in a row) and whether the god ends it with its big attack
-  (one time in two, and never when its last win was by that) or with a blow.
-- Two who have an attack of their own (Bit and Byte, Frankenstein's Monster and Zeus: `with` in a design's `fight`) do that one time in two when both are there and have room for
-  it, whatever the count. What becomes of it follows from the god: it hits every other time; else the god dodges it, blocks it or sends it back. Those three can't be
-  seen yet: the attack isn't begun then, and the god ends it.
-- It comes to the last exchange at the blow that would decide it, or with the time up. The nearest free friend (`engine/friends.js`) with a way
-  behind the god comes then, from three wins on also somebody who is watching. It saves the other one from that
-  blow, strikes the god from behind, and helps its friend up at the end. It has a run of its own: when it leaves, the god ends it all the same.
-- Only an impact the attack itself reports (`strike`) beats a god. One that ends without it, because the friend leaves, say, or the window goes, hasn't hit.
-- A god whose big attack has no room, or isn't to be had with less flashing, ends it with a blow.
-- The result counts from the blow or the attack that strikes (`commit` in `engine/fights.js`, which writes the count, too). When one of
-  the two leaves before that, or the mode changes, nobody has won and the count stays. After it, it stands. When another god has come for a big
-  attack together and leaves before it strikes, the god ends it with a blow.
-- The last exchange is in a file that loads by itself (`engine/fight-help.js`). When it can't be had, an ordinary blow of the god ends it, and with the time up
-  nobody has won.
-- An arrow that has made peace goes before all of this, and then Ares, who comes between Aphrodite and the last blow when he can
-  reach her, even against a god. She wins then, and that isn't counted.
-- Two who aren't gods are even, but for those who could stand up to one (Clawd, Medusa, Cthulhu, the player skins): they beat the others three times
-  in four (`ODDS.strong`; at 0.5 nothing would be settled for them).
+At the first blow that would beat either fighter, or when time runs out, a friend may
+come to the opponent's aid. The chance is 0%, 15%, 35%, 60% or 85% after zero, one,
+two, three or at least four consecutive god wins. The nearest available friend
+(`engine/friends.js`) with a way behind the god goes first. From three wins on,
+a spectator can step in if no friend can reach the fight. With help, each fighter has
+an even chance. The same roll at the start decides all three questions. The helper
+uses its own run. Interrupting it leaves the two fighters to finish with that result.
+They both stop if either fighter leaves before the result.
+With help, too, the winner and the loser do what somebody drew for how they win and lose.
 
-Ares and Aphrodite, Apollo and Artemis, and Cupid and Aphrodite never begin a fight with each other, nor does one of them go for the
-other as an evil one (`mayBegin` in `engine/duel.js`, which is there before the fights are). Whoever asks for such a duel gets it. A Show me of a whole duel follows the rule, but it isn't counted and nobody
-comes by chance. A big attack shown by itself always hits. With help, too, the winner and the loser do what somebody drew
-for how they win and lose.
+Ares can also protect Aphrodite from a finishing blow, even against a god.
+When he can reach her, she wins. This rescue ignores the count and leaves it unchanged. He goes before
+a friend who is already on the way, and he can come at the blow that would decide the last exchange.
+Two friends don't try their attack together on her while he can come.
 
 Whoever leaves a duel for something else, by itself or in somebody's hand, keeps no light of a blow from that moment on
 (`untilItGoes` in `engine/fights.js`). Where a person has put somebody it stays: whatever in a fight gives back a place it
@@ -102,7 +96,6 @@ go. Whoever is struck is knocked out for a moment and is helped up. Only an evil
 
 Known limits of a duel:
 
-- Two screens that end a god's fight at the same moment count one of the two wins.
 - Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. A duel
   without a favored fighter can end in a draw after about 22 seconds there.
 - Two that shoot, on a short window with another short one right below it: when one goes down there, they can stand above each other
@@ -139,16 +132,15 @@ picked up, didn't fall asleep and weren't asked for something else meanwhile.
 `runtime/made.js` and the editor's preview (`maker/stage-show.js`) do. Import it at the start of the page: a companion can get
 its first animation at any time. A design with animations in a page without it is an error when it's added, and says so.
 
-**Colors a person chose, and clothes, brought later.** What a choice of colors does (`paint` in `setCompanion`) is in
-`engine/paint.js`, and the clothes (`outfit.body`) are in `engine/clothes.js`, which are here from the start as well. The
-website's script has a stand-in for each (`web/paint-later.js`, `web/clothes-later.js`), and a function in the place of
-`runtime/paint-source.js` (the option `paint`) that loads the real ones and hands them to the stand-ins. The runtime
-(`runtime/paint.js`) calls it, once while it loads, before a companion is made whose saved settings hold a choice, or for
-which the page chose clothes (`looks`), and when one gets a choice while it runs. Nobody is seen in other colors or without
-clothes first: the one with a saved choice isn't there before the code is (`ready` waits, too), and the other stays as it
-looks until then, though its choice is saved at once and `getCompanion` has it. Then there is a `companion` change. When it
-can't be had, the console gets one warning and the companion is in its skin as its design has it, without clothes; the
-choice stays saved, and it's asked for again with the next companion that comes with a choice, or gets one.
+**Colors a person chose, brought later.** What a choice of colors does (`paint` in `setCompanion`) is in `engine/paint.js`,
+which is here from the start as well. The website's script has a stand-in for it (`web/paint-later.js`), and a function in the
+place of `runtime/paint-source.js` (the option `paint`) that loads the real one and hands it to the stand-in. The runtime
+(`runtime/paint.js`) calls it, once while it loads, before a companion is made whose saved settings hold a choice, and
+when one gets a choice while it runs. Nobody is seen in other colors first: the one with a saved choice isn't there
+before the code is (`ready` waits, too), and the other stays as it looks until then, though its choice is saved at once and
+`getCompanion` has it. Then there is a `companion` change. When it can't be had, the console gets one warning and the
+companion is in its skin as its design has it; the choice stays saved, and it's asked for again with the next companion
+that comes with a choice, or gets one.
 
 `canvas` belongs to the host. The runtime sizes its backing store to the world's viewport
 and device scale, draws the companions, and clears it on destruction. Keep the canvas
@@ -766,9 +758,8 @@ A host that updates its store from another window calls `readCompanion(id, text)
 reads the updated store when it arrives.
 The preview also retains its old `friend.*` membership defaults. `gods.wins` is the consecutive win count shared by all gods
 against ordinary opponents under the rule above. It is a decimal string from 0 to 99. A win increments
-it up to 99 and a loss resets it. Other duels, Show me, interruptions, peace and draws leave it alone. `gods.big` beside it has the ids of
-the gods whose last win was by their big attack, with a space between them.
-The runtime reads both at the start and again when recording a result. The last write across screens wins.
+it up to 99 and a loss resets it. Other duels, Show me, interruptions, peace and draws leave it alone.
+The runtime reads it at the start and again when recording a result. The last write across screens wins.
 Storage is optional; failed writes and unavailable storage
 fall back to memory. A website can namespace its adapter; a desktop host can use its app settings.
 A storage that hands its changes on and hears later what became of them can have `unsaved()`: a promise for the keys
@@ -1141,8 +1132,6 @@ For host scripts that need engine actions, `runtime.commands` exposes `run`, `ru
 `run(me, script, { clicked })` is for something a click answers: while that run goes on, each click on the companion asks
 `clicked(pressedAt)` (when its press began, on the animation clock), and where that is true nothing else comes of it (no `click` event, no hop). Until the script is over the others leave the
 companion where it is: nobody takes it along or sends it aside, and no snowball hits it. (Not in the website's script.)
-`startDuel(a, b, { plan, wins })` is for trying something: what is settled in a certain way instead of being drawn, and how many wins of the
-gods are taken as given (`atTheBow` in `engine/who-wins.js`; `{}` for neither). Such a fight isn't counted.
 Only one pair can duel at a time, including preparation and a last resort shown on its own.
 Another pair's `startDuel` does nothing and its Show me answers `partner`. Asking a fighter to
 change partners interrupts the first duel.
@@ -1317,22 +1306,15 @@ A relay applies the change without writing it back. The companion's own mode tak
 over the screen mode. The everyone and companion Pointer play switches still apply.
 
 A host with one runtime per screen (the desktop app has one per monitor) moves companions between
-them with these commands (`runtime/edges.js`); carrying settings along is the host's job
+them with four more commands (`runtime/edges.js`); carrying settings along is the host's job
 (`getCompanion` there, `setCompanion` here):
 
-- `leave(id, side, { quiet })`: a free companion goes off screen over `'left'`, `'right'`, `'top'` or
+- `leave(id, side)`: a free companion goes off screen over `'left'`, `'right'`, `'top'` or
   `'bottom'` its own way (it walks, rolls or hops along the floor, flies up, hops down) and is
   then off this runtime. Resolves to the point it left from, or `null` when it stays (busy, in a
   game or party, held, asleep, or interrupted on the way). With a mode the whole way out,
-  including any approach to the floor, must fit before the companion moves. In Ambient it always
+  including any approach to the floor, must fit before the companion moves. Ambient always
   stays, even when already out of sight. A change to Ambient before removal also returns null.
-  With `quiet: true` its mode and its way don't keep it, in any mode: where it can't go over the edge, it goes with a
-  puff from where it is, as when it is taken off the screen. It stays all the same when it is busy, between two steps of a far trip in
-  Ambient, or while somebody else has the turn for something as big as its way out.
-- `stays()`: whoever is on the way out stops where it is and stays; its `leave` gives `null`. For a host that is about to
-  stop the runtime: otherwise it goes on to the edge once that runs again.
-- `idle(ms)`: how long ago the person last did anything, for a runtime that is stopped and so hears no input (`idle` events, above): what
-  `weatherNeeds()` says depends on it.
 - `enter(id, { side, at })`: it comes in over that side, `at` 0..1 along the top or bottom: along
   the floor from a side, falling (with its parachute) from above, jumping up from below.
   Once it has left, the receiving mode never refuses it. Ambient and Relaxed choose a quiet
@@ -1487,7 +1469,7 @@ they still decide themselves.
 - `partner(id, key)` → the one it takes when none is asked for: the first of `partners`, or for
   an own thing done with a particular friend (an ability's `partners`: the elf helps
   Santa) that friend, the one on screen first. `null` when there's none.
-- `play(id, key, { with, what })` → a promise of `{ played, reason }` once the move is over. When it
+- `play(id, key, { with, what, ultra })` → a promise of `{ played, reason }` once the move is over. When it
   couldn't, `played` is false and `reason` a word for why: `room` (no free spot on screen for it;
   known limit: on a floor so narrow that a way works only from one side of it, one standing in the
   middle gets this too),
@@ -1506,6 +1488,8 @@ they still decide themselves.
   Still and Hidden); and `step: async g => { ... }`: the host's own version of a move that one does alone, played in
   its place with the companion's run token (the website's trip to a point its page chose); and `ended: () => boolean`: whether the host
   has called it off while something still loaded for it, then it doesn't begin (`replaced`).
+  For `'fight.ultra'` alone there is `ultra`: which of its last resorts, by its name in the design. Without it, or with one it
+  doesn't have, they come one after the other.
   For `'weather'` alone there is `what`: `'fight'` (a snowball fight) or `'snowman'`. It is that or nothing, never something
   else by chance, and any other word throws. With it `with` is who does it too, and with `with` alone it is chosen as ever,
   but whatever needs a friend is done with that one. This can be anybody who plays in the snow, though `partners` offers nobody:
@@ -1581,12 +1565,6 @@ createRuntime({ ..., weather: () => import('./engine/weather/index.js'), saving:
   hinting: () => tellingAboutTheSettings });
 ```
 
-A host with a page for each of several screens also says with `elsewhere: () => true` that somebody is on another one (without it: no; not on the website). Then this screen has
-weather with nobody on it, too: by the same clock, so the same snow as on the others. Nobody throws or builds there, and nothing there can be grabbed. Such a host needn't draw all the time:
-`runtime.inspect.weatherNeeds()` says, also while the runtime is paused, `'frames'` while it snows, for the minute after that and while it melts or is cleared away, `'look'` while
-what may lie there keeps still or nothing of a snowfall shows there (a frame is due only when something around it has changed), and null when there is none (`desktop/app/running.js`).
-`runtime.inspect.weatherSeen()` says whether any of it is to be seen on that screen now.
-
 **The big snowballs** cover much of the screen for some seconds, so there are none unless the host says that nobody else could be watching it, for example in a
 call. A host that can tell loads `./engine/weather/with-big.js` in place of `index.js` (the same with their code in it) and brings `bigSnow: { alone, covers }`, which the weather gets as `host.bigSnow` (null without it):
 
@@ -1650,7 +1628,7 @@ choices. `getOptions().weather` gives those choices, omitting `calm` when unset.
   Switched off and on again in the middle of a shower, as much lies there as on a page that begins at that moment; where some of the old snow still goes, that much is there
   within the same two seconds, whoever asked for it.
 - `ended`: when snow was last stopped, also on the wall clock, 0 for never. `runtime.commands.stopSnow()` clears falling and lying snow as when switched off and returns `true`.
-  It returns `false` when weather is off, nobody is on the page (nor `elsewhere`), or the clock says there is no snow left to stop. Weather stays on at the chosen frequency.
+  It returns `false` when weather is off, nobody is on the page, or the clock says there is no snow left to stop. Weather stays on at the chosen frequency.
   Showers that began at or before `ended` are skipped in full, including ones that came by themselves: by own times all of that stretch, also one still to come in it, and the next stretch has its own again; and always, it stays dry until a shower or more snow is asked for or somebody chooses how often. A new shower can be asked for at once, at least 1 ms after the stop.
   `weather.started` holds both as `<started>:<ended>` after a stop. A single time still saves as before, and the saved form can be passed as `started`.
   Changing the start alone keeps the stop. A stop more than a second ahead of the clock is ignored.
@@ -1699,20 +1677,17 @@ from the engine, as an ability does. What it returns is called in this order:
   paused, and none can be added while it's off. With `balls` false the same goes for its things, and the rest of the weather goes
   on. Switched off and on again between two steps, either of them, it hears of both, in this order.
 - `step(now)`: once in each frame, when the world was read and nobody has moved yet. `now` is the runtime's time. It may
-  have jumped, after a pause or while nobody was on screen. (Off, with nobody left on screen nor `elsewhere`, it is destroyed at once.)
+  have jumped, after a pause or while nobody was on screen. (Off, with nobody left on screen, it is destroyed at once.)
 - `over()`: only while it's off, after each step. True when nothing is left: the runtime then calls `destroy()`.
 - `drawBehind(now)`: over the castle and the things that hang behind everything (a negative `layer`), under all other
   things and the companions. `drawFeet(now)`: over the companions, under what is drawn in front of them. `drawFront(now)`:
-  over everything. They draw with `env.ctx`, and leave it as it was. A frame can be drawn a second time, when a companion
-  failed in it or with `redraw`, also while paused: then these are called again, without a step.
+  over everything. They draw with `env.ctx`, and leave it as it was. A frame can be drawn a second time when a companion
+  failed in it: then these are called again, without a step.
 - `level()`: what the next frame needs, for a host that paces its frames (`runtime.inspect.weatherLevel()` asks for it):
   `'still'`, `'drift'` (it moves slowly all the time, as falling snow does: the desktop draws it 15 times a second),
   `'active'` or `'fast'`. A host takes one it doesn't know as `'active'`.
 - `counts()`: what there is of it now, only for a measurement (`runtime.inspect.weatherCounts()`, else null): `flakes` in
   the air, `heaps` that show, and how many pictures of heaps it has made (`strips`). It may leave this out.
-- `any()`: whether there is any of it to be seen, lying, falling or standing. Only `weatherNeeds()` and `weatherSeen()` ask. Left out, there is none once the last snowfall is over.
-- `brings()`: whether anything of a snowfall would show just now, in the air or on an edge. Only `weatherNeeds()` asks. Left out, it does.
-- `nobody()`: before each step with nobody on the page: what needs somebody ends (the big snowballs). It may leave this out.
 - `lies(me)`: whether snow to play in lies where that companion is. A Show me asks for it with weather on, once its companion is
   where it plays, and brings some when there is none and none falls. Left out, it always does.
 - `destroy()`: gives back all it holds. It puts its functions for the companions in `hooks.weather` (`engine/hooks.js`)
@@ -1819,7 +1794,7 @@ Without any (paused, a battery, too many companions) lots fall by themselves.
 What lies there then settles (`engine/weather/hills.js`): in low patches first, which grow together into a thin uneven layer, then into one or two broad hills, other ones on every edge and in every snowfall; toward the ends of an edge it runs out. What somebody leaves there (a ball that burst, a lump, a snowman that fell apart, what was dug up) slides instead of standing there like a wall: within about a second it goes over the end in small lumps, down past the window's side, of which half stay where they come down, until it slopes down there, too (`engine/weather/ends.js`; `level()` is `'active'` meanwhile). The same where an end is new and the snow was cut off at it, a quarter of a second after the window has come to a stand: it was made narrower, a window in front of its end or right beside it went, a camera notch is beside it now. Not where another window is in front or stands right beside it, where only the page ends (`from`, `to`), or at the bottom of the screen. Settling only moves snow:
 what somebody takes, puts or treads somewhere is never lost, and a hollow or a heap has soft slopes a moment later. What lies there never gets lower because it begins to snow again or because more is asked for, whatever windows did meanwhile: the hills of the new snowfall come up through it. It only melts, is taken, trodden on or knocked off, and what stands up steeply slides down. Where it goes is decided only while it snows. Under a dry sky no snow grows, whatever windows do: what one covered as it snowed is bare when that is gone, and only the steep side beside it slides down a little, until it snows there again. When one window goes, its snow falls; when several go at once, or one goes as another comes that covers the whole page (`coversAll` in `engine/world.js`: a film, a talk, one that is zoomed), nothing falls and nobody below is buried. A window that was away comes back with the snow it had, also when it comes small and grows to its size within a moment. Whoever asks how deep it is somewhere asks again after a while. A test that needs snow of some depth lays it with `tools/lib/snow-lays.mjs`.
 
-While the runtime is paused, or nobody is on screen nor `elsewhere`, none of them is called, and nothing of the weather is drawn. It
+While the runtime is paused, or nobody is on screen, none of them is called, and nothing of the weather is drawn. It
 keeps what it has until then.
 
 An error in any of them ends the weather and costs nobody else anything: it's reported once, `destroy()` is called, and

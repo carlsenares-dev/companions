@@ -2,58 +2,40 @@
 // smaller by itself stays so much larger or smaller than the others, and one with an activity of its own keeps that.
 import { STILL } from '../../../engine/activity.js';
 import { ACTIONS } from '../../../engine/catalog.js';
-import { env } from '../../../engine/core.js';
 import { language } from '../../../engine/i18n.js';
 import { asChosen } from '../../../engine/settings.js';
 import { ALWAYS, SNOW_AT_YOU, WEATHER_OFTEN, WEATHER_PILES, isAlways, oftenFor, ownTimes } from '../../../engine/weather-options.js';
 import { snowToStop } from '../../../engine/weather/showers.js';
 import { SCREEN_LEVELS, actionName, companionName, levelForAll, levelName } from '../../content.js';
-import { nextSize } from '../../size.js';
 import { sentences, t } from '../../strings.js';
 import { allBut } from '../few.js';
 import { hostRows } from '../host-rows.js';
-import { countdown, modeName, modeOption, notInMode, screenChoice } from '../modes.js';
+import { changeable } from '../mode-ticks.js';
+import { notInMode } from '../modes.js';
 import { page } from '../page.js';
-import { btn, fold, group, icon, line, seg, slider, sw, value } from '../parts.js';
+import { btn, fold, group, icon, line, seg, sw, value } from '../parts.js';
 import { h } from '../tree.js';
 import { HABITS, eventNow, pressedTo, withEvent } from './everyone-events.js';
+import { everyoneByMode } from './everyone-modes.js';
+import { again, look, modeRows, named, playEvent, playing, sizeRow } from './everyone-parts.js';
 import { OWN, changeSnow, everySteps, inWords, lastsSteps, timesOf, withEvery, withLasts } from './everyone-snow.js';
 
+// Where a person can change the modes themselves, every switch on it belongs to one of them: everyone-modes.js.
 export function everyone(place, does) {
+  if (changeable(does)) return everyoneByMode(place, does);
   const ids = does.onScreen();
   return page(place, does, { title: t('everyone'), picture: ids.length ? { scene: 'line', cast: ids, pick: true } : null },
     h('div', { class: 'columns' }, h('div', { key: 'left' }, general(place, does, ids), does.has.snow ? weather(place, does) : null), h('div', { key: 'right' }, events(does))));
 }
 
 // ---------- in general ----------
-// (On a screen with two pixels to a point the small sizes have halves, as everywhere: ui/size.js.)
-function sizes() {
-  const all = [env.MIN_S];
-  while (all.at(-1) < env.MAX_S) all.push(nextSize(all.at(-1), 1, globalThis.devicePixelRatio));
-  return all;
-}
 // How often they get together. (Never is only there where a host said so: for a person the switches of the events say that.)
 const TOGETHER = { rarely: () => t('weather.rarely'), sometimes: () => t('weather.sometimes'), normal: () => levelName('normal'), often: () => t('weather.often') };
 function general(place, does, ids) {
-  const { size } = does.runtime.getOptions();
   return group(t('general'),
-    line(t('size'), slider({ focus: 'size', label: t('size'), steps: sizes(), value: size, says: one => one.toLocaleString(language()), pick: one => does.setAll({ size: one }, t('size'), { pull: 'size' }) })),
+    sizeRow(does),
     hostRows(does, does.host.settings.size),
     does.modes ? modeRows(place, does) : levels(does, ids));
-}
-function modeRows(place, does) {
-  const { modes } = does, now = screenChoice(does), { until, back } = modes.now();
-  const wild = now === 'wild', left = wild && countdown(until);
-  const clock = place.here('everyone:wild', () => ({ timer: null, end() { clearTimeout(this.timer); } }));
-  clock.end();
-  if (left && does.pageVisible()) clock.timer = setTimeout(does.redraw, left.wait);
-  const label = t('everyone.mode');
-  return [
-    line(label, seg({ focus: 'mode', label, now, options: ['ambient', 'relaxed', 'lively', 'wild'].map(modeOption), pick: modes.set, repick: true }), { key: 'mode' }),
-    now === 'still' && line(t('everyone.chooseMode'), null, { key: 'choose' }),
-    left && line(t('mode.backIn', { mode: modeName(back), minutes: left.minutes }), null, { key: 'countdown' }),
-    wild && line(t('mode.stay'), sw({ focus: 'stay', label: t('mode.stay'), on: until === null, toggle: modes.stay }), { key: 'stay', orElse: 'mode:wild' }),
-  ];
 }
 function levels(does, ids) {
   // (Where the system asks for less motion everybody keeps still until somebody lets them move, or chooses a level: Still isn't one to choose.)
@@ -65,10 +47,8 @@ function levels(does, ids) {
     does.has.together ? line(named(t('everyone.together'), t('everyone.togetherIs')), value(does, { focus: 'together', label: t('everyone.together'), now: gatherings, options: Object.entries(often).map(([key, name]) => [key, name()]),
       pick: key => does.setAll({ gatherings: key }, t('everyone.together')) }), { key: 'together' }) : null];
 }
-const named = (name, says, title = null) => h('span', { class: 'name', key: 'name', title }, name, says ? h('small', {}, says) : null);
 
 // ---------- the weather ----------
-const SEEN = 12000;                          // ms it snows in the picture, to see what was chosen
 function weather(place, does) {
   const { runtime, around, modes } = does, { alive, weather: saved } = runtime.getOptions();
   const ambient = modes?.now().mode === 'ambient', choice = modes ? runtime.inspect.inForce() : saved;
@@ -111,21 +91,6 @@ function weather(place, does) {
       // (Without snowballs nobody throws any.)
       balls ? line(t('weather.atYou'), seg({ focus: 'weather.atYou', label: t('weather.atYou'), now: atYou, options: SNOW_AT_YOU.map(key => [key, t(`weather.atYou.${key}`), t(`weather.atYou.${key}Is`)]), pick: key => set({ atYou: key }, t('weather.atYou')) }), { key: 'atYou', kind: 'inner', orElse: 'weather.balls' }) : null] : null] : null);
 }
-// It snows in the picture for a while, or not any more.
-function look(place, does, on) {
-  const now = place.here('everyone:look', () => ({ timer: 0, end() { if (this.timer) { clearTimeout(this.timer); does.snow(false); } } }));
-  clearTimeout(now.timer);
-  does.snow(on);
-  now.timer = on ? setTimeout(() => { now.timer = 0; does.snow(false); }, SEEN) : 0;
-}
-// The clock can change what can be done with the snow even while the menu stays open. (A timer takes no more than LONGEST, some weeks: after that long it is looked at again. One told of more would be over at once.)
-const LONGEST = 2 ** 31 - 1;
-function again(place, does, at) {
-  const now = place.here('everyone:again', () => ({ at: 0, timer: 0, end() { clearTimeout(this.timer); } }));
-  if (now.at === at) return;
-  clearTimeout(now.timer);
-  Object.assign(now, { at, timer: at === null ? 0 : setTimeout(() => { now.at = 0; does.redraw(); }, Math.min(LONGEST, Math.max(0, at - Date.now()))) });
-}
 
 // ---------- what happens now and then ----------
 const action = id => actionName(ACTIONS.find(one => one.id === id));
@@ -163,17 +128,7 @@ function whose(event, { on, who, all }) {
   return who.length > 2 ? t(`${key}Some`, { n: who.length }) : t(key, { names: new Intl.ListFormat(language(), { type: 'conjunction' }).format(who.map(me => companionName(me.design))) });
 }
 
-// In the picture all of them take turns. Where it doesn't live, one plays it on the screen.
-const EVERYONE = 'everyone', onItsOwn = event => (event === 'bugs' ? 'pests:bug' : HABITS[event]);
-function playing(does, event) {
-  if (does.isPlaying(EVERYONE, event)) return [EVERYONE, event];
-  const key = onItsOwn(event), id = does.onScreen().find(id => does.isPlaying(id, key));
-  return id && [id, key];
-}
-async function play(does, event, them) {
-  const current = playing(does, event);
-  if (current) return does.play(...current);
+function play(does, event, them) {
   const { who } = eventNow(event, them, {}), one = who[0] ?? them.find(me => eventNow(event, [me], {}).why !== 'nobody');
-  const { played, reason } = await (does.lives ? does.play(EVERYONE, event) : does.play(one.design.id, onItsOwn(event)));
-  if (!played && reason !== 'replaced') does.say(t(['room', 'paused'].includes(reason) ? `reason.${reason}` : 'showFailed'));
+  return playEvent(does, event, one?.design.id);
 }

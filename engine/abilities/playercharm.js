@@ -130,7 +130,7 @@ function breaks(me, from) {
 }
 
 export function charm({ D, me, f, foe, o, tell }) {
-  if (D.gods || D.favor?.god || (D.favor && D.favor.winner !== me)) return null;      // (settled before it began that it loses, or by a god: it couldn't help)
+  if (D.favor || D.gods) return null;                                    // (settled before it began: it couldn't help)
   let state = 'worn', cord = necklace(me), stare = 0, size = me.s, shine = null, thrown = null, recoils = null, holds = null, off = false;
   // The time of the duel waits for all of this: when it is up, it is up once it stands there again. (Put off by so much and back by as much, each
   // for itself: the other one's charm can break at the same moment.)

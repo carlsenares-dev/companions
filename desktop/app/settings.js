@@ -118,7 +118,7 @@ const runtime = await createRuntime({
 });
 store.bind(runtime);
 const modes = createModes({ mode: config.mode, store, runtime, invoke, report, track: (...about) => closing.track(...about) });
-// A Show me plays where the companion lives: on its overlay, or on the first monitor that isn't paused for one
+// A Show me plays where the companion lives: on its overlay, or on the primary monitor for one
 // that isn't on screen (a visit). The partner is chosen here, where every monitor's cast is known,
 // so a friend an own thing needs (the elf's Santa) comes along from another monitor. The app
 // answers whether it played, and if not why ({ played, reason }), which the menu says.

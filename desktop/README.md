@@ -474,9 +474,8 @@ Known limits of what is kept:
   - Windows: when WebView2's whole browser process ends, nothing of ours takes clicks any more, but the companions only
     come back when the app starts again. When a renderer ends, its page gets five reload attempts with growing pauses.
     Five minutes of regular replies reset the count. After the fifth failed recovery the tray offers Try again
-    (`overlay/reloads.rs`). One that gives no sign of life within 30 seconds after it was loaded again is to be loaded once more, and its
-    companions wait on the other monitors from then on. If it gives one before that, it goes on as it is.
-  - A page that hangs without its process ending is not loaded again, except right after it was (above). It takes no clicks after three seconds, but its picture stays
+    (`overlay/reloads.rs`).
+  - A page that hangs without its process ending is never loaded again. It takes no clicks after three seconds, but its picture stays
     until the app starts again; Hide everyone hides it.
   - Windows, while a permission prompt is there: the app can't see the mouse, so whoever is in the hand is let go.
   - Two buttons pressed between two looks: the grab ends when both are up.
@@ -520,8 +519,8 @@ Known limits of what is kept:
   every setting (`app/store.js`), the same on every monitor and wherever the companion goes. Off,
   a click is just the usual hearts and hop.
 - **Who is on screen** is native (`cast.rs`), saved under `desktop.cast` and restored at start,
-  dealt over all monitors. Turned on in the settings, a companion appears on the monitor where there is
-  the most room for one more (Who is where, below). Turned off, it goes
+  everyone on the primary monitor. Turned on in the settings, a companion appears on the first
+  ready monitor, primary first. If none answers it waits on the primary. Turned off, it goes
   with a puff from wherever it is. `set_on_screen { id, on }` answers with who
   is on screen now, `{ rev, companions }`, which the settings window also hears whenever it changes
   (`cast`). It fails with `list-not-saved` when only that couldn't be saved: the screen has changed all the
@@ -533,9 +532,8 @@ Known limits of what is kept:
   everyone off, a `null` at the end of the list says so. A deleted companion leaves the list, and
   Undo gives it its place back. Each overlay starts with only
   its monitor's designs and abilities, and a catalog of everyone it can bring. Arrivals,
-  appearances, drag handoffs and Show me partners wait for `runtime.ready`; what the app says about a companion stays
-  in order while that one loads, including a later removal, and holds up nobody else; the release of what is in the hand counts at once. Once it
-  has loaded it comes only if the app still wants it there (by its answer to the newest sign of life, below). Settings for unloaded
+  appearances, drag handoffs and Show me partners wait for `runtime.ready`; native events stay
+  in order while loading, including a later removal; the release of what is in the hand counts at once. Settings for unloaded
   companions stay in the store until they arrive. An ability also loads any design it draws
   (`designFor`), without bringing that helper on screen. The settings window still loads everyone.
   On the MacBook measured below, Bit alone loads in 6 ms and its overlay renderer uses 71.9 MB RSS.
@@ -546,7 +544,7 @@ Known limits of what is kept:
   at most six minutes). The hook passes the partner the settings window's runtime picks when the
   menu names none, `with: options.with ?? runtime.showMe.partner(id, key)`, so the app can bring
   it along. It plays on the overlay of the monitor the companion is on; one off screen visits the
-  monitor its partner is on, else the first one that isn't paused, the primary before the others (`Cast::show_place` in `cast.rs`). A partner on
+  monitor its partner is on, else the primary (`Cast::show_place` in `cast.rs`). A partner on
   screen on another monitor comes over first: a puff there and a puff here, like a monitor that
   went away (who is on screen stays the same, only where; one on its way to another monitor or in
   the mouse's hand can't, and the Show me answers false). It comes only once that overlay is ready
@@ -582,42 +580,11 @@ Known limits of what is kept:
   - A Windows in Traditional Chinese gets the installer in Simplified Chinese: NSIS goes by the main language.
   - On a Mac whose first language isn't among the app's but whose second one is, macOS's own parts are in the
     second and the app is in English: a page hears of the first one only.
-- **Who is where.** They are spread over all monitors by the room there is: one on each first (the primary, then the one with the
-  most room), the others one by one where there is the most room for each (`screens.rs`). A monitor's room is its edge length as large as
-  things are shown on it, so an upright one has as much as a lying one. Two equal monitors have 2 and 1 of three, three equal ones
-  17, 17 and 16 of fifty. That is how they are dealt at the start, where one that is turned on appears, and where those of a monitor that
-  went away appear; whoever is there already stays. A monitor takes part while its page answers and nothing pauses it. At the start,
-  before any page is there, those count that nothing hides (Pausing on its own, below), and if there is none the primary.
-  - **On their own** a free companion goes to a neighbouring monitor now and then (about every 15 minutes, the first time after 1 to 20):
-    it leaves over the edge its own way and comes in on the other overlay. Nobody goes where there would be two more than belong there
-    then, or from where there would be two fewer. So a monitor can be empty for a little while when there are few.
-  - **To make room** one is asked when a monitor that is to have somebody has nobody for about a minute, or when a monitor has two more
-    or two fewer than belong there for about a minute and a half, sooner the more it is. They go one after the other, a monitor at a time: those of three in a row
-    go over the middle one. Who had to leave a monitor because that went away goes back there first, else whoever has been
-    where it is the longest. One that says no is left alone, and after ten seconds the next one is asked.
-    Here its mode and its way keep nobody (`quiet` of `leave` in `runtime/README.md`): in Ambient, where nobody goes on their own, and
-    wherever its way is too big for its mode, it goes with a puff and comes in quietly on the other monitor.
-  - Only one at a time is on its way, and the next one sets off 8 seconds after it is over there at the earliest. Nobody does for 20
-    seconds after the monitors changed or one of them was paused, however short that was. Whoever
-    is busy, in the hand or stopped by an error isn't asked. Neither is who was carried to another monitor or more than 50 pixels away,
-    for an hour.
-  - Monitors are neighbours over every stretch of edge they share. Where that leaves some apart (they touch at a corner, or the one
-    between them is paused), the two nearest count as neighbours too, so everybody can get everywhere.
-  - Parties and games stay on one monitor. The app's question (`wander`) has a number. The page answers each once (`wandered
-    { page, id, question, gone, x }`), and only the answer to the open question from the page that was asked counts, once: whatever comes late, twice or from a
-    page that was replaced changes nothing. Gone, it comes in on the monitor it was asked to go to, or where it went out when that one doesn't take part any
-    more. A pause calls the trip off, also for a question whose turn hasn't come on the page yet: who is on the way stays (`stays` in `runtime/README.md`),
-    and who had just gone is back with the page's next signs of life (Pages answering, below). So is one that isn't gone after three minutes. When its page
-    loads anew it is on the new one.
-  - A monitor the system doesn't list any more takes part no longer from that moment on, also before its window goes, and while nothing is
-    listed for a moment.
-- **It snows on all monitors**, also on one with nobody, as long as somebody is on any monitor that isn't hidden or paused. (Whoever stopped with an
-  error doesn't count, nor a visitor for a Show me.) The app tells the pages when that changes (`Inhabited`, within a second), and the clock tells each when it
-  snows, so all have the same snowfall. With one monitor the page knows by itself. A page with nobody runs only for the snow
-  (`app/running.js`): while it snows, in the minute after that and while it melts, never with more frames than falling snow gets. While nothing of a
-  snowfall would show there (to save the battery no flakes are made, and no window has an edge for any to lie on) it rests too. In between what lies
-  there stays on the canvas without a frame, until a window there or the floor changes: then it draws for a second. (Known limit: on such a monitor the snow on a window that
-  somebody moves is drawn 15 times a second, so it lags a little behind.)
+- **Who is where.** Now and then (about every 15 minutes) a free companion wanders to a
+  neighbouring monitor: it leaves over the shared edge its own way and comes in on the other
+  overlay. Parties and games stay on one monitor. The app's question (`wander`) has the number of the
+  companion's stay on screen, and the answer (`wandered`) brings it back: an answer about one that was
+  taken off or deleted meanwhile moves nobody, also when it is on screen again.
 - **The tray.** A click opens the settings; the menu has Settings…, the four modes with a tick at the one that counts, Hide everyone or
   Show everyone, Start with Windows and Quit Companions. While there is Wild, two more are below the modes: when it is over and what comes
   then ("Back to Lively in 12 min", only to read, and gone while it stays) and Stay in Wild. The minutes are written when their number
@@ -655,8 +622,7 @@ Known limits of what is kept:
 - **Monitors coming and going.** When a monitor is added or removed or changes position or scale,
   the overlays are rebuilt. Each missing window gets three more tries after 1, 2 and 4 seconds.
   After the last one that monitor stays empty until the monitors change or the app starts again: Try again in the tray is only for pages whose process ended.
-  Companions on a removed monitor appear on the others, and so do those of a monitor whose window or page gave up, while there is another
-  one.
+  Companions on a removed monitor appear on the primary.
 - **Dragging across.** The overlay where the press started keeps the mouse until release; when
   the cursor crosses onto another monitor the companion is handed over held, and the cursor is fed
   to that page until it is dropped (What is in the hand has one number, above).
@@ -671,23 +637,12 @@ Known limits of what is kept:
   On Windows what the shell opens over the screen (Alt+Tab, Task View, Start: `system/shell.rs`) is
   neither full screen nor a window: companions stay where they are, below it.
   Hiding everyone wins. When no visible overlay has a companion, the finder keeps its places
-  as during Pause and leaves the recent apps list alone. Webviews with nothing to show (paused, hidden, nobody on the monitor and no snow
-  drawn there: `draws` in `page_alive`) are asked to use little memory.
+  as during Pause and leaves the recent apps list alone. Webviews with nothing to show (paused, hidden, nobody on the monitor) are
+  asked to use little memory.
 - **Pages answering.** Even an empty overlay replies once a second. After three seconds of silence the page
   drops out of transfers and Settings' live list. (Not out of that list while it is paused: a hidden page may answer late.) The saved list stays intact. The page acknowledges each
-  desktop picture after applying it, also one that failed there (the error is reported). While one is on its way, the app keeps only the newest replacement,
-  and sends that after three seconds without a receipt. Grabs, holds and cancellations still go in order.
-- **Pages and the app come to agree** (`app/agree.js`, `Truth` in `overlay/transfer.rs`). What the app tells a page and what a page says can get lost, or come
-  too late or in another order. So every sign of life is answered with what is true for that page now: who is to be seen there, whose question is
-  open, which grab it has in the hand, and whether it is paused, or in which stretch between two pauses it runs. What is another way on the page for the second
-  answer in a row it sets right by itself: a companion appears or goes, one on its way out stays, one in the hand is let go, the page pauses or runs on. (Once
-  could be something that is just on its way, or an answer from before something happened there; so the page asks for the second one only when it has the
-  first.) That takes two seconds and twice the time of an answer at most, whatever else goes on, and two monitors can both show somebody until then. Visitors of
-  a Show me don't count, nor does a companion whose file still has to come or whose design loads, nor one of whom the page has just said that it went or failed,
-  until the app has heard that (ten seconds at most). Each of these is a line `{"kind":"set_right","what":"appear","about":"bit"}` in the debug log:
-  in ordinary use there is none. A page that was replaced, or whose monitor is gone, is told that instead, and shows nothing and asks for nothing more.
-  Known limits: a question or an answer that got lost keeps the others from going to another monitor for up to three minutes, and a change of a companion somebody made
-  that got lost shows with the next one, or the next start.
+  desktop picture after applying it, also one that failed there (the error is reported). While one is on its way, the app keeps only the newest replacement.
+  Grabs, holds and cancellations still go in order.
 - **Crisp pixels.** Each overlay's webview draws at scale 1 (`overlay/windows.rs`,
   `device_pixels`): its CSS pixels are the monitor's device pixels, the world comes in them, and
   the runtime's sizes become whole device pixels (`pixelScale`). So every art pixel has the same
@@ -748,26 +703,6 @@ Known limits of what is kept:
   the companions until the watcher sees it in full screen. A game that draws above the ordinary windows fills its monitor only while its app
   is the active one (Pausing on its own, above), so with the focus on another monitor companions come over it, at Never too; and with an
   app in ordinary full screen behind it, that app's choice counts.
-  When a window goes to full screen or comes back, and from one Space to the next, everything slides to the side and the overlays with it,
-  so for about a second nobody is where they were. Only in a build made with `COMPANIONS_TRIALS=1`, on macOS 26 and 27 and with this switch
-  on, the overlays are in a Space of their own instead and stay where they are (`overlay/space.rs` decides, `overlay/own_space.rs` and
-  `macos.rs` do it). macOS has no public way into one, so each step is looked at afterwards, and once a second whether each window is still
-  in that Space and in no other. After the first step that didn't work, or two seconds elsewhere, they are in the ordinary Spaces for the
-  rest of the run, and the log says why (`own_space`). An overlay that came out of it and is in no ordinary Space is ordered front again once
-  a second until it is in one. Who stands on a window there would still be taken along by it: so while the Spaces of a monitor slide its
-  page gets no new world, until nothing of that was seen for a tenth of a second or it has gone on for a second and a
-  half (`Snapshot::sliding`; the desktop's own windows lie beside the display then, and only then). Everything else goes on there, and on the
-  other monitors all of it: who is on its way over the edge, what is in the hand, and that the pages and the app agree once a second. Only
-  that windows which lie over another monitor in the list meanwhile, and weren't on it before, aren't there for its page. In Mission
-  Control, one app's windows and show desktop the overlays hide themselves, since a Space of its own stays over that, too. On macOS 27 that
-  can take up to 0.53 s when nothing went on before: what tells of it comes up to 0.28 s late there, and the app looks around four times a
-  second then. And while the session is locked, asleep or another user's, the display is off or the screen saver is there, their windows are
-  off the screen, whatever their pages do, and come back after the next look at the desktop. What the system does with the Spaces isn't
-  looked at while the overlays are in the ordinary ones (`AppsControl::watch_spaces`). Known limits: of two monitors of the same size side by
-  side, the other one can stand still for a moment as well; a page that loads anew while its monitor's Spaces slide begins with the world
-  as it is just then, so
-  somebody can appear beside their place; a move that macOS doesn't make at once holds the app's main thread for up to 0.18 s; and that a
-  function of macOS changed what it takes can't be seen before it is called.
   Snow falls in front of such an app, and of a zoomed window, only with the weather's own switch, "Snow over full-screen windows"
   (`overFull` in `runtime/README.md`, Weather).
 - **Icons and text** (`macos/accessibility.rs`, `app/access.js`, `app/offer.js`). Desktop icons,
@@ -953,15 +888,11 @@ little changed, so it saves by drawing fewer frames (`app/pacing.js`):
   Battery saver or energy saver lowers these to 20, 5 and 2 to 3. These limits apply to steps
   and blinks too. How lively the companions are decides most of the cost (the mode).
 - Hiding everyone, a locked screen, sleep, the display turning off and full screen in front stop
-  drawing altogether; an overlay with nobody on it draws nothing but snow (Who is where, above). Webviews with nothing to show
+  drawing altogether; an overlay with nobody on it draws nothing. Webviews with nothing to show
   are asked to use little memory, the network service runs inside WebView2's browser process and
   the overlays of all monitors share one renderer (`BROWSER_ARGS` in `lib.rs`). The settings window's page has one of its own
   while it is open, since a renderer has one thread for all its pages: in theirs nobody would move while it starts. With
   `npm run dev` all pages come from one local server and share a renderer all the same: only the packed app shows it.
-- The system tells when the lock, sleep, another user's turn or a display that is off begins and ends. On macOS it is also asked once a
-  second while one of these lasts, and when it says for two seconds that it is over the companions come back, also without the message
-  (`src-tauri/src/overlay/missed.rs`). Known limit: a lock that is over within a second, or on a system that gives no flag for it, can't be
-  told from one that lasts; then only that message ends it.
 
 ## What companions stand on
 
@@ -1988,7 +1919,7 @@ On a Mac:
 
 Environment variables, all off by default:
 
-- `COMPANIONS_DEBUG=log,freeze,awake,away,behind,ordinary-spaces,often,measure`: `log` prints pointer events, hit regions (by
+- `COMPANIONS_DEBUG=log,freeze,awake,away,behind,measure`: `log` prints pointer events, hit regions (by
   companion, a list of the parts that take clicks),
   click-through switches, worlds, moves between monitors, settings problems and every 10 s the
   frames drawn at each rate and why, as JSON lines, and gives each page a `window.__companions`
@@ -1997,8 +1928,7 @@ Environment variables, all off by default:
   input), but not that somebody works; `away` reports an hour of idle time, so they nap as if nobody were there;
   `behind` is for tests on a computer in use: nothing comes to the front or takes the keyboard, the
   settings window opens behind all others (on macOS without an icon in the Dock), and the app asks no question (the companions
-  still show); `ordinary-spaces` keeps the overlays out of a Space of their own (Also in full screen, above) in a build that has one;
-  `often` says ten times a second where everyone is, for a check of something that takes less than a second;
+  still show);
   `measure`, with `log`, times every frame (`app/timing.js`): every 2 s a `{"kind":"timing"}` says when each
   frame began, the pace it was planned at and the power mode that was for, how many ms its parts took (moving, drawing,
   working out where companions can be clicked, telling the app that, the companions' scripts, deciding on the next one),
@@ -2051,12 +1981,11 @@ Environment variables, all off by default:
   together are done right after each other.
 - `COMPANIONS_DEBUG_CONFIG=<folder>`: keep `settings.json` there instead (tests, a clean start).
 - `COMPANIONS_DEBUG_COMPANIONS=clawd,chrome;terminal`: who is on each monitor at start (primary
-  first), instead of the saved list and of dealing it. From then on they go where there is room, as always.
+  first), instead of the saved list.
 - `COMPANIONS_DEBUG_SPLIT=1` or `=<file>`: show every monitor as two overlays (its halves), to try
   wandering, dragging across and rebuilds on one screen. With a file: split while it exists; its
   text `left` or `right` keeps only that half (the other one "unplugged").
-- `COMPANIONS_DEBUG_WANDER=<seconds>`: how often a companion may wander to another monitor. The other waits of "Who is where"
-  get shorter (or longer) in the same proportion.
+- `COMPANIONS_DEBUG_WANDER=<seconds>`: how often a companion may wander to another monitor.
 - `COMPANIONS_POLL_MS=8`: how often the cursor is sampled (milliseconds).
 - `COMPANIONS_DEBUG_FPS=30`: a cap on every frame rate (measurements).
 - `COMPANIONS_DEBUG_POWER=battery`, `saver`, `mains` or `display-off`, or `=<file>`: pretend that
@@ -2617,27 +2546,6 @@ The report says which exceptions were thrown in the app and by whom, and has wha
 runs it, `tests/live/displays.swift` changes the displays, and `tests/live/screens.mjs` says what is tried;
 `tests/live-displays.test.mjs` tests that on a made-up desktop.
 
-### The overlays in a Space of their own, on macOS
-
-Whether the overlays and the companions on them stay where they are while everything else slides away (Also in full screen, above): when a
-window goes to full screen and comes back, and from the full-screen Space to the desktop and back by the keyboard (control and an arrow;
-a swipe on a trackpad can't be made there). And whether the overlays are gone soon in Mission Control, one app's windows and show desktop,
-and there again afterwards; with Stage Manager, and after the Dock ended and came back. With a second display everything slides on one of
-the two, first on the one and then on the other, and where nothing slides the companions have to hear of a window that moves. While the
-screen saver is there and the session is locked the overlays have to be off the screen, and after Quit no window and no Space of the app may
-be left. First the same app runs with the overlays in the ordinary Spaces: what they do there is what they have to do with "Also in full
-screen" off, and then they have to be gone in full screen. What can't be seen makes a check "not tested", never green: a companion that found
-no place, a page that says nothing of its companions while everything slides, windows or Spaces that can't be counted. By hand only, and only
-on a Mac that GitHub lends out, as it changes how all of it moves:
-
-```sh
-gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=macos -f script=desktop/tests/live/own-space.mjs [-f commit=<all 40 digits>]
-```
-
-The windows are read in the window list every few ms, and the report has what was seen of each, what became of the companions meanwhile,
-and films as single pictures. `tests/live/own-space.mjs` runs it, `tests/live/own-space.swift` looks and opens Mission Control, and
-`tests/live/spaces.mjs` says what is tried and what counts; `tests/live-own-space.test.mjs` tests that on a made-up desktop.
-
 ### What an app made with Electron says about a screen reader
 
 Editors made with Electron ask it whether a screen reader is there (`app.accessibilitySupportEnabled`, and the event
@@ -2727,10 +2635,7 @@ Browser discovery reads App Paths for the user and the machine before checking t
   on it in `tests/things.test.mjs`).
 - `app/lease.js`: how the page tells the app where it takes clicks, and that it still lives (tested in `tests/lease.test.mjs`).
 - `app/hand.js`: what is in the hand, as page and app speak of it (tested in `tests/hand.test.mjs`, in every order of events).
-- `app/agree.js`: how a page comes to agree with the app, whatever got lost between them (tested in `tests/agree.test.mjs`, which runs the real
-  page without a browser: `tests/page-in-node.mjs`).
 - `app/pacing.js`: how often an overlay draws (tested in `tests/pacing.test.mjs`).
-- `app/running.js`: when an overlay draws at all, and how long with nobody there (tested in `tests/empty-monitor.test.mjs`).
 - `app/slide.js`: where a Mac's Dock that hides itself is in the picture that is drawn now, from the last look at it and its measured course
   (tested in `tests/slide.test.mjs`, also as a film of it coming, going and turning round).
 - `app/ahead.js`: where a window that moves will be when the next picture is on the screen. The page's world has it there, with
@@ -2786,8 +2691,7 @@ Browser discovery reads App Paths for the user and the machine before checking t
 - `src-tauri/src/overlay/`: one overlay per monitor and click-through (`mod.rs`), snapshots,
   worlds, full screen, staying on top and rebuilds (`desktop.rs`), wandering and dragging across
   (`transfer.rs`), whose the pressed button is and what is in the hand (`press.rs`), where a page takes clicks and for how long
-  (`lease.rs`), when the person last worked (`work.rs`), a pause whose end was never told (`missed.rs`), Win32 window styles and
-  the cursor (`windows.rs`), the AppKit counterpart
+  (`lease.rs`), when the person last worked (`work.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart
   (`macos.rs`: non-activating panels, their level and Spaces, click-through, the cursor).
 - `src-tauri/src/macos/`: the app's other macOS pieces: the menu bar icon (`mod.rs`), being a menu bar app, or a regular one while
   the settings window is open, and giving the keyboard back when it closes (`front.rs`: when it is which is tested), Quit from the
@@ -2816,9 +2720,8 @@ Browser discovery reads App Paths for the user and the machine before checking t
   API (`ax.rs` the calls, `observe.rs` apps' notifications, `controls.rs` the walk and what each element is, `page.rs` web pages,
   `text.rs` lines, `icons.rs` desktop icons, `pictures.rs`, `address.rs` and `head.rs` the proportions of the pictures among them, `dock.rs` the Dock's icons).
   `macos/desktop_folder.rs`: whether the app may open the files on the desktop.
-- `src-tauri/src/cast.rs`: who is on screen and on which monitor, saving it, and who goes to another monitor and when (pure, tested, also
-  over hours on thousands of made-up desks: `cast_tests.rs`). `src-tauri/src/screens.rs`: how many belong on each monitor,
-  neighbours, and from where to where somebody goes (pure, tested).
+- `src-tauri/src/cast.rs`: who is on screen and on which monitor, saving it, neighbours and
+  wandering (pure, tested).
 - `src-tauri/src/places.rs`: where companions go: the switches as `SpotRules` (the windows switched
   off and the pages switched on among them), and the list of apps that had a window on screen
   (tested); `windows_apps/exe_icon.rs` draws an app's icon for it.

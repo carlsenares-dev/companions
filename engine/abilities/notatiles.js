@@ -16,7 +16,7 @@ const WRONG = [4, 1, 2, 3, 0, 7, 6, 5, 8];   // where each tile ends up at first
 
 // The nine tiles of its picture as it stands there now. Each one is at x, y on screen (its top left corner), at the scale s.
 function puzzle(me) {
-  const px = me.rig?.px || [], tiles = Array.from({ length: 9 }, (_, k) => ({ c: L + (k % 3) * W, r: T + Math.floor(k / 3) * H, ...place(k, me, me.s, 0), s: me.s, rot: 0 }));
+  const px = me.rig?.px || [], tiles = Array.from({ length: 9 }, (_, k) => ({ c: L + (k % 3) * W, r: T + Math.floor(k / 3) * H, x: 0, y: 0, s: me.s, rot: 0 }));
   // (What sticks out past them, a hat, goes with the tile next to it.)
   const third = (n, size) => clamp(Math.floor(n / size), 0, 2);
   tiles.forEach((t, k) => { t.px = px.filter(([c, r]) => third(c - L, W) + 3 * third(r - T, H) === k).map(([c, r, tag, ink]) => [c - t.c, r - t.r, tag, ink]); });

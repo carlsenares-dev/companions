@@ -142,7 +142,7 @@ const tickOff = {
       idles(p);
       await flight;
       await wait(60, g);
-    } catch (e) { brokenOff(g); throw e; } finally {
+    } catch (e) { brokenOff(g, foe, dir); throw e; } finally {
       props.delete(mark);
       atRest(me);
       staysHere(me, base);
@@ -325,7 +325,7 @@ const lastTodo = {
       idles(p);
       await ends;
       await flies;
-    } catch (e) { brokenOff(g); throw e; } finally {
+    } catch (e) { brokenOff(g, foe, dir); throw e; } finally {
       props.delete(stairs); props.delete(slab);
       atRest(me);
       staysHere(me, base);
@@ -439,7 +439,7 @@ const thinkingStar = {
       pulse(me, 'stretch');
       await flight;
       await wait(80, g);
-    } catch (e) { brokenOff(g); throw e; } finally {
+    } catch (e) { brokenOff(g, foe, dir); throw e; } finally {
       props.delete(star);
       atRest(me);
       staysHere(me, base);

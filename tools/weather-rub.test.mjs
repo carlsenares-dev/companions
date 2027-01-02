@@ -154,32 +154,6 @@ test('rubbing on beside one that lies there makes it larger; one that lies somew
   assert.deepEqual([desk.ball().state, desk.ball().r, desk.ball().x > 820], ['lying', size, true]);
 });
 
-test('one that lies there and is rubbed larger can be taken at once: it grows where it lies, also under the pointer', async () => {
-  // (Rubbed on from its left and from its right. `over`: to and fro across it, and it grows with the pointer on it; otherwise up to its middle, and it grows just before the pointer comes to it.)
-  for (const every of [16, 33]) for (const side of [-1, 1]) for (const over of [true, false]) {
-    await page(quiet({ every }));
-    desk.mouse.to({ x: 800, y: 300 }); await desk.play(1500);
-    await desk.mouse.moves(strokes(3));
-    await desk.until(() => desk.ball()?.state === 'lying'); await desk.play(300);
-    const { x, r } = desk.ball(), y = TOP - 2 * S, from = x + side * (over ? 8 : 16) * S, to = over ? x - side * 8 * S : x, way = `a frame every ${every} ms, side ${side}, ${over ? 'across' : 'up to'} it`;
-    const low = desk.ball().y + r * S, on = () => Math.abs(desk.mouse.at.x - x) < 2.5 * S;
-    desk.mouse.to({ x: from, y: y - 60 }); await desk.play(200);
-    assert.ok(desk.boxes(), 'it can be taken');
-    await desk.mouse.moves([{ x: from, y, ms: 60 }, { x: to, y, ms: 240 }, { x: from, y, ms: 240 }]);
-    // The stroke with which it grows, until the pointer is well on it; in all that time the host has its boxes in every frame.
-    for (let k = 0; k < 240 && !(desk.ball().r > r && on()); k += 8) {
-      const p = desk.mouse.at; await desk.mouse.moves([{ x: p.x + Math.sign(to - from) * Math.min(Math.abs(to - p.x), 2.4), y, ms: 8 }]);
-      assert.ok(desk.boxes(), `${way}: its boxes, ${k} ms on`);
-      assert.ok(Math.abs(desk.ball().y + desk.ball().r * S - low) < 0.5, `${way}: on the edge, ${k} ms on`);
-    }
-    assert.ok(desk.ball().r > r && on(), `${way}: larger, and the pointer on it`);
-    await desk.world.frame(every); await desk.world.frame(every);
-    assert.ok(desk.mouse.down(), `${way}: pressed on`);
-    assert.equal(desk.ball().state, 'inHand', way);
-    desk.mouse.up();
-  }
-});
-
 test('where hardly any snow lies there is none, and none where a snowball hangs in the hand', async () => {
   await page(quiet({ lies: 0.4 }));
   desk.mouse.to({ x: 800, y: 300 }); await desk.play(1500);

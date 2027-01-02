@@ -166,24 +166,6 @@ test('a mode of its own counts wherever the companion is, or once it comes, and 
   await is(here, 'bit', ['still', null, 'still']);
 });
 
-test('in Ambient nobody goes to the other monitor, except to make room, and then quietly', LIMIT, async t => {
-  const { app, overlays } = await start(t, { store: { mode: '{"mode":"ambient"}' } }), [here, there] = overlays;
-  await everywhere(overlays, 'ambient');
-  const shows = id => `${runtime}.inspect.cast.some(c => c.design.id === '${id}')`;
-  await here.until(`${runtime}.inspect.all.bit.idle`, 'it rests');
-  const answers = () => app.asked.filter(a => a.command === 'wandered').map(a => a.args.gone);
-  const answer = async many => { for (const end = Date.now() + 20000; answers().length < many; await sleep(20)) if (Date.now() > end) assert.fail('no answer'); return answers().at(-1); };
-  app.wander('bit');
-  assert.equal(await answer(1), false);
-  assert.equal(await here.evaluate(shows('bit')), true);
-  app.wander('bit', true);
-  assert.equal(await answer(2), true);
-  await there.until(shows('bit'), 'it comes in there');
-  assert.equal(await here.evaluate(shows('bit')), false);
-  await there.until(`${runtime}.inspect.all.bit.idle && ${runtime}.inspect.all.bit.anchor`, 'it stands there');
-  assert.deepEqual(await app.where(), [['clippy'], ['bit']]);
-});
-
 test('one that somebody made has its own mode from the start, and again when it is brought back', LIMIT, async t => {
   const { app, kept, overlays: [overlay], settings } = await start(t, { store: { [`mode.${MINE}`]: 'ambient' }, cast: ['bit', MINE], files: made() });
   await is(overlay, MINE, [null, 'ambient', 'ambient']);

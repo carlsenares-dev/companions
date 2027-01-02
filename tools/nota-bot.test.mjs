@@ -8,7 +8,6 @@ import { makeStage, ability, loadAbilities, props, env } from './lib/pretend-sta
 import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 
 const { SPOKEN, setLanguage } = await import('../engine/i18n.js');
-const { travelTo } = await import('../engine/travel.js');
 const json = path => JSON.parse(readFileSync(new URL('../' + path, import.meta.url), 'utf8')), design = id => json(`companions/${id}/design.json`);
 const nota = design('nota-bot');
 await loadAbilities([nota]);
@@ -27,22 +26,6 @@ test('all found: every robot in the pictures has its tick, also with three robot
       assert.deepEqual(stage.errors, []);
     } finally { stage.done(); }
   }
-});
-
-test('it comes apart where it stands: no tile is anywhere else, not even for one frame', async () => {
-  const stage = makeStage({ s: 3, w: 300, h: 160, seed: 'tiles', windows: [{ id: 'win', x1: 180, x2: 280, rise: 60 }] }), me = stage.add(nota, 'floor', 60), { x, y, s } = me;
-  let frames = 0;
-  try {
-    stage.run(me, g => travelTo({ ledge: stage.ledge('win'), dx: 40 * s, rest: 'stand' }, g, 'notatiles'));
-    await stage.play(20000, () => {
-      const tiles = propOf('notapuzzle')?.tiles;
-      if (!tiles) return !me.busy;
-      if (frames++ < 5) for (const [k, t] of tiles.entries()) assert.ok(Math.abs(t.x - x) < 15 * s && Math.abs(t.y - y) < 18 * s, `frame ${frames}: tile ${k} at ${t.x}, ${t.y}, and it stands at ${x}, ${y}`);
-      return false;
-    });
-    assert.ok(frames > 60, 'it went as tiles');
-    assert.deepEqual(stage.errors, []);
-  } finally { stage.done(); }
 });
 
 test('the words that come off end over what it stands on, in every language and size', async () => {
