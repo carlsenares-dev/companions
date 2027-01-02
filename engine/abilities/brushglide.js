@@ -1,9 +1,10 @@
 import { animate, easeOut, env, lerp } from '../core.js';
-import { sprite, blit } from '../pixels.js';
+import { sprite } from '../pixels.js';
 import { props } from '../stage.js';
 import { bodyPoint } from './snooze.js';
 import { asDrawn, lookAs } from './insultscroll.js';
 import { STREAM, flick } from './scurry.js';
+import { drawTurned } from './weapons.js';
 import { letDown } from './letdown.js';
 
 // The long hairs fan forward over the short fur of the tail.
@@ -30,7 +31,7 @@ export default {
       ctx.translate(Math.round(q.x), Math.round(q.y));
       ctx.rotate(me.rot); ctx.scale(me.face, 1);
       ctx.rotate(p.tail - 0.48);
-      blit(fringe.filter(([c]) => c < spread), 0, 0, me.s, now, me.look);
+      drawTurned(fringe.filter(([c]) => c < spread), me.s / 2, me.s / 2, me.s, 0, me.look, now);   // (in one piece: square by square its seams would show)
       ctx.restore();
     } };
     return letDown(spot, g, from, {

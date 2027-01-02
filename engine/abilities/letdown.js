@@ -2,10 +2,10 @@
 import { clockNow } from '../clock.js';
 import { animate, clamp, easeInOut, env, lerp, paced, tick, wait } from '../core.js';
 import { pulse, reachOf, setShape, spotPoint, spotScale } from '../companion.js';
-import { hopTo, PULL, upInstead, walkOn } from '../travel.js';
-import { visibleOn } from '../world.js';
+import { hopTo, PULL, upInstead } from '../travel.js';
 import * as fx from '../particles.js';
 import { everyFrame } from './footing.js';
+import { LOW, stepOff } from './stepoff.js';
 
 export const fallTime = (height, pace) => (Math.sqrt(pace * pace + 2 * PULL * height) - pace) / PULL;
 export const fallen = (t, pace) => (pace + PULL * t / 2) * t;
@@ -103,38 +103,6 @@ async function fly(spot, g, fell, own, quick) {
   }
 }
 
-// The end of a window to step off at, -1 or 1: the one closer to where it is going, if it isn't a long walk away, all of
-// it stays on the screen there, and no window in front hides it there or on the way. Else the other one, or 0 for none.
-const FAR = 80;                                                      // its pixels
-const edgeOf = (q, dir) => (dir > 0 ? q.x2 : q.x1);
-function edgeToLeave(me, from, geo, end) {
-  const s = me.s, half = reachOf(me) * s, near = end.x - geo.x1 < geo.x2 - end.x ? -1 : 1;
-  return [near, -near].find(dir => {
-    const x = edgeOf(geo, dir) + dir * 6 * s;
-    return Math.abs(x - me.x) <= FAR * s && x >= half && x <= env.W - half
-      && [0.25, 0.5, 0.75, 1].every(t => visibleOn(from, lerp(me.x, x, t), geo.y, s));
-  }) ?? 0;
-}
-
-// Off the window: a step over its end, or a little hop forward, down in front of it.
-async function stepOff(from, geo, end, g, own) {
-  const me = g.me, s = me.s, dir = edgeToLeave(me, from, geo, end);
-  if (dir) {
-    const to = edgeOf(geo, dir) - dir * Math.min(4 * s, (geo.x2 - geo.x1) / 2);
-    const walked = await walkOn(from, to, g, { style: own.walk });
-    setShape(me, 'normal');
-    if (!walked) return;
-  }
-  if (!from.geom()) return;
-  me.pose.eyes = 'down';
-  await own.leave?.(g);
-  const x = me.x, y = me.y, q = from.geom(), dip = own.dip ?? 2;
-  if (q) await animate(240, g, t => {
-    if (dir) me.x = lerp(x, edgeOf(q, dir) + dir * 6 * s, t);
-    me.y = y + (dip * t * t - (dir ? 0 : 12 * t * (1 - t))) * s;
-  });
-}
-
 async function land(spot, g, own) {
   const me = g.me;
   Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0, bob: 0 });
@@ -157,7 +125,7 @@ export async function letDown(spot, g, from, own) {
     if (!end) return;
     if (!fell && end.y < me.y) return await upInstead(spot, action, from);
     const geo = from?.geom();
-    if (geo && end.y - me.y < 16 * s) return await hopTo(() => spotPoint(me, spot), action, spotScale(me, spot));
+    if (geo && end.y - me.y < LOW * s) return await hopTo(() => spotPoint(me, spot), action, spotScale(me, spot));
     me.y -= me.jump;
     Object.assign(me, { jump: 0, bob: 0, rot: 0 });
     setShape(me, 'normal');

@@ -2132,6 +2132,8 @@ const DOWN = [
     'ahuizotl chicken-hut fox hedgehog recycle-bin goldfish humpty-dumpty panda gopher'],
 ];
 
+const wayDown = design => ownTravel(design).find(name => ability(name)?.down);
+
 // Cupid as his love arrows show him: without his big attack, which has strips of its own.
 const onlyArrows = cupid => ({ ...cupid, fight: { ...cupid.fight, ultra: undefined } });
 
@@ -2364,18 +2366,8 @@ const STRIPS = [
   ...DOWN.map(([id, title, about, who]) => ({
     id: 'down-' + id, title: 'Ways down: ' + title, about, cast: who.split(' '), S: 2, w: 84, h: 116, frames: 14, start: [0, 18], blocks: [[2, 26, 78]],
     rows: ds => Object.values(ds).map(design => ({ design, label: design.name })),
-    run: (g, w) => travelTo(floorSpot(60, w), g, g.me.design.moves.travel.find(name => ability(name).down)),
+    run: (g, w) => travelTo(floorSpot(60, w), g, wayDown(g.me.design)),
   })),
-  // The other form of Ares's way down (abilities/warsons.js), and his sons in the war cry.
-  { id: 'down-sons', title: 'Ways down: by his sons', S: 3, w: 80, h: 92, frames: 14, wrap: 7, start: [0, 18], blocks: [[2, 26, 54]], cast: ['ares'],
-    about: 'Phobos and Deimos, Fear and Dread: two spirits of smoke. Phobos comes out of Ares\'s crest, burning and screaming, and Deimos out of his shield, dark and horned, with a stare. They take him under the arms, let him down, swaying, and go back in once he stands.',
-    rows: ds => [{ design: ds.ares, label: 'Ares', setup: me => { me.lastForms = { descend: 'wind' }; } }],
-    run: (g, w) => travelTo(floorSpot(54, w), g, 'descend') },
-  { id: 'warcry-sons', title: 'War cry: Phobos and Deimos', S: 3, w: 80, h: 46, frames: 18, wrap: 6, start: ['floor', 24], cast: ['ares', 'clawd', 'zeus'],
-    about: 'Ares roars, and his sons come out of his mouth with it. They ride the front of the wave to his opponent and blow up to twice their size: Deimos rams it with his horns while Phobos screams down at it. Just for show they go off to either side.',
-    rows: ds => [{ design: ds.ares, label: 'vs Clawd', with: [{ design: ds.clawd, start: ['floor', 46] }] }, { design: ds.ares, label: 'vs Zeus', scene: { start: ['floor', 56] }, with: [{ design: ds.zeus, start: ['floor', 32] }] },
-      { design: ds.ares, label: 'For show', scene: { start: ['floor', 40] } }],
-    run: (g, w, [foe]) => (foe ? fights.attackOnce(g, foe, { move: 'warcry', area: pictureOf(w), ledges: () => [FLOOR] }) : ability('warcry').idle(g)) },
   { id: 'player-calm', title: 'Player skins at rest', S: 3, w: 80, h: 66, frames: 10, start: [0, 29], blocks: [[0, 58, 34]], cast: ['bit'],
     about: 'A slow greeting, a figure that blinks, things found in pockets, a gift, cake and a suit to try on. They cross a short gap crouched and land in a little pool.',
     rows: () => ['Bow', 'Hello', 'Figure', 'Pocket', 'Sort', 'Swap', 'Cake', 'Armor', 'Bridge', 'Pool'].flatMap(move =>
@@ -4678,12 +4670,14 @@ const motionStrip = {
   start: ['floor', 15], run: g => wait(2600, g),
 };
 
-// A row for each of its own ways to travel that the up and down rows don't show (Ares's leap).
+// A row for each of its own ways to travel that the up and down rows don't show (Ares's leap). A second way down that is on one
+// of the sheets of ways down (DOWN), with more room and more pictures, has none here.
 function moreTravelStrips(design) {
   const me = makeCompanion(design, 1), shown = new Set([preferredWay(me, 'up'), preferredWay(me, 'down')]);
-  return ownTravel(design).filter(way => !shown.has(way) && ability(way)?.travel && !ability(way).down).map(way => ({
-    ...TRAVEL_UP, id: `travel-own-${way}`, own: true, title: ability(way).label, about: 'One more way of its own to get somewhere far.',
-    run: (g, w) => travelTo(blockSpot(0, 33, w), g, way),
+  if (DOWN.some(([, , , who]) => who.split(' ').includes(design.id))) shown.add(wayDown(design));
+  return ownTravel(design).filter(way => !shown.has(way) && ability(way)?.travel).map(way => ({
+    ...(ability(way).down ? TRAVEL_DOWN : TRAVEL_UP), id: `travel-own-${way}`, own: true, title: ability(way).label, about: 'One more way of its own to get somewhere far.',
+    run: (g, w) => travelTo(ability(way).down ? floorSpot(44, w) : blockSpot(0, 33, w), g, way),
   }));
 }
 
@@ -4861,6 +4855,12 @@ async function kobanProof() {
   return sheet;
 }
 
+// A strip's companions in the order of companions/index.json, as the whole gallery has them (who isn't in it yet comes last).
+async function castInOrder(ids) {
+  const order = await (await fetch(new URL('../../companions/index.json', import.meta.url))).json(), at = id => (order.indexOf(id) + 1 || order.length + 1);
+  return loadDesigns([...ids].sort((a, b) => at(a) - at(b)));
+}
+
 export async function buildPreviewSheets(ids, onProgress = () => {}, attacks = null) {
   const strips = [...STRIPS, danceMadeStrip, ...momentStrips, fightMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
   const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-glass': snowGlassSheet, 'snow-at-you': snowAtYouSheet, 'snow-play': snowPlaySheet, 'snow-shown': snowShownSheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
@@ -4869,7 +4869,7 @@ export async function buildPreviewSheets(ids, onProgress = () => {}, attacks = n
   const add = async make => { const s = await make(); sheets.push(s); await onProgress(s); };
   for (const id of ids) if (shared[id]) await add(async () => shared[id](await loadDesigns()));
   for (const strip of strips) {
-    const ds = strip.cast ? await loadDesigns(strip.cast === 'all' ? null : strip.cast) : plain(await loadDesigns(Object.keys(REFERENCE)));
+    const ds = strip.cast ? await (strip.cast === 'all' ? loadDesigns() : castInOrder(strip.cast)) : plain(await loadDesigns(Object.keys(REFERENCE)));
     if (attacks && strip.id === 'duel-attacks') await add(() => selectedAttacks(strip, ds, attacks));
     else await add(() => stripSheet(strip, ds, `${strip.id}.png`));
   }
@@ -4884,7 +4884,7 @@ export async function buildPreviewSheets(ids, onProgress = () => {}, attacks = n
     await add(async () => ({ ...await movesSheet(design), file: `${design.id}/moves.png` }));
     for (const id of ['walk', 'sleep']) await add(async () => stripSheet(zoomed(STRIPS.find(s => s.id === id), zoomFor(design)), one, `${design.id}/${id}.png`));
     for (const strip of STRIPS.filter(s => s.previewFor === design.id)) {
-      await add(async () => stripSheet(strip, await loadDesigns(strip.cast), `${design.id}/${strip.id}.png`));
+      await add(async () => stripSheet(strip, await castInOrder(strip.cast), `${design.id}/${strip.id}.png`));
     }
     if (design.id === 'lucky-cat') await add(kobanProof);
   }

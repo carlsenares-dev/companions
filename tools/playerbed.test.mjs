@@ -119,21 +119,18 @@ test('who is in a bed or gets into it looks to the front all the time, alone and
   }
 });
 
-test('its first night is in its fort one time in three, then bed and fort take turns, and without room for a bed it is always the smallest fort', async () => {
+test('one night in three it is the fort, and without room for a bed always the smallest one', async () => {
   let forts = 0, n = 0;
   const w = await stage({ [SKIN]: 200 }), me = w.me(SKIN);
-  const inFort = async () => {
-    w.nap(SKIN);
-    await w.until(() => kinds(w).some(k => k === 'playerbed' || k === 'cushionfort'), 6000);
-    const fort = kinds(w).includes('cushionfort');
-    run(w, SKIN);
-    await w.play(400);
-    return fort;
-  };
   try {
-    for (; n < 36; n++) { me.lastForms = null; if (await inFort()) forts++; }
+    for (; n < 36; n++) {
+      w.nap(SKIN);
+      await w.until(() => kinds(w).some(k => k === 'playerbed' || k === 'cushionfort'), 6000);
+      if (kinds(w).includes('cushionfort')) forts++;
+      run(w, SKIN);
+      await w.play(400);
+    }
     assert.ok(forts >= 5 && forts <= 20, `${forts} of ${n}`);
-    for (let k = 0, last = await inFort(); k < 8; k++) { const now = await inFort(); assert.notEqual(now, last, `night ${k}`); last = now; }
     w.screen.surfaces = [{ id: 'window', kind: 'edge', x1: 762, x2: 838, y: 500 }];
     await w.play(50); w.place(SKIN, 'window', 800);
     w.nap(SKIN);
@@ -755,23 +752,20 @@ test('its bed is gone from under it: it is up', async () => {
   } finally { await w.close(); }
 });
 
-test('asked for a nap (Show me): its bed alone, asked again its fort, or the smallest one where there is no room, whoever is near, and it wakes by itself', async () => {
+test('asked for a nap (Show me): its bed alone, or the smallest fort, whoever is near, and it wakes by itself', async () => {
   for (const [seed, friend] of [['a', 'chrome'], ['b', 'clawd'], ['c', OTHER], ['narrow', null]]) {
     const w = await stage(friend ? { [SKIN]: 200, [friend]: 232 } : { [SKIN]: 200 }, { seed, on: 'floor', ...(!friend && { floor: { x1: 762, x2: 838 } }) }), me = w.me(SKIN), o = friend && w.me(friend);
     try {
       if (friend) w.nap(friend); else await w.play(300);
       await w.play(1500);
-      for (const kind of [friend ? 'playerbed' : 'cushionfort', 'cushionfort']) {
-        const gen = o?.gen, seen = new Set();
-        let done = null, slept = 0;
-        const t0 = w.now;
-        w.runtime.showMe.play(SKIN, 'nap').then(answer => { done = answer; });
-        await w.until(() => { if (me.sleeping) slept ||= w.now - t0; for (const p of w.runtime.inspect.props) if (p.by === me || p.me === me) seen.add(p.kind); return done; }, 60000);
-        assert.ok(done.played && slept && slept < 11000, `${seed}: ${JSON.stringify(done)}, asleep after ${slept} ms`);
-        assert.deepEqual([...seen].filter(k => /bed|fort/.test(k)), [kind], seed);
-        if (friend) assert.ok(o.gen === gen && !liftOf(o) && !(friend !== OTHER && bedOf(o)), 'nobody else has a part in it');
-        await w.until(() => me.idle, 20000);
-      }
+      const gen = o?.gen, seen = new Set();
+      let done = null, slept = 0;
+      const t0 = w.now;
+      w.runtime.showMe.play(SKIN, 'nap').then(answer => { done = answer; });
+      await w.until(() => { if (me.sleeping) slept ||= w.now - t0; for (const p of w.runtime.inspect.props) if (p.by === me || p.me === me) seen.add(p.kind); return done; }, 60000);
+      assert.ok(done.played && slept && slept < 11000, `${seed}: ${JSON.stringify(done)}, asleep after ${slept} ms`);
+      assert.deepEqual([...seen].filter(k => /bed|fort/.test(k)), [friend ? 'playerbed' : 'cushionfort'], seed);
+      if (friend) assert.ok(o.gen === gen && !liftOf(o) && !(friend !== OTHER && bedOf(o)), 'nobody else has a part in it');
       await clean(w, `asked, ${seed}`);
     } finally { await w.close(); }
   }

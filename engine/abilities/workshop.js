@@ -14,7 +14,6 @@ import { visibleOn } from '../world.js';
 import { props } from '../stage.js';
 import { blit, mirror } from '../pixels.js';
 import * as fx from '../particles.js';
-import { another } from './another.js';
 import { holdAt, EMPTY } from './weapons.js';
 import { TOYS } from './sack.js';
 import { sheetProp, wrapUp, sendOff } from './giftwrap.js';
@@ -29,7 +28,7 @@ const BENCH = [
   'ttttttttttt',
   '.d.......d.',
 ];
-const WOOD = { T: '#C99A62', t: '#8C5E34', d: '#6E4626', P: '#E23B3B', p: '#FFFFFF', n: '#8A939D' };
+export const WOOD = { T: '#C99A62', t: '#8C5E34', d: '#6E4626', P: '#E23B3B', p: '#FFFFFF', n: '#8A939D' };
 const BENCH_PX = BENCH.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r - BENCH.length, WOOD[ch]]])));
 const NEAR = 6;                  // where the bench starts in front of it (its pixels from its middle)
 const TOP = 3;                   // how high the bench's top is
@@ -123,14 +122,14 @@ function roomFor(me, ledge, need) {
 }
 
 // The workshop, its toy a wind-up one (if there's room for it to march off) or one it wraps.
-export async function workshop(g) {
+export async function workshop(g, { windUp = chance(0.35) } = {}) {
   const me = g.me, p = me.pose;
   standHere(me);
   const ledge = me.anchor && baseOf(me.anchor);
   if (!ledge?.geom()) return;
-  let dir = 0;
-  const windUp = another(me, 'workshop', { winds: 0.35, wraps: 0.65 }, toy => !!(dir = roomFor(me, ledge, toy === 'winds' ? 50 : NEAR + 13))) === 'winds';
+  const room = windUp ? roomFor(me, ledge, 50) : 0, dir = room || roomFor(me, ledge, NEAR + 13);
   if (!dir) return;
+  windUp = !!room;
   const s = me.s;
   let bench = null, toy = null, sheet = null, box = null;
   try {
