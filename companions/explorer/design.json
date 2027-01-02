@@ -49,8 +49,7 @@
   },
   "outfits": ["head", "body"],
   "moves": {
-    "idle": ["bottomless", "secondcopy", "filefriend", "airpapers"],
-    "no": ["lounge", "lean", "sunglasses", "chair", "think"],
+    "idle": ["bottomless", "secondcopy", "filefriend"],
     "travel": ["zipparcel", "windowsky", "folderfall"],
     "attack": "filedunder"
   },
