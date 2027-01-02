@@ -229,10 +229,9 @@ jobs:
     strategy: &systems
       fail-fast: false
       matrix:
-        # (xcode-27 is GitHub's own public label for its machines with macOS 27: github.com/actions/runner-images, "Available Images".)
         include: ${{ fromJSON(github.event.pull_request.draft
           && '[{ "name":"Windows", "os":"windows-latest" }]'
-          || '[{ "name":"macOS", "os":"xcode-27" }]') }}
+          || '[{ "name":"macOS", "os":"macos-latest" }, { "name":"Windows", "os":"windows-latest" }]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -286,10 +285,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # (xcode-27 is GitHub's own public label for its machines with macOS 27: github.com/actions/runner-images, "Available Images".)
         include: ${{ fromJSON(github.event.pull_request.draft
           && '[{ "name":"Windows, texts", "os":"windows-latest", "only":"texts" }, { "name":"Windows, all else", "os":"windows-latest", "only":"--without texts" }]'
-          || '[{ "name":"macOS", "os":"xcode-27", "only":"" }]') }}
+          || '[{ "name":"macOS", "os":"macos-latest", "only":"" }, { "name":"Windows, texts", "os":"windows-latest", "only":"texts" }, { "name":"Windows, all else", "os":"windows-latest", "only":"--without texts" }]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75        # (every text of the menu in ten languages, at four sizes, takes a quarter of an hour alone)
     steps:
@@ -313,10 +311,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # (xcode-27 is GitHub's own public label for its machines with macOS 27: github.com/actions/runner-images, "Available Images".)
         include: ${{ fromJSON(github.event.pull_request.draft
           && '[{ "name":"Windows, 1/2", "os":"windows-latest", "part":"1/2" }, { "name":"Windows, 2/2", "os":"windows-latest", "part":"2/2" }]'
-          || '[{ "name":"macOS", "os":"xcode-27", "part":"1/1" }]') }}
+          || '[{ "name":"macOS", "os":"macos-latest", "part":"1/1" }, { "name":"Windows, 1/2", "os":"windows-latest", "part":"1/2" }, { "name":"Windows, 2/2", "os":"windows-latest", "part":"2/2" }]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     steps:
