@@ -370,7 +370,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
     if (needs || me.anchor?.ledge.kind === 'text' || !me.anchor) stand(me);   // (between two lines of text it's small)
     if (key === 'parachute') return possible(me.design, key) ? comeDown(me, mine) : no('unknown');
     if (guest) { await beside(guest, me, mine); if (mine !== turn) return no('replaced'); }
-    const play = prepare(me, key, how, { floor, on, isUp, stand }), options = { ...(play.step && { step: play.step }), ...(guest && !guest.joins && { with: guest.id }) };
+    const play = prepare(me, key, how, { floor, on, isUp, stand }), options = { ...(play.step && { step: play.step }), ...(how.ultra && { ultra: how.ultra }), ...(guest && !guest.joins && { with: guest.id }) };
     if (play.pointer) lead(me);
     const once = more => showMe(id, play.key, mine, { ...options, ...more }), comesToNothing = answer => !answer.played && ['room', 'nothing'].includes(answer.reason) && mine === turn;
     let answer = await once();

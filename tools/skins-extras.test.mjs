@@ -32,11 +32,10 @@ async function fight(extra, { me = gardener.id, with: [other, its] = ['clawd', n
     const A = world.me(me), B = world.me(other);
     world.place(me, 'window', at[0] * screen.width); world.place(other, 'window', at[1] * screen.width);
     await world.play(200);
-    const { ledge } = B.anchor;
     await setup?.({ world, A, B });
     world.runtime.commands.startDuel(A, B);
     await world.until(() => duelOn(), 20000);
-    const D = duelOn(), f = D.f.get(A), o = D.f.get(B), q = { world, A, B, D, f, o, ledge, tell: f.kit.extra, over: () => D.over && !duelOn() };
+    const D = duelOn(), f = D.f.get(A), o = D.f.get(B), q = { world, A, B, D, f, o, tell: f.kit.extra, over: () => D.over && !duelOn() };
     if (hits) { f.hp = f.max = hits[0]; o.hp = o.max = hits[1]; }
     // (Neither has a last resort but where the test gives it one.)
     f.ultra = o.ultra = null;
@@ -177,8 +176,7 @@ test('what it wore before is what it is in any duel, whatever it has drawn, and 
     await fight(extra, { seed: `before:${what}:${lost}`, setup: at => { setup(at); before = [at.A.over ?? null, at.A.outfit.body]; } }, async q => {
       await q.world.play(3000);
       if (extra === 'armor') assert.equal(q.tell.used, false, `${what}: it has no use for it`);
-      const [wins, loses] = lost ? [q.o, q.f] : [q.f, q.o];
-      loses.hp = 0.25; still(loses); wins.hp = wins.max = 50;
+      q[lost ? 'f' : 'o'].hp = 0.25; still(q[lost ? 'f' : 'o']);
       await q.world.until(q.over, 40000);
       await settled(q, what);
       // (Its own idea it loses with the last piece of it.)
@@ -552,7 +550,7 @@ test('up in the air over the other one and put somewhere else: there it stays', 
     const { world, A } = q, { id } = A.design, c = world.runtime.commands;
     await world.until(() => q.tell.used && !A.anchor && A.jump > 7 * A.s, 20000);
     if (way === 'drop') c.drop(id, { x: 1500, y: 300 });
-    else { c.remove(id); assert.ok(c.enter(id, { spot: { ledge: q.ledge, dx: 1100, rest: 'stand' } })); }
+    else { c.remove(id); assert.ok(c.enter(id, { spot: { ledge: q.B.anchor.ledge, dx: 1100, rest: 'stand' } })); }
     const at = [A.x, A.y];
     assert.ok(at[0] > 1300);
     await setImmediate();

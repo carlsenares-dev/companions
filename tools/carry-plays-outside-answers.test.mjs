@@ -1,7 +1,7 @@
 // What openCarry says is so: how many squares, in which pictures, what doesn't go in and why, and "nothing" exactly when nothing would be different.
 // What goes in is never changed, and what comes out can be kept, opened, built and saved, at the limits too.
 //   node --test tools/carry-plays-outside-answers.test.mjs
-import { ask, begun, changesOf, faults, frozen, grown, make, PEOPLE, person, picturesOf, playIn, rest, restShift, said, some } from './lib/carry-outside.mjs';
+import { ask, begun, changesOf, faults, frozen, grown, make, PEOPLE, person, picturesOf, playIn, rest, restShift, said } from './lib/carry-outside.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bytesIn, isTooLong, MAX_FILE, writeDraft, writeMade } from '../engine/made-file.js';
@@ -44,7 +44,7 @@ test('"nowhere": what is new has no place in any picture, as all of them are som
 });
 test('Nothing to put in is said exactly when the pictures would stay as they are.', () => {
   const wrong = [], count = {};
-  for (const [name, get] of [...PEOPLE.map(who => [who, () => person(who)]), ...some(everybody(), 19)]) for (const [way, as, view] of [['hop', 'idle', 'front'], ['step', 'walk', 'side']]) {
+  for (const [name, get] of [...PEOPLE.map(who => [who, () => person(who)]), ...everybody().filter((_, i) => i % 9 === 0)]) for (const [way, as, view] of [['hop', 'idle', 'front'], ['step', 'walk', 'side']]) {
     const start = get(), got = start && begun(start, { way, as, view });
     if (!got) continue;
     const before = frozen(got.source), carry = openCarry(before, { build });

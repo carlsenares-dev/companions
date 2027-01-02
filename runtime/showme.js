@@ -140,7 +140,7 @@ export function createShowMe(rt, source) {
   const partFor = (key, me) => (FIGHTS.has((me ? roleOf(me, key) : ROLES[key]) ?? key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
     : key === 'skywindows' || ability(key)?.part === 'sky' ? sky : key === 'pointer' ? pointerPlay : onPest(key, me) ? pests : null);
 
-  async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step, ended, wake } = {}, pending) {
+  async function perform(id, key, { with: chosen = null, what = null, ultra = null, elsewhere = [], puff, step, ended, wake } = {}, pending) {
     const turn = rt.nextTurn();
     if (rt.destroyed()) return no('paused');
     if (!rt.known(id)) throw new Error('Unknown companion: ' + id);
@@ -180,7 +180,7 @@ export function createShowMe(rt, source) {
     wake?.();
     if (!rt.started()) return no('paused');
     player ??= plays.code.createPlayer({ ...rt, sessions, skyWindowsFit, file });
-    return player.play({ me, partner, key, what, turn, puff, step, ended, pending });
+    return player.play({ me, partner, key, what, ultra, turn, puff, step, ended, pending });
   }
 
   return {

@@ -23,19 +23,21 @@ const USUAL = ['walk', 'sleep', 'attack'];
 //   heading     no move, only words over the ones that come after it
 // and a group: lines, what there is to say over it; make(key), the way to a new one; full, why there can't be one more.
 // Gives { groups, lines }, lines: what there is to say over all of them.
-export function withOwn({ does, me, place }, groups) {
-  const its = does.around.ownMoves?.about(me) ?? null;
+// byMode: for a page that shows the switches of a mode (moves-modes.js), which gets all there is at once, in `rows`. Where somebody's own animations give
+// a choice of how it sleeps, whether it does has a row of its own there.
+export function withOwn({ does, me, place, byMode = false }, groups) {
+  const its = does.around.ownMoves?.about(me, { byMode }) ?? null;
   if (!its) return { groups: groups.filter(({ rows }) => rows.length), lines: [] };
   const join = group => {
-    if (its.moments && group.key === 'basics') {
+    if (its.moments && group.key === 'basics' && !byMode) {
       const travel = groups.find(one => one.key === 'travel').rows.filter(row => row.general);
       return { ...group, rows: [...group.rows.filter(row => row.id !== 'bed'), ...travel] };
     }
-    return group.moments.length ? joined(group, its, me, place, does) : group;
+    return group.moments.length ? joined(group, its, me, place, does, byMode) : group;
   };
   return { lines: its.unreadable, groups: groups.map(join).filter(({ rows, below, make, lines }) => rows.length || below?.length || make || lines?.length) };
 }
-function joined(group, its, { design }, place, does) {
+function joined(group, its, { design }, place, does, byMode) {
   const usual = group.rows.find(({ id }) => USUAL.includes(id));
   const own = its.of(group.moments, usual?.label ?? group.title), { lines, make, full, available } = own;
   const usualMoment = usual?.id === 'walk' && available.includes('fly') ? 'fly' : usual?.id;
@@ -45,23 +47,27 @@ function joined(group, its, { design }, place, does) {
     return { ...row, id: row.local, full, focus: `own:${row.local}`, own: row, when: group.moments.length > 1 ? row.when : null, one, isSwitch: !!row.does.turn,
       toggle: row.does.turn ?? (on => own.pick(row.as, on ? row : null)) };
   });
-  if (its.moments) return drawn({ ...group, lines, make, available, full }, its, theirs, design, place, does);
+  if (its.moments) return drawn({ ...group, lines, make, available, full }, its, theirs, design, place, does, byMode);
   const attacks = theirs.filter(row => row.as === 'attack');
   const plain = { how: { own: null }, show: own.show, isDone: false };
-  const trips = own.tripsFull ? readyTravel(design) : [];      // (the general ways aren't among the twelve)
-  const rows = group.rows.map(row => {
+  const trips = own.tripsFull && !byMode ? readyTravel(design) : [];      // (the general ways aren't among the twelve)
+  const rows = group.rows.flatMap(row => {
     if (trips.includes(row.id) && !row.on && !row.locked) return { ...row, locked: t('editor.twelve') };
     if (row.id === 'pointer' && own.isPicked('pointer')) return { ...row, ...plain };
     if (row === usual && own.isChoice(usualMoment)) {
       const picked = own.isPicked(usualMoment);
-      return { ...row, on: !picked, one: true, toggle: () => own.pick(usualMoment, null), ...(picked && plain) };
+      const its = { ...row, on: !picked, one: true, toggle: () => own.pick(usualMoment, null), ...(picked && plain) };
+      return byMode && row.id === 'sleep' ? [naps(row), its] : its;
     }
-    return !usual && row.isSwitch && attacks.some(one => one.isDone) && row.id !== 'fight.duel' ? { ...row, words: row.words ?? t('moves.own.onlyFights') } : row;
+    return !usual && row.id.startsWith('attack.') && attacks.some(one => one.isDone) ? { ...row, words: row.words ?? t('moves.own.onlyFights') } : row;
   });
   const extra = !usual && attacks.length
     ? [...theirs.filter(row => row.as === 'fight'), { id: 'yours', heading: t('moves.own.yours') }, ...attacks, ...theirs.filter(row => row.as !== 'attack' && row.as !== 'fight')] : theirs;
   return { ...group, rows: [...rows, ...extra], lines, make, available, full };
 }
+
+// (Whether it sleeps at all, beside how it does.)
+const naps = row => ({ ...row, id: 'nap', label: t('moves.naps'), tick: 'does:nap' });
 
 const styles = { walk: WALKS, sleep: SLEEPS, attack: ATTACKS };
 function nameOf(key) {
@@ -72,9 +78,10 @@ function nameOf(key) {
 
 // All the person's animations first. The usual rows and switches for
 // these same moves give way to the choices in the file.
-function drawn(group, its, own, design, place, does) {
+function drawn(group, its, own, design, place, does, byMode) {
   const moments = its.moments.filter(row => group.moments.includes(row.as));
-  const below = group.rows.filter(row => !row.general && row.id !== 'pointer' && !USUAL.includes(row.id)
+  const sleeps = byMode && group.rows.find(({ id }) => id === 'sleep');
+  const below = group.rows.filter(row => (byMode || (!row.general && row.id !== 'pointer')) && !USUAL.includes(row.id)
     && !design.moves?.idle?.includes(row.id) && !design.moves?.travel?.includes(row.id) && !row.id.startsWith('attack.'));
   const focus = `more:${design.id}:${group.key}`;
   const view = place.here(focus, () => ({ open: false, kept: new Set(), end() {} }));
@@ -88,17 +95,19 @@ function drawn(group, its, own, design, place, does) {
     const until = t('editor.untilThen', { move: instead.join(', ') || t(several && as === 'idle' ? 'editor.noMoves' : 'editor.fliesItself') });
     if (resting || (gone.length && ['walk', 'fly'].includes(as))) group.lines.push({ key: 'instead ' + as, text: until });
     for (const tile of tiles) {
+      // (Each of the general ways has its own switch there.)
+      if (byMode && tile.id === 'general') continue;
       const id = `ready:${design.id}:${as}:${tile.id ?? 'plain'}`;
-      if (!view.open && !tile.on && !view.kept.has(id)) { first ??= id; continue; }
+      if (!byMode && !view.open && !tile.on && !view.kept.has(id)) { first ??= id; continue; }
       const label = nameOf(tile.nameKey), action = its.ready(tile, label);
       // A switch turned off here stays under the person's finger.
-      if (!view.open && several && tile.on) {
+      if (!byMode && !view.open && several && tile.on) {
         const { toggle } = action;
         action.toggle = on => { if (!on) view.kept.add(id); return toggle(on); };
       }
       const waits = tile.needs && t('editor.waits.' + tile.needs, { move: label });
       const needs = ['arms', 'wideArms', 'legs'].includes(tile.needs) ? t('editor.lacks.' + tile.needs) : waits;
-      const locked = needs || (tile.stays && t('editor.stays')) || (tile.id === 'general' && tile.plays && t('editor.fliesItself')) || null;
+      const locked = needs || (byMode && several ? null : tile.stays && t('editor.stays')) || (tile.id === 'general' && tile.plays && t('editor.fliesItself')) || null;
       if (tile.on && needs) group.lines.push({ key: id, text: sentences(waits, until) });
       rows.push({ id, label, as, focus: 'show:' + id, key: tile.key, how: { ready: id }, ready: tile, one: !several,
         on: tile.on, isDone: tile.plays, locked,
@@ -107,6 +116,7 @@ function drawn(group, its, own, design, place, does) {
   }
   for (const row of rows) if (row.as === 'pointer' && !row.gone && !row.isNew) {
     row.picked = row.on;
+    if (byMode) continue;
     row.on = row.picked && its.pointerOn && !its.pointerOff;
     if (its.pointerOff) {
       row.words = its.pointerOff;
@@ -114,7 +124,9 @@ function drawn(group, its, own, design, place, does) {
     }
   }
   const reveal = first && { focus, open() { view.open = true; does.goTo('show:' + first); } };
-  return { ...group, drawn: true, hasReady: moments.some(moment => moment.tiles.length),
+  const hasReady = moments.some(moment => moment.tiles.length);
+  if (byMode) return { ...group, drawn: true, hasReady, rows: [...(sleeps ? [hasReady || own.length ? naps(sleeps) : sleeps] : []), ...below, ...byMoment(group.moments, rows, false)] };
+  return { ...group, drawn: true, hasReady,
     rows: byMoment(group.moments, rows, view.open), reveal, below };
 }
 

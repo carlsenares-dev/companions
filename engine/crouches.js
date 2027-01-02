@@ -14,7 +14,7 @@ const WAYS = {
   bless: ['ares', 'athena', 'poseidon', 'zeus', 'hades', 'artemis', 'hermes', 'apollo', 'aphrodite', 'persephone', 'anubis', 'bastet'],
   salute: ['nutcracker', 'frankenstein', 'santa', 'robin-hood', 'puss-in-boots'],
   nod: ['anansi', 'medusa', 'midas', 'phoenix', 'cthulhu', 'dracula', 'krampus', 'sherlock', 'humpty-dumpty', 'unicorn', 'pegasus', 'kitsune', 'blue-jackal', 'scream'],
-  hop: ['jiangshi', 'kasa-obake', 'cactus', 'matryoshka', 'chicken-hut', 'mine', 'goldfish', 'lull', 'hourglass', 'tin-man'],
+  hop: ['jiangshi', 'kasa-obake', 'cactus', 'matryoshka', 'chicken-hut', 'mine', 'goldfish', 'lull', 'hourglass'],
   dip: ['cupid'],
   wink: ['mona-lisa'],
   late: ['lag'],

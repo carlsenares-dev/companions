@@ -1,38 +1,16 @@
 // What a companion somebody made could do and isn't picked in its file, in the rows of the modes (ui/menu/mode-ticks.js): a switch that is off in
 // every mode, and a press that picks it there and ticks it in one step. Over both hosts' own stores, with the menu's real list of animations.
 //   node --test tools/menu-mode-ticks-drawn.test.mjs
-import { movesPage } from './lib/moves-page.mjs';          // (first: it sets up a page without a browser)
-import { world, quietly } from './lib/skin-hosts.mjs';
+import { KEY, MODES, add, offIn, open, play } from './lib/drawn-modes.mjs';      // (first: it sets up a page without a browser)
+import { quietly } from './lib/skin-hosts.mjs';
 import { settle } from './lib/skin-windows.mjs';
-import { ID, ROWS, put, small, sourceIn } from './lib/drawn-skins.mjs';
-import { flat, playId } from './lib/made-plays.mjs';
-import { menuWith } from './lib/mode-rows.mjs';
+import { ID, ROWS, small } from './lib/drawn-skins.mjs';
+import { playId } from './lib/made-plays.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { keepPlay } from '../maker/source.js';
 import { randomFrom } from '../preview/gallery/random.js';
-const { aboutName } = await import('../engine/mode-names.js'), { press, rowIn, tickOfRow } = await import('../ui/menu/mode-ticks.js');
+const { press, tickOfRow } = await import('../ui/menu/mode-ticks.js');
 const { withOwn } = await import('../ui/menu/pages/moves-own.js'), { movesOf } = await import('../ui/menu/pages/moves-list.js'), { t: words } = await import('../ui/strings.js');
-
-const MODES = ['ambient', 'relaxed', 'lively', 'wild'], KEY = `modes.of.${ID}`, play = n => `play:${playId(n)}`;
-function add(source, as, n, { pick = false, rows = ROWS } = {}) {
-  const result = keepPlay(source, { play: flat(as, [rows], { n, ...(as === 'fight' && { hit: 0 }) }), colors: source.colors, follows: {} }, { pick });
-  assert.equal(result.problem, null);
-  return result.source;
-}
-async function open(t, host, source, options = {}) {
-  const disk = world(host), window = await disk.open();
-  t.after(() => { for (const one of [...disk.windows]) one.close(); });
-  await put(window, source);
-  await window.animations.ready;
-  await window.animations.loadActionNames();
-  const page = await movesPage(t, window, { chosen: ID }), it = menuWith({ page, seen: [ID], ...options });
-  const row = (name, mode = 'lively') => rowIn(it.does, mode, { id: ID, name });
-  return { ...it, disk, window, page, row, file: () => sourceIn(disk), on: name => MODES.filter(mode => row(name, mode).on), has: name => aboutName(page.all[ID].design, name) !== undefined,
-    async press(name, to = true, mode = 'lively') { const done = await press(it.does, ID, mode, { name }, to); await settle(); return done; },
-    async undo() { const what = await it.history.undo(); await settle(); return what; }, async redo() { const what = await it.history.redo(); await settle(); return what; } };
-}
-const offIn = (...names) => JSON.stringify(Object.fromEntries(MODES.map(mode => [mode, Object.fromEntries(names.map(name => [name, false]))])));
 
 for (const host of ['preview', 'app']) {
   test(`${host}: what isn’t picked is a switch that is off; switched on it is picked and ticked in one step, and the other modes stay`, async t => {
@@ -121,9 +99,8 @@ for (const host of ['preview', 'app']) {
 
 test('every row of a companion somebody made that has a switch has a name, also what isn’t picked', async t => {
   const it = await open(t, 'app', ['idle', 'dance', 'travel', 'fight'].reduce((all, as, i) => add(all, as, i + 1), small())), { does, all, place } = it.page, me = all[ID];
-  for (const group of ['free', 'travel']) await it.page.key(`more:${ID}:${group}`);
-  const rows = withOwn({ does, place, me }, movesOf(does.runtime, me)).groups.flatMap(group => group.rows), names = rows.map(row => tickOfRow(me.design, row));
+  const rows = withOwn({ does, place, me, byMode: true }, movesOf(does.runtime, me, [], { byMode: true })).groups.flatMap(group => group.rows), names = rows.map(row => tickOfRow(me.design, row));
   for (const name of [...[1, 2, 3, 4].map(play), 'idle:camouflage', 'travel:teleport']) assert.equal(names.filter(one => one === name).length, 1, name);
   rows.forEach((row, i) => { if (names[i] && (row.own || row.ready)) assert.equal(it.row(names[i]).kind, 'switch', `${row.id} ${names[i]}`); });
-  assert.deepEqual(rows.filter((row, i) => row.ready && ['idle', 'travel'].includes(row.as) && !names[i]).map(row => row.ready.id), ['general'], 'the general ways are on rows of their own');
+  assert.deepEqual(rows.filter((row, i) => row.ready && ['idle', 'travel'].includes(row.as) && !names[i]).map(row => row.ready.id), [], 'the general ways are on rows of their own');
 });

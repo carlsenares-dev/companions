@@ -69,8 +69,8 @@ test('all that is saved counts at once: a mode, one companion, everybody', async
   assert.deepEqual([modes().lively.on.fights, modes().lively.on.calm, modes().lively.on.parties, modes().wild.on.fights, modes().lively.its], [false, false, true, true, { size: 3, sharp: false }]);
   assert.deepEqual([tickOf('clawd', 'does:think', 'lively'), tickOf('clawd', 'does:think', 'wild'), tickOf('clawd', 'does:think', 'relaxed')],
     [{ on: true, by: 'hand' }, { on: false, by: 'hand' }, { on: true, by: 'size' }]);
-  assert.deepEqual([tickOf('bit', 'does:text', 'lively'), tickOf('duck', 'does:think', 'lively')], [{ on: true, by: 'all' }, { on: false, by: 'size' }]);
-  assert.deepEqual([whyNot('clawd', 'does:think', lively), whyNot('duck', 'does:think', lively), whyNot('clawd', 'does:fight.duel', lively)],
+  assert.deepEqual([tickOf('bit', 'does:text', 'lively'), tickOf('bit', 'does:think', 'lively')], [{ on: true, by: 'all' }, { on: false, by: 'size' }]);
+  assert.deepEqual([whyNot('clawd', 'does:think', lively), whyNot('bit', 'does:think', lively), whyNot('clawd', 'does:fight.duel', lively)],
     [[], [{ why: 'size', size: 'calm', mode: 'lively' }], [{ why: 'event', event: 'fights', mode: 'lively' }]]);
 
   // The next one is all there is: what isn't in it is as the mode comes.
@@ -87,33 +87,33 @@ test('what is broken counts as not there, each part by itself, and what nobody k
   change({
     ambient: { on: { fights: 'yes', parties: true, confetti: true, rain: 7 }, its: [3], more: { of: 'a later one' } }, relaxed: 'nothing', lively: { on: null }, wild: { on: [true], its: { size: 2 } },
     'own-abc': later,
-    of: { clawd: { lively: { 'does:think': 1, 'does:chair': false, 'idle:later': false }, wild: [], 'own-abc': { 'does:think': false } }, duck: 5, constructor: { lively: { 'does:think': false } } },
+    of: { clawd: { lively: { 'does:think': 1, 'does:chair': false, 'idle:later': false }, wild: [], 'own-abc': { 'does:think': false } }, bit: 5, constructor: { lively: { 'does:think': false } } },
     all: { lively: null, wild: { 'does:text': false, 'does:chair': 'off' } },
   });
   assert.deepEqual(modes().ambient, { on: { ...given('ambient').on, parties: true, confetti: true }, its: {}, more: { of: 'a later one' } });
   assert.deepEqual([modes().relaxed, modes().lively, modes().wild], [{ on: given('relaxed').on, its: {} }, { on: given('lively').on, its: {} }, { on: given('wild').on, its: { size: 2 } }]);
   assert.deepEqual(modes()['own-abc'], later);
   assert.deepEqual(modes().of.clawd, { lively: { 'does:chair': false, 'idle:later': false }, 'own-abc': { 'does:think': false } });
-  assert.deepEqual([Object.hasOwn(modes().of, 'duck'), modes().all], [false, { wild: { 'does:text': false } }]);
-  assert.deepEqual([tickOf('clawd', 'does:think', 'lively'), tickOf('clawd', 'does:chair', 'lively'), tickOf('duck', 'does:think', 'lively'), tickOf('bit', 'does:text', 'wild'), tickOf('duck', 'does:chair', 'wild')],
+  assert.deepEqual([Object.hasOwn(modes().of, 'bit'), modes().all], [false, { wild: { 'does:text': false } }]);
+  assert.deepEqual([tickOf('clawd', 'does:think', 'lively'), tickOf('clawd', 'does:chair', 'lively'), tickOf('bit', 'does:think', 'lively'), tickOf('bit', 'does:text', 'wild'), tickOf('bit', 'does:chair', 'wild')],
     [{ on: true, by: 'size' }, { on: false, by: 'hand' }, { on: true, by: 'size' }, { on: false, by: 'all' }, { on: true, by: 'size' }]);
   for (const nothing of [null, undefined, 'text', 5, []]) { change(nothing && typeof nothing === 'object' && !Array.isArray(nothing) ? nothing : null); assert.deepEqual(modes().ambient, { on: given('ambient').on, its: {} }); }
 });
 
 test('what is given is a copy, and so is what is taken', async t => {
-  const { change, modes, given, tickOf } = await menu(t), saved = { of: { duck: { lively: { 'does:think': false } } } };
+  const { change, modes, given, tickOf } = await menu(t), saved = { of: { bit: { lively: { 'does:think': false } } } };
   change(saved);
-  saved.of.duck.lively['does:think'] = true;
-  modes().of.duck.lively['does:think'] = true;
+  saved.of.bit.lively['does:think'] = true;
+  modes().of.bit.lively['does:think'] = true;
   modes().lively.on.fights = given('lively').on.fights = false;
-  assert.deepEqual([tickOf('duck', 'does:think', 'lively'), modes().lively.on.fights, given('lively').on.fights, row('lively').on.fights], [{ on: false, by: 'hand' }, true, true, true]);
+  assert.deepEqual([tickOf('bit', 'does:think', 'lively'), modes().lively.on.fights, given('lively').on.fights, row('lively').on.fights], [{ on: false, by: 'hand' }, true, true, true]);
   assert.equal(given('own-abc'), null);
 });
 
 test('as it is saved, in texts', async t => {
   const { change, tickOf, modes } = await menu(t);
-  change(modesIn({ 'modes.wild': '{"on":{"naps":true}}', 'modes.of.duck': '{"wild":{"does:think":false}}', 'modes.all': '{"wild":{"does:text":false}}', 'modes.lively': 'broken' }));
-  assert.deepEqual([modes().wild.on.naps, tickOf('duck', 'does:think', 'wild'), tickOf('bit', 'does:text', 'wild'), modes().lively.its], [true, { on: false, by: 'hand' }, { on: false, by: 'all' }, {}]);
+  change(modesIn({ 'modes.wild': '{"on":{"naps":true}}', 'modes.of.bit': '{"wild":{"does:think":false}}', 'modes.all': '{"wild":{"does:text":false}}', 'modes.lively': 'broken' }));
+  assert.deepEqual([modes().wild.on.naps, tickOf('bit', 'does:think', 'wild'), tickOf('bit', 'does:text', 'wild'), modes().lively.its], [true, { on: false, by: 'hand' }, { on: false, by: 'all' }, {}]);
 });
 
 // ---------- the switches from before ----------
@@ -160,7 +160,7 @@ test('by the switches from before it says what is said by the ids of before, for
 
 // ---------- the questions ----------
 test('the mode a page shows, the one of the companion and the one of the screen are three', async t => {
-  const { runtime, change, whyNot, tickOf } = await menu(t, { mode: 'relaxed', options: { looks: { ares: { mode: 'wild' }, bit: { mode: 'still' }, duck: { mode: 'still' } } } });
+  const { runtime, change, whyNot, tickOf } = await menu(t, { mode: 'relaxed', options: { looks: { ares: { mode: 'wild' }, bit: { mode: 'still' } } } });
   change({ wild: { on: { bugs: false } }, lively: { on: { snow: false } }, relaxed: { on: { calm: false } }, of: { ares: { wild: { 'does:think': false }, lively: { 'does:think': true } } } });
   // The page shows Lively, the companion goes by Wild, the screen by Relaxed.
   assert.equal(runtime.inspect.modeOf('ares'), 'wild');
@@ -172,8 +172,8 @@ test('the mode a page shows, the one of the companion and the one of the screen 
   assert.deepEqual(whyNot('ares', 'does:pests', { mode: 'lively', screen: 'relaxed' }), [], 'bugs go by its own mode alone');
   assert.deepEqual(whyNot('ares', 'does:pests'), [{ why: 'event', event: 'bugs', mode: 'wild' }]);
   assert.deepEqual(whyNot('ares', 'does:weather', { mode: 'lively', screen: 'relaxed' }), [{ why: 'event', event: 'snow', mode: 'lively' }]);
-  assert.deepEqual(whyNot('duck', 'does:think', { mode: 'lively' }), []);
-  assert.deepEqual([whyNot('duck', 'does:think'), whyNot('bit', 'idle:poppixel', { mode: 'still' })], [[{ why: 'still' }], [{ why: 'still' }]]);
+  assert.deepEqual(whyNot('bit', 'does:think', { mode: 'lively' }), []);
+  assert.deepEqual([whyNot('bit', 'does:think'), whyNot('bit', 'idle:poppixel', { mode: 'still' })], [[{ why: 'still' }], [{ why: 'still' }]]);
   assert.deepEqual([whyNot('ares', 'does:think', { mode: 'own-abc' }), whyNot('ares', 'does:think', { mode: 'lively', screen: 'own-abc' }), tickOf('ares', 'does:think', 'own-abc'), tickOf('ares', 'does:think')], [null, null, null, null]);
   // (None of that changed the modes.)
   assert.deepEqual([runtime.inspect.mode, runtime.inspect.modeOf('ares'), runtime.inspect.modeOf('bit')], ['relaxed', 'wild', 'still']);
@@ -186,7 +186,7 @@ test('each question', async t => {
   assert.deepEqual([eventsOf('ares', 'attack:hoplite.thrust'), eventsOf('zeus', `epic:${designs.zeus.fight.ultra}`), eventsOf('bit', 'idle:poppixel'), eventsOf('clawd', 'does:bed'), eventsOf('bit', 'travel:chariot')], [['fights', 'bugs'], ['fights'], [], ['naps'], undefined]);
   assert.deepEqual([canAt('zeus', 'epic'), canAt('bit', 'epic'), canAt('bit', 'fights'), canAt('nobody', 'big')], [true, false, true, undefined]);
   // One with a single attack has no tick for it.
-  assert.deepEqual([attackMoves(designs.chrome), tickOf('chrome', 'attack:sword', 'lively'), keepsOne('chrome', 'lively', 'does:fight.duel')], [[], undefined, []]);
+  assert.deepEqual([attackMoves(designs.clawd), tickOf('clawd', 'attack:sword', 'lively'), keepsOne('clawd', 'lively', 'does:fight.duel')], [[], undefined, []]);
   // The last one for the one or the other.
   const all = attackMoves(designs.ares).map(({ id }) => id.replace('.', ':')), [first, second, ...rest] = all;
   change({ of: { ares: { lively: off(...rest) } } });
