@@ -10,7 +10,7 @@
 // ("Also in full screen", where the app has it, a setting the app itself follows; desktop icons, the taskbar's search box,
 // windows and the inside of apps, and one choice for each app, with its icon; on macOS also the row for the Accessibility
 // permission, access.js, which a companion's offer opens the window at), "Extra sharp" (while a screen has the
-// pixels for it), starting with the system; the version, with a look for a newer one, and
+// pixels for it), starting with the system; the version, with a look for a newer one, whether the app does that by itself, and
 // Licenses, which shows LICENSES.txt.
 //
 // A person's own companions are made and changed here (maker/companions.js) and kept by the app
@@ -303,7 +303,7 @@ async function showLicenses() {
 }
 
 // ---------- trying things, in a test version only ----------
-const trials = TRIALS ? (await import('./trials/part.js')).createTrials({ nameOf, putOnScreen,
+const trials = TRIALS ? (await import('./trials/part.js')).createTrials({ nameOf,
   designs: () => Object.fromEntries(Object.entries(runtime.inspect.all).map(([id, me]) => [id, me.design])),
   isOn: id => runtime.inspect.cast.some(me => me.design.id === id),
   ask: (id, key, how) => invoke('show_me', { id, key, with: how.with, what: how.what }) }).row : null;
@@ -387,7 +387,7 @@ function reveal(part) {
   requestAnimationFrame(() => access.reveal());
 }
 
-const PLACE_KEYS = new Set([...Object.values(PLACES), WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS.overFullScreen, KEYS.extraSharp, KEYS.bigAttacksOver, KEYS.keepFree, KEYS.lessFlashing]);
+const PLACE_KEYS = new Set([...Object.values(PLACES), WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS.overFullScreen, KEYS.extraSharp, KEYS.bigAttacksOver, KEYS.keepFree, KEYS.lessFlashing, KEYS.updatesByItself]);
 onEvent = event => {
   try {
     if (event.type === 'stored') {

@@ -873,15 +873,13 @@ async function awayUntilFree(g) {
 // where it is, by itself.
 function nextThings(me, draw) {
   const kids = me.babies.length > 0, up = aloft(me), here = unseen(me), going = trips?.underway(me);
-  // (In Ambient and Relaxed it goes where there is more room, near or far, and the more there is the likelier: spread.js. They look about more there and
-  // walk less: most of them are up on something by then, where nothing is near, and a trip to somewhere near is a walk.)
-  const steps = trips?.takesSteps(me), spreads = trips?.spreads(me), to = spreads && !going && !kids && !here ? trips.pull(me) : null;
+  // (In Ambient it goes where there is more room, near or far, and the more there is the likelier: spread.js.)
+  const spreads = trips?.takesSteps(me), to = spreads && !going && !kids && !here ? trips.pull(me) : null;
   return [
     ...(going ? [[null, 84, trips.step, 1, 'near']] : [      // (in Ambient, on its way to somewhere far: its next step)
-      [null, steps ? 24 : spreads ? 20 : 36, shuffle, 1, 'shuffle'],
-      ...(spreads ? [[null, steps ? 46 : 30, looksAbout(me), 1, 'look']] : []),
-      ...(steps ? [] : [[null, here ? 0 : 34, goNear, 1.2, 'near']]),
-      [null, spreads ? (steps ? 40 : 14) * (to?.pull ?? 0) : kids || here ? 0 : 14, g => (to ? trips.far(g, to) : outing(spots.far(me), g)), 2, 'far'],
+      [null, spreads ? 24 : 36, shuffle, 1, 'shuffle'],
+      spreads ? [null, 46, trips.glance, 1, 'look'] : [null, here ? 0 : 34, goNear, 1.2, 'near'],
+      [null, spreads ? 40 * (to?.pull ?? 0) : kids || here ? 0 : 14, g => (to ? trips.far(g, to) : outing(spots.far(me), g)), 2, 'far'],
     ]),
     ['wander', !here && can(me, 'wander') && canWander(me) ? 48 : 0, flyAround, 1.3],
     ['sunglasses', 5, sunglasses, 1.3],

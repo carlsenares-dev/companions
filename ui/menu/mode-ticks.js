@@ -9,9 +9,13 @@
 //                    stays as it is without all that, and asks nothing else in here.
 //     if (!changeable(does)) return todaysPage();
 //
+// modeOf(does, id)   the mode that counts for a companion now: its own, else the screen's. For one that keeps still the screen's, too.
+//
 // tickOfRow(design, row)   the name of a row of movesOf (pages/moves-list.js) or withOwn (pages/moves-own.js), or null for one without a
 //                    tick of its own: how it walks, its only attack, beds, a row of the host's, an animation that is picked and not switched.
 //     const name = tickOfRow(me.design, row);                       // 'travel:chariot'
+// offWithout(does, mode, { id, row })   why one of those without a tick can't come all the same: the first of what it belongs to that is off, as `off` of
+//                    rowIn below (an only attack comes with its fights or its bugs, beds with its fights). null where it can come, and for all others.
 //
 // rowIn(does, mode, { id, name })   what a row shows. id: a companion, or EVERYONE. Gives { kind, on, off, mark, keeps, why }:
 //   kind 'switch'    a switch, on or off. on: it happens in that mode, as far as switches decide
@@ -34,12 +38,15 @@
 //   mark             whether somebody set it by hand here
 //   keeps            of an attack: what it is the last one for, ['fights'], ['bugs'] or both. Then it can't be switched off: say so, and for what.
 //                    (With none ticked the first one comes all the same, and is that.)
-//   except           of a row for everyone: the ids of those on the screen that have it set otherwise on their own page
+//   except           of a row for everyone: the ids of those on the screen that have it set otherwise on their own page. exceptAll: whether that is each
+//                    of them who can. exceptTo: where the first one's is switched, as leadsTo above. null: nowhere, with none of them
 //     const { kind, on, off } = rowIn(does, 'lively', { id: 'ares', name: 'attack:hoplite.thrust' });
 //     if (kind === 'off' && off.what === 'event') …                 // off.leadsTo: { page: 'everyone', mode: 'lively', focus: 'event:fights' }
 //
 // switchIn(does, mode, what)   the same for the row of an event or a size itself ('fights', 'epic'; MODE_EVENTS, MODE_SIZES).
 //     const { kind, on } = switchIn(does, 'ambient', 'fights');
+//                    except, exceptAll, exceptTo: of an event that is on, those who take no part in it, by their own page. (Not of snow: that falls for
+//                    everybody.)
 //
 // press(does, target, mode, { name, label }, to)   switches one thing on or off. target: a companion, or EVERYONE: then it is one tick for all,
 //                    also for those that come later, and each one's own goes over it. label: what Undo calls it, or what it is called anyway.
@@ -54,6 +61,7 @@
 //
 // reset(does, mode, label)   the mode as it came: what it switches, and everything ticked for it, by anybody. Other modes stay as they are.
 //     if (isChanged(does, 'wild')) await reset(does, 'wild', label);
+//                            Right there it can go back by itself: does.canUndoOf('reset', mode), does.undoOf('reset', mode).
 // isChanged(does, mode)      whether there is something to reset, also where it is set to what it would be anyway.
 //
 //   Each of these is one step for Undo and Redo and gives a promise: whether it counts now. If not, that has been said already, and the row
@@ -66,7 +74,8 @@
 import { ability, readyUltras } from '../../engine/abilities.js';
 import { ACTIONS, attackMoves, possible } from '../../engine/catalog.js';
 import { lessFlashing } from '../../engine/less-flashing.js';
-import { MODE_SIZES, aboutName, known, nameOf, namesFor } from '../../engine/mode-names.js';
+import { MODE_EVENTS, MODE_SIZES, aboutName, known, nameOf, namesFor } from '../../engine/mode-names.js';
+import { ROWS_OF } from '../../engine/mode-verdict.js';
 import { SAVED_MODES, modesCount, modesIn, withTick } from '../../engine/saved-modes.js';
 import { actionName, attackMoveName, companionName, sleepName } from '../content.js';
 import { t } from '../strings.js';
@@ -82,12 +91,13 @@ export const changeable = ({ modes, runtime }) => !!modes?.change && !!runtime.i
 // ---------- what a row is called ----------
 export function tickOfRow(design, row) {
   const { id, own, ready } = row;
+  if (row.tick) return row.tick;
   if (row.gone || row.heading || id.startsWith('host:')) return null;
   if (own) return row.isSwitch && !own.isNew ? nameOf(design, { kind: 'play', id: own.id }) : null;
   // (Of a companion somebody made, also what it could do and isn't picked in its file.)
   if (ready) { const name = `${row.as}:${ready.id}`; return ['idle', 'travel'].includes(row.as) && known(name) ? name : null; }
   if (id === 'sleep') return nameOf(design, { kind: 'does', id: 'nap' });
-  if (id === 'ultra') return nameOf(design, { kind: 'epic', id: readyUltras(design)[0] });
+  if (id === 'ultra' || id.startsWith('ultra:')) return nameOf(design, { kind: 'epic', id: id.slice('ultra:'.length) || readyUltras(design)[0] });
   // One game on two rows: its first has the tick.
   if (id === 'basketball') return row.key === 'basketball.throw' || !possible(design, 'basketball.throw') ? nameOf(design, { id: row.key }) : null;
   return row.isSwitch ? nameOf(design, { id }) : null;
@@ -118,7 +128,11 @@ const offFor = {
 };
 // Those on the screen. (One that waits there, as it was stopped, does nothing.)
 const themIn = does => does.onScreen().filter(id => { const me = does.runtime.inspect.all[id]; return me && !does.around.onScreen(me).waits; });
+// Whether its moves are there. (A host can bring them later, and somebody has to ask for them: runtime.ready.)
+const isHere = ({ runtime: { inspect, isReady } }, id) => isReady(id) && namesFor(inspect.all[id].design) !== null;
 const isOn = ({ runtime: { inspect } }, mode, what) => { const set = inspect.modes()[mode]?.on?.[what]; return isTick(set) ? set : inspect.given(mode).on[what]; };
+
+export function modeOf({ modes }, id) { const own = modes.of(id); return own && own !== 'still' ? own : modes.now().mode; }
 
 // A mode of its own counts for a companion together with the screen's. Any other mode is shown as it would be if the whole screen had it.
 const askedFor = ({ modes }, id, mode) => ({ mode, screen: modes.of(id) === mode ? modes.now().mode : mode });
@@ -144,34 +158,51 @@ export function rowIn(does, mode, { id, name }) {
   }
   return row('switch', { on: !reasons.length, mark, keeps: inspect.keepsOne(id, mode, name) ?? [] });
 }
+const WITH = { attack: ['does:fight.duel', 'does:pests'], beds: ['does:fight.duel'], basketball: ['does:basketball'] };
+export function offWithout(does, mode, { id, row: { id: its } }) {
+  const all = (Object.hasOwn(WITH, its) ? WITH[its] : []).map(name => ({ name, ...rowIn(does, mode, { id, name }) })).filter(({ kind }) => kind !== 'none');
+  if (!all.length || all.some(({ kind, on }) => kind === 'switch' && on)) return null;
+  const [{ name, off }] = all;
+  return off ?? offFor.row(mode, aboutName(does.runtime.inspect.all[id].design, name).events, name, id);
+}
+// Who has it otherwise on a page of their own (ids), out of so many who can.
+const otherwise = (ids, able, mode, name) => ({ except: ids, exceptAll: ids.length > 0 && ids.length === able, exceptTo: ids.length ? { page: 'one', id: ids[0], mode, focus: name } : null });
 function forEveryone(does, mode, name) {
   const { inspect } = does.runtime, them = themIn(does);
   // (With nobody on the screen it goes by all there are: then it's still to be switched.)
   const able = (them.length ? them : Object.keys(inspect.all)).map(id => ({ id, tick: inspect.tickOf(id, name, mode) })).filter(({ tick }) => tick !== undefined);
   const set = inspect.modes().all?.[mode]?.[name], mark = isTick(set);
-  if (!able.length) return row('off', { off: offFor.nobody(), mark, except: [] });
+  if (!able.length) return row('off', { off: offFor.nobody(), mark, ...otherwise([], 0) });
   const known = able.filter(({ tick }) => tick);
   if (!known.length) return none('loading');
   const size = inspect.sizeOf(known[0].id, name), on = mark ? set : !size || isOn(does, mode, size);
-  return row('switch', { on, mark, except: them.length ? known.filter(({ tick }) => tick.by === 'hand' && tick.on !== on).map(({ id }) => id) : [] });
+  return row('switch', { on, mark, ...otherwise(them.length ? known.filter(({ tick }) => tick.by === 'hand' && tick.on !== on).map(({ id }) => id) : [], able.length, mode, name) });
+}
+// The same for an event: with all of its rows off somebody takes no part in it.
+function without({ runtime: { inspect } }, mode, event, able) {
+  const rowsFor = id => ROWS_OF[event].map(row => ({ name: `does:${row}`, tick: inspect.tickOf(id, `does:${row}`, mode) })).filter(({ tick }) => tick !== undefined);
+  const ids = able.filter(id => { const rows = rowsFor(id); return rows.length > 0 && rows.every(({ tick }) => tick?.on === false); });
+  return otherwise(ids, able.length, mode, ids.length ? rowsFor(ids[0])[0].name : null);
 }
 
 export function switchIn(does, mode, what) {
   const on = isOn(does, mode, what), mark = isTick(modesIn(does.modes.saved().is)[mode]?.on?.[what]), them = themIn(does);
-  const off = on && what === 'epic' && !isOn(does, mode, 'fights') ? offFor.event(mode, ['fights'])
-    : on && what === 'epic' && lessFlashing() ? offFor.flashing()
-    // (Snow falls for everybody, whoever plays in it. And null is one that isn't there yet.)
-    : what !== 'snow' && them.length && them.every(id => [false, undefined].includes(does.runtime.inspect.canAt(id, what))) ? offFor.nobody() : null;
-  return off ? row('off', { off, mark }) : row('switch', { on, mark });
+  // (First whether anybody has it: with none of them, what is switched on for it would bring nothing. Snow falls for everybody, whoever plays in
+  // it. And null is one that isn't there yet.)
+  const able = what === 'snow' ? [] : them.filter(id => !isHere(does, id) || ![false, undefined].includes(does.runtime.inspect.canAt(id, what))), isNobodys = what !== 'snow' && them.length > 0 && !able.length;
+  const off = isNobodys ? offFor.nobody()
+    : on && what === 'epic' && !isOn(does, mode, 'fights') ? offFor.event(mode, ['fights'])
+    : on && what === 'epic' && lessFlashing() ? offFor.flashing() : null;
+  return off ? row('off', { off, mark }) : row('switch', { on, mark, ...(MODE_EVENTS.includes(what) && without(does, mode, what, on ? able : [])) });
 }
 
 export function listOf(does, mode, size) {
-  const { all } = does.runtime.inspect, them = themIn(does), isHere = one => one?.bySize && one.size === size;
+  const { all } = does.runtime.inspect, them = themIn(does), ready = them.filter(id => isHere(does, id)), isOfSize = one => one?.bySize && one.size === size;
   const thing = (target, name) => ({ target, name, label: calledIn(does, target, name), state: rowIn(does, mode, { id: target, name }) });
-  const shared = FOR_EVERYONE.filter(name => them.some(id => isHere(aboutName(all[id].design, name))));
+  const shared = FOR_EVERYONE.filter(name => ready.some(id => isOfSize(aboutName(all[id].design, name))));
   const theirs = them.map(id => {
-    const names = namesFor(all[id].design);
-    return { target: id, isLoading: !names, things: (names ?? []).filter(one => isHere(one) && !FOR_EVERYONE.includes(one.name)).map(({ name }) => thing(id, name)) };
+    const isLoading = !ready.includes(id);
+    return { target: id, isLoading, things: isLoading ? [] : namesFor(all[id].design).filter(one => isOfSize(one) && !FOR_EVERYONE.includes(one.name)).map(({ name }) => thing(id, name)) };
   });
   return [{ target: EVERYONE, isLoading: false, things: shared.map(name => thing(EVERYONE, name)) }, ...theirs].filter(({ things, isLoading }) => things.length || isLoading);
 }
@@ -281,7 +312,7 @@ const pickKey = (id, name) => `${id} picks ${name}`;
 // A change in its turn: after every one pressed before it, and after every Undo and Redo of those (history.js). Refused because something else was
 // saved meanwhile, it is worked out once more from that. keys: what it can change, if that is known already. no(): why there is no change at all, in
 // words. picks: what has to be picked in the file of its companion before, if it isn't.
-async function changed(does, mode, name, make, { keys = null, id = null, whole = false, no = () => null, picks = null } = {}) {
+async function changed(does, mode, name, make, { keys = null, id = null, whole = false, no = () => null, picks = null, also = [] } = {}) {
   let isSaved = false, isSaid = false;
   const turn = does.inTurn(async () => {
     const { ownMoves } = does.around, file = picks && ownMoves?.isPicked(id, picks) === false ? await ownMoves.pickIn(id, picks) : undefined;
@@ -290,6 +321,7 @@ async function changed(does, mode, name, make, { keys = null, id = null, whole =
     if (done.why === 'conflict') done = await save(does, mode, make, { whole });
     isSaved = done.ok;
     const ticks = done.made && stepOf(does, mode, name, done.made, id);
+    ticks?.keys.push(...also);
     if (!file) return ticks;
     // (Picked and not ticked is half of it. It is put back; what can't be put back has its Undo.)
     return done.ok || isRefused(await file.back()) ? withPick(file, ticks, { does, id, name, picks }) : null;
@@ -327,4 +359,4 @@ function setFor(is, mode) {
   return Object.entries(is).filter(([key, text]) => has(key, text)).map(([key, text]) => [key, key === own ? null : withoutMode(text, mode)]);
 }
 export const isChanged = (does, mode) => setFor(does.modes.saved().is, mode).length > 0;
-export const reset = (does, mode, label) => changed(does, mode, label, is => Object.fromEntries(setFor(is, mode)), { whole: true });
+export const reset = (does, mode, label) => changed(does, mode, label, is => Object.fromEntries(setFor(is, mode)), { whole: true, also: [`reset ${mode}`] });

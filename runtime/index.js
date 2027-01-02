@@ -360,7 +360,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (trips?.quiet(me)) current.stopping = null;   // the fall is over even when its token lives on
       if (destroyed || !cast.includes(me)) { me.idle = true; return; }
       keepsSize(me);
-      if (visitors.has(me) && !showMe.of(me)) { await showMe.leave(g); return; }
+      if (visiting(me) && !showMe.of(me)) { await showMe.leave(g); return; }
       while (mainBusy(me)) await tick(g);
       close(record, g);
       if (!alive) me.idle = true;
@@ -566,7 +566,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       && !me.sleeping && !me.held && !me.atHome && !me.dancing;
     const free = me => reachable(me) && me.idle && !unseen(me);
     const strikes = createStrikes({ run, settle, mounted, here: me => started && !destroyed && cast.includes(me) && !gesture.holds(me),
-      engaged: me => inGroup(me) || showMe.of(me) || visitors.has(me) || busy.has(me) || !!answers(me) });
+      engaged: me => inGroup(me) || showMe.of(me) || visiting(me) || busy.has(me) || !!answers(me) });
     // Whoever is on a window that is dragged too quickly (shake.js).
     const shake = createShake({ run: (me, ...args) => run(me, 'shake', ...args), settle, here: me => started && !destroyed && cast.includes(me) && !gesture.holds(me),
       mates: me => (inGroup(me) ? groups.get(me).map(g => g.me) : []), stood: me => stood.get(me) });
@@ -575,7 +575,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // one only visiting for a Show me. The companions of a Show me (showme.js) take part in it and
     // in nothing else meanwhile. joins(me, asker): free for something `asker` starts (null: the screen).
     const visitors = new Set();
-    const own = me => !keepsStill(me) && !visitors.has(me);
+    // A visitor that a host's command brought (invite) and not a Show me lives like the others here until the host sees it off: 'here' so long,
+    // then 'goes'. One that a person picked up 'stays'.
+    const guests = new Map();
+    const visiting = me => visitors.has(me) && (import.meta.companionsEmbed || !['here', 'stays'].includes(guests.get(me)));
+    const own = me => !keepsStill(me) && !visiting(me);
     // A Show me with a reserved partner keeps its chosen cast. A solo session can still recruit
     // ordinary friends (Duo's lesson, Yuzu's visitors, or an evil one's victims).
     const joins = (me, asker = null) => {
@@ -603,10 +607,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       startParty: host => startParty(host),
       turnEvil: me => turnEvil(me),
       visit: me => updateOnScreen(me, true, { visit: true }),
-      visiting: me => visitors.has(me),
+      visiting,
       dismiss: (me, { puff = false } = {}) => { if (visitors.has(me)) updateOnScreen(me, false, { visit: true, quiet: !puff }); },
     }, showMeFrom);
-    const keepsGoing = me => me.held || explicit(me) || visitors.has(me) || !!showMe.of(me)
+    const keepsGoing = me => me.held || explicit(me) || visiting(me) || !!showMe.of(me)
       || (inGroup(me) && groups.get(me).some(g => isCurrent(g) && showMe.of(g.me)));
 
     // The party: the host sets it up; when the beat drops, everyone who joins parties dances along.
@@ -1102,7 +1106,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const whoseTurn = (host, ball) => (ball && (clocks.played === 'party' || (!clocks.played && !host)) ? 'ball' : 'party');
     const direct = modeEvents?.direct({
       ...(!import.meta.companionsEmbed && options.snowByMode && loadWeather && { weather, restoreHit: strikes.putBack }),
-      state, together, fights, own, joins, free, join, joinsParty, joinParty, staysAway, runs, visitors, under, emit,
+      state, together, fights, own, joins, free, join, joinsParty, joinParty, staysAway, runs, visiting, under, emit,
       run, startParty, startDuel, turnEvil, runPair, hunting, inGroup, shown: showMe.of, store, checkLive,
     }) ?? director;
     function director(now) {
@@ -1233,6 +1237,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function pickUp(me, pointerId, { x, y }, dragging = false) {
       const pressedAt = clockNow(), ptr = { x, y, down: true }, drag = () => {
         me.held = true;                                        // follow must leave it alone even before dragged starts
+        if (!import.meta.companionsEmbed && guests.has(me)) guests.set(me, 'stays');
         command([me], () => run(me, wish('pickUp'), g => acts.dragged(g, ptr, land), { snap: false }));
       };
       const move = p => {
@@ -1421,11 +1426,13 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // takes it out of the saved list itself.
     function changeOnScreen(me, on, { quiet = false, visit = false, failed = false, swap = false, removed = false } = {}) {
       if (on && !visit && visitors.has(me)) {
+        const waits = visiting(me);
         visitors.delete(me); kept.delete(me.design.id);
+        if (!import.meta.companionsEmbed) guests.delete(me);
         if (!initializing) saveOnScreen(me.design.id);
         emit('change', { type: 'onScreen', id: me.design.id, on: true });
         // From waiting (or walking off: it's back on the floor at once) to a life of its own.
-        if (!showMe.of(me) && !me.held) run(me, 'settle');
+        if (waits && !showMe.of(me) && !me.held) run(me, 'settle');
         return;
       }
       if (on === cast.includes(me)) return;
@@ -1484,6 +1491,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (swap) return;
       if (visitors.has(me)) {
         if (!on) visitors.delete(me);
+        if (!on && !import.meta.companionsEmbed) guests.delete(me);
         emit('change', { type: 'visit', id: me.design.id, on });
         return;
       }
@@ -1859,7 +1867,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       return result;
     }
     // Whoever is on the way out (`leave`) stays after all, where it is: that `leave` says null. Who is gone already is gone.
-    function stays() {
+    function stayAfterAll() {
       if (import.meta.companionsEmbed) return;
       for (const me of cast) if (runs.get(me).leaves === me.gen) goOn(me);
     }
@@ -1906,6 +1914,25 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const me = hangAt(id, x, y);
       if (me) command([me], () => run(me, wish('drop'), land, { snap: false }));
       return !!me;
+    }
+    // Somebody who isn't here comes for something the host starts: a visitor, as for a Show me, who lives like the others here until
+    // the host sees it off. Its files are here already (ready). Whether it is here as one: not when it is on screen anyway.
+    function invite(id) {
+      if (import.meta.companionsEmbed) return;
+      checkLive();
+      const me = companion(id);
+      if (!cast.includes(me)) updateOnScreen(me, true, { visit: true });
+      if (!visitors.has(me)) return false;
+      if (guests.get(me) !== 'stays') guests.set(me, 'here');
+      return true;
+    }
+    // It leaves again, its own way, once what it does with others is over. It stays when it was put on screen, or picked up, meanwhile.
+    function seeOff(id) {
+      if (import.meta.companionsEmbed) return;
+      const me = all[id];
+      if (destroyed || guests.get(me) !== 'here') return;
+      guests.set(me, 'goes');
+      if (me.idle || me.living === me.gen) goOn(me);           // (else it goes as what it does ends: thenLive)
     }
     // Hanging below that point, as in the hand (acts.js: dragged). Whatever was in the hand is let go: the app has moved this one already.
     function hangAt(id, x, y) {
@@ -2015,7 +2042,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           startDuel: (A, B, trial) => onceHere(fights, (a, b) => startDuel(a, b, true, trial && { onGodResult: null, ...trial }), 'duel')(A, B),
           turnEvil: onceHere(fights, me => turnEvil(me, true), 'evil'),
           setModeOf: (id, mode, how) => chosenModes?.setOf(id, mode, how) ?? false,
-          setBusy: (id, on) => setBusy(companion(id), on), leave, stays, hold, drop, startShower, moreSnow, stopSnow,
+          setBusy: (id, on) => setBusy(companion(id), on), leave, stays: stayAfterAll, hold, drop, invite, seeOff, startShower, moreSnow, stopSnow,
           idle(ms) { lastInput = clockNow() - ms; },
         }),
       },

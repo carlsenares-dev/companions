@@ -2,7 +2,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { designs, ids, live } from './lib/live.mjs';
-import { desk, FOUR, LINES, on, WINDOWS } from './lib/spread-desk.mjs';
 import { baseOf } from '../engine/companion.js';
 import { ability } from '../engine/abilities.js';
 import { can, ownTravel } from '../engine/catalog.js';
@@ -11,6 +10,24 @@ import { trips } from '../engine/mode-trips.js';
 import { doing } from '../engine/records.js';
 import { discoverLedges, FLOOR } from '../engine/world.js';
 
+const WINDOWS = [{ id: 'a', ownerId: 'a', kind: 'edge', x1: 60, x2: 760, y: 250 }, { id: 'b', ownerId: 'b', kind: 'edge', x1: 820, x2: 1450, y: 190 }];
+const LINES = [{ id: 'line', kind: 'edge', x1: 120, x2: 520, y: 560 }, { id: 'icon', kind: 'edge', x1: 1180, x2: 1260, y: 600 }];
+const FOUR = ['bit', 'ares', 'clawd', 'chrome'];
+
+async function desk(t, who = FOUR, { mode = 'ambient', ...more } = {}) {
+  const w = await live(who, { alive: true, size: 3, seed: 'spread', options: { mode }, surfaces: [...WINDOWS, ...LINES], ...more }), people = who.map(id => w.me(id));
+  t.after(async () => { await w.close(); assert.deepEqual(w.errors, []); });
+  await w.until(() => people.every(me => me.anchor && !me.moving));
+  who.forEach((id, i) => w.place(id, 'floor', 1600 * (i + 0.5) / who.length));
+  await w.frame(50);
+  // For so many minutes, with somebody at the computer.
+  const minutes = async (n, each = () => {}) => {
+    let sent = 0;
+    for (const end = w.now + n * 60000; w.now < end;) { await w.frame(100); if (w.now >= sent) { sent = w.now + 15000; w.send({ type: 'activity' }); } each(); }
+  };
+  return { w, people, minutes };
+}
+const on = me => me.anchor && baseOf(me.anchor).id;
 const places = people => people.map(({ x, y }) => ({ x, y }));
 const all = list => list.reduce((sum, p) => sum + crowded(p.x, p.y, list.filter(q => q !== p)), 0);
 

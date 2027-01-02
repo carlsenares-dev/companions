@@ -1,4 +1,5 @@
 import { order } from '../engine/modes.js';
+import { changeableModes } from './changeable-modes.js';
 
 const HALF_HOUR = 30 * 60000, STORE = 'preview.modes';
 const ordinary = mode => order.includes(mode) && mode !== 'wild';
@@ -6,7 +7,8 @@ const valid = mode => mode === 'still' || ordinary(mode);
 
 // A different URL starts in the requested mode. Reloading the same
 // preview continues the last choice, including the end of Wild.
-export function previewModes(initial, store, clock = globalThis) {
+// changeable: a person can change the modes themselves, too.
+export function previewModes(initial, store, clock = globalThis, { changeable = false } = {}) {
   if (!order.includes(initial)) return null;
   let saved;
   try { saved = JSON.parse(store.get(STORE)); } catch { /* start over */ }
@@ -49,6 +51,7 @@ export function previewModes(initial, store, clock = globalThis) {
       runtime.on('destroy', () => clock.clearTimeout(timer));
       wake();
       return {
+        ...(changeable && changeableModes({ store, runtime, mode: () => state.mode, tell: () => { for (const tell of listeners) tell(); }, on: fn => listeners.add(fn) })),
         now: () => ({ ...state, chosen: true }),
         of: id => own.get(id) ?? null,
         async set(mode) {

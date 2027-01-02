@@ -1150,6 +1150,11 @@ Only one pair can duel at a time, including preparation and a last resort shown 
 Another pair's `startDuel` does nothing and its Show me answers `partner`. Asking a fighter to
 change partners interrupts the first duel.
 
+`runtime.commands.invite(id)` brings somebody who isn't on screen for something the host is about to start (not on a website): a visitor as for a
+Show me, so neither the saved list nor the menu hears of it, but it lives like the others until `seeOff(id)`. Load it first (`ready`). True if it is
+here as one. Seen off, it leaves as a Show me's visitor does, once what it does with others is over. One that was put on screen or that a person picked up
+meanwhile stays. Known limit: picked up, it isn't in `getOptions().companions`, so a host's menu shows it as off; switched on and off there, it goes.
+
 Set `options.mode` at startup to `ambient`, `relaxed`, `lively` or `wild`.
 `runtime.commands.setMode(mode)` switches modes and stops automatic actions the new mode
 excludes. Pass `{ gently: true }` as the second argument to let those actions finish.
@@ -1186,15 +1191,12 @@ small way of its own for it, as `calm` (`warleap.js`, `scatter.js`). Known limit
 - Text that appears under a companion while it is in the air: it lands there and goes off it within seconds, as in the other modes.
 - One that joins others in the middle of its way keeps its goal until the 5 minutes are over, so the next one may wait that long.
 
-Where it goes there, and in every mode whose row has `travel.spreads` (Ambient and Relaxed), is `engine/spread.js`: the more crowded its
-place is next to a free one elsewhere on the screen, the likelier that is its next thing to do. Crowded counts between every two (how near
-they are for a screen of that size, and whether they are on the same bar), so they come to rest once they are spread over the screen.
-Nothing else starts a trip, no clock and no window that opens: a place counts by how much of the last minutes one could stand there. Who
-stays in one place for long wants to leave it a little more. In Relaxed it gets there in one trip, by its own ways up to `travel.limit` or,
-where those are all larger, the quiet way there is for everybody, and `travel.far` has no say in it: that share is for the other far trips.
-What moves, and how often, tell `tools/mode-minutes.mjs`, `tools/spread.test.mjs` and `tools/spread-relaxed.test.mjs`. In all modes that
-keep trips small, whoever has ways of its own goes by those, also where a trip has to be; the general ones (the jetpack and so on) are for
-who has none.
+Where it goes there is `engine/spread.js`: the more crowded its place is next to a free one elsewhere on the screen, the likelier that is its
+next thing to do. Crowded counts between every two (how near they are for a screen of that size, and whether they are on the same bar), so they
+come to rest once they are spread over the screen. Nothing else starts a trip, no clock and no window that opens: a place counts by how much of
+the last minutes one could stand there. Who stays in one place for long wants to leave it a little more. What moves, and how often, tell
+`tools/mode-minutes.mjs` and `tools/spread.test.mjs`. In all modes that keep trips small, whoever has ways of its own goes by those, also where a
+trip has to be; the general ones (the jetpack and so on) are for who has none.
 
 This and `setModeOf` are not in the website's script. There a companion's own mode comes from `looks` alone.
 
@@ -1493,7 +1495,7 @@ they still decide themselves.
 - `partner(id, key)` → the one it takes when none is asked for: the first of `partners`, or for
   an own thing done with a particular friend (an ability's `partners`: the elf helps
   Santa) that friend, the one on screen first. `null` when there's none.
-- `play(id, key, { with, what })` → a promise of `{ played, reason }` once the move is over. When it
+- `play(id, key, { with, what, ultra })` → a promise of `{ played, reason }` once the move is over. When it
   couldn't, `played` is false and `reason` a word for why: `room` (no free spot on screen for it;
   known limit: on a floor so narrow that a way works only from one side of it, one standing in the
   middle gets this too),
@@ -1512,6 +1514,8 @@ they still decide themselves.
   Still and Hidden); and `step: async g => { ... }`: the host's own version of a move that one does alone, played in
   its place with the companion's run token (the website's trip to a point its page chose); and `ended: () => boolean`: whether the host
   has called it off while something still loaded for it, then it doesn't begin (`replaced`).
+  For `'fight.ultra'` alone there is `ultra`: which of its last resorts, by its name in the design. Without it, or with one it
+  doesn't have, they come one after the other.
   For `'weather'` alone there is `what`: `'fight'` (a snowball fight) or `'snowman'`. It is that or nothing, never something
   else by chance, and any other word throws. With it `with` is who does it too, and with `with` alone it is chosen as ever,
   but whatever needs a friend is done with that one. This can be anybody who plays in the snow, though `partners` offers nobody:

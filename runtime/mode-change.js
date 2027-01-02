@@ -47,7 +47,7 @@ export function changes(events, rt) {
   }
 
   function stop(me) {
-    if (me.held || me.riding || me.atHome || rt.visitors.has(me)) return;
+    if (me.held || me.riding || me.atHome || rt.visiting(me)) return;
     // (Out of an animation with things in it: it is where its feet were seen then.)
     const amid = !import.meta.companionsEmbed && me.around;
     if (amid) amid.end();
@@ -131,7 +131,7 @@ export function changes(events, rt) {
       if (!bystander(me, 'look')) me.restoreGaze?.();
       if (!bystander(me, 'pose')) me.look.coat?.remove?.();
       if (!bystander(me, 'wake') && (me.wakeRequest === 'noise' || me.wakeRequest?.invited?.has(me))) me.wakeRequest = false;
-      if (me.held || me.riding || rt.visitors.has(me) || rt.shown(me)) continue;
+      if (me.held || me.riding || rt.visiting(me) || rt.shown(me)) continue;
       if (me.napState && !doing(me)?.asked) {
         if (wakes) {
           const nap = me.napState;

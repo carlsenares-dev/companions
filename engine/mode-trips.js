@@ -3,7 +3,7 @@
 // that catch the cancellation and wait only on the other participants.
 import { Cancelled, still, isCurrent, env, clockNow, tick } from './core.js';
 import { modeOf, screenMode } from './modes.js';
-import { sizeOf, row, louder, spreads } from './mode-rules.js';
+import { sizeOf, row, louder } from './mode-rules.js';
 import { doing } from './records.js';
 import { ability } from './abilities.js';
 import { can, walkStyle, readyTravel, forEveryone } from './catalog.js';
@@ -38,8 +38,6 @@ function recolor(me) {
   return trip.colors.used = true;
 }
 
-// A trip of its own choice: somewhere (life), or to where there is more room (room: spread.js).
-const ofItsOwn = purpose => purpose === 'life' || purpose === 'room';
 function context(g, how, purpose, furniture, outer) {
   const { me } = g, { travel } = row(modeOf(me)) ?? {}, record = doing(me);
   const parent = outer && isCurrent(outer.g) && outer;
@@ -55,11 +53,9 @@ function context(g, how, purpose, furniture, outer) {
     if (['nap', 'bed', 'down'].includes(r.id)) return { ...check, limit: 'small' };
     if (r.id === 'pointer' && travel?.pointer) return { ...check, limit: travel.pointer };
     if (r.size) return { ...check, limit: r.size };
-    if (ofItsOwn(purpose) && ['near', 'far', 'shuffle'].includes(r.id)) break;
+    if (purpose === 'life' && ['near', 'far', 'shuffle'].includes(r.id)) break;
   }
-  // (To where there is more room it goes without another roll: that it is roomier there is what it was chosen for.)
-  const room = purpose === 'room';
-  return { ...check, life: ofItsOwn(purpose), room, ...(room && { far: true }), limit: purpose === 'down' ? 'small' : travel.limit };
+  return { ...check, life: purpose === 'life', limit: purpose === 'down' ? 'small' : travel.limit };
 }
 
 // Predict the hop out of a search bar without standing up. A route includes
@@ -153,10 +149,6 @@ function available(p, rescue) {
 // A trip that has to be takes the first of them that there is: its own small way, its own medium one, a general medium one, the
 // others. Instead of a big one of its own it goes the quiet way there is for everybody (mode-steps.js), and so does who has no other.
 export const rankOf = (name, size) => ability(name)?.travel ? { small: 1, medium: 2, big: 7 }[size] : size === 'medium' ? 4 : 5;
-function quietly(p) {
-  const way = quietWay(p.me);
-  return { ...p.measure('hop'), way, name: way.name, size: 'small' };
-}
 function rescueWays(p) {
   const ways = [];
   if (p.ground && p.actual(p.ground) === p.ground && p.style !== 'none') {
@@ -167,7 +159,8 @@ function rescueWays(p) {
     const choice = p.measure(name), rank = rankOf(name, choice.size);
     if (rank < 7) ways.push({ ...choice, rank });
   }
-  ways.push({ ...quietly(p), rank: hasOwn(p.me) ? 3 : 6 });
+  const way = quietWay(p.me);
+  ways.push({ ...p.measure('hop'), way, name: way.name, size: 'small', rank: hasOwn(p.me) ? 3 : 6 });
   return ways.sort((a, b) => a.rank - b.rank);
 }
 
@@ -236,7 +229,7 @@ async function rescue(g, reason, near) {
 
 // A window moving while it stands may change the available weights,
 // but never buys it another chance.
-function ofItsWays(check, p) {
+function select(check, p) {
   if (check.rescue) return rescueWays(p)[0];
   const way = p.actual(check.how || p.ground);
   if (way) return p.measure(way);
@@ -247,11 +240,6 @@ function ofItsWays(check, p) {
   const draw = check.ticket ??= Math.random();
   let at = draw * pool.reduce((sum, c) => sum + c.weight, 0);
   return pool.find(c => (at -= c.weight) <= 0) ?? pool.at(-1);
-}
-// To where there is more room everybody gets, also whose own ways are all too much here: the quiet way then.
-function select(check, p) {
-  const choice = ofItsWays(check, p);
-  return check.room && !fits(check, choice) ? quietly(p) : choice;
 }
 
 function plan(check, spot, from, after = false) {
@@ -381,7 +369,7 @@ async function go(spot, g, how, ownHop, purpose, journey) {
   if (answer === 'there') return answer;
   if (check.crossing) throw new Cancelled();
   if (answer === 'refused') {
-    if (purpose === 'floor' || purpose === 'down' || purpose === 'step' || ofItsOwn(purpose) && (check.life || check.unlimited)) return answer;
+    if (purpose === 'floor' || purpose === 'down' || purpose === 'step' || purpose === 'life' && (check.life || check.unlimited)) return answer;
     // Its preferred sleeping place is optional. Only before setting out,
     // with its own ground still there, can it use the no-place fallback.
     if (!onto && !off && me.napState && !me.napState.slept && doing(me)?.id === 'nap' &&
@@ -406,7 +394,7 @@ function off(me) {
 }
 function floorTime(me, now) {
   const minutes = row(modeOf(me))?.travel.back;
-  if (spreads(me)) watch(now);
+  if (takesSteps(me)) watch(now);
   if (me.atHome) { floors.delete(me); return; }
   if (!minutes) { off(me); return; }
   const base = me.anchor && baseOf(me.anchor);
@@ -467,4 +455,4 @@ function bumble(me, distance) {
 }
 
 export const trips = { note, quiet, go, land, room, place, plan, calmly: bumble, recolor, substitute, friends, rescue, compare,
-  approach, edgeLeg, floorTime, off, due, back, breath, far, glance, pull, spreads, step, takesSteps, underway, onItsWay };
+  approach, edgeLeg, floorTime, off, due, back, breath, far, glance, pull, step, takesSteps, underway, onItsWay };

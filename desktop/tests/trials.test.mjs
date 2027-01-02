@@ -1,5 +1,5 @@
-// The part for trying things in a test version (app/trials/): what was chosen gets through the app whole, whoever is needed
-// comes on the screen first, and what couldn't be done is said. The fights themselves stand in here.
+// The part for trying things in a test version (app/trials/): what was chosen gets through the app whole, and what couldn't be
+// done is said. The fights themselves stand in here.
 import './as-staged.mjs';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
@@ -39,35 +39,25 @@ test('it is asked of the one on the left with the one on the right, and answers 
   assert.equal(heard.at(-1), 'spread');
 });
 
-function menu(answers) {
-  const on = new Set(['clawd']), asked = [], put = [];
-  let clock = 0;
-  const trials = createTrials({ designs: () => ({ bit: {}, clawd: {}, duck: {} }), nameOf: id => id.toUpperCase(), isOn: id => on.has(id),
-    putOnScreen: async (id, is) => { put.push([id, is]); on.add(id); }, ask: async (...how) => { asked.push(how); return answers.length > 1 ? answers.shift() : answers[0]; },
-    wait: async ms => { clock += ms; }, now: () => clock });
-  return { trials, asked, put };
+function menu(answer) {
+  const asked = [], trials = createTrials({ designs: () => ({ bit: {}, clawd: {}, duck: {} }), nameOf: id => id.toUpperCase(), isOn: id => id === 'clawd',
+    ask: async (...how) => { asked.push(how); return answer; } });
+  return { trials, asked };
 }
-const ABSENT = { played: false, reason: 'absent:duck' };
 
-test('whoever is not on the screen comes first, and it is asked again until all are there', async () => {
-  const { trials, asked, put } = menu([ABSENT, ABSENT, { played: true, reason: null }]);
-  trials.choose({ do: 'friend', left: 'clawd', right: 'bit', third: 'duck' });
+test('it is asked for once, whoever is on the screen: nobody is switched on for it', async () => {
+  const { trials, asked } = menu({ played: true, reason: null });
+  trials.choose({ do: 'friend', left: 'duck', right: 'bit', third: 'clawd' });
   await trials.start();
-  assert.deepEqual(put, [['bit', true], ['duck', true]]);
-  assert.equal(asked.length, 3);
-  assert.deepEqual(asked[0].slice(0, 2), ['clawd', 'trial']);
-  assert.equal(asked[0][2].with, 'bit');
+  assert.equal(asked.length, 1);
+  assert.deepEqual([...asked[0].slice(0, 2), asked[0][2].with, unpack(asked[0][2].what).third], ['duck', 'trial', 'bit', 'clawd']);
   assert.equal(trials.said(), 'There it is.');
 });
 
-test('it says what was in the way, and stops asking for somebody who does not come', async () => {
-  const late = menu([ABSENT]);
-  late.trials.choose({ do: 'friend', left: 'clawd', right: 'bit', third: 'duck' });
-  await late.trials.start();
-  assert.equal(late.trials.said(), "DUCK isn't on that screen.");
-  assert.ok(late.asked.length > 10 && late.asked.length < 50, `${late.asked.length}`);
-  for (const [answer, says] of [[{ played: false, reason: 'busy:bit' }, /^BIT is busy/], [{ played: false, reason: 'impossible' }, /can't do that/], [{ played: false, reason: 'paused' }, /hidden or paused/], [{ played: false, reason: 'odd' }, /\(odd\)/], [false, /\(error\)/]]) {
-    const { trials, asked } = menu([answer]);
+test('it says what was in the way', async () => {
+  for (const [answer, says] of [[{ played: false, reason: 'busy:bit' }, /^BIT is busy/], [{ played: false, reason: 'elsewhere:duck' }, /^DUCK is on another screen/], [{ played: false, reason: 'absent:duck' }, /^DUCK couldn't come/],
+    [{ played: false, reason: 'impossible' }, /can't do that/], [{ played: false, reason: 'paused' }, /hidden or paused/], [{ played: false, reason: 'odd' }, /\(odd\)/], [false, /\(error\)/]]) {
+    const { trials, asked } = menu(answer);
     trials.choose({ do: 'big', left: 'clawd', right: 'bit' });
     await trials.start();
     assert.match(trials.said(), says);
@@ -76,9 +66,9 @@ test('it says what was in the way, and stops asking for somebody who does not co
 });
 
 test('the calm modes need nobody chosen: whoever is there is asked', async () => {
-  const { trials, asked, put } = menu([{ played: false, reason: 'mode' }]);
+  const { trials, asked } = menu({ played: false, reason: 'mode' });
   trials.choose({ do: 'spread', left: 'bit', right: 'duck' });
   await trials.start();
-  assert.deepEqual([put, asked[0][0], asked[0][2].with, unpack(asked[0][2].what).do], [[], 'clawd', null, 'spread']);
+  assert.deepEqual([asked[0][0], asked[0][2].with, unpack(asked[0][2].what).do], ['clawd', null, 'spread']);
   assert.match(trials.said(), /Ruhig/);
 });
