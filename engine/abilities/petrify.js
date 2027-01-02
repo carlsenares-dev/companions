@@ -8,20 +8,24 @@
 //   stone.level = 0.4       so far it has climbed (0 to 1); stone.late: the same for what turns last. At 1 it stands still as a statue,
 //                           whatever its pose does.
 //   stone.plinth(rows)      a plinth for it, so many of its pixels high. It comes out of the ground under it as it goes up (me.jump, the caller's).
+//                           (None for somebody who hangs by its feet: the statue hangs there as well.)
 //   stone.gap               so many rows over the ground it hovers by itself: stone doesn't, so the caller lets it down by that (me.jump)
 //   stone.crackAt(x, y)     where the first crack begins, a point on the screen; stone.cracks (0 to 1): how far
 //                           they have run. Up to 0.5 it is one crack only, all the way up
 //   stone.fall({ power })   all of it falls off at once, in the pieces the cracks made (rubble), and it is itself again
 //   stone.off()             away, and nothing left. At any moment, and as often as anybody likes.
 //
-// It works on everybody, in any look and any skin, because it is only in the drawing (me.veil): the one under it, its pose and its place are never
-// touched. So nothing has to be put back. Where its thing is taken away (clearProps), or the one in it gets something else to do or is picked
-// up, the stone is gone with the next picture, whether anybody calls off() or not.
+// It works on everybody, in any look and any skin, because it is only in the drawing: the one under it, its pose and its place are never touched,
+// and it has the stone on only while a picture is drawn (cover, below). So nothing has to be put back. Where its thing is taken away (clearProps),
+// or the one in it gets something else to do or is picked up, the stone is gone with the next picture, whether anybody calls off() or not. What
+// is drawn in its place (me.veil) turns to stone as it is: what that hides stays hidden.
 
 import { clockNow } from '../clock.js';
 import { env, density, rand, pick, hash, clamp, easeOut } from '../core.js';
 import { rigOf } from '../companion.js';
 import { props } from '../stage.js';
+import { itemAt } from '../props.js';
+import { surfaceBelow } from '../world.js';
 import { colorOf } from '../pixels.js';
 import { lightness, blendHex } from '../color.js';
 import * as fx from '../particles.js';
@@ -62,6 +66,7 @@ function picture(cells, s) {
 
 // The squares in about `n` pieces, each of them in one, with rough edges: { of: piece by square, seams: the squares on an edge }.
 export function split(cells, n, seed) {
+  if (!cells.length) return { of: new Map(), seams: [] };
   const seeds = [cells[Math.floor(hash(seed, 1) * cells.length)]], near = cells.map(() => Infinity), of = new Map(), seams = [];
   while (seeds.length < Math.min(n, cells.length)) {
     const [c, r] = seeds.at(-1);
@@ -115,7 +120,8 @@ export function rubble(owner, { s, parts, ground, edges = [-Infinity, Infinity],
     // (Those that land in the middle lie on others.)
     const lie = ground - (tall / 2 + 2.6 * hash(pic.c0, pic.r0, 3) * Math.max(0, 1 - Math.abs(x0 - mid) / (9 * s))) * s, g = PULL * s, up = vy * s;
     const lands = y0 >= lie ? 0 : (-up + Math.sqrt(up * up + 2 * g * (lie - y0))) / g, end = x0 + vx * s * lands;
-    return { pic, x0, y0, vx: vx * s, up, g, lie, lands, off: end < edges[0] || end > edges[1], flat, turns: side * rand(0.5, 2.2) * spin, hop: rand(0.5, 2.2) * s, goes: lies + rand(-120, 160), dust: false };
+    // (However far down it is, they lie there for a moment first.)
+    return { pic, x0, y0, vx: vx * s, up, g, lie, lands, off: end < edges[0] || end > edges[1], flat, turns: side * rand(0.5, 2.2) * spin, hop: rand(0.5, 2.2) * s, goes: Math.max(lies + rand(-120, 160), 1000 * lands + 260), dust: false };
   });
   const heap = { kind: 'rubble', owner, alpha: 1, layer: 0, drawFront(now) {
     const ms = now - t0, ctx = env.ctx, a = ctx.globalAlpha;
@@ -142,26 +148,29 @@ export function rubble(owner, { s, parts, ground, edges = [-Infinity, Infinity],
   return heap;
 }
 // A block of stone, cells as in picture() with its (0, 0) at (x, y), in `n` pieces that fly apart from its middle (power: how hard) and fall.
-function broken(owner, cells, { s, x, y, n, of, seed = 1, power = 1, ...how }) {
+// over: it is upside down, turned over round its (0, 0).
+function broken(owner, cells, { s, x, y, n, of, seed = 1, power = 1, over = false, ...how }) {
   of ??= split(cells, n, seed).of;
   const groups = [];
   for (const q of cells) (groups[of.get(at(q[0], q[1]))] ??= []).push(q);
-  const parts = groups.filter(Boolean).map(own => {
-    const c = own.reduce((sum, q) => sum + q[0], 0) / own.length + 0.5;
+  const parts = groups.filter(Boolean).map(group => {
+    const own = over ? turnedOver(group) : group, c = own.reduce((sum, q) => sum + q[0], 0) / own.length + 0.5;
     return { cells: own, x, y, vx: power * (c * 1.5 + rand(-4, 4)), vy: -power * rand(0, 16) };
   });
   return rubble(owner, { s, parts, ...how });
 }
 
+const turnedOver = cells => cells.map(([c, r, ...rest]) => [-1 - c, -1 - r, ...rest]);
+
 // A block of stone by itself (a shadow that turned to stone): level, as of a statue, x and y, where its (0, 0) is, and fall() and off() as there.
-// `before`: what it is until it has turned, a color.
-export function stoneBlock(owner, cells, { s, x, y, before = null, seed = Math.floor(rand(0, 1e6)) }) {
+// `before`: what it is until it has turned, a color. down: it turns from above (it hangs there).
+export function stoneBlock(owner, cells, { s, x, y, before = null, down = false, seed = Math.floor(rand(0, 1e6)) }) {
   const has = new Set(cells.map(([c, r]) => at(c, r))), stone = cells.map(([c, r, k = 0.5]) => [c, r, roughly(k, c, r, seed, has.has(at(c, r - 1)), has.has(at(c, r + 1)))]);
   const pic = picture(stone, s), was = before && picture(cells.map(([c, r]) => [c, r, before]), s);
   const block = { kind: 'stoneBlock', owner, alpha: 1, x, y, level: 0, draw() {
     const rows = Math.round(pic.h * block.level);
-    was?.draw(block.x, block.y, 0, pic.h - rows);
-    pic.draw(block.x, block.y, pic.h - rows, rows);
+    was?.draw(block.x, block.y, down ? rows : 0, pic.h - rows);
+    pic.draw(block.x, block.y, down ? 0 : pic.h - rows, rows);
   },
   fall(how) { block.off(); return broken(owner, stone, { s, x: block.x, y: block.y, n: clamp(Math.round(cells.length / 24), 4, 14), seed, ground: block.y, ...how }); },
   off() { props.delete(block); } };
@@ -186,15 +195,57 @@ function plinthOf(rows, c0, c1, seed) {
   return cells;
 }
 
+// Whoever is in stone has it on for the drawing of each picture only: from what is drawn behind everybody (stone.draw) to what comes in front of
+// all (stone.drawFront) it is what is drawn in its place, over whatever that is otherwise, and it doesn't hover up and down. In between nothing of
+// the stone is on it. So whoever puts something in its place, keeps what there was or takes that away never meets the stone, and in whatever order
+// these end, and two stones on one, there is nothing to put back.
+const covered = new WeakMap();                                      // somebody -> { stones on it, veil and steady: its own, over: what it has on }
+function cover(me, stone) {
+  if (covered.has(me) && me.veil !== covered.get(me).over) uncover(me);     // (A picture that broke off, and something else since.)
+  if (!covered.has(me)) {
+    const its = { stones: new Set(), veil: me.veil, steady: me.steady, over(rig, now) {
+      for (const one of its.stones) if (!one.on) one.off();
+      return [...its.stones].reduce((under, one) => one.over(under), usual(me))(rig, now);
+    } };
+    covered.set(me, its);
+    me.veil = its.over; me.steady = true;
+  }
+  covered.get(me).stones.add(stone);
+}
+function uncover(me) {
+  const its = covered.get(me);
+  if (!its) return;
+  covered.delete(me);
+  if (me.veil === its.over) me.veil = its.veil;
+  me.steady = its.steady;
+}
+// What is drawn of it without any stone: usual(me)(rig, now), its layers. (The ones with what it has in its hand are made once for each drawing.)
+const held = new WeakMap();
+const usual = me => (rig, now) => (covered.has(me) ? covered.get(me).veil : me.veil)?.(rig, now) ?? allOf(me, rig);
+function allOf(me, rig) {
+  if (!held.has(rig)) {
+    const { hold, holdArm } = me.pose, arm = rig.holder || holdArm || 'R', layers = rig.layers ?? [{ px: rig.px }];
+    held.set(rig, hold ? [...layers, { px: itemAt(hold, rig.hand[arm], me.view === 'side' ? me.face : arm === 'L' ? -1 : 1) }] : layers);
+  }
+  return held.get(rig);
+}
+// It hangs by its feet, upside down. Then what falls off it lands on whatever is below, else on what it stands on: { ground, edges }.
+const hangs = me => Math.cos(me.rot) < 0;
+function landing(me) {
+  if (!hangs(me)) return { ground: me.y };
+  const { g } = surfaceBelow(me.x, me.y + me.s);
+  return { ground: g.y, edges: [g.x1, g.x2] };
+}
+
 export function petrify(me, { owner = me, side = 0, late = null } = {}) {
-  const { gen, veil: before, steady } = me, seed = Math.floor(rand(0, 1e6));
-  const ground = () => me.y, seen = { rig: null, squares: null, level: -1, late: -1, layers: null };
+  const { gen } = me, seed = Math.floor(rand(0, 1e6));
+  const ground = () => me.y, seen = { rig: null, source: null, squares: null, level: -1, late: -1, layers: null };
   let under = null, cut = null, cracked = null;
 
-  // What is drawn of it, each square with what it is as stone and when it turns. Anew only when the drawing under it is another one.
-  function look(rig) {
-    if (seen.rig === rig) return;
-    const layers = rig.layers ?? [{ px: rig.px }], has = new Set(), squares = layers.map(({ px, limb }) => {
+  // What is drawn of it, each square with what it is as stone and when it turns. Anew only when what is under it is another drawing.
+  function look(layers, rig) {
+    if (seen.source === layers) return;
+    const over = hangs(me), above = over ? 1 : -1, has = new Set(), squares = layers.map(({ px, limb }) => {
       if (px) { for (const q of px) has.add(at(q[0], q[1])); return px.map(q => ({ q, c: q[0], r: q[1] })); }
       const cos = Math.cos(limb.angle), sin = Math.sin(limb.angle);
       return limb.px.map(q => {
@@ -203,7 +254,7 @@ export function petrify(me, { owner = me, side = 0, late = null } = {}) {
         return { q, c, r };
       });
     });
-    const rows = rig.bottom - rig.top + 1, slope = 0.16 * side;
+    const rows = rig.bottom - rig.top + 1, slope = 0.16 * (over ? -side : side);
     let lo = Infinity, hi = -Infinity, dark = 1, light = 0;
     for (const layer of squares) for (const o of layer) {
       const color = colorOf(o.q[2], o.q[0], o.q[1], 0, me.look, o.q[3]);
@@ -215,12 +266,12 @@ export function petrify(me, { owner = me, side = 0, late = null } = {}) {
     const mid = (dark + light) / 2, range = Math.max(0.45, light - dark);
     for (const layer of squares) for (const o of layer) {
       o.late = late?.(o.q[2], o.c, o.r) ?? null;
-      o.stone = roughly(clamp(0.5 + (o.light - mid) / range, 0, 1), o.c, o.r, seed, has.has(at(o.c, o.r - 1)), has.has(at(o.c, o.r + 1)));
+      o.stone = roughly(clamp(0.5 + (o.light - mid) / range, 0, 1), o.c, o.r, seed, has.has(at(o.c, o.r + above)), has.has(at(o.c, o.r - above)));
       o.when = rig.bottom - o.r - slope * o.c + 0.14 * rows * hash(o.c, 7, seed);
       if (o.late === null) { lo = Math.min(lo, o.when); hi = Math.max(hi, o.when); }
     }
     for (const layer of squares) for (const o of layer) o.when = o.late ?? 0.03 + 0.94 * (o.when - lo) / Math.max(1, hi - lo);
-    Object.assign(seen, { rig, squares, layers: null, source: layers, px: null });
+    Object.assign(seen, { source: layers, squares, layers: null });
   }
   // (The light is on the edge of it, as it climbs.)
   function colored(o) {
@@ -229,11 +280,12 @@ export function petrify(me, { owner = me, side = 0, late = null } = {}) {
     const tag = level < 1 && over < 0.05 ? GLARE[2] : level < 1 && over < 0.1 ? STONE[4] : cut && stone.cracks > 0 && cut.when.get(at(o.c, o.r)) <= stone.cracks ? CRACK : o.stone;
     return [o.q[0], o.q[1], tag];
   }
-  function veil(rig, now) {
-    if (!stone.on) { stone.off(); return before?.(rig, now) ?? null; }
-    if (stone.level < 1 || (late && stone.late < 1) || !seen.rig) look(rig);
-    if (!stone.level && !stone.late) return before?.(rig, now) ?? null;
+  // What it looks like in this stone, laid over what is drawn of it otherwise: below(rig, now), its layers.
+  const over = below => (rig, now) => {
     const { level, late: last, cracks } = stone;
+    if (!level && !last) return below(rig, now);
+    if (level < 1 || (late && last < 1) || !seen.rig) seen.rig = rig;       // (a statue: it stays as it stood)
+    look(below(seen.rig, now), seen.rig);
     if (!seen.layers || seen.level !== level || seen.last !== last || seen.cracks !== cracks) {
       Object.assign(seen, { level, last, cracks, layers: seen.squares.map((list, i) => {
         const px = list.map(colored), { limb } = seen.source[i];
@@ -241,52 +293,57 @@ export function petrify(me, { owner = me, side = 0, late = null } = {}) {
       }) });
     }
     return seen.layers;
-  }
+  };
 
-  const stone = { kind: 'petrified', owner, alpha: 1, level: 0, late: 0, cracks: 0,
+  const stone = { kind: 'petrified', owner, me, alpha: 1, level: 0, late: 0, cracks: 0, over,
     get on() { return props.has(stone) && me.gen === gen && !me.held; },
     get gap() { return Math.max(0, -1 - rigOf(me, clockNow()).bottom); },
     get height() { const rig = rigOf(me, clockNow()); return rig.bottom - rig.top + 1; },
     plinth(rows) {
+      if (hangs(me)) return 0;
       const rig = rigOf(me, clockNow()), feet = rig.px.filter(q => q[1] > rig.bottom - 3).map(q => q[0]), mid = (Math.min(...feet) + Math.max(...feet)) / 2, half = Math.max(4.5, (Math.max(...feet) - Math.min(...feet)) / 2 + 2);
       under = { cells: plinthOf(rows, Math.ceil(mid - half), Math.floor(mid + half), seed), gap: stone.gap };
       under.pic = picture(under.cells, me.s);
       return half * me.s;
     },
     draw() {
-      if (!under || !stone.on) return;
+      if (!stone.on) { stone.off(); return; }
+      cover(me, stone);
+      if (!under) return;
       const { s } = me, top = Math.round(me.y - me.jump) - under.gap * s, rows = clamp((ground() - top) / s, 0, under.pic.h);
       under.pic.draw(me.x, top, 0, rows);
       if (!cut || !stone.cracks) return;
       env.ctx.fillStyle = CRACK;
       for (const [c, r] of cut.below) if (r < rows && cut.when.get(at(c, r - under.gap)) <= stone.cracks) env.ctx.fillRect(Math.round(me.x) + c * s, top + r * s, s, s);
     },
-    // All the squares there are, the plinth's too, as they stand on the screen: (0, 0) is where its feet are.
+    drawFront() { uncover(me); },
+    // All the squares there are, the plinth's too. (0, 0) is where its feet are.
     cells() {
-      const all = new Map();
+      const all = new Map(), now = clockNow();
       if (under) for (const [c, r, color] of under.cells) all.set(at(c, r - under.gap), [c, r - under.gap, color]);
-      look(seen.rig ?? rigOf(me, clockNow()));
+      const rig = seen.rig ?? rigOf(me, now);
+      look(usual(me)(rig, now), rig);
       for (const layer of seen.squares) for (const o of layer) if (o.see) all.set(at(o.c, o.r), [o.c, o.r, o.stone]);
       return [...all.values()];
     },
     crackAt(x, y) {
-      const cells = stone.cells(), { of, seams } = split(cells, clamp(Math.round(cells.length / 24), 6, 20), seed);
-      cut = { of, when: spreads(seams, (x - me.x) / me.s, (y - me.y + me.jump) / me.s), below: under ? seams.filter(([, r]) => r + under.gap >= 0).map(([c, r]) => [c, r + under.gap]) : [] };
+      const cells = stone.cells(), { of, seams } = split(cells, clamp(Math.round(cells.length / 24), 6, 20), seed), way = (hangs(me) ? -1 : 1) / me.s;
+      cut = { of, when: spreads(seams, (x - me.x) * way, (y - me.y + me.jump) * way), below: under ? seams.filter(([, r]) => r + under.gap >= 0).map(([c, r]) => [c, r + under.gap]) : [] };
       cracked = cells;
     },
-    fall({ power = 1, edges, lies } = {}) {
+    // edges, ground: the ends of what its pieces land on and how high that is, where it isn't what it stands on or hangs over.
+    fall({ power = 1, edges, ground, lies } = {}) {
       if (!stone.on) return null;
-      const cells = cracked ?? stone.cells(), { s, x, y, jump } = me, { of } = cut ?? split(cells, clamp(Math.round(cells.length / 24), 6, 20), seed);
+      const cells = cracked ?? stone.cells(), { s, x, y, jump } = me, lands = landing(me), { of } = cut ?? split(cells, clamp(Math.round(cells.length / 24), 6, 20), seed);
       stone.off();
-      return broken(owner, cells, { s, x: Math.round(x), y: Math.round(y - jump), of, power, ground: y, edges, lies });
+      return broken(owner, cells, { s, x: Math.round(x), y: Math.round(y - jump), of, power, over: hangs(me), ground: ground ?? lands.ground, edges: edges ?? lands.edges, lies });
     },
     off() {
       props.delete(stone);
-      if (me.veil === veil) { me.veil = before; me.steady = steady; }
+      const its = covered.get(me);
+      if (its?.stones.delete(stone) && !its.stones.size) uncover(me);
     },
   };
-  me.veil = veil;
-  me.steady = true;                                                // (stone doesn't hover up and down)
   props.add(stone);
   return stone;
 }

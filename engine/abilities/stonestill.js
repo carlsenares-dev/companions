@@ -14,12 +14,13 @@
 //   { x, y, how: 'returned' }   it stays, and holds up something that shines (its shield, or a mirror). The light comes back, and it is she who turns
 //                               to stone, from the tip of her tail up, and her snakes last, one after the other. Then the stone falls off her, and
 //                               strike.back?.(me) is called.
-// Of whoever stays this attack moves the arms and the eyes, so it says strike.claim?.(target) first, as always.
+// Of whoever stays this attack moves the arms and the eyes, so it says strike.claim?.(target) first, as always. However it ends, it puts all of that
+// back itself. When the last one goes before the blow (picked up, called away), it gets light again at once, and it is over.
 
 import { clockNow } from '../clock.js';
 import { env, animate, lerp, clamp, rand, pick, hash, chance, density, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse, handPoint, rigOf, spanOf, baseOf, cast, highest } from '../companion.js';
-import { FLOOR } from '../world.js';
+import { FLOOR, surfaceBelow } from '../world.js';
 import { duelOn } from '../duel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
@@ -35,7 +36,7 @@ import { colorOf } from '../pixels.js';
 
 const RISE = 850, SWEEP = 1350, CLIMB = 2150, LIFTS = 460;          // ms: until her eyes open, the light's way, the stone's way up, and the plinth's
 const LOOKS = 380, FINGER = 380, HOLDS = 420, RUNS = 430, HUSH = 330;   // ms: she looks up at it, her finger comes up, it waits; the crack runs, and nothing
-const DROPS = 260, AFTER = 1500;                                    // ms: down, and until all of it has gone
+const DROPS = 260, AFTER = 1500, CLEARS = 600;                       // ms: down, and until all of it has gone; until it is light again when nobody is left
 const ASKS = 720;                                                   // ms before the light is there: whether it gets away
 const NIGHT = '#0C1311', DARK = 0.3, AROUND = 0.1, RINGS = 3;       // the dark, how dark, how dark right round the statue, and in how many steps
 const TALL = 15;                                                    // how high a plinth is, in its pixels
@@ -136,10 +137,11 @@ function fill(points, u, ctx) {
   }
   put(right);
 }
-// The far end of a light from e that falls on `to`, at least `least` wide as it is seen from there; but never into the ground under it.
-function broad(e, { a, b }, least) {
+// The far end of a light from e that falls on `to`, at least `least` wide as it is seen from there; but never into the ground under it
+// (`hangs`: into what it hangs from).
+function broad(e, { a, b, hangs }, least) {
   const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, long = Math.hypot(mid.x - e.x, mid.y - e.y) || 1, n = { x: -(mid.y - e.y) / long, y: (mid.x - e.x) / long };
-  const across = (p, side) => { const d = (p.x - mid.x) * n.x + (p.y - mid.y) * n.y, more = Math.max(0, least / 2 - d * side) * side; return { x: p.x + n.x * more, y: Math.min(Math.max(a.y, b.y), p.y + n.y * more) }; };
+  const across = (p, side) => { const d = (p.x - mid.x) * n.x + (p.y - mid.y) * n.y, more = Math.max(0, least / 2 - d * side) * side; y = p.y + n.y * more; return { x: p.x + n.x * more, y: hangs ? Math.max(Math.min(a.y, b.y), y) : Math.min(Math.max(a.y, b.y), y) }; };
   const side = (a.x - mid.x) * n.x + (a.y - mid.y) * n.y >= 0 ? 1 : -1;
   return { mid, a: across(a, side), b: across(b, -side) };
 }
@@ -171,7 +173,7 @@ function gaze(me, from = () => eyesOf(me)) {
 
 // ---------- the ground ----------
 // The ground of a surface turned to stone from `from` on towards `dir` (a distance on that surface), as far as path.to: one drawing, of which more and more
-// is seen. burst(x) breaks it, stone by stone, outward from there.
+// is seen. burst(x, within) breaks it, stone by stone, outward from there, the last one after `within` ms at most.
 function paving(me, base, from, dir) {
   const g0 = base.geom(), s = me.s, n = Math.round(s * density()) || 1, long = Math.max(1, Math.ceil((dir > 0 ? g0.x2 - g0.x1 - from : from) / s));
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d'), stones = [];
@@ -202,14 +204,14 @@ function paving(me, base, from, dir) {
     // Each of them hops up as it reaches it, and is dust when it has come down.
     for (const q of stones) {
       if (q.c >= to) break;
-      const x = x0 + dir * (q.c + q.w / 2) * s, ms = now - path.broken.at - Math.abs(x - path.broken.x) / s * 3.4, t = ms / (300 + 120 * hash(q.c, 11));
+      const x = x0 + dir * (q.c + q.w / 2) * s, ms = now - path.broken.at - Math.abs(x - path.broken.x) / s * path.broken.each, t = ms / (300 + 120 * hash(q.c, 11));
       if (t >= 1) { if (!q.at) { q.at = 1; fx.emit({ kind: 'square', x, y: y0, vx: rand(-4, 4) * s, vy: -rand(3, 9) * s, g: 30 * s, life: 320, size: 0.8, color: pick(CHIPS), shrink: true, fade: 0.9, owner: me }); } continue; }
       some.left = true;
       piece(q.c, Math.min(q.w, to - q.c), y0 - (t > 0 ? Math.round(4 * (3 + 5 * hash(q.c, 13)) * t * (1 - t)) * s : 0), t > 0.7 ? (1 - t) / 0.3 : 1);
     }
     c.restore();
     if (!some.left) props.delete(path);
-  }, burst(x) { path.broken ??= { at: clockNow(), x }; path.glow = 0; } };
+  }, burst(x, within = Infinity) { path.broken ??= { at: clockNow(), x, each: Math.min(3.4, within / (path.to / s + Math.abs(x - base.geom()?.x1 - from) / s + 1)) }; path.glow = 0; } };
   props.add(path);
   return path;
 }
@@ -263,10 +265,10 @@ function tick(me, x, y) {
 }
 // A little stone in the air from a to b ({ x, y } each) in ms, in an arc: fly(t).
 function splinter(me, size) {
-  const s = me.s, stone = { kind: 'splinter', owner: me, alpha: 1, x: 0, y: 0, drawFront(now) {
+  const s = me.s, stone = { kind: 'splinter', owner: me, alpha: 1, x: 0, y: 0, drawFront() {
     const c = env.ctx, w = Math.max(1, Math.round(size)) * s;
     c.fillStyle = STONE[3]; c.fillRect(Math.round(stone.x - w / 2), Math.round(stone.y - w / 2), w, w);
-    c.fillStyle = STONE[Math.floor(now / 60) % 2 ? 1 : 4]; c.fillRect(Math.round(stone.x - w / 2), Math.round(stone.y - w / 2), s, s);
+    c.fillStyle = STONE[4]; c.fillRect(Math.round(stone.x - w / 2), Math.round(stone.y - w / 2), s, s);
   } };
   props.add(stone);
   return stone;
@@ -277,16 +279,34 @@ const arc = (a, b, high, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) - 4
 // How far the stone has climbed: three goes, and between them it is held up for a moment.
 const climbed = t => (t < 0.2 ? 0.27 * easeOut(t / 0.2) : t < 0.34 ? 0.27 : t < 0.52 ? lerp(0.27, 0.6, easeInOut((t - 0.34) / 0.18)) : t < 0.66 ? 0.6 : lerp(0.6, 1, easeInOut((t - 0.66) / 0.34)));
 
+// What the attack changes of somebody, and how it is all put back: set(of, { key: value }) keeps what there was before, and back() puts that back
+// wherever it is still what was set last. What somebody else has changed by then is no longer ours.
+function lending() {
+  const kept = new Map();
+  return {
+    set(of, values) { for (const [key, value] of Object.entries(values)) { if (!kept.has(key)) kept.set(key, { of, before: of[key] }); of[key] = kept.get(key).last = value; } },
+    back() { for (const [key, { of, before, last }] of kept) if (of[key] === last) of[key] = before; kept.clear(); },
+  };
+}
+
 function victim(me, foe, strike, beat) {
-  const { armL, armR, eyes, legs, variant = null } = foe.pose, { rot, jump } = foe, duel = duelOn()?.ultra, blocks = foe.design.body.arms?.style === 'block';
-  const v = { foe, at: lastSeen(foe), side: dirTo(me, foe), base: baseUnder(foe), stone: null, since: Infinity, claimed: false, struck: false, landed: false, rows: 0, up: 0, sunk: 0, hit: null,
+  // (Under a window it hangs by its feet: there is no plinth then, and up is down.)
+  const blocks = foe.design.body.arms?.style === 'block', hangs = foe.anchor?.rest === 'hang', up = hangs ? -1 : 1, upright = hangs ? foe.rot : 0, lent = lending();
+  const v = { foe, at: lastSeen(foe), side: dirTo(me, foe), base: baseUnder(foe), hangs, stone: null, since: Infinity, claimed: false, struck: false, landed: false, rows: 0, up: 0, sunk: 0, hit: null,
     get here() { return v.at().here; },
+    // How far down the screen it is, k of the way up from its feet to its head, and so many screen pixels up from anywhere.
+    high(k) { const at = v.at(); return at.y - at.jump - up * k * tallOf(foe); },
+    above: (y, by) => y - up * by,
+    // What its pieces fall on.
+    ground() { const { x, y } = v.at(); return hangs ? surfaceBelow(x, y + foe.s).g.y : y; },
+    sets: values => lent.set(foe, values), poses: pose => lent.set(foe.pose, pose),
+    shape(name, view, face = foe.face) { lent.set(foe, { target: { ...(foe.shapes[name] ?? foe.shapes.normal), view, face } }); },
     claim() {
       if (v.claimed || !v.here) return;
       v.claimed = true;
       strike.claim?.(foe);
-      foe.rot = 0;
-      if (foe.target.view !== 'front') setShape(foe, 'normal', 'front');
+      v.sets({ rot: upright });
+      if (foe.target.view !== 'front') v.shape('normal', 'front');
     },
     // The light is there: from now on it turns to stone.
     touched() {
@@ -299,37 +319,33 @@ function victim(me, foe, strike, beat) {
     // In every frame, until it falls.
     goes() {
       if (!v.stone || v.landed) return;
-      if (!v.here || !v.stone.on) { v.stone.off(); return; }
+      if (!v.stone.on) { v.stone.off(); return; }
       const ms = (clockNow() - v.since) / beat, t = Math.min(1, ms / CLIMB), k = climbed(t);
       v.stone.level = k;
       v.sunk = v.gap * easeInOut(part(t, 0.1, 0.5));
-      foe.jump = (v.rows * v.up - v.sunk) * foe.s;
-      if (t < 1 && k > 0.02 && chance(0.3)) fx.emit({ kind: 'square', x: foe.x + rand(-1, 1) * half(foe), y: foe.y - foe.jump - k * tallOf(foe), vx: rand(-3, 3) * foe.s, vy: -rand(0, 3) * foe.s, g: 40 * foe.s, life: 420, size: 0.6, color: pick(CHIPS), fade: 1, owner: me });
+      v.sets({ jump: up * (v.rows * v.up - v.sunk) * foe.s });
+      if (t < 1 && k > 0.02 && chance(0.3)) fx.emit({ kind: 'square', x: foe.x + rand(-1, 1) * half(foe), y: v.high(k), vx: rand(-3, 3) * foe.s, vy: -rand(0, 3) * foe.s, g: 40 * foe.s, life: 420, size: 0.6, color: pick(CHIPS), fade: 1, owner: me });
       struggles(t, ms);
     },
-    // (It was let go of: as it stood before.)
+    // (It is let go of, or has gone: as it stood before, and nothing of hers on it.)
     letGo() {
       v.stone?.off();
-      if (v.held) props.delete(v.held);
-      if (!v.claimed || v.struck || !v.here) return;
-      Object.assign(foe.pose, { armL, armR, eyes, legs, variant });
-      foe.rot = duel ? 0 : rot;
-      if (!duel) foe.jump = jump;                                 // (in a duel its feet are where they are seen, and it comes down from there)
+      for (const q of [v.held, v.hands]) if (q) props.delete(q);
+      lent.back();
     },
   };
   const arm = v.side > 0 ? 'armR' : 'armL', other = v.side > 0 ? 'armL' : 'armR';
   // First it tugs at its feet, then it waves, and more and more slowly; in the end one arm is on its way up.
   function struggles(t, ms) {
-    const p = foe.pose;
-    if (t >= 1) { foe.rot = 0; return; }
+    if (t >= 1) { v.sets({ rot: upright }); return; }
     const tug = t < 0.34 ? Math.sin(Math.PI * part(t, 0.12, 0.34)) : 0;
-    foe.rot = v.side * 0.1 * tug * (0.6 + 0.4 * Math.sin(ms / 60));
-    p.eyes = t < 0.14 ? 'wide' : t < 0.36 ? 'down' : t < 0.62 ? 'down' : 'wide';
-    if (!blocks) { p.armL = p.armR = t < 0.1 || (t < 0.72 && Math.floor(ms / (120 + 520 * t)) % 2) ? 'side' : 'up'; return; }
+    v.sets({ rot: upright + v.side * 0.1 * tug * (0.6 + 0.4 * Math.sin(ms / 60)) });
+    v.poses({ eyes: t < 0.14 ? 'wide' : t < 0.36 ? 'down' : t < 0.62 ? 'down' : 'wide' });
+    if (!blocks) { const arms = t < 0.1 || (t < 0.72 && Math.floor(ms / (120 + 520 * t)) % 2) ? 'side' : 'up'; v.poses({ armL: arms, armR: arms }); return; }
     // (All of it before the stone gets to its arms: what has turned doesn't move any more.)
-    const wave = Math.sin(ms / (55 + 130 * t)) * (1 - easeInOut(part(t, 0.3, 0.74))), up = easeInOut(part(t, 0.16, 0.4)), on = part(t, 0.05, 0.14);
-    p[arm] = (lerp(1.5, 2.15, up) + lerp(0.8, 0.35, up) * wave + 0.4 * easeOut(part(t, 0.5, 0.76))) * on;
-    p[other] = (lerp(1.5, 2.1, up) - lerp(0.8, 0.35, up) * wave - 1.3 * easeInOut(part(t, 0.46, 0.72))) * on;
+    const wave = Math.sin(ms / (55 + 130 * t)) * (1 - easeInOut(part(t, 0.3, 0.74))), high = easeInOut(part(t, 0.16, 0.4)), on = part(t, 0.05, 0.14);
+    v.poses({ [arm]: (lerp(1.5, 2.15, high) + lerp(0.8, 0.35, high) * wave + 0.4 * easeOut(part(t, 0.5, 0.76))) * on,
+      [other]: (lerp(1.5, 2.1, high) - lerp(0.8, 0.35, high) * wave - 1.3 * easeInOut(part(t, 0.46, 0.72))) * on });
   }
   return v;
 }
@@ -374,17 +390,26 @@ function besideIt(me, v) {
 }
 
 // ---------- and all of it ----------
+// Nobody is left for it: thrown by whatever part of it is just going on.
+class Nobody extends Error {}
 async function stonestill(g, targets, strike, slips = () => null) {
-  const me = g.me, s = me.s, p = me.pose, { eyes: eyes0, variant: look0, pace: pace0 } = p, { rot: rot0 } = me;
+  const me = g.me, s = me.s, p = me.pose, { eyes: eyes0, variant: look0, pace: pace0 } = p, { rot: rot0, target: target0 } = me;
   // (Whoever takes its time over its attacks takes it over this, too.)
   const beat = g.tempo ?? 1, since = t0 => (clockNow() - t0) / beat;
   const victims = targets.filter(Boolean).map(foe => victim(me, foe, strike, beat)), x0 = stepBack(me, victims), legs = wayOf(me, victims, x0), paths = [];
   const night = nightfall(me), light = gaze(me);
-  let dir = legs[0]?.dir ?? (me.face || 1), fly = null, finger = null, how = null, place = null;
-  const turnTo = d => { dir = d; setShape(me, 'side', 'side', d); };
+  let dir = legs[0]?.dir ?? (me.face || 1), fly = null, finger = null, how = null, place = null, mine = null, falling = false, shape = target0;
+  const turns = (...to) => { setShape(me, ...to); shape = me.target; }, turnTo = d => { dir = d; turns('side', 'side', d); };
   const look = d => { p.eyes = d > 0 ? 'right' : 'left'; };
-  const all = () => { for (const v of victims) v.goes(); };
-  const meanwhile = (ms, fn = () => {}) => animate(ms, g, t => { fn(t); all(); });
+  // In every frame: of whoever has gone nothing stays, and where nobody is left all of it ends, unless it is falling already. (One that got out of
+  // its way is gone as well, and the light finds its shadow.)
+  const meets = fn => t => {
+    for (const v of victims) if (!v.here) v.letGo();
+    if (!falling && how !== 'away' && !victims.some(v => v.here)) throw new Nobody();
+    fn(t);
+    for (const v of victims) if (v.here) v.goes();
+  };
+  const meanwhile = (ms, fn = () => {}) => animate(ms, g, meets(fn)), slides = (x, ms, fn) => shove(g, x, ms, easeInOut, meets(fn));
   async function scene() {
     // ---- her snakes rear, her eyes are shut, and it gets darker
     turnTo(dir);
@@ -395,7 +420,7 @@ async function stonestill(g, targets, strike, slips = () => null) {
       fly?.flies(t * RISE);
       if (t > 0.25 && chance(0.2)) hissOff(me);
     };
-    if (x0 === me.x) await meanwhile(RISE, rises); else await shove(g, x0, RISE, easeInOut, rises);
+    if (x0 === me.x) await meanwhile(RISE, rises); else await slides(x0, RISE, rises);
     // ---- she opens them, and the light runs over the ground
     look(dir);
     const apart = Math.min(900, 130 * (victims.length - 1)), sum = legs.reduce((n, l) => n + l.long, 0), ms = SWEEP + apart;
@@ -411,9 +436,9 @@ async function stonestill(g, targets, strike, slips = () => null) {
       if (victims.length === 1 && !asked && ms * (1 - t) <= ASKS) {
         asked = true;
         const answers = (foe, left) => { const a = slips(foe, left); how = a ? a.how ?? 'away' : null; return a; };
-        const shape = shadowOf(victims[0].foe);
+        const shadow = shadowOf(victims[0].foe);
         place = emptyPlace(answers, victims[0].foe, ms * (1 - t) * beat);
-        if (place) victims[0].shadow = shape;
+        if (place) victims[0].shadow = shadow;
         if (how && how !== 'away') { victims[0].claim(); if (how === 'returned') mirrors(victims[0]); else covers(victims[0]); }
       }
       passes(leg, t < 1 ? clamp(way / leg.long, 0, 1) : 1);
@@ -426,17 +451,17 @@ async function stonestill(g, targets, strike, slips = () => null) {
     const on = legs.at(-1)?.v;
     await meanwhile(CLIMB - 120, t => {
       if (!on?.stone) { light.k = Math.min(light.k, 1 - t * 4); return; }
-      const foe = on.at(), w = half(on.foe), y = foe.y - foe.jump - Math.min(1, on.stone.level + 0.06) * tallOf(on.foe);
-      aims({ x: foe.x - dir * w, y: foe.y }, { x: foe.x + dir * 0.2 * w, y });
+      const foe = on.at(), w = half(on.foe);
+      aims({ x: foe.x - dir * w, y: foe.y }, { x: foe.x + dir * 0.2 * w, y: on.high(Math.min(1, on.stone.level + 0.06)) }, on.hangs);
       reaches(on, foe.x + dir * Math.min(w, 8 * s));
       if (chance(0.08)) hissOff(me);
     });
     const there = () => victims.filter(v => v.stone?.on);
-    if (!there().length) return nobodyLeft();
+    if (!there().length) throw new Nobody();
     // ---- statues. The light goes out, and a plinth comes up under each
     for (const v of there()) {
       const { foe } = v, room = Math.floor((foe.y - highest(foe)) / foe.s) - 2 + v.gap;
-      v.rows = room < 4 ? 0 : Math.min(TALL, room);
+      v.rows = v.hangs || room < 4 ? 0 : Math.min(TALL, room);
       if (v.rows) v.wide = v.stone.plinth(v.rows);
     }
     p.eyes = 'closed';
@@ -452,10 +477,10 @@ async function stonestill(g, targets, strike, slips = () => null) {
     let one = null, tapped = false;
     while (!tapped) {
       one = there().filter(v => besideIt(me, v)).sort((a, b) => Math.abs(a.foe.x - me.x) - Math.abs(b.foe.x - me.x))[0] ?? there()[0];
-      if (!one) return nobodyLeft();
+      if (!one) throw new Nobody();
       tapped = await taps(one, besideIt(me, one));
     }
-    const middle = () => { const o = one.at(); return { x: o.x, y: o.y - o.jump - tallOf(one.foe) * 0.35 }; };
+    const middle = () => ({ x: one.at().x, y: one.high(0.35) });
     // ---- and all of it falls
     const others = there().filter(v => v !== one);
     falls(one);
@@ -468,7 +493,7 @@ async function stonestill(g, targets, strike, slips = () => null) {
       for (const c of chips) {
         if (c.done) continue;
         const { foe } = c.v, t = ms / c.ms;
-        if (t < 1) Object.assign(c.stone, arc(from, { x: foe.x, y: foe.y - foe.jump - tallOf(foe) / 2 }, 12 * s, t));
+        if (t < 1) Object.assign(c.stone, arc(from, { x: foe.x, y: c.v.high(0.5) }, 12 * s, t));
         else { c.done = true; props.delete(c.stone); falls(c.v); }
       }
       comesDown();
@@ -493,13 +518,13 @@ async function stonestill(g, targets, strike, slips = () => null) {
       if (hole) await meanwhile(220, t => { hole.k = far0 * (1 - t); if (finger) { finger.long *= 0.7; p.armR = 1.5 * (1 - t); } });
       if (!stone.on) return false;
       turnTo(spot?.dir ?? v.side);
-      night.hole = { x: foe.x, y: foe.y - foe.jump - tallOf(foe) * 0.35, r: 26 * s, k: 0 };
+      night.hole = { x: foe.x, y: v.high(0.35), r: 26 * s, k: 0 };
       const dims = t => { night.hole.k = Math.max(night.hole.k, easeInOut(t)); };
       look(dir);
       const x0 = me.x, far = spot ? Math.abs(spot.x - x0) : 0, step = spot ? Math.sign(spot.x - x0) || dir : dir;
       if (far > s) {
-        if (step !== dir) setShape(me, 'side', 'side', dir);
-        await shove(g, spot.x, clamp(far / s * 13, 320, 950), easeInOut, t => { p.variant = RIPPLE[Math.floor(Math.abs(me.x - x0) / (2.5 * s)) % RIPPLE.length]; dims(t); all(); });
+        if (step !== dir) turns('side', 'side', dir);
+        await slides(spot.x, clamp(far / s * 13, 320, 950), t => { p.variant = RIPPLE[Math.floor(Math.abs(me.x - x0) / (2.5 * s)) % RIPPLE.length]; dims(t); });
         p.variant = null;
       }
       await meanwhile(LOOKS, t => { dims(t); p.eyes = 'up'; me.rot = -dir * 0.05 * Math.sin(Math.PI * Math.min(1, t * 1.1)); });
@@ -517,7 +542,7 @@ async function stonestill(g, targets, strike, slips = () => null) {
         await meanwhile(90, t => { finger.long = lerp(l0, reach, t * t); });
       } else {
         // (Too far away: she flicks a little stone at it.)
-        const pebble = splinter(me, 1.6), a0 = p.armR, to = { x: foe.x - v.side * half(foe) * 0.5, y: foe.y - foe.jump - tallOf(foe) * 0.3 };
+        const pebble = splinter(me, 1.6), a0 = p.armR, to = { x: foe.x - v.side * half(foe) * 0.5, y: v.high(0.3) };
         await meanwhile(140, () => Object.assign(pebble, finger.tip()));
         const from = finger.tip();
         await meanwhile(clamp(Math.hypot(to.x - from.x, to.y - from.y) / s * 4.5, 260, 620), t => { p.armR = lerp(a0, 1.1, easeOut(Math.min(1, t * 4))); Object.assign(pebble, arc(from, to, Math.min(0.12 * env.H, 14 * s), t)); });
@@ -536,11 +561,12 @@ async function stonestill(g, targets, strike, slips = () => null) {
     // (What happens in it, more than once.)
     function falls(v) {
       if (!v.stone?.on) return;
-      const { foe } = v, geom = v.base.geom(), edges = geom ? [geom.x1, geom.x2] : undefined;
+      const { foe } = v, geom = v.base.geom(), edges = geom && !v.hangs ? [geom.x1, geom.x2] : undefined;
+      falling = true;
       v.hit = { at: clockNow(), from: foe.jump };
       v.landed = true;
       v.stone.fall({ power: 1.5, edges });
-      Object.assign(foe.pose, { eyes: 'wide', armL: 'up', armR: 'up' });
+      v.poses({ eyes: 'wide', armL: 'up', armR: 'up' });
       for (const path of paths) path.burst(foe.x);
       fly?.wakes();
     }
@@ -549,31 +575,34 @@ async function stonestill(g, targets, strike, slips = () => null) {
         if (!v.hit || v.hit.done) continue;
         const t = now ? 1 : Math.min(1, since(v.hit.at) / DROPS);
         if (!v.here) { v.hit.done = true; continue; }
-        v.foe.jump = lerp(v.hit.from, 0, t * t);
+        v.sets({ jump: lerp(v.hit.from, 0, t * t) });
         if (t < 1) continue;
         v.hit.done = true;
         const geom = v.base.geom(), { foe } = v;
-        dustWave(me, foe.x, foe.y, Math.max(s, foe.s), geom ? [geom.x1, geom.x2] : [0, env.W]);
+        if (!v.hangs) dustWave(me, foe.x, foe.y, Math.max(s, foe.s), geom ? [geom.x1, geom.x2] : [0, env.W]);
         v.letGo();
-        foe.jump = 0;
         v.struck = strike(foe) !== false;
       }
     }
   }
-  try { await scene(); } finally {
+  try {
+    try { await scene(); } catch (e) { if (!(e instanceof Nobody)) throw e; await nobodyLeft(); }
+  } finally {
     for (const v of victims) v.letGo();
+    mine?.off();
     for (const q of [...props]) if (q.owner === me && ITS.has(q.kind)) props.delete(q);
     Object.assign(p, { eyes: eyes0, variant: look0, pace: pace0, armR: 'side', armL: 'side' });
     me.rot = rot0;
+    if (me.target === shape) me.target = target0;
   }
   setShape(me, 'normal', 'front');
   pulse(me, 'stretch');
 
   // ---------- its parts ----------
-  function aims(a, b) { light.to = { a, b }; }
+  function aims(a, b, hangs = false) { light.to = { a, b, hangs }; }
   function ground(leg) {
     const geom = leg.base.geom();
-    if (!geom) return null;
+    if (!geom || leg.v.hangs) return null;
     const path = paving(me, leg.base, leg.from - geom.x1, leg.dir);
     path.from = leg.from - geom.x1; path.dir = leg.dir; path.base = leg.base;
     paths.push(path);
@@ -584,7 +613,7 @@ async function stonestill(g, targets, strike, slips = () => null) {
     const { v } = leg, to = v.at(), geom = leg.base.geom();
     if (!geom) return;
     const x = lerp(leg.from, place?.x ?? to.x, k), wide = 7 * s;
-    aims({ x: x - leg.dir * wide, y: geom.y }, { x: x + leg.dir * 2 * s, y: geom.y - 4 * s * k });
+    aims({ x: x - leg.dir * wide, y: geom.y }, { x: x + leg.dir * 2 * s, y: v.above(geom.y, 4 * s * k) }, v.hangs);
     leg.x = x;
     if (leg.path) { leg.path.to = Math.max(leg.path.to, (x - geom.x1 - leg.path.from) * leg.dir + 3 * s); leg.path.glow = 1; }
     if (fly?.along(leg, x)) fly.turns();
@@ -594,31 +623,42 @@ async function stonestill(g, targets, strike, slips = () => null) {
     const leg = legs.findLast(l => l.v === v), geom = leg?.base.geom();
     if (leg?.path && geom) { leg.path.to = Math.max(leg.path.to, Math.min(leg.path.to + 0.5 * s, (x - geom.x1 - leg.path.from) * leg.dir)); leg.path.glow = Math.max(0, leg.path.glow - 0.03); }
   }
-  // Nobody is left (picked up, called away): it gets light again, and the ground is as it was.
+  // Nobody is left (picked up, called away): it gets light again at once, and the ground is as it was. If she was turning to stone herself, she
+  // isn't any more: with whoever it was the mirror and its light have gone.
   async function nobodyLeft() {
-    for (const path of paths) path.burst(me.x);
+    const from = clockNow(), begun = since(from), { k: k0 } = night, { k: l0, glow: g0 } = light, a0 = typeof p.armR === 'number' ? p.armR : 0, r0 = me.rot, own = mine && [mine.level, mine.late];
+    for (const q of [...props]) if (q.owner === me && (['stoneBlock', 'splinter'].includes(q.kind) || (q.kind === 'gorgonLight' && q !== light))) props.delete(q);
+    for (const path of paths) path.burst(me.x, 140);
     fly?.wakes();
     p.variant = null; p.eyes = 'wide';
-    const k0 = night.k, l0 = light.k, a0 = typeof p.armR === 'number' ? p.armR : 0;
-    await meanwhile(520, t => { night.k = k0 * (1 - t); light.k = l0 * Math.max(0, 1 - t * 3); light.glow = light.k; if (a0) p.armR = a0 * (1 - t); if (finger) finger.long *= 0.8; });
+    if (mine) mine.cracks = 0;
+    await animate(CLEARS, g, t => {
+      const left = 1 - t, soon = Math.max(0, 1 - 3 * t);
+      night.k = k0 * left * left; light.k = l0 * soon; light.glow = g0 * soon;
+      me.rot = lerp(rot0, r0, soon);
+      if (a0) p.armR = a0 * left;
+      if (finger) finger.long *= 0.8;
+      if (own) [mine.level, mine.late] = own.map(k => k * Math.max(0, 1 - 1.4 * t));
+      if (fly) { fly.flies(begun + since(from)); fly.alpha = Math.min(fly.alpha, left); }
+    });
   }
 
   // ---------- it doesn't hit ----------
   // It has its hands over its eyes (or only shuts them), and ducks a little away from it.
   function covers(v) {
     const { foe } = v, { arms } = foe.design.body, block = arms?.style === 'block';
-    Object.assign(foe.pose, { eyes: 'closed', ...(block ? { armL: 2.5, armR: 2.5 } : { armL: 'up', armR: 'up' }) });
-    foe.rot = v.side * 0.07;
+    v.poses({ eyes: 'closed', ...(block ? { armL: 2.5, armR: 2.5 } : { armL: 'up', armR: 'up' }) });
+    v.sets({ rot: foe.rot + v.side * 0.07 });
     if (arms && arms.style !== 'none' && foe.design.body.eyes?.at) v.hands = handsOver(v);
   }
   // A hand over each of its eyes, in the color of its arms.
   function handsOver(v) {
     const { foe } = v, { arms, eyes } = foe.design.body, w = (eyes.w ?? 2) + 1, h = (eyes.h ?? 1) + 1;
     const hands = { kind: 'stoneHands', owner: me, alpha: 1, drawFront(now) {
-      if (!v.here) { props.delete(hands); return; }
       const c = env.ctx, { s } = foe, own = colorOf(arms.hand ?? arms.color ?? '#8A7F78', 0, 0, now, foe.look), color = own[0] === '#' ? blendHex(own.slice(0, 7), '#3A2A20', arms.hand ? 0.08 : 0.2) : own;
       c.fillStyle = color;
-      for (const e of eyesOf(foe)) for (let i = 0; i < w; i++) {
+      for (const q of eyesOf(foe)) for (let i = 0; i < w; i++) {
+        const e = v.hangs ? { x: 2 * foe.x - q.x, y: 2 * (foe.y - foe.jump) - q.y } : q;
         const up = i % 2 ? 1 : 0;                                   // (its fingers)
         c.fillRect(Math.round(e.x + (i - w / 2) * s), Math.round(e.y - (h / 2 + up) * s), s, (h + up) * s);
       }
@@ -629,32 +669,30 @@ async function stonestill(g, targets, strike, slips = () => null) {
   // Only its shadow: on whatever is behind it, larger than it is, or where it stood.
   async function onlyItsShadow() {
     const [v] = victims, { shadow } = v, gone = how === 'away', at = gone ? place : v.at(), size = gone ? at.s : Math.round(at.s * 1.5);
-    const wide = half(v.foe), x = gone ? at.x : at.x + v.side * (wide + shadow.half * size + 2 * s), y = at.y;
-    const stone = stoneBlock(me, shadow.cells, { s: size, x, y, before: '#05080766' });
-    try {
-      aims({ x: x - v.side * shadow.half * size, y }, { x: x + v.side * shadow.half * size, y: y - shadow.tall * size });
-      await meanwhile(480, t => { stone.level = easeInOut(t); reaches(v, at.x + dir * 10 * s); });
-      // The light goes out. Got it?
-      p.eyes = 'closed'; p.variant = null;
-      await meanwhile(220, t => { light.k = 1 - t; light.glow = light.k; });
-      p.eyes = 'wide';
-      const breaks = clockNow();
-      if (v.hands) props.delete(v.hands);
-      if (!gone && v.here) { v.letGo(); v.foe.pose.eyes = v.side > 0 ? 'right' : 'left'; }
-      stone.fall({ power: 0.8, lies: 120, ground: y });
-      for (const path of paths) path.burst(x);
-      fly?.wakes();
-      await meanwhile(440, () => { const t = Math.min(1, since(breaks) / 420); night.k = 1 - easeInOut(t); });
-    } finally { if (v.here && v.claimed) v.foe.pose.eyes = 'center'; }
+    const wide = half(v.foe), x = gone ? at.x : at.x + v.side * (wide + shadow.half * size + 2 * s), { y } = at, ground = v.ground();
+    const stone = stoneBlock(me, shadow.cells, { s: size, x, y, before: '#05080766', down: v.hangs });
+    aims({ x: x - v.side * shadow.half * size, y }, { x: x + v.side * shadow.half * size, y: v.above(y, shadow.tall * size) }, v.hangs);
+    await meanwhile(480, t => { stone.level = easeInOut(t); reaches(v, at.x + dir * 10 * s); });
+    // The light goes out. Got it?
+    p.eyes = 'closed'; p.variant = null;
+    await meanwhile(220, t => { light.k = 1 - t; light.glow = light.k; });
+    p.eyes = 'wide';
+    const breaks = clockNow();
+    if (!gone) { v.letGo(); v.poses({ eyes: v.side > 0 ? 'right' : 'left' }); }
+    falling = true;
+    stone.fall({ power: 0.8, lies: 120, ground });
+    for (const path of paths) path.burst(x);
+    fly?.wakes();
+    await meanwhile(440, () => { const t = Math.min(1, since(breaks) / 420); night.k = 1 - easeInOut(t); });
   }
 
   // It holds up what shines: its shield, or a mirror.
   function mirrors(v) {
     const { foe } = v, { body } = foe.design, d = -v.side;
-    if (body.side?.art) setShape(foe, 'side', 'side', d);
-    foe.pose.eyes = 'closed';
-    v.shine = () => ({ x: foe.x + d * (half(foe) * 0.7 + foe.s), y: foe.y - tallOf(foe) * 0.42 });
-    if (body.arms?.gripL && body.side?.variants?.noshield) { v.held = itemProp(foe, body.arms.gripL, { ...v.shine(), front: true }); v.held.owner = me; foe.pose.variant = 'noshield'; }
+    if (body.side?.art) v.shape('side', 'side', d);
+    v.poses({ eyes: 'closed' });
+    v.shine = () => ({ x: v.at().x + d * (half(foe) * 0.7 + foe.s), y: v.high(0.42) });
+    if (body.arms?.gripL && body.side?.variants?.noshield) { v.held = itemProp(foe, body.arms.gripL, { ...v.shine(), front: true }); v.held.owner = me; v.poses({ variant: 'noshield' }); }
     else v.held = mirrorOf(me, foe, v.shine);
   }
   function mirrorOf(me, foe, where) {
@@ -679,62 +717,55 @@ async function stonestill(g, targets, strike, slips = () => null) {
       heads.forEach((h, i) => { const d = Math.hypot(h.c - c, h.r - r); if (d < least) { least = d; best = i; } });
       return 0.05 + 0.9 * (order.indexOf(best) + 0.9 * (1 - clamp(least / 7, 0, 1))) / heads.length;
     };
-    const back = gaze(me, () => [v.shine()]);
-    const mine = petrify(me, { owner: me, side: dir, late });
-    const shineAt = v.shine();
-    try {
-      aims({ x: shineAt.x, y: shineAt.y - 2 * s }, { x: shineAt.x, y: shineAt.y + 2 * s });
-      fx.star(shineAt.x, shineAt.y, 520);
-      const own = { l: me.x - dir * half(me), r: me.x + dir * half(me) };
-      await meanwhile(320, t => { v.held && Object.assign(v.held, v.shine()); back.k = easeOut(t); back.to = { a: { x: own.r, y: me.y }, b: { x: own.l, y: lerp(me.y - 2 * s, me.y - 5 * s, t) } }; });
-      // ---- oh
-      p.eyes = 'wide';
-      light.glow = 0; light.k = 0;
-      await meanwhile(1500, t => {
-        const k = climbed(t);
-        mine.level = k;
-        back.to = { a: { x: own.r, y: me.y }, b: { x: own.l, y: me.y - Math.min(1, k + 0.1) * tallOf(me) } };
-        if (t < 0.34) me.rot = -dir * 0.06 * Math.sin(Math.PI * part(t, 0.1, 0.34)) * (0.7 + 0.3 * Math.sin(t * 90));
-        else me.rot = rot0;
-        p.armR = t < 0.1 ? 0 : t < 0.55 ? 1 + 0.6 * Math.sin(t * 40) * (1 - t) : lerp(1, 1.9, easeOut(part(t, 0.55, 0.95)));
-      });
-      // ---- her snakes look at each other, and then there is one less, and one less
-      await meanwhile(260, t => { back.k = 1 - t; });
-      await meanwhile(1250, t => { mine.late = t; if (t < 0.8 && chance(0.1)) hissOff(me); });
-      mine.late = 1;
-      if (v.here) foe.pose.eyes = d(v);
-      await meanwhile(620);
-      // ---- a crack, and it falls off her
-      const from = { x: me.x + dir * half(me) * 0.6, y: me.y - 1.5 * s };
-      mine.crackAt(from.x, from.y);
-      tick(me, from.x, from.y);
-      await meanwhile(360, t => { mine.cracks = 0.5 * easeOut(t); });
-      await meanwhile(200);
-      const geom = baseUnder(me).geom();
-      mine.fall({ edges: geom ? [geom.x1, geom.x2] : undefined });
-      for (const path of paths) path.burst(me.x);
-      fly?.wakes();
-      dustWave(me, me.x, me.y, s, geom ? [geom.x1, geom.x2] : [0, env.W]);
-      strike.back?.(me);
-      setShape(me, 'squash', 'front');
-      Object.assign(p, { variant: null, eyes: 'closed', armR: 'side' });
-      night.falls(me.x, me.y);
-      await meanwhile(950, t => { me.rot = 0.06 * Math.sin(t * 9) * (1 - t); if (t > 0.5) p.eyes = 'wide'; });
-    } finally {
-      mine.off();
-      for (const q of [back, v.held]) props.delete(q);
-      if (v.here) { if (foe.pose.variant === 'noshield') foe.pose.variant = null; foe.pose.eyes = 'center'; if (foe.target.view === 'side') setShape(foe, 'normal', 'front'); }
-    }
-    function d(v) { return v.side > 0 ? 'left' : 'right'; }
+    const back = gaze(me, () => [v.shine()]), shineAt = v.shine();
+    mine = petrify(me, { owner: me, side: dir, late });
+    aims({ x: shineAt.x, y: shineAt.y - 2 * s }, { x: shineAt.x, y: shineAt.y + 2 * s });
+    fx.star(shineAt.x, shineAt.y, 520);
+    const own = { l: me.x - dir * half(me), r: me.x + dir * half(me) };
+    await meanwhile(320, t => { Object.assign(v.held, v.shine()); back.k = easeOut(t); back.to = { a: { x: own.r, y: me.y }, b: { x: own.l, y: lerp(me.y - 2 * s, me.y - 5 * s, t) } }; });
+    // ---- oh
+    p.eyes = 'wide';
+    light.glow = 0; light.k = 0;
+    await meanwhile(1500, t => {
+      const k = climbed(t);
+      mine.level = k;
+      back.to = { a: { x: own.r, y: me.y }, b: { x: own.l, y: me.y - Math.min(1, k + 0.1) * tallOf(me) } };
+      if (t < 0.34) me.rot = -dir * 0.06 * Math.sin(Math.PI * part(t, 0.1, 0.34)) * (0.7 + 0.3 * Math.sin(t * 90));
+      else me.rot = rot0;
+      p.armR = t < 0.1 ? 0 : t < 0.55 ? 1 + 0.6 * Math.sin(t * 40) * (1 - t) : lerp(1, 1.9, easeOut(part(t, 0.55, 0.95)));
+    });
+    // ---- her snakes look at each other, and then there is one less, and one less
+    await meanwhile(260, t => { back.k = 1 - t; });
+    await meanwhile(1250, t => { mine.late = t; if (t < 0.8 && chance(0.1)) hissOff(me); });
+    mine.late = 1;
+    v.poses({ eyes: v.side > 0 ? 'left' : 'right' });
+    await meanwhile(620);
+    // ---- a crack, and it falls off her
+    const from = { x: me.x + dir * half(me) * 0.6, y: me.y - 1.5 * s };
+    mine.crackAt(from.x, from.y);
+    tick(me, from.x, from.y);
+    await meanwhile(360, t => { mine.cracks = 0.5 * easeOut(t); });
+    await meanwhile(200);
+    const geom = baseUnder(me).geom();
+    falling = true;
+    mine.fall({ edges: geom ? [geom.x1, geom.x2] : undefined });
+    for (const path of paths) path.burst(me.x);
+    fly?.wakes();
+    dustWave(me, me.x, me.y, s, geom ? [geom.x1, geom.x2] : [0, env.W]);
+    strike.back?.(me);
+    turns('squash', 'front');
+    Object.assign(p, { variant: null, eyes: 'closed', armR: 'side' });
+    night.falls(me.x, me.y);
+    await meanwhile(950, t => { me.rot = 0.06 * Math.sin(t * 9) * (1 - t); if (t > 0.5) p.eyes = 'wide'; });
   }
 }
 
-// Somebody's shadow: its squares, with how wide (half of it) and how high it is, in its pixels.
+// Somebody's shadow: its squares, with how wide (half of it) and how high it is, in its pixels. (Of one that hangs: as it hangs.)
 function shadowOf(foe) {
-  const rig = rigOf(foe, clockNow()), cells = new Map();
-  for (const [c, r] of rig.px) cells.set(c * 4096 + r, [c, r, 0.45]);
+  const rig = rigOf(foe, clockNow()), cells = new Map(), over = foe.anchor?.rest === 'hang';
+  for (const [c, r] of rig.px) cells.set(c * 4096 + r, over ? [-1 - c, -1 - r, 0.45] : [c, r, 0.45]);
   const list = [...cells.values()];
-  return { cells: list, half: Math.max(...list.map(([c]) => Math.abs(c + 0.5))) + 0.5, tall: 1 - Math.min(0, ...list.map(([, r]) => r)) };
+  return { cells: list, half: Math.max(...list.map(([c]) => Math.abs(c + 0.5))) + 0.5, tall: 1 + Math.max(0, ...list.map(([, r]) => (over ? r : -r))) };
 }
 
 // A butterfly that happens to come by, where there is room for it between her and the first of them: flies(ms) since it came, turns() as the light is there, and wakes()
