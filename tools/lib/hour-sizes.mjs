@@ -11,7 +11,7 @@ export const SIZES = {
   // Chromie: a row of tabs and a dance; a small bird comes from above and sits down on its hat; a picture beside it
   toomanytabs: 'medium', nobodyatall: 'big?', guessload: 'small', pinwheel: 'small', skipstone: 'medium', airskip: 'medium',
   // Bit: four little ones hop in a row, just under three times its width; the others stay on itself
-  minibits: 'medium', colorcycle: 'small', lowres: 'small', poppixel: 'small', drip: 'medium', scatter: 'medium',
+  minibits: 'medium', colorcycle: 'small', lowres: 'small', poppixel: 'small', softspread: 'small', drip: 'medium', scatter: 'medium',
   // Ares: the cry rolls along the ground and everybody near jumps; the bird comes out of the sky in a wide curve; horses, fire; the ground cracks and everybody near jumps
   whet: 'small', polish: 'small', warcry: 'big', vulture: 'big?', descend: 'medium', chariot: 'big', warleap: 'big',
   // The cat: it pounces back and forth; it strolls over to somebody and rubs along them
@@ -19,13 +19,13 @@ export const SIZES = {
   // The duck goes over to the text to listen; its bath stays round it
   debug: 'medium', bubble: 'medium', bathtime: 'small', soapdrop: 'medium',
   // Byte: all its cells flash; with Bit it throws that one off in a high tumble
-  bincount: 'medium', shiftwiggle: 'small', binaryhi: 'small', ninthbit: ['small', 'big'], bitcascade: 'medium', bitstream: 'medium',
+  bincount: 'medium', shiftwiggle: 'small', binaryhi: 'small', ninthbit: ['small', 'big'], backtoback: 'small', bitcascade: 'medium', bitstream: 'medium',
   // Termi: hops until it drops; pounces; a pipe beside it; a friend hops and spins. Rails across the screen
   typeaway: 'medium', cursorloose: 'medium', pipeworks: 'medium', remotecontrol: 'medium', clearscreen: 'small', lettertrain: 'big?', newline: 'medium',
   // Zeus: lightning on its own head; the ground trembles, lightning strikes; the eagle comes out of the sky; wings, a storm, lightning from top to bottom
   cloudthrone: 'medium', juggle: 'medium', rumble: 'big', eagle: 'big?', eaglelift: 'big?', stormride: 'big', boltstrike: 'big',
   // The dog runs after its ball, and back and forth
-  fetchball: 'medium', headtilt: 'small', zoomies: 'medium', earflap: 'medium',
+  fetchball: 'medium', headtilt: 'small', chinonball: 'small', zoomies: 'medium', earflap: 'medium',
   // The player skins. (Without a friend or room most of what needs that is only a look around.)
   playerbows: ['small', 'medium'], playerlikeness: 'medium', playerpockets: ms => (ms < 4000 ? 'small' : 'medium'), playerswap: ['small', 'medium'], playerhide: ['small', 'medium'],
   playerpillows: ['small', 'big'], playerrace: ['small', 'big'], playergiant: ms => (ms < 6000 ? 'small' : 'big'), playerarmor: 'medium', playercake: 'medium', playerbalcony: ms => (ms < 4000 ? 'small' : 'medium'),

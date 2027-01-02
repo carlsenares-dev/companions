@@ -67,6 +67,12 @@ async function stay(g, ms, onFrame, hold) {
   return true;
 }
 
+// How far its tail can reach out behind it seen from the side, in its pixels (0 without one): on a wall that hangs under it.
+export function tailBehind({ design: { body: { side } } }) {
+  const tail = side?.tail, half = tail && tail.art[0].length / 2;
+  return tail ? Math.max(0, Math.hypot(tail.art.length - half, half) - tail.at[0]) : 0;
+}
+
 // Standing again, upright, where it is.
 function upright(me) { me.rot = 0; me.rotAround = 'feet'; me.pose.legs = 'stand'; me.pose.stride = 0; }
 
@@ -130,7 +136,9 @@ async function climbUp({ face, target, top }, g, from, how = {}) {
   me.rotAround = 'center';
   const onWall = () => how.onFrame?.('wall', top), speed = how.speed ?? SPEED;
   const off = x => x - face * (bh / 2 + leg) * s;                     // its middle, with its feet on the wall
-  if (!(at = wall()) || !(await crawl(g, off(at.x), cg.y - half, -face * QUARTER, onWall, speed, wall))) return false;   // up onto the wall
+  if (!(at = wall())) return false;
+  const low = cg.y - half, above = Math.max(low - tailBehind(me) * s, Math.min(low, at.y + half));     // (its tail clear of the ground)
+  if (!(await crawl(g, off(at.x), above, -face * QUARTER, onWall, speed, wall))) return false;         // up onto the wall
   if (!(at = wall()) || !(await crawl(g, off(at.x), at.y + half, -face * QUARTER, onWall, speed, wall))) return false;  // up it
   if (!(at = wall()) || !(await crawl(g, at.x + face * half, at.y - (leg + bh / 2) * s, 0, onWall, speed, wall))) return false;   // over the top
   upright(me);

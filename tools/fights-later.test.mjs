@@ -191,11 +191,11 @@ test('what was asked for later isn\'t taken over by a duel that had to wait', as
   assert.ok(nap);
 });
 
-for (const id of ['duck', 'bit']) {
+for (const id of ['duck', 'clawd']) {
   test(`a late duel yields to a newer Show me of ${id} even after it finished`, async () => {
     const host = sender();
-    await start(['duck', 'bit'], host.from);
-    const duel = live.runtime.showMe.play('duck', 'fight.duel', { with: 'bit' });
+    await start(['duck', 'clawd'], host.from);
+    const duel = live.runtime.showMe.play('duck', 'fight.duel', { with: 'clawd' });
     await live.step(5);
     const think = live.runtime.showMe.play(id, 'think');
     assert.ok(await live.until(() => live.all[id].think));
@@ -274,7 +274,7 @@ for (const [who, id] of [['the one it is of', 'duck'], ['its partner', 'bit']]) 
 test('one that was only visiting and leaves while they load comes back for the duel', async () => {
   const host = sender();
   await start(['duck', 'bit'], host.from, { options: { companions: ['duck'] } });
-  const visit = live.runtime.showMe.play('bit', 'think');
+  const visit = live.runtime.showMe.play('bit', 'poppixel');
   assert.ok(await live.until(() => live.cast.includes(live.all.bit)));
   const duel = live.runtime.showMe.play('duck', 'fight.duel', { with: 'bit' });
   assert.ok(await live.until(() => !live.cast.includes(live.all.bit), 3000));

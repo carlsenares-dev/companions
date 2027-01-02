@@ -37,13 +37,13 @@ export default {
       async lands(g) {
         if (!rotor) return;
         props.delete(rotor);
-        p.variant = 'tailout'; p.eyes = 'wide'; p.sit = true;
+        Object.assign(p, { variant: 'tailout', eyes: 'wide', sit: true, legs: 'none' });   // on its bottom (legs that hang would be in the ground)
         pulse(me, 'sideSquash');
         await wait(120, g);
         p.variant = 'tailhalf'; await wait(90, g);
         p.variant = null;
         await animate(230, g, t => { p.tail = 0.45 * Math.sin(4 * Math.PI * t) * (1 - t); });
-        p.sit = false;
+        p.sit = false; p.legs = 'stand';
         setShape(me, 'normal');
         await wait(160, g);
       },

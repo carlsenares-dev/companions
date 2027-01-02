@@ -394,7 +394,7 @@ test('a Show me visitor is still off until Undo brings it back as a member', asy
   await does.put('bit', false);
   assert.deepEqual(membership(), [false, false, false]);
   let answer;
-  runtime.showMe.play('bit', 'think', { puff: true }).then(done => { answer = done; });
+  runtime.showMe.play('bit', 'poppixel', { puff: true }).then(done => { answer = done; });
   await world.until(() => runtime.inspect.cast.includes(bit));
   assert.deepEqual(membership(), [false, false, false]);
   await does.undo();

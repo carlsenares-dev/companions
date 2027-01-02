@@ -199,8 +199,10 @@
       "coding",
       "straighten",
       "mergeconflict",
-      "multicursor"
-    ]
+      "multicursor",
+      "foldaway"
+    ],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   },
   "skins": {
     "insiders": {
