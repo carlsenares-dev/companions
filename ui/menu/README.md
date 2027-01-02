@@ -235,6 +235,12 @@ The menu updates the remaining minutes while Everyone is visible.
 
 `of(id)` returns a companion’s choice or null to follow everyone. The changes `set(mode)`, `stay(on)` and
 `setOf(id, mode)` resolve to a boolean. `on(fn)` subscribes to changes and returns a function that unsubscribes.
+
+A host that saves what a person changes about the modes has `saved()`, `{ is, rev }`: the texts by their keys, and the number of their last change
+(`engine/saved-modes.js` says what is in them, and changes one tick in a text: `withTick`). `change({ of, was, now, rev })` saves several of them together or
+none and resolves to `{ ok, why, is, rev }`. `snowNow()` lets it snow also in a mode where Snow is off, once, and resolves to whether it does.
+`desktop/app/modes.js` describes them. `on(fn)` hears of what is saved, too.
+
 Pages use `does.modes` for reads and changes. It is null if the host has no modes or its current mode is null.
 Those hosts keep Activity and Getting together. Otherwise the first screen choice enables motion and later choices have Undo.
 Move and event hints come from `runtime.inspect.whyNot` and leave Show me and the saved switches alone.

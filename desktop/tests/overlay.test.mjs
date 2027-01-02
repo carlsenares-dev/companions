@@ -82,9 +82,12 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     return { evaluate, until, send, clean, mouse };
   }
 
-  await t.test('an empty monitor answers even without drawing a companion', async () => {
+  await t.test('an empty monitor answers even without drawing a companion, and every answer says whether it draws', async () => {
     const p = await overlay([]);
     await p.until("bridge.calls.filter(c => c.command === 'page_alive' && c.args.page === 3).length >= 2");
+    await p.until("bridge.calls.findLast(c => c.command === 'page_alive').args.draws === false");
+    await p.send({ type: 'appear', id: 'bit' });
+    await p.until("bridge.calls.findLast(c => c.command === 'page_alive').args.draws === true");
     await p.clean();
   });
 
