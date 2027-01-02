@@ -50,14 +50,22 @@ test('the settings window alone may hide everyone, and ask whether there is a ne
 });
 
 test('the settings window alone may change the mode of the screen, and no page writes it as a setting', () => {
-  for (const [command, takes] of [['set_mode', 'mode: String'], ['stay_in_wild', 'on: bool']]) {
+  for (const [command, takes, gives = 'Told'] of [['set_mode', 'mode: String'], ['stay_in_wild', 'on: bool'], ['change_modes', 'of: Option<String>, was: Writes, now: Writes, rev: Option<u64>', 'Answer']]) {
     const permission = `allow-${command.replaceAll('_', '-')}`;
     assert.ok(permissions('settings.json').includes(permission) && !permissions('overlay.json').includes(permission), command);
     assert.ok(read('build.rs').includes(`"${command}",`) && read('src/lib.rs').includes(`modes::${command},`), command);
-    assert.match(read('src/modes.rs'), new RegExp(`pub async fn ${command}\\(window: WebviewWindow, ${takes}\\) -> Result<Told, String> \\{\\n    crate::panel::check\\(&window\\)\\?;`), command);
+    assert.match(read('src/modes.rs'), new RegExp(`pub async fn ${command}\\(window: WebviewWindow, ${takes}\\) -> Result<${gives}, String> \\{\\n    crate::panel::check\\(&window\\)\\?;`), command);
   }
   const [native] = read('src/settings.rs').match(/^const NATIVE_ONLY: .*?;$/ms);
-  for (const key of ['modes::KEY', 'modes::BEGUN']) assert.ok(native.includes(key), key);
+  for (const key of ['modes::KEY', 'modes::BEGUN', 'snow::ONCE']) assert.ok(native.includes(key), key);
+  // (What is saved for the modes has many keys, which begin alike.)
+  assert.match(read('src/settings.rs'), /if NATIVE_ONLY\.contains\(&key\) \|\| is_modes\(key\) \{/);
+});
+
+test('the settings window alone may have it snow where Snow is off', () => {
+  assert.ok(permissions('settings.json').includes('allow-snow-now') && !permissions('overlay.json').includes('allow-snow-now'));
+  assert.ok(read('build.rs').includes('"snow_now",') && read('src/lib.rs').includes('snow::snow_now,'));
+  assert.match(read('src/snow.rs'), /pub async fn snow_now\(window: WebviewWindow\) -> Result<bool, String> \{\n    crate::panel::check\(&window\)\?;/);
 });
 
 test('the settings window alone may say what it looks like, and by the command for that only', () => {
@@ -81,17 +89,8 @@ const rulesOf = text => Object.fromEntries(text.split(';').map(rule => rule.trim
 test('a page loads what comes with the app and nothing else, and talks to nobody but the app', () => {
   const { csp } = JSON.parse(read('tauri.conf.json')).app.security, own = ["'self'"];
   // (Everything without a rule of its own goes by the first one: a frame, a worker, a font.)
-  assert.deepEqual(csp, { 'default-src': "'self'", 'script-src': "'self'", 'style-src': "'self'", 'img-src': "'self' data:", 'connect-src': "'self' ipc: http://ipc.localhost https://ipc.localhost" });
+  assert.deepEqual(csp, { 'default-src': "'self'", 'script-src': "'self'", 'style-src': "'self'", 'img-src': "'self' data:", 'connect-src': "'self' ipc: http://ipc.localhost" });
   assert.deepEqual(rulesOf(`frame-src ${csp['frame-src'] ?? csp['default-src']}`), { 'frame-src': own });
-});
-
-test("on Windows the settings window's page is of another site than the overlays', and asks the app from there", () => {
-  // (Pages of one site share one process and its one thread: BROWSER_ARGS. The app is asked at ipc.localhost the way the page itself came.)
-  assert.match(read('src/lib.rs'), /--process-per-site/);
-  assert.match(read('src/panel.rs'), /WebviewUrl::App\(PAGE\.into\(\)\)(?:(?!;\n)[^])*\.use_https_scheme\(true\)/);
-  assert.doesNotMatch(read('src/overlay/desktop.rs'), /use_https_scheme/);
-  const asked = JSON.parse(read('tauri.conf.json')).app.security.csp['connect-src'].split(' ');
-  for (const way of ['http', 'https']) assert.ok(asked.includes(`${way}://ipc.localhost`), way);
 });
 
 test('the pages for a frame have stricter rules of their own, and are locked before anything else runs in them', () => {

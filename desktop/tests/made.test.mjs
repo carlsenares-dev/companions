@@ -374,7 +374,7 @@ test('who is on screen is told before the companion itself: it is on screen once
   files.delete(late);
   const app = await start({ files, cast: ['bit', first] }), { settings } = app;
   app.kept.files.set(late, text);
-  app.cast.push({ id: late, monitor: 0, stay: 99 });
+  app.cast.push({ id: late, monitor: 0 });
   settings.send({ type: 'cast', rev: ++app.rev, companions: ['bit', first, late] });
   await settings.until(`__companions.runtime.getOptions().companions.join() === 'bit,${first}'`, 'the ones that are there');
   app.revs.set(late, ++app.rev);

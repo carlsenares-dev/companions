@@ -3,7 +3,7 @@
 // through everywhere else, and moves companions to and from the other monitors when the host says
 // so (src-tauri/src/overlay). Its settings are the app's one store (store.js): a change made in
 // the settings window shows here at once. A Show me from the settings window plays here when this
-// monitor has the companion (or, for one off screen, on the primary monitor, as a visit).
+// monitor has the companion (or, for one off screen, on the first monitor that isn't paused, as a visit).
 // The companions a person made come from the app with their designs, never from the repository's folder;
 // each comes on screen with its chosen skin and animations.
 import { createRuntime } from '../runtime/index.js';
@@ -28,6 +28,7 @@ import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
 import { startCast } from './made-host.js';
 import { createMotion, createPacer, RATES, supportChanged } from './pacing.js';
+import { createRunning } from './running.js';
 import { createAhead } from './ahead.js';
 import { createSlide } from './slide.js';
 import { canvasDpr } from './sharp.js';
@@ -87,7 +88,7 @@ debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixel
 // stay sharp, but art pixels alternate by one device pixel in size (6 and 7 at 125 %).
 // (On a Mac the page is in points, and how many pixels of the canvas one has is a setting: sharp.js.)
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
-  frozen: config.debug.freeze, clickOpensByDefault: config.clickOpensByDefault });
+  frozen: config.debug.freeze, clickOpensByDefault: config.clickOpensByDefault, savedModes: config.savedModes });
 const dpr = () => canvasDpr({ pixels: devicePixelRatio, halves: config.halvesCanvas, sharp: store.extraSharp(), size: (runtime?.getOptions() ?? store.saved()).size });
 
 // ---------- the world ----------
@@ -113,6 +114,7 @@ const strips = list => (list || []).map(o => (o.id.startsWith(STRIP) ? { ...o, c
 // And nobody stays over text and controls once somebody switched that on (engine/occupied.js).
 const fit = world => ({ ...world, layered: true, attacksInFront: store.bigAttacksOver(), keepFree: store.keepFree(), viewport: { ...world.viewport, dpr: dpr() }, occluders: strips(world.occluders), undersides: undersides(world) });
 let runtime = null;
+let inhabited = Boolean(config.inhabited);   // somebody is on one of the monitors. (The app says so only where there are several.)
 let current = fit(config.world || { viewport: { width: config.width, height: config.height }, surfaces: [], occluders: [] });
 const watchers = new Set();
 // A Dock on its way in or out is where it is in the picture that is drawn now, not where it was when it was looked at.
@@ -187,6 +189,7 @@ canvas.addEventListener('contextrestored', () => { lost = false; });
 // fast, 30 while anything moves, 3 to 5 while everyone rests; less on battery and with battery
 // saver (the host says which). COMPANIONS_DEBUG_FPS caps every rate for measurements.
 let drawnAt = 0;   // (drawnAt: the runtime's time of the last frame)
+let running = null;   // when this page runs at all (running.js, below)
 const motion = createMotion({
   inspect: { get cast() { return runtime?.inspect.cast ?? []; }, get props() { return runtime?.inspect.props ?? []; } },
   effects,
@@ -198,7 +201,7 @@ const motion = createMotion({
   nextStep,
 });
 const level = timing ? timing.timed('pacing', motion) : motion;
-const pacer = createPacer({ level: () => (runtime ? level() : 'active'), due: motion.due, ceiling: motion.ceiling,
+const pacer = createPacer({ level: () => (runtime ? level() : 'active'), due: motion.due, ceiling: () => (running?.alone ? 'drift' : motion.ceiling()),
   mode: config.power, cap: config.debug.fps || Infinity, onError: error => report(error, 'pacing-failed') });
 // Pointer input on a companion (a grab, a drag) gets the fast rate at once and for a moment.
 const GRAB_BOOST = 800;
@@ -240,6 +243,7 @@ runtime = await createRuntime({
   clock: timing ? timing.clock(pacer, () => pacer) : pacer,
   languages,
   weather: () => import('../engine/weather/with-big.js'),
+  elsewhere: () => inhabited,
   saving: () => pacer.mode === 'saver',                        // (the host can change it at any time: the 'power' event)
   hinting: () => busySaying(),
   bigSnow,
@@ -273,41 +277,33 @@ made.ready.then(() => {
   for (const { id, problem, error } of made.problems()) report(new Error(`${id} can't be shown: ${problem}`, { cause: error }), 'invalid-design');
   reportMade(config.made?.files ?? []);
 });
-const awaited = startCast(runtime, config.companions, made, update);
+const awaited = startCast(runtime, config.companions, made, () => update());
 const isHere = id => !isMadeId(id) || Boolean(runtime.inspect.all[id]);
 const created = performance.now();
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
 if (debug) window.__companions = { runtime, store, config, pacer, bigSnow };
 
-// It runs while this monitor isn't paused (the tray, a locked screen, full screen in front) and
-// someone is on it (a visitor for a Show me too, or one about to come for it): an empty overlay
-// draws nothing and costs nothing.
-const LAST_FRAMES = 1000;   // ms: the last one's puff plays out, then the canvas is cleared
-let paused = config.paused, running = false, resting = null, showing = 0, arriving = false;
+// It runs while this monitor isn't paused and someone is on it, or it snows here with somebody on another one (running.js).
+let paused = config.paused, showing = 0, arriving = false;
 if (!paused) lease.begin(config.stretch);
 const someone = () => runtime.inspect.cast.length > 0 || showing > 0 || arriving;
-function update() {
+running = createRunning({
+  runtime, someone,
+  elsewhere: () => inhabited,
+  moving: () => effects() !== null || runtime.inspect.props.size > 0,
+  clear() {
+    const ctx = canvas.getContext('2d');
+    ctx.save(); ctx.resetTransform(); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore();
+  },
+  back: () => notice?.back(),
+});
+// `look`: the monitor looks another way than in its last picture.
+function update(look = false) {
   canvas.style.visibility = paused ? 'hidden' : '';
-  resting?.(); resting = null;
-  const want = !paused && someone();
-  if (want) { if (!running) { runtime.resume(); running = true; notice?.back(); } return; }
-  if (!running) return;
-  if (paused) { runtime.pause(); running = false; return; }
-  // The last one left: frames go on until its puff is over, then it rests (after that frame is done:
-  // pausing inside it would leave its next frame queued). What isn't over by then would stay as it is until somebody comes.
-  let since = null;
-  resting = runtime.on('frame', now => {
-    since ??= now;
-    if (now - since < LAST_FRAMES) return;
-    resting?.(); resting = null;
-    setTimeout(() => {
-      if (someone() || !running) return;
-      runtime.pause(); running = false;
-      const ctx = canvas.getContext('2d');
-      ctx.save(); ctx.resetTransform(); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore();
-    }, 0);
-  });
+  running.update(paused, look);
 }
+// With nobody here: whether it has begun to snow, or something else has changed about the snow.
+function snowHere() { if (inhabited && !running.on) update(); }
 
 // Who could say something now, where all of it can be read.
 const showsHere = me => me.bbox && me.alpha > 0 && !cutOff(me);
@@ -463,11 +459,11 @@ runtime.on('change', change => {
   if (change.type === 'designs') hand.lost(change.id);
 });
 
-// Asked to wander off over an edge: it goes if it's free, and the host hears where it went. `stay` is the app's
-// number for its time on screen: an answer about an earlier one counts for nothing there.
-async function wander(id, side, stay) {
-  const at = running ? await runtime.commands.leave(id, side) : null;
-  invoke('wandered', { id, side, gone: Boolean(at), x: at?.x ?? 0, stay }).catch(report);
+// Asked to wander off over an edge: it goes if it's free, and the host hears where it went. `question` is the app's
+// number for that: where it comes in is another matter when it has gone after an earlier one.
+async function wander(id, side, question, room) {
+  const at = running.on ? await runtime.commands.leave(id, side, { quiet: room }) : null;
+  invoke('wandered', { id, side, gone: Boolean(at), x: at?.x ?? 0, question }).catch(report);
   if (debug) debug({ kind: 'wandered', id, side, gone: Boolean(at), at });
   update();
 }
@@ -503,8 +499,9 @@ function takeWorld(event) {
   // (Whoever rests on the floor where a Dock comes up gets few pictures otherwise.)
   if (slide.moves()) pacer.boost(WORLD_BOOST, 'fast');
   // Typing changes lines on every key. Only an occupied line needs a quick frame.
-  const moved = carried(previous);
-  if (!moved && windows() === before) return;
+  const moved = carried(previous), same = windows() === before;
+  if (inhabited && !someone() && (!same || slide.moves() || previous.floor?.y !== current.floor?.y)) update(true);   // (snow lies on them)
+  if (!moved && same) return;
   // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now. And whoever
   // was behind a window, or is from now on, is drawn as it was, and whoever stands on one that moved, beside their place on it.
   // A wall or an underside can go away while the window and the surface beneath it stay put.
@@ -542,7 +539,8 @@ async function hostEvent(event) {
       asked.clear();
       update();
       break;
-    case 'resume': paused = false; lease.begin(event.stretch); update(); break;
+    case 'resume': paused = false; lease.begin(event.stretch); update(true); break;
+    case 'inhabited': inhabited = event.inhabited; update(true); break;
     case 'firstStart':
       firstStartMessages(event);
       if (event.revisions) {
@@ -564,10 +562,11 @@ async function hostEvent(event) {
       idleMs = event.ms;
       feed({ type: 'idle', ms: event.ms, worked: event.worked });
       if (event.active) feed({ type: 'key', guess: true });   // a key or a click somewhere (it may have been on a thing of ours): sleepers wake
+      snowHere();
       break;
     case 'pointer': moves.native++; timing?.pointerCame(event.x, event.y); feed({ type: 'move', x: event.x, y: event.y, pointerId: NATIVE, pressed: Boolean(event.pressed) }); cursorAt(event.x, event.y); break;
     case 'pointerOut': feed({ type: 'out', pointerId: NATIVE }); break;   // the cursor went to another monitor
-    case 'wander': wander(event.id, event.side, event.stay).catch(report); break;
+    case 'wander': wander(event.id, event.side, event.question, event.room).catch(report); break;
     case 'arrive': runtime.commands.enter(event.id, { side: event.side, at: event.at }); update(); break;
     case 'appear': runtime.setOnScreen(event.id, true); update(); break;
     case 'hold': intoTheHand(event); break;
@@ -577,6 +576,7 @@ async function hostEvent(event) {
       store.apply(event.key, event.value);
       if (event.key === KEYS.extraSharp) sharpen();
       else if (event.key === KEYS.bigAttacksOver || event.key === KEYS.keepFree) { current = fit(current); pacer.wake(); }
+      snowHere();
       break;
     case 'alone': bigSnow.heard(event.alone, event.at); break;
     case 'power': pacer.setMode(event.mode); break;
@@ -585,7 +585,9 @@ async function hostEvent(event) {
       if (event.rev <= modeRev) break;
       modeRev = event.rev;
       runtime.commands.setMode(event.mode, { gently: event.gently, chosen: event.chosen });
+      snowHere();
       break;
+    case 'modes': store.hearModes(event); snowHere(); break;
     // (Paused while it waited for its turn: the app hears that now, not when the pause is over.)
     case 'showMe': if (paused) shown(event, { played: false, reason: 'paused' }); else showMe(event).catch(report); break;
     case 'madeSaved':
@@ -612,8 +614,8 @@ runtime.on('hitRegions', list => { givesWay = list.some(r => r.lets); parts = li
 if (timing) runtime.on('hitRegions', () => timing.mark('regions'));
 // Keep handoffs and their pointer moves in order while a design loads. Only loading
 // waits here: a Show me or a departure runs freely so later events can interrupt it. Pausing, the
-// world, the screen's mode, what the person does and the end of a grab never wait for a design.
-const AT_ONCE = new Set(['pause', 'resume', 'world', 'mode', 'idle', 'alone']);
+// world, the screen's mode and what is saved for the modes, what the person does and the end of a grab never wait for a design.
+const AT_ONCE = new Set(['pause', 'resume', 'inhabited', 'world', 'mode', 'modes', 'idle', 'alone']);
 let hostQueue = Promise.resolve();
 onHostEvent = event => {
   if (hand.expect(event)) { pacer.wake(); debug?.({ kind: 'host', event: event.type, grab: event.grab }); return; }
@@ -680,7 +682,7 @@ if (config.reportFirstFrame) {
 }
 firstStartMessages(config);
 for (const message of early.splice(0)) receive(message);
-update();
+update(true);
 // An empty monitor can take a handoff too. Answer independently of drawing and hit regions.
 async function alive() {
   try { await invoke('page_alive', { page: config.page, world: receivedWorld }); }

@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { live, ids } from './lib/live.mjs';
 import { randomFrom } from '../preview/gallery/random.js';
-import { doing } from '../engine/records.js';
+import { doing, during } from '../engine/records.js';
+import { wait } from '../engine/core.js';
+import { onItsWay, setOut } from '../engine/mode-steps.js';
+import { discoverLedges } from '../engine/world.js';
+import * as fx from '../engine/particles.js';
 import { ability } from '../engine/abilities.js';
 import { goesAway } from '../runtime/keep-free.js';
 import { can } from '../engine/catalog.js';
@@ -57,6 +61,105 @@ test('a loud outside leg and a loud approach both refuse before standing up', as
       assert.equal(await left, null);
     }
   }, 'bee');
+});
+
+// ---------- to make room: `quiet` ----------
+// (Its mode, or its way in this mode, keeps it. What it does where nothing keeps it is the same as ever.)
+for (const [mode, id, surface, side] of [['ambient', 'clawd', 'floor', 'left'], ['ambient', 'clawd', 'window', 'top'], ['relaxed', 'bee', 'floor', 'right'], ['relaxed', 'bee', 'window', 'bottom']])
+  test(`asked to make room, ${id} goes with a puff from the ${surface} over the ${side} in ${mode}, and comes in on the other screen`, async () => {
+    await screen(mode, async (w, me, c, cast) => {
+      w.place(id, surface, 700);
+      assert.equal(await c.leave(id, side), null);
+      assert.ok(cast.includes(me));
+      const { x, y } = me, drawn = fx.count();
+      assert.deepEqual(await c.leave(id, side, { quiet: true }), { x, y });
+      assert.ok(!cast.includes(me) && !w.runtime.getOptions().companions.includes(id));
+      assert.ok(fx.count() > drawn, 'without a puff');
+      const comes = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' }[side];
+      assert.ok(c.enter(id, { side: comes }));
+      await w.until(() => me.idle, 20000);
+      settled(me, cast);
+    }, id);
+  });
+
+test('asked to make room, one whose mode and way let it go goes over the edge as ever', async () => {
+  await screen('lively', async (w, me, c, cast) => {
+    const left = c.leave('clawd', 'left', { quiet: true });
+    assert.equal(doing(me).kind, 'crossing');
+    await w.until(() => !cast.includes(me), 30000);
+    assert.ok((await left).x < 0);
+  });
+});
+
+test('asked to make room, one that has nowhere to stay goes as it is, out of sight', async () => {
+  await screen('wild', async (w, me, c, cast) => {
+    goesAway(me);
+    const drawn = fx.count();
+    assert.ok(await c.leave('clawd', 'left', { quiet: true }));
+    assert.ok(!cast.includes(me));
+    assert.equal(fx.count(), drawn);
+  }, 'clawd', 'ambient');
+});
+
+// Each of these is busy with something, whoever asks and whatever for.
+const BUSY = {
+  'asleep': me => { me.sleeping = true; return () => { me.sleeping = false; }; },
+  'in the hand': (me, c, w) => w.pickUp('clawd'),
+  'being written to': (me, c) => { c.setBusy('clawd', true); return () => c.setBusy('clawd', false); },
+  'evil': me => { me.evil = {}; return () => { me.evil = null; }; },
+  'in the middle of something': (me, c) => { let on = true; c.run(me, async g => { while (on) await wait(16, g); }); return () => { on = false; }; },
+};
+for (const [what, begins] of Object.entries(BUSY)) test(`one that is ${what} stays, also when it is asked to make room`, async () => {
+  await screen('ambient', async (w, me, c, cast) => {
+    const over = begins(me, c, w);
+    const before = snapshot(me);
+    assert.equal(await c.leave('clawd', 'left', { quiet: true }), null);
+    assert.deepEqual(snapshot(me), before);
+    assert.ok(cast.includes(me));
+    over();
+    await w.until(() => me.idle && !me.held, 20000);
+    assert.ok(await c.leave('clawd', 'left', { quiet: true }), 'and then it goes');
+  });
+});
+
+test('while somebody else has the turn, one asked to make room waits for that', async () => {
+  const w = await live(['bee', 'clawd'], { start: start += 100000, seed: 'screens', options: { mode: 'lively' } });
+  try {
+    const { commands: c, inspect: { cast } } = w.runtime, [me, other] = ['bee', 'clawd'].map(w.me);
+    await w.until(() => me.idle && other.idle);
+    w.place('bee', 'floor', 700);
+    let on = true;
+    c.run(other, g => during(g, { id: 'game', turn: true, size: 'big', asked: false }, async () => { while (on) await wait(16, g); }));
+    await w.frame();
+    assert.equal(await c.leave('bee', 'right', { quiet: true }), null);
+    assert.ok(cast.includes(me));
+    on = false;
+    await w.until(() => other.idle);
+    const left = c.leave('bee', 'right', { quiet: true });
+    await w.until(() => !cast.includes(me), 30000);
+    assert.ok(await left);
+  } finally { await w.close(); assert.deepEqual(w.errors.map(String), []); }
+});
+
+test('between two steps of a far trip in Ambient nobody makes room, and the trip goes on', async () => {
+  const STAIRS = [{ id: 'low', kind: 'edge', x1: 300, x2: 800, y: 700 }, { id: 'middle', kind: 'edge', x1: 620, x2: 1100, y: 520 }, { id: 'high', kind: 'edge', x1: 1000, x2: 1500, y: 350 }];
+  const w = await live(['bit'], { start: start += 100000, seed: 'steps', size: 3, surfaces: STAIRS, options: { mode: 'ambient' } });
+  try {
+    const { commands: c, inspect: { cast } } = w.runtime, me = w.me('bit');
+    await w.until(() => me.anchor && !me.moving);
+    w.place('bit', 'floor', 120);
+    const high = discoverLedges().find(l => l.id === 'high');
+    let over = false;
+    c.run(me, async g => { try { await setOut(g, { ledge: high, dx: 300, rest: 'stand' }); } finally { over = true; } });
+    await w.until(() => over && me.idle);
+    assert.ok(onItsWay(me), 'it rests on its way');
+    assert.equal(await c.leave('bit', 'left', { quiet: true }), null);
+    assert.ok(cast.includes(me) && onItsWay(me), 'being asked doesn’t end it');
+    w.pass(6 * 60000);                                         // (a trip that takes this long is given up)
+    await w.frame();
+    assert.ok(!onItsWay(me));
+    assert.ok(await c.leave('bit', 'left', { quiet: true }));
+  } finally { await w.close(); assert.deepEqual(w.errors.map(String), []); }
 });
 
 test('the approach uses its admitted way even after standing up', async () => {

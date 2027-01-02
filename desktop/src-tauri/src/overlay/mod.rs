@@ -60,10 +60,11 @@ use serde_json::{json, Value};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-use crate::cast::{Cast, Failure, Rng, ShowPlace, Side, WANDER_EVERY};
+use crate::cast::{Answer, Cast, Failure, Rng, ShowPlace, Side, WANDER_EVERY};
 use crate::geometry::Rect;
 use crate::made;
 use crate::modes::{Changed, Modes, Told};
+use crate::settings::SavedModes;
 use crate::system::{AppParts, AppsControl, AppsPace, Monitor, Power, Program, SessionEvent, Snapshot, SpotRules, World};
 use crate::Parts;
 
@@ -90,10 +91,6 @@ pub const OVER_FULL_SCREEN: &str = "desktop.overFullScreen";
 pub(crate) const HINTED: &str = "desktop.hinted";
 /// A primary page has drawn the notice about flashing light (`panel::FLASHING_NOTICE`).
 pub(crate) const FLASHING_TOLD: &str = "desktop.flashingTold";
-/// The settings of the weather that say whether there are snowballs to throw (runtime/weather.js).
-const WEATHER: &str = "weather";
-const WEATHER_CALM: &str = "weather.calm";
-const WEATHER_BALLS: &str = "weather.balls";
 /// The size of everybody on screen, and the app's own until one is chosen (desktop/app/store.js).
 const SIZE: &str = "desktop.size";
 const APP_SIZE: f64 = 3.0;
@@ -200,7 +197,8 @@ pub enum Halves {
 /// - `COMPANIONS_DEBUG_FPS`: another frame-rate cap than the page's 60 (for measurements).
 /// - `COMPANIONS_DEBUG_SPLIT`: `1` shows every monitor as two overlays (left and right half), or a
 ///   file path: split while that file exists (`left` or `right` in it: only that half).
-/// - `COMPANIONS_DEBUG_WANDER`: seconds between wanders to another monitor (default 15 minutes).
+/// - `COMPANIONS_DEBUG_WANDER`: seconds between wanders to another monitor (default 15 minutes). The other waits there keep their
+///   proportion to it.
 /// - `COMPANIONS_DEBUG_POWER`: pretend `battery`, `saver`, `mains` or `display-off`, or a file
 ///   path: its text (one of those words) is read every second, so a test can switch; without the
 ///   file (or with other text) the real state counts.
@@ -523,6 +521,8 @@ pub enum HostEvent {
     /// pointer since the last one (a key or a click somewhere), which wakes sleepers. `worked`: time since the
     /// person last worked anywhere (`work::Work`).
     Idle { ms: u64, active: bool, worked: u64 },
+    /// Whether somebody is on any monitor (`inhabited`): then it snows on this one, too.
+    Inhabited { inhabited: bool },
     /// Whether nobody else could be watching the screen now, for a page that asks (`cover.rs`): null when that can't be told. As it was
     /// at that time (the computer's, in milliseconds since 1970): it can take a while until a page comes to read it.
     Alone { alone: Option<bool>, at: u64 },
@@ -537,12 +537,12 @@ pub enum HostEvent {
     /// This grab is over without a release (`press.rs`).
     Cancel { grab: u64 },
     /// Wander off over that side of the screen, if free to go (answer with `wandered` and the same
-    /// `stay`: `cast::Member::stay`).
-    Wander { id: String, side: Side, stay: u64 },
+    /// `question`: `cast::Leaving::question`). `room`: to make room, where its mode or its way doesn't keep it.
+    Wander { id: String, side: Side, question: u64, room: bool },
     /// Comes in over that side, `at` 0..1 along it (for the top and bottom).
     Arrive { id: String, side: Side, at: f64 },
     /// Appears the runtime's usual way: turned on in the settings, tried again after an error, or its
-    /// monitor went away.
+    /// monitor went away (or can't show anybody: `Overlay::given_up`).
     Appear { id: String },
     /// Dragged in from another monitor: held under the cursor. The grab keeps its number, and `turn` counts
     /// the monitors it went to.
@@ -555,6 +555,8 @@ pub enum HostEvent {
     Stored { key: String, value: String },
     /// The screen is in another mode, or it was chosen or stays now (`modes.rs`).
     Mode(Changed),
+    /// What is saved for the modes changed (`modes::change_modes`): all of it.
+    Modes(SavedModes),
     /// There is a new made companion, or one has another design now (`made.rs`): `text` is
     /// `{ "format", "version", "design" }`, `rev` the number of the change. It comes before the companion
     /// is told to appear.
@@ -597,8 +599,12 @@ pub struct OverlayConfig {
     world: Option<World>,
     /// Who is on this monitor.
     companions: Vec<String>,
+    /// `inhabited` (changes come as `Inhabited`).
+    inhabited: bool,
     /// Every setting (the page's store starts from these; changes come as `Stored`).
     store: BTreeMap<String, String>,
+    /// What is saved for the modes, which isn't in `store` (changes come as `Modes`).
+    saved_modes: SavedModes,
     /// The mode the screen is in (changes come as `Mode`).
     mode: Told,
     /// Every made companion's design (changes come as `MadeSaved` and `MadeRemoved`).
@@ -681,6 +687,11 @@ struct Overlay {
     area: Rect,
     native: Option<platform::Native>,
     opening: desktop::Opening,
+    /// Its window didn't open in all tries, or its page ended too often: nothing is tried by itself any more, and its companions
+    /// are on the other monitors, if there are any (`transfer::rehome`).
+    given_up: bool,
+    /// What its page heard last of `inhabited`.
+    inhabited: bool,
     /// Its webview was asked to use little memory (paused, hidden or nobody on it).
     memory_low: bool,
     events: Option<Channel<HostEvent>>,
@@ -727,6 +738,8 @@ impl Overlay {
             area,
             native: None,
             opening: desktop::Opening::default(),
+            given_up: false,
+            inhabited: false,
             memory_low: false,
             events: None,
             drew: false,
@@ -937,29 +950,10 @@ struct PowerState {
 /// tell that afterwards (Windows), somebody has to look all the time (`Shared::tick`).
 #[derive(Debug, Default)]
 struct Snowballs {
-    /// It never snows of itself (`weather`), and yet it does in Ambient (`weather.calm`).
-    never: bool,
-    calm: bool,
-    /// Without any snowballs (`weather.balls`).
-    off: bool,
+    /// There can be some (`snow::can_be`).
+    possible: bool,
     /// Somebody looks.
     watched: bool,
-}
-
-impl Snowballs {
-    fn set(&mut self, key: &str, value: Option<&str>) {
-        match key {
-            WEATHER => self.never = value == Some("off"),
-            WEATHER_CALM => self.calm = value == Some("snow"),
-            WEATHER_BALLS => self.off = value == Some("false"),
-            _ => {}
-        }
-    }
-
-    /// Whether there can be any, whatever mode the screen is in: the modes bring snow of their own where nobody chose.
-    fn possible(&self) -> bool {
-        (!self.never || self.calm) && !self.off
-    }
 }
 
 /// The sizes a person chose, as the pages save them (desktop/app/store.js, `companion.<id>` in runtime/index.js): the one for
@@ -1058,6 +1052,14 @@ impl State {
             .map(|o| o.label.as_str()).collect();
         able.iter().find(|&&label| self.notice_at.as_deref() == Some(label)).or(able.first()).copied()
     }
+}
+
+/// Whether somebody is to be seen on any of several monitors: then it snows on all of them, also on those with nobody. Who stopped with an
+/// error isn't, nor who is on a monitor that is hidden or paused, and a visitor (Show me) doesn't count. With one monitor its page knows
+/// by itself who is there.
+fn inhabited(cast: &Cast, overlays: &[Overlay]) -> bool {
+    overlays.len() > 1
+        && cast.members.iter().any(|m| m.failed.is_none() && overlays.iter().any(|o| !o.paused && o.monitor.id == m.monitor))
 }
 
 pub struct Overlays {
@@ -1206,7 +1208,6 @@ impl Overlays {
     pub fn stored(&self, from: &str, key: &str, value: &str) {
         {
             let mut st = self.shared.lock();
-            st.snowballs.set(key, Some(value));
             st.sizes.set(key, value);
             for o in st.overlays.iter().filter(|o| o.label != from) {
                 o.send(HostEvent::Stored { key: key.to_string(), value: value.to_string() });
@@ -1215,6 +1216,12 @@ impl Overlays {
         if key == OVER_FULL_SCREEN {
             self.set_over_full_screen(over_full_screen(Some(value)));
         }
+    }
+
+    /// Whether there can be snowballs to throw from now on. `can_be` reads what is saved (`snow::follow`).
+    pub fn snow_can_be(&self, can_be: impl FnOnce() -> bool) {
+        let mut st = self.shared.lock();
+        st.snowballs.possible = can_be();
     }
 
     pub fn modes(&self) -> &Modes {
@@ -1226,6 +1233,13 @@ impl Overlays {
     pub fn mode_changed(&self, changed: Changed) {
         for o in &self.shared.lock().overlays {
             o.send(HostEvent::Mode(changed));
+        }
+    }
+
+    /// The same for what is saved for the modes.
+    pub fn modes_saved(&self, saved: &SavedModes) {
+        for o in &self.shared.lock().overlays {
+            o.send(HostEvent::Modes(saved.clone()));
         }
     }
 
@@ -1287,8 +1301,8 @@ impl Overlays {
         desktop::show(shows);
     }
 
-    /// Turned on or off in the settings. On: it appears on the first ready monitor the runtime's usual
-    /// way (an overlay that isn't up yet gets it when its page starts). Off: it goes with a puff
+    /// Turned on or off in the settings. On: it appears the runtime's usual way on the monitor where there is the
+    /// most room for one more (an overlay that isn't up yet gets it when its page starts). Off: it goes with a puff
     /// from whichever monitor it is on, even on its way to another. On for one that is in the cast but
     /// stopped with an error: it appears again where it was. Save the whole choice under the lock
     /// and return only the live list for Settings.
@@ -1309,7 +1323,7 @@ impl Overlays {
     }
 
     /// Show me from the settings window: `id` does `key` now on the overlay that has it (or its
-    /// partner `with`), else on the primary, where it visits (`Cast::show_place`); a partner on
+    /// partner `with`), else on the first one that isn't paused, where it visits (`Cast::show_place`); a partner on
     /// screen on another monitor comes over first (a puff there, a puff here: who is on screen
     /// stays the same, only where). The receiver gets the page's answer once it's over, at once
     /// when that overlay is paused. Err when it isn't ready or the partner is busy moving. A
@@ -1317,8 +1331,8 @@ impl Overlays {
     pub fn show_me(&self, id: &str, key: &str, with: Option<&str>, what: Option<&str>) -> Result<mpsc::Receiver<Shown>, String> {
         let mut st = self.shared.lock();
         let State { cast, overlays, monitors, hand, shows, show_tickets, .. } = &mut *st;
-        let primary = monitors.first().map(|m| m.id.clone()).unwrap_or_default();
-        let place = cast.show_place(id, with, &primary);
+        let visits = transfer::taking_part(overlays).first().copied().or(monitors.first()).map(|m| m.id.clone()).unwrap_or_default();
+        let place = cast.show_place(id, with, &visits);
         let dragged = hand.grab.as_ref().and_then(|g| g.companion.as_deref());
         let (answer, receiver) = mpsc::channel();
         let Some(o) = stage(cast, overlays, dragged, &place, with)? else {
@@ -1444,12 +1458,24 @@ impl Overlays {
             return;
         }
         if renderer {
-            self.reloads().ended(label, Instant::now());
+            self.loads_later(label);
         } else {
             // Losing WebView2 itself requires restarting the app.
             self.window_closed(label);
         }
         self.shared.log(json!({ "kind": "page", "window": label, "ended": true, "renderer": renderer }));
+    }
+
+    /// A page is gone, or couldn't be loaded anew: that is tried again in a while, as long as it wasn't too often already.
+    fn loads_later(&self, label: &str) {
+        let gave_up = {
+            let mut pages = self.reloads();
+            pages.ended(label, Instant::now());
+            pages.gave_up(label)
+        };
+        if let Some(o) = self.shared.lock().overlays.iter_mut().find(|o| o.label == label) {
+            o.given_up = gave_up;
+        }
     }
 
     pub fn retry_pages(&self) {
@@ -1478,7 +1504,7 @@ impl Overlays {
                     continue;
                 }
                 if window.reload().is_err() {
-                    host.reloads().ended(&label, Instant::now());
+                    host.loads_later(&label);
                 }
             }
             let stopped = host.reloads().stopped();
@@ -1594,7 +1620,14 @@ impl Overlays {
             for o in st.overlays.iter().filter(|o| !o.paused && o.ready()) {
                 o.send(HostEvent::Idle { ms, active, worked });
             }
-            transfer::wander(&self.shared, &mut st);
+            if st.overlays.iter().any(|o| o.given_up) {
+                let moved = transfer::rehome(&mut st, now);
+                if !moved.is_empty() {
+                    self.shared.log(json!({ "kind": "transfer", "how": "given_up", "moved": moved }));
+                }
+            }
+            transfer::wander(&self.shared, &mut st, now);
+            self.shared.sync_inhabited(&mut st);
             self.shared.sync_apps(&st);
             self.shared.sync_notice(&mut st);
             let memory = self.shared.sync_memory(&mut st);
@@ -1687,6 +1720,15 @@ impl Shared {
         changes
     }
 
+    /// Tells every page whether somebody is on any monitor, when that has changed.
+    fn sync_inhabited(&self, st: &mut State) {
+        let inhabited = inhabited(&st.cast, &st.overlays);
+        for o in st.overlays.iter_mut().filter(|o| o.events.is_some() && o.inhabited != inhabited) {
+            o.inhabited = inhabited;
+            o.send(HostEvent::Inhabited { inhabited });
+        }
+    }
+
     /// The notice about flashing light goes where somebody can say it: whoever should have said it may have gone to another
     /// monitor, or never was on the primary.
     fn sync_notice(&self, st: &mut State) {
@@ -1753,6 +1795,7 @@ impl Shared {
                 o.paused = paused;
                 if paused {
                     o.lease.pause();
+                    st.cast.calls_off(&o.monitor.id);
                     pausing.push(o.label.clone());
                 }
                 o.delivery.resume = !paused;
@@ -1774,6 +1817,7 @@ impl Shared {
         for label in pausing {
             press::leaves(self, st, &label, "paused");
         }
+        self.sync_inhabited(st);
         self.sync_apps(st);
         shows
     }
@@ -1947,10 +1991,9 @@ fn start_tracker(shared: Arc<Shared>) {
 
 // ---------- commands (the overlay page calls these) ----------
 
-/// Prefer the primary, then another ready page. If none answers, wait on the primary.
+/// On the monitor where there is the most room for one more (`transfer::places`).
 fn appear(shared: &Shared, st: &mut State, id: &str) -> bool {
-    let monitor = st.overlays.iter().find(|o| o.ready()).map(|o| &o.monitor).or_else(|| st.monitors.first())
-        .map(|m| m.id.clone()).unwrap_or_default();
+    let monitor = st.cast.fairest(&transfer::places(&st.overlays, st.over_full_screen)).unwrap_or_default();
     if !st.cast.add(id, &monitor, Instant::now(), &mut st.rng) {
         return false;
     }
@@ -2000,6 +2043,7 @@ fn page_gone(shared: &Shared, st: &mut State, label: &str, why: &str) -> bool {
     // Show me's it was playing are over (they answer false: their senders go).
     st.shows.retain(|_, (playing, _)| playing != label);
     for o in st.overlays.iter_mut().filter(|o| o.label == label) {
+        st.cast.calls_off(&o.monitor.id); // (whoever it was asked to send away is still here)
         if o.events.take().is_some() {
             shared.log(json!({ "kind": "page_gone", "overlay": label, "why": why }));
         }
@@ -2016,7 +2060,7 @@ fn page_gone(shared: &Shared, st: &mut State, label: &str, why: &str) -> bool {
 /// Windows: the last input anywhere, `idle` ago, while there can be snowballs and somebody is on screen with them. After a time
 /// nobody looked, the person counts as having worked just now.
 fn watch_input(st: &mut State, now: Instant, idle: impl FnOnce() -> Duration) {
-    let watch = st.snowballs.possible() && st.overlays.iter().any(|o| !o.paused && o.events.is_some() && !st.cast.on(&o.monitor.id).is_empty());
+    let watch = st.snowballs.possible && st.overlays.iter().any(|o| !o.paused && o.events.is_some() && !st.cast.on(&o.monitor.id).is_empty());
     let watched = std::mem::replace(&mut st.snowballs.watched, watch);
     if !watch {
         return;
@@ -2089,11 +2133,13 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
     let events = events(page)?;
     page_gone(shared, &mut st, label, "attached anew");
     let snapshot = st.snapshot.clone();
+    let inhabited = inhabited(&st.cast, &st.overlays);
     let State { overlays: list, cast, hint, offer, power, pages, .. } = &mut *st;
     let o = &mut list[i];
-    // A (re)loaded page starts over: its first regions and their numbering are new, and anyone
-    // it was asked to send away is still here.
+    o.inhabited = inhabited;
+    // A (re)loaded page starts over: its first regions and their numbering are new.
     *pages = page;
+    o.given_up = false;
     o.lease.begin(page);
     parts.overlays.page_attached(label, page);
     o.events = Some(events);
@@ -2103,13 +2149,13 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
     o.world = snapshot.as_deref().and_then(|s| desktop::world_for(o, s));
     let companions = cast.on(&o.monitor.id);
     for m in cast.members.iter_mut().filter(|m| m.monitor == o.monitor.id) {
-        m.leaving = None;
         m.failed = None; // the page tries it anew, and says so if it stops again
     }
     let s = o.unit();
     let made = parts.made.shown();
     // A secondary can become primary without loading a new page.
     let validate = shared.config.companions.is_none();
+    let (store, saved_modes) = parts.settings.for_page();
     if validate {
         o.made_revs = made.files.iter().map(|file| (file.id.clone(), file.rev)).collect();
     }
@@ -2126,7 +2172,9 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
         halves_canvas: HALVES_CANVAS,
         world: o.world.clone(),
         companions,
-        store: parts.settings.values(),
+        inhabited,
+        store,
+        saved_modes,
         mode: parts.overlays.modes().now(parts.settings),
         made,
         report_made: o.monitor.primary && validate,
@@ -2381,7 +2429,7 @@ fn page_grabs(shared: &Shared, label: &str, said: press::Said, now: Instant) -> 
     Ok(shared.reevaluate(&mut st))
 }
 
-/// The answer to `wander`, with its `stay`: `gone` when it went off over `side` (at `x`, page pixels,
+/// The answer to `wander`, with its `question`: `gone` when it went off over `side` (at `x`, page pixels,
 /// along the top or bottom), else it stayed (it was busy, or something interrupted it on the way).
 #[tauri::command]
 pub async fn wandered(
@@ -2391,12 +2439,12 @@ pub async fn wandered(
     side: Side,
     gone: bool,
     x: f64,
-    stay: u64,
+    question: u64,
 ) -> Result<(), String> {
     let shared = &overlays.shared;
     let mut st = shared.lock();
     let i = overlay_index(&st, window.label())?;
-    transfer::wandered(shared, &mut st, i, &id, transfer::Wandered { side, gone, x, stay });
+    transfer::wandered(shared, &mut st, i, &id, Answer { question, side, gone }, x);
     shared.sync_apps(&st);
     Ok(())
 }
@@ -2463,7 +2511,7 @@ fn stage<'a>(
             return Err(format!("{w} is on its way to another monitor"));
         }
         if let Some(m) = cast.get_mut(w) {
-            m.moves_to(place.monitor.clone());
+            m.moves_to(place.monitor.clone(), Instant::now());
         }
         if let Some(left) = overlays.iter().find(|o| &o.monitor.id == from) {
             left.send(HostEvent::Vanish { id: w.to_string() });
@@ -2525,7 +2573,7 @@ pub async fn debug_log(window: WebviewWindow, overlays: tauri::State<'_, Overlay
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modes::{Mode, Wish};
+    use crate::modes::{Ask, Mode, News, Wish};
 
     #[test]
     fn places_are_measured_for_the_smallest_on_screen() {
@@ -2733,6 +2781,7 @@ mod tests {
                 });
             }
             assert_eq!(tried, [(0, 0), (0, 1), (1, 2), (3, 3), (7, 4)].map(|(s, n)| (s, format!("overlay-{n}"))));
+            assert_eq!([0, 1].map(|i| shared.lock().overlays[i].given_up), [true, false]);
         });
     }
 
@@ -2877,7 +2926,7 @@ mod tests {
             let mode = |config: &OverlayConfig| serde_json::to_value(config).unwrap()["mode"].clone();
             let (first, heard) = attached(parts, "overlay-0");
             assert_eq!(mode(&first), json!({ "mode": "lively", "until": null, "back": null, "chosen": false, "rev": 0 }));
-            let change = |wish| parts.overlays.modes().change(parts.settings, wish, crate::modes::clock(), |changed| parts.overlays.mode_changed(changed)).unwrap();
+            let change = |wish| parts.overlays.modes().change(parts.settings, wish, crate::modes::clock, |changed| parts.overlays.mode_changed(changed)).unwrap();
             change(Wish::Mode(Mode::Ambient));
             let (second, heard_there) = attached(parts, "overlay-1");
             assert_eq!(mode(&second), json!({ "mode": "ambient", "until": null, "back": null, "chosen": true, "rev": 1 }));
@@ -2897,7 +2946,7 @@ mod tests {
             for round in 0..200 {
                 let wanted = [Mode::Ambient, Mode::Relaxed][round % 2];
                 let (config, heard) = std::thread::scope(|scope| {
-                    scope.spawn(|| overlays.modes().change(settings, Wish::Mode(wanted), crate::modes::clock(), |changed| overlays.mode_changed(changed)).unwrap());
+                    scope.spawn(|| overlays.modes().change(settings, Wish::Mode(wanted), crate::modes::clock, |changed| overlays.mode_changed(changed)).unwrap());
                     attached(parts, "overlay-0")
                 });
                 // (As the page does it: only what is newer than what it has.)
@@ -2908,6 +2957,58 @@ mod tests {
                     }
                 }
                 assert_eq!(has["mode"], json!(wanted), "{round}");
+            }
+        });
+    }
+
+    /// Everything that page has about the modes: what it started with, or the newest of what it heard since.
+    fn saved_modes(config: &OverlayConfig, heard: &Mutex<Vec<Value>>) -> Value {
+        let mut has = serde_json::to_value(config).unwrap()["savedModes"].clone();
+        for told in only(heard, &["modes"]) {
+            if told["rev"].as_u64() > has["rev"].as_u64() {
+                has = json!({ "is": told["is"], "rev": told["rev"] });
+            }
+        }
+        has
+    }
+
+    /// Saves `n` for the modes and tells the overlays, as `modes::change_modes` does.
+    fn save_modes(parts: &Parts<'_>, n: usize) {
+        let (was, now) = (parts.settings.get("modes.all"), Some(n.to_string()));
+        let ask = Ask { was: [("modes.all".to_string(), was)].into(), now: [("modes.all".to_string(), now)].into(), ..Ask::default() };
+        let answer = parts.overlays.modes().save(parts.settings, &ask, crate::modes::clock, true, |news| {
+            let News::Saved(saved) = news else { panic!("{news:?}") };
+            parts.overlays.modes_saved(saved);
+        });
+        assert!(answer.unwrap().ok);
+    }
+
+    #[test]
+    fn every_page_starts_with_what_is_saved_for_the_modes_and_hears_of_every_change() {
+        with_two_overlays("modes", |parts| {
+            parts.settings.set("activity", "calm").unwrap();
+            let (first, heard) = attached(parts, "overlay-0");
+            assert_eq!(serde_json::to_value(&first).unwrap()["savedModes"], json!({ "is": {}, "rev": 0 }));
+            save_modes(parts, 1);
+            let (second, heard_there) = attached(parts, "overlay-1");
+            assert_eq!(serde_json::to_value(&second).unwrap()["savedModes"], json!({ "is": { "modes.all": "1" }, "rev": 1 }));
+            assert_eq!(serde_json::to_value(&second).unwrap()["store"], json!({ "activity": "calm" }), "they are not among the others");
+            save_modes(parts, 2);
+            let all = json!({ "type": "modes", "is": { "modes.all": "2" }, "rev": 2 });
+            assert_eq!(only(&heard, &["modes"]), [json!({ "type": "modes", "is": { "modes.all": "1" }, "rev": 1 }), all.clone()]);
+            assert_eq!(only(&heard_there, &["modes"]), [all]);
+        });
+    }
+
+    #[test]
+    fn a_page_that_attaches_while_the_modes_are_saved_ends_with_the_last_change() {
+        with_two_overlays("modes-race", |parts| {
+            for round in 0..40 {
+                let (config, heard) = std::thread::scope(|scope| {
+                    scope.spawn(|| save_modes(parts, round));
+                    attached(parts, "overlay-0")
+                });
+                assert_eq!(saved_modes(&config, &heard), json!({ "is": { "modes.all": round.to_string() }, "rev": round + 1 }));
             }
         });
     }
@@ -3163,7 +3264,7 @@ mod tests {
         let mut st = parts.overlays.shared.lock();
         let State { cast, rng, .. } = &mut *st;
         if !cast.add(id, monitor, Instant::now(), rng) {
-            cast.get_mut(id).unwrap().moves_to(monitor.into());
+            cast.get_mut(id).unwrap().moves_to(monitor.into(), Instant::now());
         }
     }
 
@@ -3502,46 +3603,254 @@ mod tests {
         });
     }
 
+    /// The monitors are looked at for the first time; from when on somebody can be asked to go to another one.
+    fn settled(shared: &Shared) -> Instant {
+        let now = Instant::now();
+        transfer::wander(shared, &mut shared.lock(), now);
+        now + Duration::from_secs(20)
+    }
+
+    /// Its time to go to another monitor comes at `now`. The number of the question, if it is asked.
+    fn asks(shared: &Shared, id: &str, now: Instant) -> Option<u64> {
+        let mut st = shared.lock();
+        st.cast.get_mut(id).unwrap().next_wander = now;
+        transfer::wander(shared, &mut st, now);
+        st.cast.get(id).unwrap().leaving.as_ref().map(|asked| asked.question)
+    }
+
+    /// The page of the first overlay says that it is gone over the right side.
+    fn gone(shared: &Shared, id: &str, question: u64) {
+        let answer = Answer { question, side: Side::Right, gone: true };
+        transfer::wandered(shared, &mut shared.lock(), 0, id, answer, 1920.0);
+    }
+
+    fn monitor_of(shared: &Shared, id: &str) -> Option<String> {
+        shared.lock().cast.get(id).map(|m| m.monitor.clone())
+    }
+
     #[test]
-    fn an_answer_about_an_earlier_stay_on_screen_moves_nobody() {
+    fn an_answer_about_an_earlier_question_moves_nobody() {
         with_two_overlays("stays", |parts| {
-            let overlays = parts.overlays;
+            let shared = &parts.overlays.shared;
             let (_, first) = attached(parts, "overlay-0");
             let (_, second) = attached(parts, "overlay-1");
             save(parts, &whole(BLUE, ""));
             crate::panel::put_on_screen(parts, MADE, true, None).unwrap();
-            // It is asked to wander to the other monitor: the number that came with it.
-            let asked = || {
-                let mut st = overlays.shared.lock();
-                st.cast.get_mut(MADE).unwrap().next_wander = Instant::now();
-                transfer::wander(&overlays.shared, &mut st);
-                assert!(st.cast.get(MADE).unwrap().leaving.is_some());
-                only(&first, &["wander"]).last().unwrap()["stay"].as_u64().unwrap()
+            let start = settled(shared);
+            let asked = |minute: u64| asks(shared, MADE, start + Duration::from_secs(60 * minute)).unwrap();
+            let answer = |question: u64| {
+                gone(shared, MADE, question);
+                monitor_of(shared, MADE)
             };
-            let answer = |stay: u64| {
-                let gone = transfer::Wandered { side: Side::Right, gone: true, x: 1920.0, stay };
-                transfer::wandered(&overlays.shared, &mut overlays.shared.lock(), 0, MADE, gone);
-                overlays.shared.lock().cast.get(MADE).map(|m| m.monitor.clone())
-            };
-            let old = asked();
+            // The page hears the number of the question.
+            let old = asked(0);
+            assert_eq!(only(&first, &["wander"]), [json!({ "type": "wander", "id": MADE, "side": "right", "question": old, "room": false })]);
             remove(parts);
             assert_eq!(answer(old), None);
             // Back before the answer came: it is where it appeared, and only there.
-            let old = {
-                bring_back(parts);
-                let old = asked();
-                remove(parts);
-                bring_back(parts);
-                old
-            };
-            let new = asked();
+            bring_back(parts);
+            let old = asked(1);
+            remove(parts);
+            bring_back(parts);
+            let new = asked(2);
             assert_ne!(old, new);
             assert_eq!(answer(old).as_deref(), Some("display:0"));
-            assert!(overlays.shared.lock().cast.get(MADE).unwrap().leaving.is_some(), "it is still asked");
+            assert!(shared.lock().cast.get(MADE).unwrap().leaving.is_some(), "it is still asked");
             assert!(only(&second, &["arrive"]).is_empty());
+            assert_eq!(only(&first, &["arrive"]), [json!({ "type": "arrive", "id": MADE, "side": "right", "at": 0.5 })]);
             assert_eq!(answer(new).as_deref(), Some("display:1"));
             assert_eq!(answer(new).as_deref(), Some("display:1"), "and an answer counts once");
-            assert_eq!(only(&second, &["arrive"]).len(), 1);
+            assert_eq!(only(&second, &["arrive"]), [json!({ "type": "arrive", "id": MADE, "side": "left", "at": 0.5 })]);
+            assert_eq!(only(&first, &["arrive"]).len(), 1);
+        });
+    }
+
+    #[test]
+    fn a_pause_or_a_new_page_ends_the_question_and_nobody_gets_lost() {
+        at_a_desk("called-off", |d| {
+            let start = settled(d.shared);
+            let leaving = || d.shared.lock().cast.get("bit").unwrap().leaving.is_some();
+            let question = asks(d.shared, "bit", start).unwrap();
+            d.pause(|st| st.pause.locked = true);
+            assert!(!leaving());
+            transfer::wander(d.shared, &mut d.shared.lock(), start + Duration::from_secs(1));
+            d.pause(|st| st.pause.locked = false);
+            // It goes on to the edge once its page runs again. It comes back in there, since nobody waits for it over there.
+            gone(d.shared, "bit", question);
+            assert_eq!(monitor_of(d.shared, "bit").as_deref(), Some("display:0"));
+            assert_eq!(only(&d.heard[0], &["arrive"]), [json!({ "type": "arrive", "id": "bit", "side": "right", "at": 0.5 })]);
+            assert!(only(&d.heard[1], &["arrive"]).is_empty());
+            // Nobody sets off right after a pause.
+            let later = start + Duration::from_secs(60);
+            assert!(asks(d.shared, "bit", later).is_none());
+            assert!(asks(d.shared, "bit", later + Duration::from_secs(19)).is_none());
+            assert!(asks(d.shared, "bit", later + Duration::from_secs(20)).is_some());
+            attached(d.parts, "overlay-0");
+            assert!(!leaving(), "the new page knows nothing of it");
+        });
+    }
+
+    #[test]
+    fn with_one_monitor_nobody_is_asked_and_nothing_is_drawn_for_it() {
+        at_a_desk("one-monitor", |d| {
+            {
+                let mut st = d.shared.lock();
+                st.overlays.pop();
+                st.monitors.pop();
+            }
+            let start = settled(d.shared);
+            for minute in 0..60 {
+                let now = start + Duration::from_secs(60 * minute);
+                assert!(asks(d.shared, "bit", now).is_none());
+                assert_eq!(d.shared.lock().cast.get("bit").unwrap().next_wander, now);
+            }
+            assert!(only(&d.heard[0], &["wander"]).is_empty());
+        });
+    }
+
+    #[test]
+    fn every_page_hears_whether_somebody_is_on_any_monitor() {
+        with_two_overlays("inhabited", |parts| {
+            let shared = &parts.overlays.shared;
+            let (first, here) = attached(parts, "overlay-0");
+            let (_, there) = attached(parts, "overlay-1");
+            assert!(!first.inhabited);
+            // What both heard until now.
+            let heard = || {
+                shared.sync_inhabited(&mut shared.lock());
+                let [a, b] = [&here, &there].map(|heard| only(heard, &["inhabited"]).iter().map(|e| e["inhabited"] == json!(true)).collect::<Vec<bool>>());
+                assert_eq!(a, b);
+                a
+            };
+            assert!(heard().is_empty());
+            crate::panel::put_on_screen(parts, "bit", true, None).unwrap();
+            assert_eq!(heard(), [true]);
+            assert_eq!(heard(), [true], "and once is enough");
+            // Nobody sees one that stopped, nor one on a monitor that is paused.
+            shared.lock().cast.get_mut("bit").unwrap().failed = Some(Failure { text: "broken".into(), last: false });
+            assert_eq!(heard(), [true, false]);
+            shared.lock().cast.get_mut("bit").unwrap().failed = None;
+            assert_eq!(heard(), [true, false, true]);
+            let on = monitor_of(shared, "bit").unwrap();
+            let pause = |paused: bool| shared.lock().overlays.iter_mut().filter(|o| o.monitor.id == on).for_each(|o| o.paused = paused);
+            pause(true);
+            assert_eq!(heard(), [true, false, true, false]);
+            pause(false);
+            assert_eq!(heard(), [true, false, true, false, true]);
+            // A pause of all of them tells it with it.
+            for (tray, times) in [(true, 6), (false, 7)] {
+                let mut st = shared.lock();
+                st.pause.tray = tray;
+                let _ = shared.sync_pause(&mut st);
+                drop(st);
+                assert_eq!(only(&there, &["inhabited"]).len(), times);
+            }
+            // A page that starts has it from the beginning.
+            assert!(attached(parts, "overlay-1").0.inhabited);
+            // With one monitor it doesn't matter.
+            shared.lock().overlays.pop();
+            assert!(!attached(parts, "overlay-0").0.inhabited);
+        });
+    }
+
+    #[test]
+    fn a_page_hears_that_somebody_is_to_make_room() {
+        at_a_desk("room", |d| {
+            let start = settled(d.shared);
+            {
+                let mut st = d.shared.lock();
+                let State { cast, rng, .. } = &mut *st;
+                assert!(cast.add("clawd", "display:0", start, rng));
+                cast.members.iter_mut().for_each(|m| m.next_wander = start + Duration::from_secs(3600));
+            }
+            // Two on the first monitor and nobody on the other one: that may be for a minute.
+            let asked = |second: u64| {
+                transfer::wander(d.shared, &mut d.shared.lock(), start + Duration::from_secs(second));
+                only(&d.heard[0], &["wander"])
+            };
+            assert!(asked(0).is_empty());
+            assert!(asked(20).is_empty());
+            let asked = asked(120);
+            assert_eq!(asked.len(), 1);
+            assert_eq!([&asked[0]["side"], &asked[0]["room"]], [&json!("right"), &json!(true)]);
+        });
+    }
+
+    #[test]
+    fn nobody_comes_to_a_hidden_monitor_while_there_is_another_one() {
+        with_two_overlays("hidden-main", |parts| {
+            let shared = &parts.overlays.shared;
+            // A video on these, and the overlays don't stay over it.
+            let fills = |which: [bool; 2]| {
+                let mut st = shared.lock();
+                st.over_full_screen = false;
+                for (o, full) in st.overlays.iter_mut().zip(which) {
+                    o.fullscreen = full;
+                }
+                let _ = shared.sync_pause(&mut st);
+            };
+            let comes = || {
+                let mut st = shared.lock();
+                st.cast.remove("bit");
+                assert!(appear(shared, &mut st, "bit"));
+                st.cast.get("bit").unwrap().monitor.clone()
+            };
+            // Everybody at a start, before there is any page.
+            let starts = || {
+                let mut st = shared.lock();
+                let State { cast, rng, .. } = &mut *st;
+                let lists = [["bit", "clawd", "duck"].map(String::from).to_vec()];
+                *cast = Cast::new(&lists, &[], WANDER_EVERY, Instant::now(), rng);
+                assert_eq!(transfer::rehome(&mut st, Instant::now()), ["bit", "clawd", "duck"]);
+                ["display:0", "display:1"].map(|id| st.cast.on(id))
+            };
+            assert_eq!(starts(), [vec!["bit", "duck"], vec!["clawd"]]);
+            fills([true, false]);
+            assert_eq!(starts(), [vec![], vec!["bit", "clawd", "duck"]]);
+            shared.lock().cast.members.clear();
+            let mut pages = Vec::new();
+            for _ in 0..2 {
+                for (which, there) in [([true, false], "display:1"), ([true, true], "display:0"), ([false, true], "display:0"), ([false, false], "display:0")] {
+                    fills(which);
+                    assert_eq!(comes(), there, "{which:?}, {} pages", pages.len());
+                }
+                // Hide everyone hides them wherever they are.
+                shared.lock().pause.tray = true;
+                fills([true, false]);
+                assert_eq!(comes(), "display:1");
+                shared.lock().pause.tray = false;
+                fills([false, false]);
+                pages = vec![attached(parts, "overlay-0"), attached(parts, "overlay-1")];
+            }
+            // A visitor for a Show me neither.
+            fills([true, false]);
+            let _shown = parts.overlays.show_me("clawd", "wave", None, None).unwrap();
+            assert!(only(&pages[0].1, &["showMe"]).is_empty());
+            assert_eq!(only(&pages[1].1, &["showMe"]).len(), 1);
+        });
+    }
+
+    #[test]
+    fn whoever_is_on_a_monitor_that_gave_up_appears_on_another_one() {
+        at_a_desk("gave-up", |d| {
+            let ends = || {
+                d.parts.overlays.page_ended(d.parts.panel, "overlay-0", true);
+                d.parts.overlays.reloads().take_due(Instant::now() + Duration::from_secs(60));
+                transfer::rehome(&mut d.shared.lock(), Instant::now())
+            };
+            for _ in 0..5 {
+                assert!(ends().is_empty(), "it is loaded anew");
+            }
+            assert_eq!(ends(), ["bit"]);
+            assert_eq!(monitor_of(d.shared, "bit").as_deref(), Some("display:1"));
+            assert_eq!(only(&d.heard[1], &["appear"]), [json!({ "type": "appear", "id": "bit" })]);
+            assert!(ends().is_empty(), "once");
+            // With none that is left they stay where they are.
+            d.shared.lock().overlays[1].given_up = true;
+            assert!(ends().is_empty());
+            // Tried again, and it loads.
+            attached(d.parts, "overlay-0");
+            assert!(!d.shared.lock().overlays[0].given_up);
         });
     }
 
@@ -3847,7 +4156,7 @@ mod tests {
             // On its own monitor, on the other one, and beside every monitor.
             for (n, (at, page, x)) in [((500, 300), 0, 500.0), (THERE, 1, 80.0), ((-50, 300), 0, -50.0)].into_iter().enumerate() {
                 let g = d.grab(0, n as u64 + 1);
-                d.shared.lock().cast.get_mut("bit").unwrap().moves_to("display:0".into());
+                d.shared.lock().cast.get_mut("bit").unwrap().moves_to("display:0".into(), Instant::now());
                 d.mouse(ON_IT, 0);
                 d.mouse(ON_IT, LEFT);
                 d.says(0, g, 0, true, Some("bit"));
@@ -3953,8 +4262,7 @@ mod tests {
             assert_eq!(desktop::closing(d.shared, &mut st, &["overlay-1".into()]), [("overlay-1".to_string(), false)]);
             st.overlays.pop();
             st.monitors.pop();
-            let State { cast, monitors, .. } = &mut *st;
-            assert_eq!(cast.rehome(monitors), ["bit"]);
+            assert_eq!(transfer::rehome(&mut st, Instant::now()), ["bit"]);
             drop(st);
             assert_eq!(d.shared.lock().cast.get("bit").unwrap().monitor, "display:0");
             assert!(d.hand().is_none());
@@ -4154,7 +4462,12 @@ mod tests {
                 });
                 asked.get()
             };
-            let set = |key: &str, value: &str| d.parts.overlays.stored("settings", key, value);
+            let follow = || d.parts.overlays.snow_can_be(|| d.parts.settings.look(|saved| crate::snow::can_be(saved, crate::modes::clock(), false)));
+            let set = |key: &str, value: &str| {
+                d.parts.settings.set(key, value).unwrap();
+                follow();
+            };
+            follow();
             assert!(asked(), "nobody chose, and the modes bring snow of their own");
             set("weather", "off");
             assert!(!asked());
@@ -4322,20 +4635,50 @@ mod tests {
     #[test]
     fn wandering_rechecks_the_destination_when_the_departure_finishes() {
         at_a_desk("wander-silent", |d| {
-            let mut st = d.shared.lock();
-            st.cast.get_mut("bit").unwrap().next_wander = Instant::now();
-            transfer::wander(d.shared, &mut st);
-            let member = st.cast.get("bit").unwrap();
-            assert!(member.leaving.is_some());
-            let gone = transfer::Wandered { side: Side::Right, gone: true, x: 1920.0, stay: member.stay };
-            st.overlays[1].answered = Some(Instant::now() - lease::HOLDS);
-            transfer::wandered(d.shared, &mut st, 0, "bit", gone);
-            assert_eq!(st.cast.get("bit").unwrap().monitor, "display:0");
+            let start = settled(d.shared);
+            let question = asks(d.shared, "bit", start).unwrap();
+            d.shared.lock().overlays[1].answered = Some(Instant::now() - lease::HOLDS);
+            gone(d.shared, "bit", question);
+            assert_eq!(monitor_of(d.shared, "bit").as_deref(), Some("display:0"));
             assert!(only(&d.heard[1], &["arrive"]).is_empty());
             assert_eq!(only(&d.heard[0], &["arrive"]).len(), 1);
-            st.cast.get_mut("bit").unwrap().next_wander = Instant::now();
-            transfer::wander(d.shared, &mut st);
-            assert!(st.cast.get("bit").unwrap().leaving.is_none());
+            for after in [60, 120] {
+                assert!(asks(d.shared, "bit", start + Duration::from_secs(after)).is_none());
+            }
+        });
+    }
+
+    #[test]
+    fn who_is_put_somewhere_by_hand_stays_there_for_a_while() {
+        at_a_desk("put", |d| {
+            // Where it is let go of, and how that ends: the app sees the button go up first, its page does, its page lets it go though
+            // the button stays down, or everything is paused.
+            for (n, (at, how, put)) in [
+                (THERE, "the app", true), ((300, 110), "the app", true), ((300, 110), "the page", true), ((130, 120), "the app", false),
+                ((130, 120), "the page", false), (ON_IT, "the page", false), ((300, 110), "not at all", false), (THERE, "a pause", false),
+            ].into_iter().enumerate() {
+                d.shared.lock().cast.get_mut("bit").unwrap().moves_to("display:0".into(), Instant::now());
+                let g = d.grab(0, n as u64 + 1);
+                d.mouse(ON_IT, 0);
+                d.mouse(ON_IT, LEFT);
+                d.says(0, g, 0, true, Some("bit"));
+                d.mouse(at, LEFT);
+                match how {
+                    "the page" => d.says(0, g, 0, false, Some("bit")),
+                    "not at all" => {
+                        d.says(0, g, 0, false, Some("bit"));
+                        std::thread::sleep(Duration::from_millis(150));
+                    }
+                    "a pause" => d.pause(|st| st.pause.locked = true),
+                    _ => {}
+                }
+                d.mouse(at, 0);
+                assert!(d.hand().is_none());
+                let st = d.shared.lock();
+                let bit = st.cast.get("bit").unwrap();
+                assert_eq!(bit.put_at.is_some(), put, "{at:?}, {how}");
+                assert_eq!(bit.monitor, if at == THERE { "display:1" } else { "display:0" });
+            }
         });
     }
 

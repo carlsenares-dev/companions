@@ -168,7 +168,7 @@ test('a settings window that is closed gives the memory of its page back: only a
   assert.match(stays.failed[0].detail, /^the process of its page is still there 3\d s after it closed, with 90 MB$/);
   const shared = await windows(['its page has no process of its own']);
   only(shared.failed); only(shared.open, ENDS);
-  // (Nobody says there which process is whose: what counts is that it doesn't add up.)
+  // (All pages of the app are in one there, which stays: what counts is that it doesn't add up.)
   const ADDS = 'takes no more memory each time', added = await windows(['closed windows stay'], 'Windows');
   assert.equal(added.one(ENDS), undefined);
   only(added.failed, ADDS);
@@ -183,17 +183,6 @@ test('a settings window that is closed gives the memory of its page back: only a
   const belowBudget = await windows(['each settings window leaves 4 MB'], 'Windows');
   assert.equal(belowBudget.one(ADDS).status, 'pass', belowBudget.one(ADDS).detail);
   only((await windows(['its page has no process of its own'], 'Windows')).open, ADDS);
-});
-test('while the page of the settings window is busy the companions go on: one that holds the overlay up fails', async () => {
-  const GOES_ON = "while the settings window's page is busy";
-  for (const system of ['macOS', 'Windows']) {
-    const windows = wrong => run(wrong, { only: ['windows'], system });
-    assert.match((await windows([])).one(GOES_ON).detail, /^never more than \d+ ms without a line about them$/);
-    const held = await windows(["the settings window's page holds the overlay up"]);
-    only(held.failed, GOES_ON); only(held.open);
-    assert.match(held.failed[0].detail, /^for 3000 of the 3000 ms in which its page was busy the overlay said nothing$/);
-    assert.match((await windows(['ignores go'])).one(GOES_ON).detail, /was sent off and did not move/);
-  }
 });
 
 // ---------- in somebody's hand, and Windows' taskbar ----------

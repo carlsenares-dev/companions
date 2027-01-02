@@ -393,7 +393,6 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       text: id => (disk.made.has(id) ? JSON.stringify(disk.made.get(id)) : null), reports: () => (is('the system notes a hang') ? ['companions.hang'] : []) };
     let world, own = null, ghost = null, full = false, paused = false, halted = false, haltedAt = 0, rested = 0, tickets = 0, silent = false, asks = 0;
     let minimized = false, refuses = false, refusesDrafts = false, sent = 0;
-    let works = [0, 0];   // (from when to when its settings window's page is busy)
     // What it is to macOS: in the Dock, hidden (Cmd+H), and how often it left the Dock.
     let inDock = false, hidden = false, left = 0;
     if (keyboard === OWN.key) keyboard = null;
@@ -436,7 +435,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
 
     const surface = id => (id === 'floor' ? FLOOR : world.surfaces.find(s => s.id === id));
     function where() {
-      if (silent || (is("the settings window's page holds the overlay up") && time > works[0] && time < works[1])) return;
+      if (silent) return;
       say({ kind: 'where', width: W, height: H, paused, companions: cast.map(c => {
         const s = c.on && surface(c.on), { half, tall } = SHAPES[c.id] ?? { half: 20, tall: TALL }, body = { l: c.x - half, t: c.y - tall, r: c.x + half, b: c.y };
         return { id: c.id, x: c.x, y: c.y, size: 3, body, outside: Math.max(0, -body.t), on: c.on, owner: c.on?.startsWith('win:') ? c.on.replace(':top', '') : null,
@@ -1092,9 +1091,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (!is('a change is lost on Quit')) (the.last ??= []).push(() => { disk.values['companion.bit'] = JSON.stringify({ skin: which }); });
         }
       },
-      type({ into, text, busy = 0 }) {
-        if (busy) works = [time + 50, time + 50 + busy];
-        if (into === 'find' && shown.view === 'add') return;
+      type({ into, text }) {
         if (into === 'code' && shown.color != null) { shown.color = text; return; }
         if (into === 'name') { shown.skin.name = text; return; }
         if (shown.looks !== 'made') throw new Error(`there is no ${into}`);

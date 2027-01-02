@@ -72,6 +72,11 @@ impl Reloads {
         self.0.values().any(Page::stopped)
     }
 
+    /// That page isn't tried again by itself.
+    pub fn gave_up(&self, label: &str) -> bool {
+        self.0.get(label).is_some_and(Page::stopped)
+    }
+
     pub fn retry(&mut self, now: Instant) {
         for p in self.0.values_mut().filter(|p| p.stopped()) {
             *p = Page { due: Some(now), ..Page::default() };
@@ -104,7 +109,7 @@ mod tests {
         pages.ended("overlay", now);
         pages.ended("settings", now);
         now += Duration::from_secs(86400);
-        assert!(pages.stopped());
+        assert!(pages.stopped() && pages.gave_up("overlay") && !pages.gave_up("settings") && !pages.gave_up("another"));
         assert_eq!(pages.take_due(now), ["settings"]);
         pages.retry(now);
         assert_eq!(pages.take_due(now), ["overlay"]);
