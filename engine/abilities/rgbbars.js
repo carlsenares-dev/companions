@@ -17,7 +17,6 @@
 import { env, animate, lerp, clamp } from '../core.js';
 import { blit } from '../pixels.js';
 import { props } from '../stage.js';
-import { rigOf } from '../companion.js';
 import { evilLook } from '../skins.js';
 import { inkAt, inked } from '../ink.js';
 import { dim } from './sleepmode.js';
@@ -36,9 +35,6 @@ const MIXES = { yellow: ['y', 'Y', 'j', 'J'], cyan: ['c', 'C', 'n', 'N'], magent
 // Bar i's own color, and the color of a mix, in a look (its main shade).
 export const barColor = (look, i, now) => look.color('@' + OWN[i][1], 0, 0, now);
 export const mixColor = (look, mix, now) => look.color('@' + MIXES[mix][1], 0, 0, now);
-// The color of some of their lights over each other (1 for red's, 2 for green's, 4 for blue's, added up), or a lighter shade of it.
-const TOGETHER = [null, OWN[0], OWN[1], MIXES.yellow, OWN[2], MIXES.magenta, MIXES.cyan, MIXES.white];
-export const lightColor = (look, lights, now, pale = false) => look.color('@' + TOGETHER[lights][pale ? 0 : 1], 0, 0, now);
 export const mixLetters = (i, mix) => Object.fromEntries(OWN[i].map((k, j) => [k, MIXES[mix][j]]));
 
 // Where bar i's middle is from the companion's middle, standing together as drawn (its pixels).
@@ -100,12 +96,6 @@ function pixelPixels(me, look, letters, eyes) {
 }
 const SHUT_ROW = 5, PIXEL_EYES = [2, 8];
 
-// What it has on its head: the squares above its own.
-const NO_HAT = [];
-const hatOf = (me, now) => { const { px, top, hatTop } = rigOf(me, now); return hatTop < top ? px.filter(([, r]) => r < top) : NO_HAT; };
-// Which bar wears it (null: it has none): whoever stands on another one shouldn't stand on a hat.
-export const hatBar = (me, now) => (hatOf(me, now).length ? 1 : null);
-
 // A bar's place on screen (its bottom middle) and size.
 function placeOf(me, b) {
   if (b.free) return { x: b.x, y: b.y, s: b.s };
@@ -130,7 +120,7 @@ function glow(ctx, { l, r, top, bottom, s }, color, a) {
 export function trio(me) {
   const bars = Array.from({ length: N }, (_, i) => ({ i, dx: homeDx(me, i), up: 0, k: 0, rot: 0, mix: null, glow: 0, eyes: 'open', alpha: 1, fill: 1 }));
   const t = { bars, pixel: null, alpha: me.alpha };
-  const prop = { kind: 'rgbBars', owner: me, bars, drawFront(now) {
+  const prop = { kind: 'rgbBars', owner: me, drawFront(now) {
     const ctx = env.ctx, base = ctx.globalAlpha, look = lookOf(me), H = me.shapes.normal.bh;
     ctx.globalAlpha = base * t.alpha;
     // The glows first: around the bars of each color, in that color.
@@ -156,14 +146,11 @@ export function trio(me) {
         blit(px.filter(q => q[1] < level && q[2][0] === '@'), x, y, s, now, look, unlit);
       };
       ctx.globalAlpha = base * t.alpha * b.alpha;
-      // (The middle one has its hat on, wherever it goes. While all of it is there too, that one wears it.)
-      const hat = b.i === 1 && !me.alpha ? hatOf(me, now) : NO_HAT;
-      const wear = (x, y) => { if (hat.length) blit(hat, x - homeDx(me, b.i) * s, y + (H - h) * s, s, now, look, me.tint); };
-      if (!b.rot) { paint(at.x - (w * s) / 2, at.y - h * s); wear(at.x, at.y); } else {
+      if (!b.rot) paint(at.x - (w * s) / 2, at.y - h * s);
+      else {
         ctx.save();
         ctx.translate(Math.round(at.x), Math.round(at.y - (h * s) / 2)); ctx.rotate(b.rot);
         paint(-(w * s) / 2, -(h * s) / 2);
-        wear(0, (h * s) / 2);
         ctx.restore();
       }
     }

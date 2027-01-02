@@ -640,7 +640,7 @@ function install() {
       const { runtime } = need(), on = new Set(runtime.inspect.cast.map(me => me.design.id));
       return runtime.catalog().map(c => ({ ...c, onScreen: on.has(c.id) }));
     },
-    // (A few come in files of their own, as when they go on screen. More take less in the one with every design.)
+    // (A few come in files of their own, as when they go on screen. More take less in those with the designs alone.)
     load: (ids = null) => need().runtime.ready(ids ?? need().runtime.getCompanions(), { moves: ids?.length < 9 }),
     groups() {
       const groups = [...new Set(api.designs().map(d => d.group))];
