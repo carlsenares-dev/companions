@@ -38,7 +38,7 @@ export function judgePainted(picture, { left, top, screen }) {
   return painted.every(one => one.ok) ? { shown: true, why: text } : { shown: false, why: `${NO_PAINTED} (${text})` };
 }
 
-export async function paintedHere(tmp, off = []) {
+export async function paintedHere(tmp) {
   if (process.platform !== 'darwin') return { shown: null, why: 'nothing of a web view is tried here' };
   let child = null;
   const along = () => child?.kill('SIGKILL');
@@ -46,13 +46,12 @@ export async function paintedHere(tmp, off = []) {
   try {
     const program = path.join(tmp, 'painted'), file = path.join(tmp, 'painted.png');
     if (!fs.existsSync(program)) execFileSync('xcrun', ['swiftc', '-O', '-swift-version', '5', '-suppress-warnings', '-o', program, path.join(import.meta.dirname, 'painted.swift')], { stdio: ['ignore', 'inherit', 'inherit'] });
-    child = spawn(program, [PAGE, ...off], { stdio: ['pipe', 'pipe', 'inherit'] });
+    child = spawn(program, [PAGE], { stdio: ['pipe', 'pipe', 'inherit'] });
     child.stdin.on('error', () => {});
     const end = new AbortController(), lines = readline.createInterface({ input: child.stdout });
     const at = await Promise.race([new Promise(done => lines.once('line', line => done(JSON.parse(line)))), new Promise(done => { child.once('exit', () => done(null)); child.once('error', () => done(null)); }),
       sleep(30000, null, { signal: end.signal }).catch(() => null)]);
     end.abort();
-    if (at?.none) return { shown: null, why: `this WebKit has no switch ${at.none}` };
     if (!at) return { shown: null, why: "the test's own web view did not come" };
     const problem = take(file);
     return problem ? { shown: null, why: problem } : judgePainted(decodePng(fs.readFileSync(file)), at);

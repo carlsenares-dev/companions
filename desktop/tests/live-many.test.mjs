@@ -299,7 +299,7 @@ test('the workflow has the kind many, with the numbers the run knows by itself, 
   // On both systems, or on the one that is asked for. (The lists stand in GitHub's own way to choose: `system == 'windows' && list || ...`.)
   const { include } = jobs.app.strategy.matrix, lists = [...include.matchAll(/'(\[.*?\])'/g)].map(([, list]) => JSON.parse(list).map(m => `${m.name} ${m.os}`));
   assert.match(include, /inputs\.system == 'windows' && '\[.*?\]' \|\| inputs\.system == 'macos' && '\[.*?\]' \|\| inputs\.system == 'macos-27' && '\[.*?\]' \|\| '\[/);
-  assert.deepEqual(lists, [['Windows windows-latest'], ['macOS macos-latest'], ['macOS 27 xcode-27'], ['macOS macos-latest', 'Windows windows-latest']]);
+  assert.deepEqual(lists, [['Windows windows-latest'], ['macOS macos-26'], ['macOS 27 xcode-27'], ['macOS macos-26', 'Windows windows-latest']]);
   for (const kind of inputs.kind.options) assert.ok(Object.values(jobs).some(job => job.if.includes(`inputs.kind == '${kind}'`)), `nothing runs for ${kind}`);
 });
 

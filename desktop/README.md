@@ -2182,8 +2182,10 @@ in `tests/live/places.mjs`, how the app's pages are asked in `tests/live/pages.m
 with a good app and then with one thing after another going wrong. `tools/clickable.test.mjs` checks with the real
 engine what is at the places that are clicked.
 
-`.github/workflows/test.yml` runs it on macOS and Windows for every change that can reach the app
-(for a draft pull request, a try, on Windows only: macOS machines are few), and keeps the built app for three days (artifact `companions-app-macOS` or `-Windows`). It runs in a
+`.github/workflows/test.yml` runs it on macOS 26, macOS 27 and Windows for every change that can reach the app
+(for a draft pull request, a try, on Windows only: macOS machines are few), and keeps the built app for three days (artifact `companions-app-macOS`,
+`-macOS 27` or `-Windows`). GitHub's machines with 27 bring no canvas and no text of any web view onto their screen, so there the picture of the
+screen is not judged. It runs in a
 public repository only: a private one would pay for every run. Its last job, "All tests", fails unless
 every job passed or had nothing to test (`tools/ci.mjs`), so that one name can be required.
 

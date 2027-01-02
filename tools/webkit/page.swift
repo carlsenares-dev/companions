@@ -109,8 +109,10 @@ final class Reads: NSObject, WKScriptMessageHandler {
 // ---------- canvases in memory ----------
 // Where a plain canvas can't be read back (the WebKit of macOS 27, seen on GitHub's machines: tools/check-readback.mjs), every 2d
 // context is made in memory before anything of a page runs, in each of its frames. Else a check would say nothing there but that.
+// `canvasesInMemory` tells a check of it that ends the process that draws: canvases in memory outlive that.
 // (Workers don't get it. Those of the app that draw ask for it themselves: maker/film-page.js, maker/picture-file.js.)
 let inMemory = """
+  globalThis.canvasesInMemory = true;
   for (const its of [HTMLCanvasElement.prototype, globalThis.OffscreenCanvas?.prototype]) if (its) {
     const { getContext } = its;
     its.getContext = function (kind, how) { return getContext.call(this, kind, kind === '2d' ? { ...how, willReadFrequently: true } : how); };

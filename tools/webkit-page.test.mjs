@@ -14,6 +14,7 @@ test('every 2d context is made in memory then, with what else was asked for, and
   const asked = [], prototype = () => ({ getContext(kind, how) { asked.push([this.name, kind, how]); return `${kind} of ${this.name}`; } });
   const page = { HTMLCanvasElement: { prototype: prototype() }, OffscreenCanvas: { prototype: prototype() } };
   vm.runInNewContext(swift.match(/let inMemory = """\n([\s\S]*?)\n {2}"""/)[1], page);
+  assert.equal(page.canvasesInMemory, true, 'and a check can ask whether it is so');
   const canvas = Object.assign(Object.create(page.HTMLCanvasElement.prototype), { name: 'one' }), off = Object.assign(Object.create(page.OffscreenCanvas.prototype), { name: 'off' });
   assert.equal(canvas.getContext('2d'), '2d of one');
   canvas.getContext('2d', { alpha: false, willReadFrequently: false });

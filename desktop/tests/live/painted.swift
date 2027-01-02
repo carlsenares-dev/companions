@@ -4,7 +4,7 @@
 import AppKit
 import WebKit
 
-guard CommandLine.arguments.count >= 2 else {
+guard CommandLine.arguments.count == 2 else {
     FileHandle.standardError.write(Data("usage: painted <html>\n".utf8))
     exit(2)
 }
@@ -15,16 +15,6 @@ let window = NSWindow(contentRect: NSRect(x: 40, y: screen.height - 230 - 80, wi
 window.title = "An ordinary web view"
 let settings = WKWebViewConfiguration()
 settings.websiteDataStore = .nonPersistent()
-// WebKit's own switches named after the HTML are turned off, and what they say then is told on stderr.
-let all = (WKPreferences.self as AnyObject).perform(NSSelectorFromString("_features"))?.takeUnretainedValue() as? [NSObject] ?? []
-for key in CommandLine.arguments.dropFirst(2) {
-    guard let feature = all.first(where: { $0.value(forKey: "key") as? String == key }) else { print("{\"none\":\"\(key)\"}"); fflush(stdout); exit(3) }
-    let set = NSSelectorFromString("_setEnabled:forFeature:"), ask = NSSelectorFromString("_isEnabledForFeature:"), its = settings.preferences
-    typealias Set = @convention(c) (NSObject, Selector, ObjCBool, NSObject) -> Void
-    typealias Ask = @convention(c) (NSObject, Selector, NSObject) -> ObjCBool
-    unsafeBitCast(its.method(for: set), to: Set.self)(its, set, false, feature)
-    FileHandle.standardError.write(Data("\(key): \(unsafeBitCast(its.method(for: ask), to: Ask.self)(its, ask, feature).boolValue ? "still on" : "off")\n".utf8))
-}
 let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 400, height: 80), configuration: settings)
 window.contentView = web
 window.orderFrontRegardless()

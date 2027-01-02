@@ -166,7 +166,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS, os: macos-latest }
+          - { name: macOS, os: macos-26 }
           - { name: Windows, os: windows-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
@@ -242,7 +242,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.system == 'windows' && '[{"name":"Windows","os":"windows-latest"}]' || inputs.system == 'macos' && '[{"name":"macOS","os":"macos-latest"}]' || inputs.system == 'macos-27' && '[{"name":"macOS 27","os":"xcode-27"}]' || '[{"name":"macOS","os":"macos-latest"},{"name":"Windows","os":"windows-latest"}]') }}
+        include: ${{ fromJSON(inputs.system == 'windows' && '[{"name":"Windows","os":"windows-latest"}]' || inputs.system == 'macos' && '[{"name":"macOS","os":"macos-26"}]' || inputs.system == 'macos-27' && '[{"name":"macOS 27","os":"xcode-27"}]' || '[{"name":"macOS","os":"macos-26"},{"name":"Windows","os":"windows-latest"}]') }}
     runs-on: ${{ matrix.os }}
     # (The minutes it lives, and 60 for the build and for rounds that take longer on a slow machine. Each number of
     # companions takes five or six minutes, with two versions a quarter of an hour, the snow 120, and up to 20 more when a
@@ -340,7 +340,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.system == 'windows' && '[{"name":"Windows","os":"windows-latest"}]' || inputs.system == 'macos' && '[{"name":"macOS","os":"macos-latest"}]' || inputs.system == 'macos-27' && '[{"name":"macOS 27","os":"xcode-27"}]' || '[{"name":"macOS","os":"macos-latest"},{"name":"Windows","os":"windows-latest"}]') }}
+        include: ${{ fromJSON(inputs.system == 'windows' && '[{"name":"Windows","os":"windows-latest"}]' || inputs.system == 'macos' && '[{"name":"macOS","os":"macos-26"}]' || inputs.system == 'macos-27' && '[{"name":"macOS 27","os":"xcode-27"}]' || '[{"name":"macOS","os":"macos-26"},{"name":"Windows","os":"windows-latest"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -368,6 +368,7 @@ jobs:
         with:
           workspaces: desktop/src-tauri -> target
           cache-on-failure: true
+          key: ${{ inputs.system == 'macos-27' && 'macos-27' || '' }}
       - run: node desktop/scripts/stage.mjs
       # (The code that looks for places runs as a test of its own. Compiled here, so that nothing else goes on later.)
       - name: Compile
@@ -412,7 +413,7 @@ jobs:
   tests:
     name: Some tests
     if: inputs.kind == 'tests' && !inputs.rust && toJSON(github.event.repository.private) == 'false'
-    runs-on: ${{ inputs.system == 'macos-27' && 'xcode-27' || format('{0}-latest', inputs.system || 'ubuntu') }}
+    runs-on: ${{ inputs.system == 'macos' && 'macos-26' || inputs.system == 'macos-27' && 'xcode-27' || format('{0}-latest', inputs.system || 'ubuntu') }}
     timeout-minutes: 60
     defaults:
       run:
@@ -471,7 +472,7 @@ jobs:
   rust:
     name: The desktop app's own tests
     if: inputs.kind == 'tests' && inputs.rust != '' && toJSON(github.event.repository.private) == 'false'
-    runs-on: ${{ inputs.system == 'macos' && 'macos-latest' || inputs.system == 'macos-27' && 'xcode-27' || 'windows-latest' }}
+    runs-on: ${{ inputs.system == 'macos' && 'macos-26' || inputs.system == 'macos-27' && 'xcode-27' || 'windows-latest' }}
     timeout-minutes: 30
     defaults:
       run:
@@ -500,6 +501,7 @@ jobs:
         with:
           workspaces: desktop/src-tauri -> target
           cache-on-failure: true
+          key: ${{ inputs.system == 'macos-27' && 'macos-27' || '' }}
       - run: node desktop/scripts/stage.mjs
       - name: Compile and test
         run: |
