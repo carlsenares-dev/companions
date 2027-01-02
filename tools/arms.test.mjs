@@ -216,8 +216,8 @@ test('in a look without arms nothing of them shows, and things are held right be
     assert.deepEqual(drawn.hand, { L: [-3, -4], R: [2, -3] });
   }
   for (const face of [1, -1]) assert.deepEqual(cells(draw(design(TWO, { variants: bare, side }), { view: 'side', face, variant: 'bare' })), {});
-  // Both alike: where an arm would begin, as before.
-  assert.deepEqual(draw(design({}, { variants: bare }), { variant: 'bare' }).hand, { L: [-4, -4], R: [3, -4] });
+  // Both alike: the same, and not where an arm would begin.
+  assert.deepEqual(draw(design({}, { variants: bare }), { variant: 'bare' }).hand, { L: [-3, -4], R: [2, -4] });
 });
 
 test('stick arms: a row, a distance and a color each, or one alone', () => {

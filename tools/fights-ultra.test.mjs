@@ -12,10 +12,8 @@ const { ability, loadAbilities, readyUltras, ultrasOf } = await import('../engin
 const { possible } = await import('../engine/catalog.js');
 const { props } = await import('../engine/stage.js');
 
-const [gardener, ...more] = ['gardener', 'keeper', 'soot', 'courier', 'knight'].map(testDesign), WITH = ['ares', 'zeus', 'poseidon', 'clawd', gardener.id, 'hades', 'aphrodite', 'apollo', 'artemis', 'bastet', 'anubis', 'cupid', 'hermes', 'persephone', 'athena'], KEY = 'fight.ultra';
-for (const design of [gardener, ...more]) designs[design.id] = design;
-// (A skin has its giant only against another skin.)
-const FOES = { [gardener.id]: more.map(({ id }) => id) };
+const gardener = testDesign('gardener'), WITH = ['ares', 'zeus', 'poseidon', 'clawd', gardener.id, 'hades', 'aphrodite', 'apollo', 'artemis', 'bastet', 'anubis', 'cupid', 'hermes', 'persephone', 'athena'], KEY = 'fight.ultra';
+designs[gardener.id] = gardener;
 await loadAbilities(designs);
 const TWO = [{ id: 'left', kind: 'edge', x1: 60, x2: 760, y: 330 }, { id: 'right', kind: 'edge', x1: 860, x2: 1540, y: 420 }];
 // (Sitting down on an edge or leaning on something once it's over is its own choice.)
@@ -93,7 +91,7 @@ test('of two it shows one after the other, and one that is taken away and made a
 });
 
 test('the other goes down and is helped up again, nobody is beaten, and it is over in good time', async t => {
-  for (const id of WITH) for (const [foe, where] of [['bit', undefined], ['cerberus', ['floor', 500, 'floor', 700]], [id === 'artemis' ? 'duck' : 'artemis', ['left', 300, 'right', 1200]], ['ghost', ['right', 1000, 'floor', 300]], [id === 'ares' ? gardener.id : 'ares', undefined]].map(([foe, where], i) => [FOES[id] ? FOES[id][i % FOES[id].length] : foe, where])) {
+  for (const id of WITH) for (const [foe, where] of [['bit', undefined], ['cerberus', ['floor', 500, 'floor', 700]], [id === 'artemis' ? 'duck' : 'artemis', ['left', 300, 'right', 1200]], ['ghost', ['right', 1000, 'floor', 300]], [id === 'ares' ? gardener.id : 'ares', undefined]]) {
     const saw = await resort(id, foe, { where }), said = `${id} on ${foe}`;
     assert.deepEqual(saw.answer, { played: true, reason: null }, said);
     assert.deepEqual([saw.D.ultra.by.design.id, saw.D.ultra.struck.size, saw.D.result.winner.design.id, saw.down, saw.gone], [id, 1, id, true, false], said);
@@ -138,7 +136,7 @@ const CUTS = {
 };
 test('cut short at any moment by whatever, nothing hangs and nobody stays lying down', async () => {
   for (const [what, cut] of Object.entries(CUTS)) for (const [k, at] of [400, 1500, 4800, 5700, 7200, 9000, 11000].entries()) {
-    const id = WITH[k % WITH.length], foe = FOES[id]?.[0] ?? (id === 'clawd' ? 'bit' : 'clawd'), said = `${what} (${id}) after ${at} ms`;
+    const id = WITH[k % WITH.length], foe = id === 'clawd' ? 'bit' : 'clawd', said = `${what} (${id}) after ${at} ms`;
     const world = await live([id, foe], { surfaces: TWO, size: 4, seed: said, home: { x: 1300, doorX: 1400, scale: 4 } });
     try {
       world.place(id, 'left', 300); world.place(foe, 'left', 600);

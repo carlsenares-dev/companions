@@ -13,7 +13,7 @@ import { testDesign } from './skin/test-design.mjs';
 const { duelOn } = await import('../engine/duel.js'), { loadAbilities, ability } = await import('../engine/abilities.js'), { props } = await import('../engine/stage.js');
 const { watch } = await import('../engine/fights.js'), { env } = await import('../engine/core.js'), { applySettings } = await import('../engine/settings.js');
 const { DRAWN, drawn } = await import('../engine/abilities/playerextras.js'), { LASTS, SIP } = await import('../engine/abilities/playerdrink.js');
-const { wornNow } = await import('../engine/outfits.js'), { SETS } = await import('../engine/abilities/playerarmorsets.js'), { dress, ownSet } = await import('../engine/abilities/playerarmor.js'), { barred } = await import('../engine/abilities/playergiantfight.js');
+const { wornNow } = await import('../engine/outfits.js'), { SETS } = await import('../engine/abilities/playerarmorsets.js'), { dress, ownSet } = await import('../engine/abilities/playerarmor.js');
 const [gardener, keeper, knight] = ['gardener', 'keeper', 'knight'].map(testDesign);
 for (const design of [gardener, keeper, knight]) designs[design.id] = design;
 await loadAbilities(designs);
@@ -708,18 +708,13 @@ for (const [name, other, ultra] of [['ultrathink', 'clawd', 'ultrathink'], ['the
 });
 
 test('the charm: a last stand comes before it, and so does what a god or a friend on the way has settled', async () => {
-  // (Of two skins only one has its giant in a duel, drawn evenly: until it is this one.)
-  let big = false;
-  for (let k = 0; k < 20 && !big; k++) await fight('charm', { seed: `last stand ${k}`, with: [keeper.id, null] }, async q => {
+  await fight('charm', { seed: 'last stand' }, async q => {
     const { world, D, f } = q;
     await world.until(() => D.support && f.act, 20000);
-    if (barred(D, { me: q.A })) return;
-    big = true;
     Object.assign(f, { ultra: 'playergiantfight', stands: true, hp: 0.25 }); f.next = Infinity;
     await world.until(() => D.ultra || q.tell.used, 40000);
-    assert.deepEqual([D.ultra?.by.design.id, q.tell.used], [q.A.design.id, false], 'its giant first');
+    assert.deepEqual([D.ultra?.by, q.tell.used], [q.A, false], 'its giant first');
   });
-  assert.ok(big);
   await fight('charm', { seed: 'favored' }, async q => {
     const { world, A, B, D, f } = q;
     await world.until(() => D.support && f.act, 20000);

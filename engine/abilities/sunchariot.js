@@ -16,8 +16,8 @@ import { setShape, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import { blendHex } from '../color.js';
-import { hopTo } from '../travel.js';
 import * as fx from '../particles.js';
+import { stepOver } from '../travel.js';
 import { chariotProp, ride, roughLength, pointAt } from './chariot.js';
 import { rays, sparkle } from './sunlight.js';
 import { sunOf, sunProp } from './apollosun.js';
@@ -118,7 +118,7 @@ export default {
       p.armL = 'side'; p.eyes = dir > 0 ? 'right' : 'left';
       // Aboard, facing the way.
       setShape(me, 'side', 'side', dir);
-      await hopTo(() => ({ x: c.x, y: c.y }), g);
+      await stepOver(g, c, true, () => ({ x: c.x, y: c.y }));
       setShape(me, 'side', 'side', dir);
       me.moving = true;
       c.reins = true;
@@ -140,7 +140,7 @@ export default {
       me.bob = 0; me.rot = 0;
       c.reins = false;
       // Down onto the spot.
-      await hopTo(() => spotPoint(me, spot), g, spotScale(me, spot));
+      await stepOver(g, c, false, () => spotPoint(me, spot), spotScale(me, spot));
       // The chariot climbs away into the sky and is gone in a flash of sunlight.
       const off = { x: c.x, y: c.y }, away = c.dir;
       c.speed = 1.6;
