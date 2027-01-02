@@ -7,29 +7,23 @@
   import { loadDesigns } from '/engine/designs.js';
   import { createRuntime } from '/runtime/index.js';
   import { mountSettings } from '/ui/menu.js';
-  import { previewModes } from '/preview/modes.js';
   import * as steps from './steps.js';
   import { runHere } from './run.js';
   window.steps = steps;
   const values = window.saved = new Map();   // (what another tab of the site would write to)
-  const storage = { get: key => values.get(key) ?? null, set: (key, value) => values.set(key, value) };
-  // ?mode=lively: with modes, and that one on the screen. &changeable: with modes that a person can change.
-  const asked = new URLSearchParams(location.search), picked = previewModes(asked.get('mode'), storage, globalThis, { changeable: asked.has('changeable') });
   window.runtime = await createRuntime({
     canvas: document.createElement('canvas'),
     world: { snapshot: () => ({ viewport: { width: 320, height: 200 }, surfaces: [], occluders: [] }) },
     designs: await loadDesigns(),
     languages: { preferred: () => ['en'], load: async code => (await fetch(`/i18n/${code}.json`)).json() },
-    storage,
-    ...(picked && { weather: () => import('/engine/weather/index.js') }),
-    options: { companions: ['bit', 'clawd'], ...(picked && { ...picked.options, snowByMode: true }) },
+    storage: { get: key => values.get(key) ?? null, set: (key, value) => values.set(key, value) },
+    options: { companions: ['bit', 'clawd'] },
   });
-  const modes = window.modes = picked?.bind(window.runtime, (target, event, does) => target.addEventListener(event, does));
   // Opens the menu, or opens it again as a new window would: what it saved is all it still knows.
   let open = null;
   window.openMenu = options => {
     open?.destroy();
-    window.panel = open = mountSettings({ root: document.getElementById('panel'), runtime: window.runtime, ...(modes && { modes }), ...options });
+    window.panel = open = mountSettings({ root: document.getElementById('panel'), runtime: window.runtime, ...options });
   };
   window.openMenu();
   window.ready = true;

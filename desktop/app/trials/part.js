@@ -2,18 +2,20 @@
 // who and what, and Start makes it happen at once. Its words are English only.
 //
 //   designs()            everybody's, by id      nameOf(id)            as the menu calls them
-//   isOn(id)             on the screen?          ask(id, key, how)     a Show me of the app's: { played, reason }
+//   isOn(id)             on the screen?          putOnScreen(id, on)   the menu's own switch
+//   ask(id, key, how)    a Show me of the app's: { played, reason }
 import { h } from '../../ui/dom.js';
 import { options } from './fight-choices.js';
 import { MODES, pack } from './choice.js';
 
+const COMES = 15000, AGAIN = 500;                           // ms: so long somebody may take to come on the screen, and how often it is asked for meanwhile
 const CALM = [{ id: 'spread', word: 'Ambient: somebody sets out for a roomier place' }];
 const WHY = {
-  absent: who => `${who} couldn't come on the screen.`, elsewhere: who => `${who} is on another screen. Bring everybody to one screen first.`, busy: who => `${who} is busy (held, asleep, at home, in a fight or a game). Try again in a moment.`, impossible: () => "These two can't do that.",
+  absent: who => `${who} isn't on that screen.`, busy: who => `${who} is busy (held, asleep, at home, in a fight or a game). Try again in a moment.`, impossible: () => "These two can't do that.",
   flashing: () => 'Not while "Less flashing" is on.', window: () => 'There is no window with a free side and enough room below it.', mode: () => 'Only in Ambient (Ruhig).', room: () => 'There is no roomier place just now.', paused: () => 'The companions are hidden or paused.',
 };
 
-export function createTrials({ designs, nameOf, isOn, ask }) {
+export function createTrials({ designs, nameOf, isOn, putOnScreen, ask, wait = ms => new Promise(go => setTimeout(go, ms)), now = () => performance.now() }) {
   let choice = {}, dialog = null, says = '', running = false;
 
   // What there is to choose now. Whatever doesn't go together has been put right by `options`.
@@ -39,17 +41,23 @@ export function createTrials({ designs, nameOf, isOn, ask }) {
       h('button', { type: 'submit', disabled: running }, 'Start'), h('p', { role: 'status' }, says));
   }
 
-  // Whoever is needed and isn't on the screen comes for it, and goes again once it is over (fight-trials.js).
+  // Whoever is needed comes on the screen first, as with the menu's switch, and stays there.
   async function start() {
     if (running) return;
     running = true; says = 'Starting …'; draw();
     try {
-      const calm = MODES.includes(choice.do), id = calm ? Object.keys(designs()).find(isOn) : choice.left;
+      const calm = MODES.includes(choice.do), asked = { ...choice }, needed = calm ? [] : [asked.left, asked.right, asked.third].filter(Boolean);
+      for (const id of needed) if (!isOn(id)) await putOnScreen(id, true);
+      const id = calm ? Object.keys(designs()).find(isOn) : asked.left, until = now() + COMES;
       if (!id) { says = 'Nobody is on the screen.'; return; }
-      const answer = await ask(id, 'trial', { with: calm ? null : choice.right, what: pack(calm ? { do: choice.do } : choice) });
-      if (answer?.played) { says = 'There it is.'; return; }
-      const [why, about] = String(answer?.reason ?? 'error').split(':');
-      says = WHY[why]?.(about ? nameOf(about) : 'Somebody') ?? `It didn't work (${why}).`;
+      for (;;) {
+        const answer = await ask(id, 'trial', { with: calm ? null : asked.right, what: pack(calm ? { do: asked.do } : asked) });
+        if (answer?.played) { says = 'There it is.'; return; }
+        const [why, about] = String(answer?.reason ?? 'error').split(':');
+        if (why === 'absent' && now() < until) { await wait(AGAIN); continue; }
+        says = WHY[why]?.(about ? nameOf(about) : 'Somebody') ?? `It didn't work (${why}).`;
+        return;
+      }
     } catch { says = "It didn't work."; } finally { running = false; draw(); }
   }
 

@@ -85,7 +85,7 @@ those a newer version brings are New) and `panel.used`; `panel.colors`, `panel.l
 `gatherings` and `panel.tab`) and the desktop's
 own (`mode`, the screen's mode, `mode.<id>` one companion's own, and `desktop.modesBegun`: The modes, below;
 `modes.<mode>`, `modes.of.<companion>`, `modes.all` and `modes.taken`, what a person changed about the modes, which no page writes as a setting: What is saved for the modes, below; `desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
-`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.lessFlashing` (`true` when switched on: Less flashing, `engine/less-flashing.js`), `desktop.updatesByItself` (`false` when the app doesn't look for updates by itself: The installer and updates, below), `desktop.alive` (a saved pause, left unread), `desktop.hinted`, `desktop.flashingTold` (that the notice about flashing light was on screen: First start, below),
+`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.lessFlashing` (`true` when switched on: Less flashing, `engine/less-flashing.js`), `desktop.alive` (a saved pause, left unread), `desktop.hinted`, `desktop.flashingTold` (that the notice about flashing light was on screen: First start, below),
 `desktop.look` (the settings window's title bar and ground, JSON, written by the app only: The settings window),
 `desktop.settingsSize` (the size somebody gave the settings window, such as `380x560`, written by the app only),
 on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
@@ -299,7 +299,7 @@ Known limits of what is kept:
   at login", and "Big attacks over windows"), of Where companions go (What companions stand on, below; on macOS with "Also in full screen"
   and the row for the Accessibility permission), under Size "Extra sharp" (only while a screen has two or more pixels to a point
   and only on macOS: Points, below) and of About, the app's version with
-  "Check for updates", "Check for updates automatically" and Licenses (which shows `LICENSES.txt` in the window). Each row says what is so when it's asked for, and one
+  "Check for updates" and Licenses (which shows `LICENSES.txt` in the window). Each row says what is so when it's asked for, and one
   that has no use then isn't there. A Show me plays on the overlay that has the companion (`show_me`). Made when opened
   (the tray icon, launching the app again, or a click on a companion), gone when closed: on macOS it is
   hidden and emptied at once and taken down two seconds later, like the overlay of a monitor that is gone (`take_down.rs`).
@@ -1703,22 +1703,6 @@ location, Apple events to other apps).
   from the menu also shows an alert if it fails. Only an installed copy updates
   itself, so a build started from the target folder never replaces itself with a release. The
   pages have no updater permissions.
-- **"Check for updates automatically"** (a switch under the version in the settings, on until somebody switches it off; `desktop.updatesByItself`,
-  `updater/turns.rs`). Off, the app asks nobody by itself from that moment on: not in its turn, not whether an update that waits
-  is still offered, not at Quit, and not before a start that needs a repair (below).
-  - If the app is just asking for `latest.json` when it is switched off, the answer still comes, but nothing is downloaded.
-    A download that has begun is finished and not begun again.
-  - What is downloaded by then still installs by itself in the five minutes in which the answer counts. After that it
-    waits for "Install update" in the tray, which asks whether it is still offered, as always. When the app quits it is gone.
-  - On again, the app looks after 20 seconds and then every four hours.
-  - "Check for updates" works as before. If it finds a newer version while the switch is off, also when somebody switched it off
-    while that look was under way, the app downloads the version at once (after an hour again if that fails) and installs it as it
-    does otherwise: at a quiet moment, at Quit or from the tray, and right before that it asks whether it is still offered. Nobody
-    is asked in between. It ends with one try to install it, when nothing newer is offered any more, or when the switch is used.
-  - When the settings file can't be used (damaged, of a higher `version`, or held by another program), this switch is on, as every
-    setting is at its default then. A start that needs a repair reads the file the same way (`saved` in `settings.rs`).
-  - Known limit: a request that begins in the same moment in which it is switched off still goes out.
-  - Known limit: switched on again during a download, the app looks once that has ended.
 - **Windows installation folder and version.** Only `companions.exe` in the folder registered by the
   installer for the current user can update itself. The app checks at startup, before downloading
   and immediately before installation. If the registration goes missing or points elsewhere, nothing is
@@ -1749,7 +1733,7 @@ location, Apple events to other apps).
   question with a definite answer counts, even if an earlier answer arrives later. If a
   Settings check is still in progress at Quit, the app exits without installing.
 - **Only what is offered now is installed** (`updates.rs`). A download can wait for its quiet moment
-  for days, and the app goes on looking every four hours meanwhile (unless that is switched off). Before any install, an update
+  for days, and the app goes on looking every four hours meanwhile. Before any install, an update
   that `latest.json` named more than five minutes ago is looked up there once more: still the same
   one is installed; a newer one is downloaded and installed instead; if nothing newer than the app is
   offered any more, the download is dropped. So a release that was taken back isn't installed later.
@@ -1762,8 +1746,7 @@ location, Apple events to other apps).
   is there only while there is something to count. After two in a row, the next start looks for an
   update before anything else (20 seconds at most, and two minutes for a download), installs a newer
   version at once and starts again as that one; without one it starts as usual. Nothing can be seen of
-  the app meanwhile: when somebody ends it then, the next start is a usual one. It doesn't look while "Check for updates automatically" is
-  off, and this can't help when
+  the app meanwhile: when somebody ends it then, the next start is a usual one. This can't help when
   the app ends before it gets that far (the program doesn't load, or a plugin fails), when looking for
   updates is itself what is broken, when there is no newer version or no connection, or when the
   update needs an administrator's password. Then the app has to be installed again by hand; settings
@@ -2844,8 +2827,7 @@ Browser discovery reads App Paths for the user and the machine before checking t
 - `src-tauri/src/texts.rs`: what the app writes itself, in the app's language (tested, also in
   `tests/texts.test.mjs`); `texts/keys.rs`: which texts those are.
 - `src-tauri/src/updater.rs`: updates: the feed, the downloads, the quiet moment, the installer, the
-  test switches; `updater/turns.rs`: when the app looks by itself, and that it doesn't when that is switched off;
-  `updater/needs.rs`: whether the system is new enough for one. `updates.rs`: the update that waits, and
+  test switches; `updater/needs.rs`: whether the system is new enough for one. `updates.rs`: the update that waits, and
   when it may be installed (tested without a network). `macos/updating.rs` checks and exchanges Mac bundles, with `macos/exchange.js`
   for the exchange after authorization. `starts.rs` records whether the last starts went well.
 - `src-tauri/src/identity.rs`: which copy this is (the release copy, and whether it updates

@@ -13,7 +13,7 @@ import { turn } from '../../turn.js';
 // (File basketball has no switch, and everybody plays it. It's shown where the files go.)
 const BASKETBALL = 'recycle-bin';
 // Where a host's own rows go (`rows` in menu.js): their groups are those of the catalog.
-const THEIRS = { walk: [], sleep: ['sleep'], travel: ['travel'], free: ['idle'], dances: ['dance'], attacks: ['fight'], basics: ['games'] }, THEIRS_BY_MODE = { ...THEIRS, free: ['idle', 'games'], basics: [] };
+const THEIRS = { walk: [], sleep: ['sleep'], travel: ['travel'], free: ['idle'], dances: ['dance'], attacks: ['fight'], basics: ['games'] };
 
 // Which moments of an animation somebody made for it (engine/play-moments.js) belong in which group, and the group of a moment.
 const MOMENTS = { walk: ['walk', 'fly', 'hop'], sleep: ['sleep'], travel: ['travel'], free: ['idle', 'pointer'], dances: ['dance'], attacks: ['fight', 'attack', 'win', 'lose'] };
@@ -30,14 +30,12 @@ export const groupWith = moment => Object.keys(MOMENTS).find(key => MOMENTS[key]
 //   locked    why it can't be changed now
 //   words     what else there is to say about it, in a few words
 //   special   its last resort
-// byMode: for a page that shows the switches of a mode (moves-modes.js). That one knows what is on and why something can't come, so nothing is said
-// of that here. Each of several last resorts has its row. And there are no basics: each of them stands where somebody looks for it.
-export function movesOf(runtime, me, theirs = [], { byMode = false } = {}) {
+export function movesOf(runtime, me, theirs = []) {
   const { design } = me, { id } = design, chosen = asChosen(me), { events } = runtime.getOptions(), keys = new Set(runtime.showMe.list(id).map(({ key }) => key));
   const actions = actionsFor(design).filter(action => hasSwitch(action.id) && !(action.own && isPlayName(action.id)));     // (those somebody made: moves-own.js)
   const always = (name, key, label) => ({ id: name, key, label, on: true });
   function habit(action) {
-    const isOff = !byMode && events[eventOf(action.id)] === false;
+    const isOff = events[eventOf(action.id)] === false;
     return { id: action.id, key: action.id === 'pests' ? 'pests:bug' : action.id, label: actionName(action), on: can(chosen, action.id), isSwitch: true, ...(action.general && { general: true }), ...(isOff && { locked: t('moves.offForAll'), words: t('moves.offForAll') }) };
   }
   const own = group => actions.filter(action => action.own && action.group === group).map(habit);
@@ -46,28 +44,24 @@ export function movesOf(runtime, me, theirs = [], { byMode = false } = {}) {
   const general = startsWithIt => actions.filter(action => action.general && canByDefault(design, action.id) === startsWithIt).map(habit);
 
   const several = attackMoves(design), left = attacksOn(chosen).map(one => one.id);
-  const attacks = several.length ? several.map(one => ({ id: one.id, key: one.id, label: attackMoveName(one), on: left.includes(one.id), isSwitch: true, locked: !byMode && left.length === 1 && left[0] === one.id ? t('moves.keepOne') : null }))
+  const attacks = several.length ? several.map(one => ({ id: one.id, key: one.id, label: attackMoveName(one), on: left.includes(one.id), isSwitch: true, locked: left.length === 1 && left[0] === one.id ? t('moves.keepOne') : null }))
     : [always('attack', 'pests:bug', attackName(design))];
-  const ultras = readyUltras(design), lastResort = (ultra, i) => ({ ...always(i ? `ultra:${ultra}` : 'ultra', 'fight.ultra', actionName({ id: ultra, label: ability(ultra)?.label ?? ultra, own: true })), words: t('moves.losing'), special: true, ...(byMode && ultras.length > 1 && { how: { ultra } }) });
-  const last = (byMode ? ultras : ultras.slice(0, 1)).map(lastResort), beds = always('beds', 'fight.beds', t('moves.beds'));       // (of the player skins)
+  const [ultra] = readyUltras(design), last = ultra ? [{ ...always('ultra', 'fight.ultra', actionName({ id: ultra, label: ability(ultra)?.label ?? ultra, own: true })), words: t('moves.losing'), special: true }] : [], beds = always('beds', 'fight.beds', t('moves.beds'));       // (of the player skins)
   const ball = id === BASKETBALL ? ['basketball.throw', 'basketball.catch'].map(key => always('basketball', key, t('playsBasketball'))) : [];
 
-  // (Beside the switch for its bed, one that sleeps in it falls asleep: both would say the same.)
-  const bed = byMode && actions.find(({ id }) => id === 'bed'), napName = bed && actionName(bed) === sleepName(design) ? t('moves.naps') : sleepName(design);
-  const basics = { walk: ['wander'], sleep: ['bed'], free: ['lounge', 'lean', 'text', 'sunglasses', 'chair', 'think', 'weather'], attacks: ['pests', 'fight.evil'] }, more = group => (byMode ? these(...basics[group]) : []);
   return [
-    { key: 'walk', title: t('moves.walk'), rows: [always('walk', 'near', walkName(design)), ...more('walk')] },
-    { key: 'sleep', title: t('editor.sleep'), rows: [always('sleep', 'nap', napName), ...more('sleep')] },
-    { key: 'travel', title: t('moves.travel'), rows: [...own('travel'), ...general(true), ...(byMode ? general(false) : [])] },
-    { key: 'free', title: t('moves.free'), rows: [...own('idle'), ...these('babies', 'pointer'), ...ball, ...more('free')] },
+    { key: 'walk', title: t('moves.walk'), rows: [always('walk', 'near', walkName(design))] },
+    { key: 'sleep', title: t('editor.sleep'), rows: [always('sleep', 'nap', sleepName(design))] },
+    { key: 'travel', title: t('moves.travel'), rows: [...own('travel'), ...general(true)] },
+    { key: 'free', title: t('moves.free'), rows: [...own('idle'), ...these('babies', 'pointer'), ...ball] },
     // (The dances everybody has are danced at parties, and none has a switch of its own.)
     { key: 'dances', title: t('editor.when.dance'), rows: these('party.join', 'party.host') },
-    { key: 'attacks', title: t('moves.attacks'), rows: [...attacks, ...these('fight.duel'), ...more('attacks'), beds, ...last] },
-    { key: 'basics', title: t('moves.basics'), rows: byMode ? [] : [...these(...basics.walk, ...basics.free.slice(0, -1)), ...general(false), ...these(...basics.attacks, 'weather', ...basics.sleep)] },
+    { key: 'attacks', title: t('moves.attacks'), rows: [...attacks, ...these('fight.duel'), beds, ...last] },
+    { key: 'basics', title: t('moves.basics'), rows: [...these('wander', 'lounge', 'lean', 'text', 'sunglasses', 'chair', 'think'), ...general(false), ...these('pests', 'fight.evil', 'weather', 'bed')] },
     // (What this host has no Show me for isn't there at all: snow, without the weather.)
-  ].map(group => ({ ...group, moments: MOMENTS[group.key] ?? [], rows: [...group.rows.filter(({ key }) => keys.has(key)), ...hostRows(theirs, byMode ? THEIRS_BY_MODE[group.key] : THEIRS[group.key])] }));
+  ].map(group => ({ ...group, moments: MOMENTS[group.key] ?? [], rows: [...group.rows.filter(({ key }) => keys.has(key)), ...hostRows(theirs, group.key)] }));
 }
-const hostRows = (theirs, groups) => theirs.flatMap(({ group: its, label, buttons = [] }, i) => (groups.includes(its) ? buttons.map((button, at) => ({ id: `host:${i}:${at}`, label: buttons.length > 1 ? `${label}: ${button.label}` : label, on: true, run: button.run })) : []));
+const hostRows = (theirs, group) => theirs.flatMap(({ group: its, label, buttons = [] }, i) => (THEIRS[group].includes(its) ? buttons.map((button, at) => ({ id: `host:${i}:${at}`, label: buttons.length > 1 ? `${label}: ${button.label}` : label, on: true, run: button.run })) : []));
 
 // What a press on a switch changes among its `does` (does.set): that one, and with an attack those that came later, which are written down
 // with it as they are (turn).

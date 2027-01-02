@@ -3,7 +3,6 @@
 import { tr } from '../../../engine/i18n.js';
 import { about, companionName } from '../../content.js';
 import { t } from '../../strings.js';
-import { changeable } from '../mode-ticks.js';
 import { btn, done, icon } from '../parts.js';
 import { page, signsOf } from '../page.js';
 import { h } from '../tree.js';
@@ -28,7 +27,7 @@ export function one(place, does) {
   // What it is: a word beside its name, and all of it once the name is pressed. The arrow behind the name says that there is something to open.
   const kind = design.kind ? tr(`companion.${id}.kind`, design.kind) : null, isTold = !!says && place.isOpen('hero:about');
   const title = says ? h('button', { type: 'button', class: 'who', key: 'who', 'data-focus': 'hero:about', title: says, 'aria-expanded': String(isTold), onclick: () => does.fold('hero:about') }, name, icon('open', isTold ? 'down' : '')) : name;
-  return page(place, does, { title, label: name, [changeable(does) ? 'under' : 'small']: kind, signs: signsOf(does, me), right: right.length ? right : null, picture: scene(place, does), kind: tab,
+  return page(place, does, { title, label: name, small: kind, signs: signsOf(does, me), right: right.length ? right : null, picture: scene(place, does), kind: tab,
     // (What it is comes last: a long one would push the others out of sight.)
     notes: [around.aboutScreen(me), around.maker?.about(me), isTold ? { key: 'about', text: says } : null].filter(Boolean),
     tabs: { options: [['looks', t('looks')], ['moves', t('one.moves')]], now: tab, pick: does.tab, right: activity(place, does) } }, kinds ? looks(place, does, kinds) : moves(place, does));

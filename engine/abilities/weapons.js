@@ -2,8 +2,8 @@
 // shield): their pixels in the companion's skin, drawn turned at any angle (a spear in flight, one
 // stuck in the ground), and where the tip of one held in the hand is. Not an ability itself.
 
-import { env, wait, animate, clamp, lerp, easeOut, easeInOut, putSince } from '../core.js';
-import { inOnePiece, square } from '../pixels.js';
+import { env, density, wait, animate, clamp, lerp, easeOut, easeInOut, putSince } from '../core.js';
+import { blit, bounds, square } from '../pixels.js';
 import { itemArt } from '../rig.js';
 import { props } from '../stage.js';
 import { handPoint } from '../companion.js';
@@ -27,12 +27,24 @@ export const itemPx = (me, name) => itemArt(designOf(me), name)?.px || [];
 export const reachOf = px => Math.max(0, ...px.map(([, r]) => -r));
 
 // Pixels turned by `angle` (radians, clockwise from pointing up) around their (0, 0) pixel, whose
-// middle goes at screen point (x, y). In one piece, so its edges stay straight lines, like a limb's.
+// middle goes at screen point (x, y). Drawn upright into a spare canvas first and placed turned,
+// so its edges stay straight lines, like a limb's.
+const spare = document.createElement('canvas'), spareCtx = spare.getContext('2d');
 export function drawTurned(px, x, y, s, angle, look, now) {
+  if (!px.length) return;
+  const b = bounds(px), w = (b.c1 - b.c0 + 1) * s, h = (b.r1 - b.r0 + 1) * s, dpr = density();
+  const across = Math.ceil(w * dpr), down = Math.ceil(h * dpr);
+  if (spare.width !== across) spare.width = across;                // (set anew, even to the same size, a canvas starts from nothing)
+  if (spare.height !== down) spare.height = down;
+  spareCtx.setTransform(1, 0, 0, 1, 0, 0);
+  spareCtx.clearRect(0, 0, across, down);
+  spareCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  blit(px, -b.c0 * s, -b.r0 * s, s, now, look, null, spareCtx);
   const ctx = env.ctx;
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(angle);
-  inOnePiece(px, -s / 2, -s / 2, s, now, look, null, ctx);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(spare, (b.c0 - 0.5) * s, (b.r0 - 0.5) * s, w, h);
   ctx.restore();
 }
 
