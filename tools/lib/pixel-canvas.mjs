@@ -3,6 +3,8 @@
 // lines and no text.
 //   import { openPage } from './pretend-page.mjs';           (first)
 //   pixelCanvases();                                          from now on every canvas of that page has them
+//   pixelCanvases({ plain: false })                           the same, but only one with `willReadFrequently` can be read
+//                                                             (as in the WebKit of macOS 27 on GitHub's machines: engine/readback.js)
 import { PaintedCanvas } from '../live-runtime.mjs';
 import { rgba } from './seen-canvas.mjs';
 
@@ -47,17 +49,27 @@ class Pixels {
     const [sx, sy, sw, sh, x, y, w, h] = to.length > 4 ? to : [0, 0, from.width, from.height, to[0], to[1], to[2] ?? from.width, to[3] ?? from.height], { data, w: wide } = from.getContext('2d');
     this.cover(x, y, w, h, (p, q) => { const k = (Math.floor(sy + q * sh / h) * wide + Math.floor(sx + p * sw / w)) * 4; return [data[k], data[k + 1], data[k + 2], data[k + 3] / 255]; });
   }
+  // Only the part of it from (left, top) on, if one is named, and only what is on the canvas.
+  putImageData({ data, width, height }, x, y, left = 0, top = 0, w = width, h = height) {
+    for (let r = Math.max(top, -y); r < Math.min(top + h, height, this.h - y); r++) for (let c = Math.max(left, -x); c < Math.min(left + w, width, this.w - x); c++) {
+      const from = (r * width + c) * 4;
+      this.data.set(data.subarray(from, from + 4), ((y + r) * this.w + x + c) * 4);
+    }
+  }
+  createImageData(width, height) { return { width, height, data: new Uint8ClampedArray(width * height * 4) }; }
   getImageData(x, y, width, height) {
+    if (!this.canBeRead) throw new DOMException('The object is in an invalid state.', 'InvalidStateError');
     const data = new Uint8ClampedArray(width * height * 4);
     for (let row = 0; row < height; row++) data.set(this.data.subarray(((y + row) * this.w + x) * 4, ((y + row) * this.w + x + width) * 4), row * width * 4);
     return { width, height, data };
   }
 }
 // (Some canvases of the engine are there before a test begins, like the one it draws the arms of a moving skin on: they get pixels, too.)
-export function pixelCanvases() {
+export function pixelCanvases({ plain = true } = {}) {
+  const opened = (ctx, how) => { ctx.canBeRead ||= plain || !!how?.willReadFrequently; return ctx; };
   const made = new WeakMap(), pixelsOf = (canvas, w, h) => { if (!made.has(canvas)) { const ctx = new Pixels(canvas); ctx.reset(w, h); made.set(canvas, ctx); } return made.get(canvas); };
   const side = small => ({ configurable: true, get() { return this[small]; }, set(v) { this[small] = Math.trunc(v); pixelsOf(this, this.w, this.h).reset(this.w, this.h); } });
-  Object.defineProperties(PaintedCanvas.prototype, { width: side('w'), height: side('h'), getContext: { configurable: true, value() { return pixelsOf(this, this.w, this.h); } } });
+  Object.defineProperties(PaintedCanvas.prototype, { width: side('w'), height: side('h'), getContext: { configurable: true, value(_, how) { return opened(pixelsOf(this, this.w, this.h), how); } } });
   const create = document.createElement;
   document.createElement = tag => {
     const el = create(tag);
@@ -65,7 +77,7 @@ export function pixelCanvases() {
     const ctx = new Pixels(el), size = { width: 300, height: 150 };
     for (const key of ['width', 'height']) Object.defineProperty(el, key, { get: () => size[key], set(v) { size[key] = Math.trunc(v); ctx.reset(size.width, size.height); } });
     ctx.reset(300, 150);
-    el.getContext = () => ctx;
+    el.getContext = (_, how) => opened(ctx, how);
     return el;
   };
 }

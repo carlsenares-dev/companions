@@ -1,5 +1,6 @@
 // Runs inside stage.html (tools/check-stage.mjs): the live preview as an editor uses it. Returns a JSON list of
 // { what, ok, ...what was seen }. The address says which parts (?part=walk&part=change), all without it.
+const { readPixels } = await import('/tools/webkit/read-canvas.js');
 const results = [], places = document.getElementById('places');
 const pause = ms => new Promise(done => setTimeout(done, ms));
 const until = async (done, ms = 6000) => { const end = performance.now() + ms; while (!done() && performance.now() < end) await pause(20); return !!done(); };
@@ -180,7 +181,7 @@ const PARTS = {
     Object.assign(view.place.style, { width: '60px', height: '20px' });
     check('where not even the smallest size fits there is a still picture', await until(() => last('shown').still), { still: last('shown').still });
     const canvas = view.frame().contentDocument.getElementById('canvas');
-    const paint = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((v, i) => i % 4 === 3 && v);
+    const paint = readPixels(canvas).data.some((v, i) => i % 4 === 3 && v);
     check('the still picture shows something, in the size of the frame', paint && Math.round(canvas.getBoundingClientRect().width) === 60, { paint, width: canvas.getBoundingClientRect().width });
     view.close();
   },

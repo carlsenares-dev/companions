@@ -50,8 +50,9 @@ class Canvas {
   set height(v) { this.h = v; this.pixels = null; this.ctx.log = []; }
   getContext() { return this.ctx; }
 }
-// (What engine/lost.js reads back: whether anything is painted there.)
-Context.prototype.getImageData = function () { return { data: [0, 0, 0, this.log.length || this.canvas.pixels ? 255 : 0] }; };
+// (What engine/lost.js reads back: whether anything is painted there. A copy of an empty canvas is empty.)
+const isPainted = ({ ctx, pixels }) => !!pixels || ctx.log.some(one => one[0] !== 'image' || isPainted(one.at(-1)));
+Context.prototype.getImageData = function () { return { data: [0, 0, 0, isPainted(this.canvas) ? 255 : 0] }; };
 const canvases = [];
 globalThis.document = { createElement: () => { const canvas = new Canvas(); canvases.push(canvas); return canvas; } };
 globalThis.window ??= { devicePixelRatio: 1 };

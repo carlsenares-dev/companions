@@ -9,6 +9,7 @@ import { makeCompanion, drawCompanion, holdIdle, idleIsHeld } from '../engine/co
 import { broughtClothes } from '../engine/outfits.js';
 import { hangStill } from './draw-portrait.js';
 import { keeps, shows } from '../engine/lost.js';
+import { readBack } from '../engine/readback.js';
 import { glance, missed } from './lost.js';
 
 // Designs in a look and outfit, each drawn still at one art pixel and cropped to what was drawn:
@@ -22,7 +23,7 @@ import { glance, missed } from './lost.js';
 // To crop them their pixels are read, and the page stands still until what is drawn has come back from the
 // process that draws. For each picture alone that was most of the time a companion's page took to open. So
 // those that are missing are put side by side (AT_ONCE at most: a canvas can only be so wide) and read
-// together. (A canvas with `willReadFrequently` is quicker to read, but smooths turned parts another way.)
+// together, all of them through one copy (engine/readback.js).
 // What couldn't be read (pixelsOf) is an empty picture with `missed`. It isn't kept, so it's drawn anew when it's wanted again.
 // Nor is any of them when what was drawn is lost (lost.js).
 const kept = new Map(), numbers = new WeakMap();
@@ -56,14 +57,14 @@ export const sprite = (...one) => sprites([one])[0];
 // The pixels of what paint(ctx) draws on a canvas of w by h, row by row, or null when they can't be had: the process that
 // draws is gone or too busy to answer (WebKit gives an error or nothing but empty pixels). A square under the picture, in a
 // row of its own, tells whether anything came back: a picture can be empty.
-export function pixelsOf(w, h, paint, how) {
-  const sheet = document.createElement('canvas'), ctx = sheet.getContext('2d', how);
+export function pixelsOf(w, h, paint) {
+  const sheet = document.createElement('canvas'), ctx = sheet.getContext('2d');
   sheet.width = w; sheet.height = h + 1;
   paint(ctx);
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, h, 1, 1);
   try {
-    const { data } = ctx.getImageData(0, 0, w, h + 1);
+    const { data } = readBack(sheet);
     if (data[w * h * 4 + 3]) return data;
   } catch (error) { console.warn(error); }
   missed();

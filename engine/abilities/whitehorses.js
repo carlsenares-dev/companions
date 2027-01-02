@@ -130,7 +130,7 @@ function theSea(me, dir) {
   const picturesOf = () => {
     const canvas = document.createElement('canvas');
     canvas.width = cols; canvas.height = rows;
-    const ctx = canvas.getContext('2d'), image = ctx.getImageData(0, 0, cols, rows);
+    const ctx = canvas.getContext('2d'), image = ctx.createImageData(cols, rows);
     return { canvas, ctx, image, dots: new Uint32Array(image.data.buffer) };
   };
   const back = picturesOf(), front = picturesOf(), bow = picturesOf(), ground = () => (H - floorY()) / u;

@@ -4,7 +4,7 @@
 //! also while you click or drag a companion. Tauri makes an ordinary window (tao's `TaoWindow`, an
 //! NSWindow subclass); `attach` turns it into a `CompanionsOverlay`, the NSPanel subclass below,
 //! by changing the object's class (NSPanel adds no instance variables to NSWindow, so tao's own
-//! variables behind them stay valid; `become_panel`), adds `NSWindowStyleMaskNonactivatingPanel` and sets the
+//! variables behind them stay valid), adds `NSWindowStyleMaskNonactivatingPanel` and sets the
 //! window server's "prevents activation" flag, which only a panel created as one gets by itself
 //! (`prevent_activation`). The panel can never become the key or main window. This is what the
 //! tauri-nspanel crate does too; its plugin, macros and panel manager aren't needed for these
@@ -182,30 +182,17 @@ fn io_error(message: &str) -> tauri::Error {
     tauri::Error::Io(std::io::Error::other(message.to_string()))
 }
 
-/// Changes the class of the window's object to the panel's, with the page taken out of the window meanwhile. WebKit watches the window
-/// its page is in (key-value observing), and macOS finds such a watch again only under the class the window had when it began. So
-/// WebKit has to end it before and begin it anew after: otherwise it can't end it when the overlay is closed, and the exception
-/// macOS throws then ends the app (`tests/live/displays.mjs` closes some). Main thread only.
-fn become_panel(ns: &NSWindow) {
-    if ns.isKindOfClass(OverlayPanel::class()) {
-        return;
-    }
-    let (content, first) = (ns.contentView(), ns.firstResponder());
-    ns.setContentView(None);
-    let object: &AnyObject = ns;
-    // SAFETY: the new class is an NSWindow subclass (NSPanel) with no instance variables of its
-    // own, so the object's memory (an NSWindow plus tao's variables) fits it as it is.
-    unsafe { AnyObject::set_class(object, OverlayPanel::class()) };
-    ns.setContentView(content.as_deref());
-    ns.makeFirstResponder(first.as_deref());
-}
-
 /// Makes the window an overlay covering exactly `bounds` and shows it without activating the
 /// app. Must run on the main thread, before the tracker starts.
 pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {
     let mtm = MainThreadMarker::new().ok_or_else(|| io_error("overlays are made on the main thread"))?;
     let ns = ns_window(window).ok_or_else(|| io_error("the overlay has no window"))?;
-    become_panel(&ns);
+    if !ns.isKindOfClass(OverlayPanel::class()) {
+        let object: &AnyObject = &ns;
+        // SAFETY: the new class is an NSWindow subclass (NSPanel) with no instance variables of its
+        // own, so the object's memory (an NSWindow plus tao's variables) fits it as it is.
+        unsafe { AnyObject::set_class(object, OverlayPanel::class()) };
+    }
     ns.setStyleMask(ns.styleMask() | NSWindowStyleMask::NonactivatingPanel);
     prevent_activation(&ns);
     // Panels hide while their app is inactive, which this one always is.
