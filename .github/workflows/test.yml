@@ -7,6 +7,10 @@
 #
 # A draft pull request is a try: it runs without macOS, whose machines are few. It can't be merged as
 # one, and marking it ready runs everything.
+#
+# macOS is named by its version, so that a new one comes only when it is written here: 26, and 27 (xcode-27 is GitHub's own public
+# label for it: github.com/actions/runner-images, "Available Images"). On 27 every change is built and run, with what draws in the
+# app's own engine; by hand everything is played there, too.
 name: Test
 
 on:
@@ -226,12 +230,14 @@ jobs:
     name: Desktop tests (${{ matrix.name }})
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    strategy: &systems
+    strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(github.event.pull_request.draft
           && '[{ "name":"Windows", "os":"windows-latest" }]'
-          || '[{ "name":"macOS", "os":"macos-latest" }, { "name":"Windows", "os":"windows-latest" }]') }}
+          || needs.changes.outputs.by-hand == 'true'
+          && '[{ "name":"macOS", "os":"macos-26" }, { "name":"macOS 27", "os":"xcode-27" }, { "name":"Windows", "os":"windows-latest" }]'
+          || '[{ "name":"macOS", "os":"macos-26" }, { "name":"Windows", "os":"windows-latest" }]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -247,8 +253,17 @@ jobs:
         with:
           workspaces: desktop/src-tauri -> target
           cache-on-failure: true
+          key: ${{ matrix.os == 'xcode-27' && 'macos-27' || '' }}
       - run: node desktop/scripts/stage.mjs
       - run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
+      - name: What only the live test's app can do is refused in the app people get (src-tauri/build.rs)
+        shell: bash
+        run: |
+          if cargo test --no-run --manifest-path desktop/src-tauri/Cargo.toml --features live-test > "$RUNNER_TEMP/refused.txt" 2>&1; then
+            echo "It was built all the same."
+            exit 1
+          fi
+          grep "only for the build the live test runs" "$RUNNER_TEMP/refused.txt" || { cat "$RUNNER_TEMP/refused.txt"; exit 1; }
       # (The made-up pages in the browser this machine has, with the app's own rules, which the step before compiled.)
       - name: Places in web pages are on lines that can be seen
         if: runner.os == 'macOS' && !cancelled()
@@ -257,7 +272,7 @@ jobs:
         if: runner.os == 'macOS' && failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: places-in-pages
+          name: places-in-pages-${{ matrix.name }}
           path: ${{ runner.temp }}/lines
           if-no-files-found: ignore
           retention-days: 3
@@ -287,7 +302,9 @@ jobs:
       matrix:
         include: ${{ fromJSON(github.event.pull_request.draft
           && '[{ "name":"Windows, texts", "os":"windows-latest", "only":"texts" }, { "name":"Windows, all else", "os":"windows-latest", "only":"--without texts" }]'
-          || '[{ "name":"macOS", "os":"macos-latest", "only":"" }, { "name":"Windows, texts", "os":"windows-latest", "only":"texts" }, { "name":"Windows, all else", "os":"windows-latest", "only":"--without texts" }]') }}
+          || needs.changes.outputs.by-hand == 'true'
+          && '[{ "name":"macOS", "os":"macos-26", "only":"" }, { "name":"macOS 27", "os":"xcode-27", "only":"" }, { "name":"Windows, texts", "os":"windows-latest", "only":"texts" }, { "name":"Windows, all else", "os":"windows-latest", "only":"--without texts" }]'
+          || '[{ "name":"macOS", "os":"macos-26", "only":"" }, { "name":"Windows, texts", "os":"windows-latest", "only":"texts" }, { "name":"Windows, all else", "os":"windows-latest", "only":"--without texts" }]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75        # (every text of the menu in ten languages, at four sizes, takes a quarter of an hour alone)
     steps:
@@ -313,7 +330,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(github.event.pull_request.draft
           && '[{ "name":"Windows, 1/2", "os":"windows-latest", "part":"1/2" }, { "name":"Windows, 2/2", "os":"windows-latest", "part":"2/2" }]'
-          || '[{ "name":"macOS", "os":"macos-latest", "part":"1/1" }, { "name":"Windows, 1/2", "os":"windows-latest", "part":"1/2" }, { "name":"Windows, 2/2", "os":"windows-latest", "part":"2/2" }]') }}
+          || '[{ "name":"macOS", "os":"macos-26", "part":"1/1" }, { "name":"macOS 27", "os":"xcode-27", "part":"1/1" }, { "name":"Windows, 1/2", "os":"windows-latest", "part":"1/2" }, { "name":"Windows, 2/2", "os":"windows-latest", "part":"2/2" }]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     steps:
@@ -332,7 +349,12 @@ jobs:
     name: The app, built and run (${{ matrix.name }})
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    strategy: *systems
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.event.pull_request.draft
+          && '[{ "name":"Windows", "os":"windows-latest" }]'
+          || '[{ "name":"macOS", "os":"macos-26" }, { "name":"macOS 27", "os":"xcode-27" }, { "name":"Windows", "os":"windows-latest" }]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -343,6 +365,7 @@ jobs:
         with:
           workspaces: desktop/src-tauri -> target
           cache-on-failure: true
+          key: ${{ matrix.os == 'xcode-27' && 'macos-27' || '' }}
       - run: npm ci
         working-directory: desktop
       # As a release is built, but with an identity of its own for tests (tests/live/build.json), without
@@ -375,6 +398,19 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = macOS ]; then app="$PWD/desktop/src-tauri/target/release/bundle/macos/Companions.app"; else app="$RUNNER_TEMP/app/companions.exe"; fi
           node desktop/tests/live/run.mjs --app "$app" --out "$RUNNER_TEMP/live" --all
+      # (On 26 these are in the desktop tests and the menu's. What a WebKit gives back of a canvas is a look: it fails only when there is none.)
+      - name: The live preview, in macOS 27's own engine
+        if: ${{ !cancelled() && matrix.os == 'xcode-27' }}
+        run: node tools/check-stage.mjs --engine WebKit
+      - name: The menu's big picture, in macOS 27's own engine
+        if: ${{ !cancelled() && matrix.os == 'xcode-27' }}
+        run: node tools/check-scene.mjs --engine WebKit
+      - name: Companions somebody made, in macOS 27's own engine
+        if: ${{ !cancelled() && matrix.os == 'xcode-27' }}
+        run: node tools/check-made-designs.mjs
+      - name: What comes back of a canvas in macOS 27's own engine
+        if: ${{ !cancelled() && matrix.os == 'xcode-27' }}
+        run: node tools/check-readback.mjs --engine WebKit
       - name: Keep the logs and pictures of a failed test
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

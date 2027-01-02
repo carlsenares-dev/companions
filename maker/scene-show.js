@@ -44,7 +44,7 @@ const NONE = '[null,null]';                                    // nobody is unde
 const STAYS = 2300, MOVES = 650;                               // ms our pointer rests in a place, and takes to the next
 const OVER = 11, WAVE = 3;                                     // how far above its head that is, in its pixels, and how far it goes up on its way
 
-// canvas; view(): the picture now, { width, height, dpr, unit, floorHigh } in canvas pixels; scenery(boxes, floor): draws the scene's
+// canvas; view(): the picture now, { width, height, dpr, unit, floorHigh } in canvas pixels (and square: scene-world.js, sizeIn); scenery(boxes, floor): draws the scene's
 // boxes and the floor; pretend(at): shows a pointer of ours with its tip there, or none (null); tell(type, data): a message to the menu;
 // check(design): the design that may run in here, or it throws; bring(ids): our own companions' designs; clock: the runtime's (tests).
 export function createSceneShow({ canvas, view, scenery, pretend = () => {}, darkens = () => {}, tell, check, bring = ids => loadDesigns(ids), clock }) {
@@ -151,7 +151,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
   const missing = () => wanted.cast.filter(({ id }) => wrong.has(id) || !one(id)).map(({ id }) => id);
 
   // ---------- the scene ----------
-  const space = () => { const { width, height, unit, dpr, floorHigh } = view(); return { width: Math.max(1, width), floor: Math.max(1, height - floorHigh), unit, dpr }; };
+  const space = () => { const { width, height, unit, dpr, floorHigh, square } = view(); return { width: Math.max(1, width), floor: Math.max(1, height - floorHigh), unit, dpr, square }; };
   function put({ world: parts, boxes: all }) { const { width, height, dpr } = view(); world.set({ width: Math.max(1, width), height: Math.max(1, height), dpr }, parts); scenery(all, parts.floor.y); }
 
   // What the menu wants to see from now on. The newest is always put up and answered, also when a move is ended or asked for meanwhile.

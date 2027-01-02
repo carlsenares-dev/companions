@@ -13,6 +13,10 @@ publish = false
 name = "companions_lib"
 crate-type = ["rlib"]
 
+# What only the build that the live test runs has (src/macos/no_card.rs): tests/live/build.json asks for it, and build.rs refuses it in any other.
+[features]
+live-test = []
+
 [build-dependencies]
 tauri-build = { version = "2.5", features = [] }
 # Takes the app's own texts out of the languages' tables (texts.rs).

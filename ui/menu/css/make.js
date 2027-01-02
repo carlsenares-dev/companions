@@ -79,7 +79,7 @@ export default `
 & .app-list .tile small { margin-top: calc(-1 * var(--space-1)); font-size: var(--text-small); line-height: 1.2; color: var(--ink-3); }
 & :is(.tile-pic, .app-icon) canvas { display: block; width: 100%; height: 100%; }
 & .app-letter { display: grid; place-items: center; width: 100%; height: 100%; --fill: var(--field); color: var(--ink-3); font-weight: var(--bold); }
-& .app-list .empty { margin-top: var(--space-3); }
+& .app-list .empty { margin-top: var(--space-3); overflow-wrap: anywhere; }
 & .app-head { display: flex; align-items: center; gap: var(--space-3); }
 & .app-head > div { min-width: 0; }
 & .app-head h1 { font-size: var(--text-big); font-weight: var(--heavy); line-height: 1.2; overflow-wrap: anywhere; }

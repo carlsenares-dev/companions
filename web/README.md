@@ -8,8 +8,9 @@ build step on your side, no account, no cookies. A page starts with the script (
 and the files of those on screen (12.7–70.5 kB each, including shared parts that load once). With
 nobody on screen, the settings button can load one companion's file for its face.
 
-Reaching for the settings loads the menu (98.7 kB gzip) and the Show me player. Opening the menu
-brings every design for the pictures and descriptions (234.2 kB gzip). The Moves tab loads still
+Reaching for the settings loads the menu (110.4 kB gzip) and the Show me player (8.9 kB). Opening
+the menu brings every design for the pictures and descriptions (244.7 kB gzip in 11 files, side by
+side; [how long that takes](#building)). The Moves tab loads still
 pictures for that companion (16 kB on average). Fights load when a duel is due, after an hour or
 two (40.3 kB gzip including shared parts). Parties and file basketball load when one is due,
 after some ten minutes (11.7 kB gzip). The sky windows come when somebody would go by them
@@ -36,8 +37,8 @@ Escape, a press elsewhere or going into a field or a dialog cancels the opening.
 
 **The files.** Every version is published at
 `https://carlsenares-dev.github.io/companions/v<version>/`: `companions.min.js` (with its source map,
-`companions.min.js.map`), the folder `companions/` with one file per companion, one with every
-design and the parts they share, and `LICENSES.txt`: the code's license, the characters' owners and
+`companions.min.js.map`), the folder `companions/` with one file per companion, one or two per
+group with just their designs and the parts they share, and `LICENSES.txt`: the code's license, the characters' owners and
 credits, and the license texts some of them come with. Copy the script, the whole folder and
 `LICENSES.txt` (those licenses ask for their text to go along with every copy), or build them
 yourself (see [Building](#building)). The script loads its files from the folder next to wherever it was loaded
@@ -178,7 +179,7 @@ doesn't count.
 | `forNow(id, { activity, does })` | For a scene of yours: it goes by this level, by these switches or both, whatever the visitor chose. Nothing of it is saved, and the menu and `getCompanion` go on showing the visitor's own settings. What the visitor changes meanwhile counts at once and ends it for just that. The next call replaces it, `forNow(id, null)` takes it back. It works before the companion has loaded, too: then it has it from the start. `weather` isn't one of these switches: with it the call throws |
 | `getCompanions()` | Every id in the script. |
 | `designs()` | `[{ id, name, group, about, onScreen }]` for every companion in the script. `about`, its description, comes with its design: it is `''` until `load()` has brought that (those on the page always have theirs). |
-| `load(ids)` | Loads these companions ahead, so that they go on screen at once: each one's own file, up to eight of them. For more, or without `ids`, it loads the one file with every design. Returns a promise. A menu of your own awaits it before it calls `skins`, `outfits`, `drawPortrait` or `getCompanion`, or shows `about`, for companions that aren't on the page. |
+| `load(ids)` | Loads these companions ahead, so that they go on screen at once: each one's own file, up to eight of them. For more, or without `ids`, it loads their designs alone, which are in one or two files for each group. Returns a promise. A menu of your own awaits it before it calls `skins`, `outfits`, `drawPortrait` or `getCompanion`, or shows `about`, for companions that aren't on the page. |
 | `groups()` | The group names in the order the settings show them (Originals, Critters, Monsters, Objects, Holidays, Apps, Mascots, Classics, Mythology). |
 | `skins(id)` | Its skins: `[{ key, label, own, moving, swatch }]`. `swatch` is a CSS background for a round chip. |
 | `outfits(id)` | What it can wear, by slot: `{ head: [{ key, label }], body: [...] }`, only the slots it has. |
@@ -257,7 +258,7 @@ function render() {
   }));
 }
 
-// Every design first (one file), for the portraits and skins of those not on the page.
+// Every design first (a file or two for each group), for the portraits and skins of those not on the page.
 Companions.on('start', () => Companions.load().then(render));   // also after reset()
 Companions.on('change', render);   // the settings sheet changes things too
 ```
@@ -769,9 +770,9 @@ viewport.
 | `storage.js` | The visitor's choices under a prefix, with a fallback to memory. |
 | `clock.js` | The 30-frames-a-second clock, and what happens when frames fail (`guardFrames`): the page gets its clicks at once, and a fault that stays ends the companions. |
 | `languages.js` | Where the languages' texts come from (the runtime's `languages.load`): `i18n/<code>.json` when unbundled; in the build, the language's own file next to the script (`build.mjs`). |
-| `designs.js` | Where the companions come from: the list of them all (ids, names and groups) and a loader (the runtime's `catalog` and `load`). Fetched from the repo when unbundled; in the build, each companion's own file next to the script (`build.mjs`). |
+| `designs.js` | Where the companions come from: the list of them all (ids, names and groups) and a loader (the runtime's `catalog` and `load`). Fetched from the repo when unbundled; in the build, each companion's own file next to the script, or the files with the designs of those asked for (`build.mjs`). |
 | `build.mjs`, `package.json`, `package-lock.json` | The release build (esbuild, pinned). |
-| `parts.mjs` | What goes into each companion's file and each language's, for the build. |
+| `parts.mjs` | What goes into each companion's file, each language's and those with the designs alone, for the build. |
 | `check.mjs` | The embed's check in headless Chrome. |
 | `check-world.mjs` | The page world's check on the fixture pages. |
 | `test/` | `controls.mjs`: nobody stays on a control, whatever the page is like. `sheet.mjs`: what is in the settings sheet and what isn't, what is kept, moves on the page, narrow windows and phones, and the sizes. The embed check's pages, the page world's fixtures in `test/world/`, the shared check plumbing (`harness.mjs`: a server with the CSP, Chrome, the DevTools client; `cover.mjs`: what a companion's body covers, words by their ink, fields and controls' icons) and `floor.mjs`, which measures how much of their time companions spend covering text or controls, and on the bottom edge. |
@@ -798,8 +799,15 @@ bring the code for flying around in open air. Each language's texts (`i18n/<code
 far) come in two files, one for the script and one with the settings sheet. The still pictures of a companion's moves
 (`companions/<id>/stills.png` and `.json`, made by `tools/stills.mjs`) go into `companions/stills-<hash>/<id>/`.
 The hash covers both the indexes and the pictures. Moves asks for one companion's pair when it opens
-and can retry a failed index on a later visit. The build empties `companions/` first, but only a folder
-it made itself (it leaves a `.companions-build` file in it).
+and can retry a failed index on a later visit. The build takes what an earlier one left out of
+`companions/`, but only in a folder it made itself (it leaves a `.companions-build` file in it). A file that holds the same
+already isn't written again (`built-files.mjs`), so its time says when it last changed, not when it was last built.
+
+Whoever wants designs without their moves (the menu, for its pictures and descriptions, and `load()` for more than eight companions)
+gets them from `designs-<n>-<hash>.js`, a file for each group of companions. A group that would take more than some 40 kB gzip goes on in
+another one (`designFiles` in `parts.mjs`, always the same way for the same designs). Only the files with those asked for load, side by
+side and each once. One that couldn't be had is asked for again the next time, and the others stay. The script has the number of the file
+with each companion, and one hash for all of them: a change to one design gives every one of these files a new address.
 
 `LICENSES.txt` is put together from `LICENSE`, `NOTICE.md` and each `companions/<id>/LICENSE.txt`
 (`tools/licenses.mjs`; `node --test tools/licenses.test.mjs` checks it and that the build writes it).
@@ -844,6 +852,11 @@ and when it loads the menu, so a press on a Show me button there plays at once (
 later). Where it can't be had, `showMe()` answers `false`, and the next one asks again. The build stops when anything else imports
 it. It is built apart from the companions' files, as `made-<hash>.js` below: so it is one file that brings no other along, and theirs
 aren't split into more of them for it. The way out over the side of the window (`runtime/edges.js`), for whoever came only for a Show me, is in it, too.
+
+What the companions' files take of the engine is one file as well, if most of them take it (`TOGETHER` in `web/build.mjs`): a few lines
+for each of those modules, which hand over the script's own. Each in a file of its own, they were a dozen requests for a page with one
+companion. A test names a module that belongs there and isn't (`tools/web-build.test.mjs`). The price: what needs only one
+or two of them loads them all. A page that asks for every design before any companion is on it loads 2.6 kB more.
 
 The sky windows (`engine/skywindows.js`), one of the general ways to travel, are a file of their own too, `sky-<hash>.js`. The
 script has `sky-later.js` in their place: the first companion that would go by them sends for them and takes another way that
@@ -903,14 +916,30 @@ The main script uses `records-later.js` to admit ordinary actions, pass wake req
 and keep cleanup safe.
 
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
-shares and each language) and fails on any esbuild warning or when the script exceeds 122.4 kB gzip
-or the designs exceed 255 kB gzip. Both limits are fixed. The designs budget takes the measured
-190.4 kB for 127 companions, adds room for 40 more at that average (about 1.5 kB each), and rounds
-up to the next 5 kB. Above it, reduce the payload or load the menu's designs per group; only raise
-the limit after reviewing the size and documenting new headroom here. (The script's was 120 kB until December 2026. What falls and what stands on something that moves is the
+shares and each language) and fails on any esbuild warning, when the script exceeds 122.4 kB gzip,
+when the designs come to more than 300 kB gzip, or when one file of them has more than 45 kB with what it imports. All three limits are
+fixed. (The script's was 120 kB until December 2026. What falls and what stands on something that moves is the
 same code on a page and on a desktop, and with windows that shake companions off it came to 120.3 kB. What only a desktop needs of that is
-left out: `LEFT_OUT` in `build.mjs`. So is what the runtime does only for the apps, wherever the code asks for `import.meta.companionsEmbed`. Without the jetpack and the other three it is 118.3 kB.) The designs already weigh
-more than the main script; loading them by group is the next step if menu loading becomes slow.
+left out: `LEFT_OUT` in `build.mjs`. So is what the runtime does only for the apps, wherever the code asks for `import.meta.companionsEmbed`. Without the jetpack and the other three it is 118.3 kB.)
+
+The designs weigh twice what the script does, and the menu shows once all of them are here. So their limit is a time: 300 kB take a
+second and a half at 1.6 Mbit/s, and with the menu before them the settings are open in under three seconds on such a line. Worked out
+from the sizes, for the first opening in English on a page with Bit and Chrome:
+
+| Companions | Their designs, gzip | At 1.6 Mbit/s: the designs | The whole opening | At 10 Mbit/s: the designs | The whole opening |
+|---|---|---|---|---|---|
+| 152 | 244.7 kB | 1.2 s | 2.4 s | 0.20 s | 0.45 s |
+| 172 | 276.0 kB | 1.4 s | 2.6 s | 0.22 s | 0.48 s |
+| 192 | 307.4 kB | 1.5 s | 2.7 s | 0.25 s | 0.50 s |
+
+The first row has the sizes of this build's files. The others add companions of the usual size, 1.6 kB each: 8 milliseconds at 1.6 Mbit/s.
+The 300 kB are reached after some 35 more. The whole opening is the menu and the Show me player (119.3 kB), the designs, and four round
+trips one after the other, of 150 ms on the slow line and 40 ms on the other. The menu's texts in another language add 67 to 93 kB, half a second at the most. What the browser needs
+to read and draw it all isn't counted. In one file the designs were 238.2 kB, 0.03 s less at 1.6 Mbit/s.
+
+The first picture of a group costs one file and what that imports, where no other part has brought it yet: 45 kB are 0.2 s at 1.6 Mbit/s.
+The most is 38.6 kB, for the Originals (31.9 kB by itself). The largest by itself has 33.3 kB.
+
 The version is in two places
 that must agree: `VERSION` in `embed.js` and `version` in `package.json`.
 

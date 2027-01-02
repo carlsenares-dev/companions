@@ -9,6 +9,7 @@
 //                                                           // at most. Big: a flash or a shake beyond itself, somebody hit, thrown or startled, more than three times its own height at one moment, or three or more in
 //                                                           // it. Medium: everything else, and every trip that isn't big. Between two, the larger one. Where it differs with a friend: [alone, with one friend], null
 //                                                           // for a way there isn't. The pointer's play says it in its own object
+//                                                           // (What a person calls its size, calm, playful or big, is another thing: a line in mode-sizes.js)
 //     snowSize: 'medium',                                   // ... and how large what it does in the snow is
 //     travel: async (spot, g, from) => { ... },             // a way to get somewhere far
 //     down: true,                                           // ... that only goes down (the baby dragon fluttering)

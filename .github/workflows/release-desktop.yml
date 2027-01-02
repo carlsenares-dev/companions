@@ -161,7 +161,7 @@ jobs:
             build: --bundles nsis
           # One app for Apple silicon and Intel.
           - name: macOS
-            os: macos-latest
+            os: macos-26
             system: macos
             build: --bundles app --target universal-apple-darwin
     runs-on: ${{ matrix.os }}
@@ -237,7 +237,7 @@ jobs:
     name: Sign and pack the Mac app
     needs: [check, build]
     if: ${{ !cancelled() && !inputs.trial && needs.check.result == 'success' && needs.build.result == 'success' }}
-    runs-on: macos-latest
+    runs-on: macos-26
     # (Apple's notary service is asked twice, and its first answer ever can take long.)
     timeout-minutes: 130
     environment: release-apple
@@ -348,7 +348,7 @@ jobs:
     name: Trial, pack the Mac app
     needs: [check, trial-key, build]
     if: ${{ !cancelled() && inputs.trial && needs.trial-key.result == 'success' && needs.build.result == 'success' }}
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 30
     env:
       MAC_EXECUTABLE: ${{ needs.build.outputs.macos_executable }}
@@ -493,7 +493,7 @@ jobs:
         include:
           - os: windows-latest
             bundle: nsis
-          - os: macos-latest
+          - os: macos-26
             bundle: app
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60

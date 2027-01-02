@@ -168,7 +168,7 @@ test('a settings window that is closed gives the memory of its page back: only a
   assert.match(stays.failed[0].detail, /^the process of its page is still there 3\d s after it closed, with 90 MB$/);
   const shared = await windows(['its page has no process of its own']);
   only(shared.failed); only(shared.open, ENDS);
-  // (All pages of the app are in one there, which stays: what counts is that it doesn't add up.)
+  // (Nobody says there which process is whose: what counts is that it doesn't add up.)
   const ADDS = 'takes no more memory each time', added = await windows(['closed windows stay'], 'Windows');
   assert.equal(added.one(ENDS), undefined);
   only(added.failed, ADDS);
@@ -183,6 +183,17 @@ test('a settings window that is closed gives the memory of its page back: only a
   const belowBudget = await windows(['each settings window leaves 4 MB'], 'Windows');
   assert.equal(belowBudget.one(ADDS).status, 'pass', belowBudget.one(ADDS).detail);
   only((await windows(['its page has no process of its own'], 'Windows')).open, ADDS);
+});
+test('while the page of the settings window is busy the companions go on: one that holds the overlay up fails', async () => {
+  const GOES_ON = "while the settings window's page is busy";
+  for (const system of ['macOS', 'Windows']) {
+    const windows = wrong => run(wrong, { only: ['windows'], system });
+    assert.match((await windows([])).one(GOES_ON).detail, /^never more than \d+ ms without a line about them$/);
+    const held = await windows(["the settings window's page holds the overlay up"]);
+    only(held.failed, GOES_ON); only(held.open);
+    assert.match(held.failed[0].detail, /^for 3000 of the 3000 ms in which its page was busy the overlay said nothing$/);
+    assert.match((await windows(['ignores go'])).one(GOES_ON).detail, /was sent off and did not move/);
+  }
 });
 
 // ---------- in somebody's hand, and Windows' taskbar ----------
@@ -1144,6 +1155,30 @@ test('Show me: no room is not tested with only the floor, and fails with a windo
   assert.ok(always.failed.every(f => f.name.includes('with a window')));
 });
 
+// ---------- a picture of the screen ----------
+test('where the machine shows nothing else the app draws without the graphics card for that picture, and for nothing else', async () => {
+  const starts = [], there = desktop({ system: 'macOS' }), card = { env: { COMPANIONS_DEBUG_NO_CARD: '1' }, note: 'drawn in software' };
+  let asked = 0;
+  const go = async (only, more = {}) => {
+    starts.length = 0;
+    const { results, notes } = await liveTest({ ...there, only, picture: () => {}, trace: () => {}, drawing: async () => { asked++; return card; }, startApp: (part, options) => { starts.push([part, options.env?.COMPANIONS_DEBUG_NO_CARD]); const app = there.startApp(part, options); more.started?.(app); return app; } });
+    return { notes, one: results.find(r => r.part === 'picture' && r.name.startsWith('a picture')), bad: results.filter(r => r.status !== 'pass') };
+  };
+  const both = await go(['picture', 'rest']);
+  assert.deepEqual([starts, asked, both.bad], [[['picture', '1'], ['rest', undefined]], 1, []]);
+  assert.deepEqual([both.one.detail, both.notes.filter(n => n.includes('drawn in software')).length], ['the companion is there, drawn in software', 1]);
+  await go(['rest']);
+  assert.deepEqual([starts, asked], [[['rest', undefined]], 1], 'nobody asks where no picture is taken');
+});
+
+test('an app that could not turn the graphics card off is not blamed for a companion that is missing in the picture', async () => {
+  const there = desktop({ system: 'macOS', wrong: ['the companion is not in the picture'] });
+  const { results } = await liveTest({ ...there, only: ['picture'], picture: () => {}, trace: () => {}, drawing: async () => ({ env: { COMPANIONS_DEBUG_NO_CARD: '1' }, note: 'drawn in software' }),
+    startApp: (part, options) => { const app = there.startApp(part, options); app.log.entries.push({ kind: 'no_card', window: 'overlay-0', problem: 'made up' }); return app; } });
+  const one = results.find(r => r.name.startsWith('a picture'));
+  assert.deepEqual([one.status, one.detail], ['not tested', 'the companion is MISSING; and the app still draws with the graphics card: made up']);
+});
+
 // ---------- the rest ----------
 test('a crash on quitting, a busy app at rest and a browser that stays away fail', async () => {
   const crash = await run(['crashes on quit'], { only: ['start'] });
@@ -1153,4 +1188,21 @@ test('a crash on quitting, a busy app at rest and a browser that stays away fail
   const closed = (await run(['no browser opens'], { only: ['rest'] })).failed;
   only(closed, '"Source code" opens the page with the code in the browser');
   assert.match(closed[0].detail, /it is not there/);
+});
+
+test('a companion that is missing in a picture of the screen fails, but on a machine that shows nothing painted it is not judged', async () => {
+  const NAME = 'a picture of the screen shows the companion where its log says it is';
+  for (const [wrong, system, status, says] of [
+    ['', 'macOS', 'pass', /^the companion is there$/],
+    ['the companion is not in the picture', 'macOS', 'FAIL', /^the companion is MISSING$/],
+    ['the control shows no text', 'macOS', 'FAIL', /^the companion is MISSING; in an ordinary web view: element 100 %, canvas 100 %, text 0 %$/],
+    ['the companion is not in the picture', 'Windows', 'FAIL', /^the companion is MISSING$/],
+    ['nothing painted is shown', 'macOS', 'not judged', /^this machine shows no painted web content: not judged; the companion is MISSING$/],
+    ['the control can not tell', 'macOS', 'not tested', /^the companion is MISSING; .* can't be told: made up$/],
+    ['there is no picture of the screen', 'macOS', 'not tested', /^no picture: made up$/],
+  ]) {
+    const r = await run([wrong].filter(Boolean), { only: ['picture'], system }), one = r.one(NAME);
+    assert.deepEqual([one.status, r.results.filter(x => x.status !== 'pass').length, r.pictures], [status, Number(status !== 'pass'), ['FAIL', 'not judged'].includes(status) ? [NAME] : []], `${wrong}, ${system}`);
+    assert.match(one.detail, says);
+  }
 });

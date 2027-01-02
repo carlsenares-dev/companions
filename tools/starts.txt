@@ -157,8 +157,8 @@ engine/abilities/catcourt.js sitdown script 3f1c971eefb6
 engine/abilities/catcourt.js sitdown script bf213a9fdb30
 engine/abilities/catcourt.js sitdown script 3a60d3b87a17
 engine/abilities/catcourt.js sitdown script bf213a9fdb30
-engine/abilities/catcourt.js catcourt may dbd643d0d725
-engine/abilities/catcourt.js catcourt playWith 9e3d43ea7ca8
+engine/abilities/catcourt.js catcourt may a178470fd22c
+engine/abilities/catcourt.js catcourt playWith d40407560aff
 engine/abilities/cattletrick.js cattletrick may bbf23721a726
 engine/abilities/chaindrop.js chainrattle import 1c0d1305f8d6
 engine/abilities/chainrattle.js chainrattle may 13b34bd4d673
@@ -365,6 +365,7 @@ engine/abilities/fetchball.js fetchball playWith 8486b25e449a
 engine/abilities/fibs.js company import b2370cbf2c08
 engine/abilities/fibs.js fibs may 8cc4d6da494d
 engine/abilities/fibs.js fibs playWith 625ec310d23e
+engine/abilities/fiftyfifty.js fiftyfifty may 24f7ea64d157
 engine/abilities/fiftyfifty.js fiftyfifty may 0d8a35cdd9e1
 engine/abilities/fiftyfifty.js fiftyfifty may 13b34bd4d673
 engine/abilities/filecopy.js company import 088f3a0d45b8
@@ -686,7 +687,7 @@ engine/abilities/monaparts.js company import b2370cbf2c08
 engine/abilities/monaparts.js monaparts playWith 8bf03fb5c9b3
 engine/abilities/monastill.js company import 8a56c6743b6d
 engine/abilities/monastolen.js company import 8a56c6743b6d
-engine/abilities/moodletters.js moodletters may db59e707d967
+engine/abilities/moodletters.js moodletters may 29431dbde6ac
 engine/abilities/moonlamp.js cowbell import 2b621c1d5e8b
 engine/abilities/moonrise.js moonrise may 13b34bd4d673
 engine/abilities/mouseking.js mouseking may 9436a7b2bbd9
@@ -935,6 +936,7 @@ engine/abilities/playergiant.js company import 7261bc6775b8
 engine/abilities/playergiant.js playergiant playWith 02ff8f7cc74a
 engine/abilities/playerhide.js playerhide playWith f286f04df148
 engine/abilities/playerlikeness.js playerbows import 40cba9e90fa0
+engine/abilities/playerlikeness.js playerlikeness may faa414234719
 engine/abilities/playerlikeness.js playerlikeness may 1c05ea5bc7f6
 engine/abilities/playerlikeness.js playerbows script c235cf87cbbd
 engine/abilities/playerpillows.js company import 7261bc6775b8
@@ -1170,7 +1172,7 @@ engine/abilities/stackwork.js stackwork may 13b34bd4d673
 engine/abilities/standtall.js company import 60be2281b04b
 engine/abilities/standtall.js topple during( c26c3417ac18
 engine/abilities/standtall.js standtall may 2a30edde5954
-engine/abilities/standtall.js standtall may 855361ad08c8
+engine/abilities/standtall.js standtall may 25807a55eb2e
 engine/abilities/standtall.js standtall may 58c66c1a58e6
 engine/abilities/stardust.js twinkle import 39555ff24fe5
 engine/abilities/starfloat.js twinkle import 08c454446d93

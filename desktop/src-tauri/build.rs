@@ -35,7 +35,20 @@ fn write_texts() {
     std::fs::write(Path::new(&out).join("texts.json"), Value::Object(tables).to_string()).expect("texts.json");
 }
 
+/// What is only for the live test (the feature `live-test`) goes into no app that people get: the identifier of such a build ends in `.dev`,
+/// as `tests/live/build.json` has it, which the Tauri CLI hands over in TAURI_CONFIG.
+fn only_for_the_live_test() {
+    println!("cargo:rerun-if-env-changed=TAURI_CONFIG");
+    if std::env::var_os("CARGO_FEATURE_LIVE_TEST").is_none() {
+        return;
+    }
+    let config: Value = std::env::var("TAURI_CONFIG").ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+    let identifier = config["identifier"].as_str().unwrap_or("its own");
+    assert!(identifier.ends_with(".dev"), "the feature live-test is only for the build the live test runs (--config tests/live/build.json), not for one with the identifier {identifier}");
+}
+
 fn main() {
+    only_for_the_live_test();
     write_texts();
     // Listing the app's commands makes each one a permission (allow-attach, ...), so each page's
     // capability grants exactly the commands it needs and nothing else.
@@ -70,6 +83,8 @@ fn main() {
         "set_hidden",
         "set_mode",
         "stay_in_wild",
+        "change_modes",
+        "snow_now",
         "set_start_with_windows",
         "app_icon",
         "installed_apps",

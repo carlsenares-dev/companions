@@ -15,6 +15,7 @@ import { blit, colorOf } from '../pixels.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
+import { another } from './another.js';
 import { HIGH, drawBlock, blockWork, kindOf } from './playerblocks.js';
 import { bob } from './playerbows.js';
 import { roomBeside } from './roombeside.js';
@@ -78,7 +79,7 @@ async function shuffle(g, by, ms) {
   me.bob = 0; p.legs = 'stand';
 }
 
-export async function likeness(g, { wrong = pick(['upside', 'crooked']), then = pick(['blinks', 'blinks', 'caught', 'bows']) } = {}) {
+export async function likeness(g, { wrong = another(g.me, 'playerlikeness', ['upside', 'crooked'], how => how === 'crooked' || may(g, 'medium')), then = pick(['blinks', 'blinks', 'caught', 'bows']) } = {}) {
   const me = g.me, p = me.pose, s = me.s;
   standHere(me);
   const spot = roomBeside(me, WIDE, { gap: 2.5 });

@@ -2389,6 +2389,16 @@ const STRIPS = [
     rows: ds => Object.values(ds).map(design => ({ design, label: design.name })),
     run: (g, w) => travelTo(floorSpot(60, w), g, wayDown(g.me.design)),
   })),
+  // The other form of Ares's way down (abilities/warsons.js), and his sons in the war cry.
+  { id: 'down-sons', title: 'Ways down: by his sons', S: 3, w: 80, h: 92, frames: 14, wrap: 7, start: [0, 18], blocks: [[2, 26, 54]], cast: ['ares'],
+    about: 'Phobos and Deimos, Fear and Dread: two spirits of smoke. Phobos comes out of Ares\'s crest, burning and screaming, and Deimos out of his shield, dark and horned, with a stare. They take him under the arms, let him down, swaying, and go back in once he stands.',
+    rows: ds => [{ design: ds.ares, label: 'Ares', setup: me => { me.lastForms = { descend: 'wind' }; } }],
+    run: (g, w) => travelTo(floorSpot(54, w), g, 'descend') },
+  { id: 'warcry-sons', title: 'War cry: Phobos and Deimos', S: 3, w: 80, h: 46, frames: 18, wrap: 6, start: ['floor', 24], cast: ['ares', 'clawd', 'zeus'],
+    about: 'Ares roars, and his sons come out of his mouth with it. They ride the front of the wave to his opponent and blow up to twice their size: Deimos rams it with his horns while Phobos screams down at it. Just for show they go off to either side.',
+    rows: ds => [{ design: ds.ares, label: 'vs Clawd', with: [{ design: ds.clawd, start: ['floor', 46] }] }, { design: ds.ares, label: 'vs Zeus', scene: { start: ['floor', 56] }, with: [{ design: ds.zeus, start: ['floor', 32] }] },
+      { design: ds.ares, label: 'For show', scene: { start: ['floor', 40] } }],
+    run: (g, w, [foe]) => (foe ? fights.attackOnce(g, foe, { move: 'warcry', area: pictureOf(w), ledges: () => [FLOOR] }) : ability('warcry').idle(g)) },
   { id: 'player-calm', title: 'Player skins at rest', S: 3, w: 80, h: 66, frames: 10, start: [0, 29], blocks: [[0, 58, 34]], cast: ['bit'],
     about: 'A slow greeting, a figure that blinks, things found in pockets, a gift, cake and a suit to try on. They cross a short gap crouched and land in a little pool.',
     rows: () => ['Bow', 'Hello', 'Figure', 'Pocket', 'Sort', 'Swap', 'Cake', 'Armor', 'Bridge', 'Pool'].flatMap(move =>
@@ -2605,14 +2615,9 @@ const STRIPS = [
   missedStrip(ultrathink, 'ultrathink', 'Clawd: ultrathink', 'clawd', 80, 240, 136,
     'The beam pours down where the other one stood. Clawd has spent its last ray and floats down like a leaf.',
     [['ares', 160, 'vs Ares'], ['hermes', 130, 'vs Hermes']]),
-  // The giant of the player skins (abilities/playergiantfight.js), their last resort: on an opponent, on everyone, and two of them.
-  { ...DUEL, id: 'giant-fight', title: 'Player skins: the giant that fights', S: 2, w: 240, h: 146, frames: 30, whole: true, start: ['floor', 84], cast: ['clawd', 'terminal', 'duck'],
-    about: 'A leap back, a hand in its pockets, and cushions fly together under its feet into a giant of cushions that looks just like it. From then on it stands on the giant\'s head and steers: whatever the small one does up there, the mountain of cushions does in the same moment. Two steps that shake the ground, a sweep that its opponent ducks under, a hand that scoops it up, and one great arc down to the ground. Then the giant sits down, holds its hand up to its head, and its builder rides down on it.',
-    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)\nvs one', with: [{ design: ds.clawd, start: ['floor', 150] }] },
-      { design: testDesign('gardener'), label: 'Gardener\nvs everyone', with: [{ design: ds.clawd, start: ['floor', 146] }, { design: ds.terminal, start: ['floor', 20] }, { design: ds.duck, start: ['floor', 222] }] }],
-    run: (g, w, others) => playergiantfight.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
-  { ...DUEL, id: 'giant-fight-two', title: 'Player skins: two giants', S: 2, w: 330, h: 146, frames: 30, wrap: 5, whole: true, start: ['floor', 138],
-    about: 'Two player skins, and both let their giant loose. One hits first, so hard that an arm of the other flies off. That one leans back out of the way of the next blow, takes a foot away with the arm it has left, and brings it up from below. The beaten one comes down in a heap of its own cushions, and the giant that still stands holds its hand out to it.',
+  // The giants of the player skins (abilities/playergiantfight.js), their last resort against each other.
+  { ...DUEL, id: 'giant-fight-two', title: 'Player skins: two giants', S: 2, w: 330, h: 146, frames: 48, wrap: 6, whole: true, start: ['floor', 138],
+    about: 'Two player skins, and under the feet of each a giant rises that looks just like it. Every blow knocks blocks out, and they roll away. Up on the head its builder sees the hole, has a new block in its hand and closes it, and climbs down for what is further down. A hook into the chest, one from above onto an arm that is put up, head against head, a leg gone. Then one of them is too slow once, and the next blow goes right through. Nothing holds the head any more: down it comes with its builder on top, and all of it is one heap.',
     rows: () => [{ design: testDesign('gardener'), label: 'Gardener\nvs Lighthouse\nkeeper', with: [{ design: testDesign('keeper'), start: ['floor', 192] }] },
       { design: testDesign('knight'), label: 'Knight\nvs the same\nonce more', with: [{ design: { ...testDesign('knight'), id: 'skin-knight-2' }, start: ['floor', 192] }] }],
     run: (g, w, others) => playergiantfight.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
@@ -2734,6 +2739,14 @@ const STRIPS = [
     about: 'The hook goes round over its head and off it flies. One pull, and the other one stands right in front of it, for as long as it takes to blink. Somebody much heavier stays where they are, and then it is the rod that pulls. With nothing on the hook it falls on its bottom, and the hook comes back and lands on its own head.',
     rows: ds => [weaponRow('rod', 'keeper', 'caught', ds.clawd, 78), weaponRow('rod', 'knight', 'somebody heavy', ds.docker, 78), weaponRow('rod', 'gardener', 'nothing on it', ds.duck, 74, { fate: 'out' }),
       weaponRow('rod', 'knight', 'a cushion on it', testDesign('gardener'), 76, { fate: 'out', way: 'block' })] },
+  { ...WEAPON, id: 'player-net', title: 'Player skins: the stretchy net', S: 3, w: 104, h: 66, frames: 40, start: ['floor', 26], cast: ['clawd', 'duck', 'docker'],
+    about: 'A net of elastic cord in its own colors flies out of a hoop and round the other one, and its buttons hold it to the ground. Whoever is in it gets as far as the cords let them and no further, and back they fly, right into the hoop: from this side, from the other side, and straight up. Down again with all the cords have, most of the buttons jump off, and the last one hits the skin on the head.',
+    rows: ds => [weaponRow('box', 'gardener', 'caught', ds.clawd, 54), weaponRow('box', 'keeper', 'caught', ds.duck, 54), weaponRow('box', 'knight', 'caught', ds.docker, 56),
+      weaponRow('box', 'keeper', 'past it', testDesign('gardener'), 54, { fate: 'out' }), { ...weaponRow('box', 'gardener', 'a bug', null, 0, { pest: 'bug' }), with: [] }],
+    run: (g, w, others) => (g.me.shows.pest ? acts.pestFight(g, g.me.anchor, g.me.shows.pest, playerfight.moves.find(m => m.id === 'box').move.attack) : WEAPON.run(g, w, others)) },
+  { ...WEAPON, id: 'player-net-low', title: 'Player skins: the stretchy net with little room', S: 3, w: 104, h: 24, frames: 40, start: ['floor', 26], cast: ['clawd', 'docker'],
+    about: 'Close under the top of the screen it goes low under the one in the net, which flies over it, and the last blow sends that one off to the side: both stay in the picture.',
+    rows: ds => [weaponRow('box', 'gardener', 'Clawd', ds.clawd, 54), weaponRow('box', 'knight', 'a wide one', ds.docker, 56)] },
   { ...WEAPON, id: 'player-blocks', title: 'Player skins: cushions in a fight', w: 88, h: 100, start: ['floor', 30], cast: ['clawd', 'terminal', 'duck'],
     about: 'Three cushions under its own feet, and down it comes from up there, sitting on the biggest of all. Beside the other one that throws it off again, right back into its own tower. And in the last moment before a blow it holds two of them up, or one over its head: there it lands, and feathers fly.',
     rows: ds => [weaponRow('blocks', 'gardener', 'on top', ds.clawd, 54), weaponRow('blocks', 'keeper', 'past it', ds.duck, 54, { fate: 'out' }),
@@ -2955,6 +2968,16 @@ const STRIPS = [
       await hopAcross(spot, g, from, { lost: true });
       arrive(me, spot);
     } },
+  // RGB's attack (abilities/mixbeam.js), each of its ways there, and one that got away. The pictures are close together
+  // around the blow.
+  { ...DUEL, id: 'rgb-lights', title: 'RGB: three lights', w: 104, h: 62, frames: 12, start: ['floor', 24], cast: ['rgb', 'clawd'],
+    about: 'One light alone does nothing to anybody, so the three split up. One stays, one leaps past the other companion and one goes up over it, or they climb on each other, or each is light itself for a moment and goes right through it. Where two of their lights meet it\'s yellow, cyan or magenta. With the third it\'s white, and that is the blow: it opens up into all of them, and the other one\'s own colors come apart, too. Then they find back together. If the other one has got away they meet where it was, and go on past each other.',
+    rows: ds => [['beam', 'From apart'], ['tower', 'As a tower'], ['flash', 'Right\nthrough'], ['beam', 'It got\naway', 'out']].map(([move, label, fate = 'hit']) => {
+      let S = null;
+      return { design: ds.rgb, label, with: [{ design: ds.clawd, start: ['floor', 70] }], setup: me => { me.stripMove = { move, fate, began: q => { S = q.S; } }; },
+        moments: total => { const at = S.firstAt - START; return [-1500, -1050, -650, -380, -100, 16, 80, 170, 300, 450, 620].map(t => Math.max(0, at + t)).concat(total); } };
+    }),
+    run: (g, w, [foe]) => fights.attackOnce(g, foe, { ...g.me.stripMove, area: pictureOf(w), ledges: () => [FLOOR] }) },
   // RGB mixing up Bit's color (abilities/bitmix.js); Voxel swapping dimensions with Bit
   // (abilities/flatland.js) and stacking itself up on a friend (abilities/voxelstack.js); the two
   // in a duel, and Voxel evil.

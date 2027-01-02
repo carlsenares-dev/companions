@@ -174,6 +174,17 @@ test('where a row was left out so that it comes down, all above it goes along an
   assert.equal(count(down, SLEEVE), count(rest, SLEEVE), 'the stripe is whole');
 });
 
+test('where the row over its ready eyes was left out, what is painted between them stays there', () => {
+  // (Under an eye that the engine draws a picture has what is beside that. Here it's another color than at rest, as the row over it is another one.)
+  const cube = drawing(['..TTTTTTTT', '.TTTTTTTTS', 'LHHBBBBBSS', 'LHBBBBBBSS', 'LBBBBBBBSS', 'LBBBBBBBSS', 'LBBBBBBBSS', 'LPBMMBPBSK', 'LBBBBBBBK.', 'DDDDDDDD..'], { colors: { T: '#eae2ff', L: '#b7a2ff', H: '#f8f5ff', B: '#a088fa', S: '#7c64db', K: '#6650c2', P: '#ff9fc8', M: '#2b1c55', D: '#836be0' }, eyes: { how: 'added', style: 'bead', at: [[1, 4], [5, 4]], color: '#251848' } });
+  const nose = [[3, 3], [3, 4], [4, 4], [3, 5]], source = dressed(cube, ({ key, paint }) => { if (key === 'front') paint((c, r) => nose.some(q => q[0] === c && q[1] === r), NOSE); });
+  const { design } = made(begun(source, 'hop', 'idle', 'front')), [stands, low] = pictures(design), eyes = squares => column(squares, '#251848'), rows = squares => new Set([...squares.keys()].map(at => at.split(',')[1])).size;
+  assert.deepEqual([eyes(low), rows(low), column(stands, NOSE).length], [eyes(stands), rows(stands) - 1, 4], 'its eyes stay, and a row is missing');
+  // (The topmost of the four is in that row.)
+  const top = Math.min(...column(stands, NOSE).map(at => Number(at.split(',')[1])));
+  assert.deepEqual(column(low, NOSE), column(stands, NOSE).filter(at => Number(at.split(',')[1]) > top));
+});
+
 test('which square at rest each one of a picture is, for one who changes pictures', () => {
   const { design } = made(begun(person, 'hop', 'idle', 'front')), rest = shown(design, 'original', 'front'), all = whichSquares(design), was = new Map(pictures(design, 'original').map((one, i) => [playOf(design).steps[i][0], one]));
   assert.deepEqual(all.map(({ name }) => name).sort(), [...was.keys()].sort());
