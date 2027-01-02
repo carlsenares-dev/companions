@@ -17,7 +17,7 @@
 // Of whoever stays this attack moves the arms and the eyes, so it says strike.claim?.(target) first, as always.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, lerp, clamp, rand, pick, hash, chance, density, easeOut, easeInOut } from '../core.js';
+import { env, animate, lerp, clamp, rand, pick, hash, chance, density, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse, pointOf, handPoint, rigOf, spanOf, baseOf, cast, highest } from '../companion.js';
 import { FLOOR } from '../world.js';
 import { duelOn } from '../duel.js';
@@ -39,6 +39,7 @@ const NIGHT = '#0C1311', DARK = 0.3, AROUND = 0.12;                 // the dark,
 const TALL = 12;                                                    // how high a plinth is, in its pixels
 const DUST = ['#EDE7DF', '#D8CFC2', '#C4B9AA', '#B3ACA2'];
 const NAIL = '#2F6B3A';
+const ITS = new Set(['gorgonDark', 'gorgonLight', 'gorgonGround', 'gorgonFinger', 'gorgonTick', 'stoneDust', 'stoneBlock', 'stoneMirror', 'splinter', 'rubble', 'petrified', 'butterfly']);
 
 const half = me => Math.max(...spanOf(me).map(Math.abs)) * me.s;
 const tallOf = me => (me.shape.bh + me.shape.leg) * me.s;
@@ -485,8 +486,7 @@ async function stonestill(g, targets, strike, slips = () => null) {
   }
   try { await scene(); } finally {
     for (const v of victims) v.letGo();
-    for (const q of [night, light, fly, finger, ...paths]) props.delete(q);
-    for (const q of [...props]) if (q.owner === me && ['gorgonTick', 'splinter', 'stoneBlock', 'stoneMirror'].includes(q.kind)) props.delete(q);
+    for (const q of [...props]) if (q.owner === me && ITS.has(q.kind)) props.delete(q);
     Object.assign(p, { eyes: eyes0, variant: look0, pace: pace0, armR: 'side', armL: 'side' });
     me.rot = rot0;
   }
