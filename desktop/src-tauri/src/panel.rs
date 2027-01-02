@@ -28,7 +28,7 @@ use crate::made::{asked_by_settings, on_disk, refused, Code, Listing, Now, Refus
 use crate::modes::{Changed, Told};
 use crate::overlay::{Failed, Overlays, Shown};
 use crate::save_as::SaveAs;
-use crate::settings::{SavedModes, Settings, WriteStatus};
+use crate::settings::{Settings, WriteStatus};
 use crate::system::Engine;
 use crate::updater::Real;
 use crate::updates::{Found, Updates};
@@ -92,8 +92,6 @@ pub enum PanelEvent {
     Paused { on: bool },
     /// The screen is in another mode, or it was chosen or stays now (`modes.rs`): from here, from the tray, or by itself.
     Mode(Changed),
-    /// What is saved for the modes changed (`modes::change_modes`): all of it.
-    Modes(SavedModes),
     /// The monitors changed: whether "Extra sharp" changes anything on one of them now.
     FineScreen { on: bool },
     /// Show this companion's card (it was clicked).
@@ -149,8 +147,6 @@ pub struct PanelConfig {
     /// The app's version, as About says it.
     version: String,
     store: BTreeMap<String, String>,
-    /// What is saved for the modes, which isn't in `store` (later changes come as `Modes`).
-    saved_modes: SavedModes,
     /// Who is on screen, as of the number of `made`.
     cast: Vec<String>,
     /// The made companions, each one's whole file (changes come as `MadeSaved` and `MadeRemoved`),
@@ -359,11 +355,6 @@ impl Panel {
     /// `modes.rs` calls it under its own lock, so the pages hear the changes in their order.
     pub fn mode_changed(&self, changed: Changed) {
         self.send(PanelEvent::Mode(changed));
-    }
-
-    /// The same for what is saved for the modes.
-    pub fn modes_saved(&self, saved: &SavedModes) {
-        self.send(PanelEvent::Modes(saved.clone()));
     }
 
     pub fn fine_screen(&self, on: bool) {
@@ -740,10 +731,6 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         .min_inner_size(width.min(MIN_WIDTH), height.min(MIN_HEIGHT))
         .background_color(look.ground(tauri::Theme::Light))
         .additional_browser_args(crate::BROWSER_ARGS)
-        // Windows: https://tauri.localhost, where the overlays have http. That makes it another site, so its page gets a
-        // renderer of its own for as long as the window is there, as on macOS: in the overlays' (`BROWSER_ARGS`) nobody
-        // on the screen moves while it starts or works. Other systems ignore this.
-        .use_https_scheme(true)
         // Files dropped here are the page's (`app/drops.js`): Tauri would keep them from it.
         .disable_drag_drop_handler()
         .visible(false);
@@ -1090,12 +1077,10 @@ pub async fn settings_attach(
         let start = autostart.status();
         let page = panel.lock().page;
         overlays.page_attached(LABEL, page);
-        let (store, saved_modes) = settings.for_page();
         PanelConfig {
             page,
             version: window.app_handle().package_info().version.to_string(),
-            store,
-            saved_modes,
+            store: settings.values(),
             cast: {
                 let present = overlays.present();
                 panel.lock().present.clone_from(&present);

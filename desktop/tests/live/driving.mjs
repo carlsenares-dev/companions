@@ -3,9 +3,6 @@
 
 // What a check throws when what it needs doesn't come about on this computer: that says nothing about the app.
 export class NotTested extends Error {}
-// And when this computer can't show what the check looks at, whatever the app does (painted.mjs): that is no gap in the test, so it
-// counts as neither passed nor failed, also where everything else has to be tested.
-export class NotJudged extends Error {}
 // How long after the app held Quit another one counts as a second, and not as the same (a second in panel.rs, and until the log has it).
 export const QUIT_AGAIN_AFTER = 1300;
 

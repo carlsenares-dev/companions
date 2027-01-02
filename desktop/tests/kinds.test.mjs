@@ -5,9 +5,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { KINDS, LIMITS, MOST_MADE, THING } from '../../engine/made-file.js';
-import { MODES } from '../../engine/mode-rules.js';
-import { MODES_IN_FORCE, SAVED_MODES, modesCount } from '../../engine/saved-modes.js';
-import { SNOW_TIMES } from '../../engine/weather/snow-times.js';
 
 const read = file => readFileSync(new URL(`../src-tauri/${file}`, import.meta.url), 'utf8');
 const rust = read('src/made.rs');
@@ -27,29 +24,12 @@ test('and the same limits', () => {
   assert.deepEqual({ file: value('MAX_FILE'), count: value('MAX_COUNT'), together: value('MAX_TOTAL') }, LIMITS);
 });
 
-// (What it looks like and does, whether a click on it opens the settings, its own mode, and what it does in each: runtime/index.js, app/store.js, engine/saved-modes.js. The hundred are the menu's, the weather's, the modes' and the apps'.)
+// (What it looks like and does, whether a click on it opens the settings, and its own mode: runtime/index.js, app/store.js. The hundred are the menu's, the weather's and the apps'.)
 // (Only companions have settings: the other files, skins and animations and whatever comes, have none.)
-test('the settings have room for four keys of every companion there is, of all that somebody may make, and of five times as many deleted ones', () => {
+test('the settings have room for three keys of every companion there is, of all that somebody may make, and of five times as many deleted ones', () => {
   const [, most] = read('src/settings.rs').match(/^pub const MAX_KEYS: usize = (\d+);$/m);
   const ours = JSON.parse(readFileSync(new URL('../../companions/index.json', import.meta.url), 'utf8')).length;
-  assert.ok(ours > 100 && 4 * (ours + 6 * MOST_MADE) + 100 <= Number(most), `${ours} of ours, ${MOST_MADE} made ones and the deleted ones, but ${most} keys`);
-});
-
-test('the app and the pages mean the same by what is saved for the modes', () => {
-  const modes = read('src/modes.rs'), text = name => modes.match(new RegExp(`^pub const ${name}: &str = "(.*)";$`, 'm'))[1];
-  assert.deepEqual([text('SAVED'), text('OF')], [SAVED_MODES, `${SAVED_MODES}of.`]);
-  assert.ok(modesCount({ [text('TAKEN')]: '1' }, true) && !modesCount({}, true) && !modesCount({ [text('TAKEN')]: '1' }, false));
-  // Both or none: with one of them alone the pages and the app would go by different settings.
-  assert.equal(modes.match(/^pub const IN_FORCE: bool = (true|false);$/m)[1], String(MODES_IN_FORCE));
-});
-
-test('the app and the pages say the same of the snow: in which modes there is some until somebody chooses, and how long a shower counts', () => {
-  const snow = read('src/snow.rs'), [, count, names] = snow.match(/^const GIVEN: \[Mode; (\d+)\] = \[(.*)\];$/m);
-  const given = names.split(', ').map(name => name.match(/^Mode::(\w+)$/)[1].toLowerCase());
-  assert.equal(given.length, Number(count));
-  assert.deepEqual(given, Object.keys(MODES).filter(mode => MODES[mode].snow));
-  const { showers: { asked }, melting: { lies, melts } } = SNOW_TIMES;
-  assert.deepEqual(JSON.parse(snow.match(/^const SHOWER: \[u64; 3\] = (\[.*\]);$/m)[1]).map(minutes => minutes * 60000), [asked, lies, melts]);
+  assert.ok(ours > 100 && 3 * (ours + 6 * MOST_MADE) + 100 <= Number(most), `${ours} of ours, ${MOST_MADE} made ones and the deleted ones, but ${most} keys`);
 });
 
 test('and where the name stands in each kind of file', () => {

@@ -1,17 +1,15 @@
 //! AppKit window code for the overlays and the global cursor: the same functions as `windows.rs`.
 //!
-//! Every overlay is a non-activating panel, so the app you were typing in keeps the keyboard, also while you click or drag a
-//! companion. Tauri makes an ordinary window, so an overlay has two: Tauri's, which never shows and holds Tauri's side of it (the
-//! label, the page's commands, its end), and a panel of our own over it, a `CompanionsOverlay` below. `attach` makes that one and moves
-//! the page into it; when Tauri's is destroyed it is closed (`close`). So whatever shows, moves or asks an overlay's window goes
-//! through `Native` or `panel_of`, never through Tauri's window. The panel can never become the key or main window. WKWebView
-//! takes the first click of a window that isn't key (`accept_first_mouse` in `desktop.rs`), so a press on a companion is a normal
-//! pointerdown, and a drag follows.
-//!
-//! No object ever gets another class here (`object_setClass`), although that would turn Tauri's window into a panel in one line.
-//! WebKit and AppKit itself watch a window from early on (key-value observing), and macOS finds such a watch again only under the
-//! class the window had when it began. Under another one it can't be ended when the window goes: macOS throws an exception then, and the
-//! app is gone, whenever a display comes, goes or changes its size (`tests/live/displays.mjs`).
+//! Every overlay is a non-activating panel, so the app you were typing in keeps the keyboard,
+//! also while you click or drag a companion. Tauri makes an ordinary window (tao's `TaoWindow`, an
+//! NSWindow subclass); `attach` turns it into a `CompanionsOverlay`, the NSPanel subclass below,
+//! by changing the object's class (NSPanel adds no instance variables to NSWindow, so tao's own
+//! variables behind them stay valid), adds `NSWindowStyleMaskNonactivatingPanel` and sets the
+//! window server's "prevents activation" flag, which only a panel created as one gets by itself
+//! (`prevent_activation`). The panel can never become the key or main window. This is what the
+//! tauri-nspanel crate does too; its plugin, macros and panel manager aren't needed for these
+//! few lines. WKWebView takes the first click of a window that isn't key (`accept_first_mouse`
+//! in `desktop.rs`), so a press on a companion is a normal pointerdown, and a drag follows.
 //!
 //! - Level: the Dock's + 1 (21). Above normal and floating windows and above the Dock, so
 //!   companions standing on the Dock are drawn over it; below Spotlight (23), the menu bar (24),
@@ -25,27 +23,25 @@
 //!   requires, reading the latest decision when it runs there.
 //! - Coordinates: desktop units are points in CoreGraphics' global display space (origin at the
 //!   main display's top-left, y down, `system/mod.rs`). AppKit's frames start at the bottom left,
-//!   so `to_frame` flips them. WKWebView draws at the screen's backing scale by itself, so pages stay
+//!   so `place` flips them. WKWebView draws at the screen's backing scale by itself, so pages stay
 //!   in points (`device_pixels` is false) and an art pixel is whole device pixels on Retina.
 
-use std::cell::RefCell;
-use std::collections::HashMap;
-use std::mem::ManuallyDrop;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use block2::RcBlock;
 use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
 use objc2::{define_class, msg_send, sel, ClassType, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication, NSBackingStoreType, NSColor, NSPanel, NSResponder,
-    NSScreen, NSView, NSWindow, NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowStyleMask,
+    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication, NSColor, NSPanel, NSResponder, NSScreen,
+    NSWindow, NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowStyleMask,
 };
 use objc2_core_foundation::{kCFRunLoopCommonModes, CFRunLoop, CFType};
 use objc2_core_graphics::{kCGDockWindowLevel, CGEventSource, CGEventSourceStateID, CGMouseButton};
 use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize};
 use serde_json::{json, Value};
-use tauri::{Theme, WebviewWindow, WindowEvent};
+use tauri::{Theme, WebviewWindow};
 
 use super::{buttons, watch::Input, Pointer, Rect};
 
@@ -78,50 +74,9 @@ define_class!(
     }
 );
 
-impl OverlayPanel {
-    /// One without a frame, and non-activating from the start. (The other mask is the one Tauri's window has. Without a title bar it
-    /// changes nothing.)
-    fn make(frame: NSRect, mtm: MainThreadMarker) -> Retained<Self> {
-        let style = NSWindowStyleMask::Borderless | NSWindowStyleMask::FullSizeContentView | NSWindowStyleMask::NonactivatingPanel;
-        let panel = Self::alloc(mtm).set_ivars(());
-        // SAFETY: NSWindow's own initializer with what it takes. Closing doesn't release the panel, as it is held here (`PANELS`).
-        unsafe {
-            let panel: Retained<Self> = msg_send![
-                super(panel),
-                initWithContentRect: frame,
-                styleMask: style,
-                backing: NSBackingStoreType::Buffered,
-                defer: false,
-            ];
-            panel.setReleasedWhenClosed(false);
-            panel
-        }
-    }
-}
-
-thread_local! {
-    /// The overlays' panels by the labels of Tauri's windows, on the main thread (none on any other). Those that are still there when the
-    /// app ends go with it: nothing is released then, as AppKit may be gone before.
-    static PANELS: RefCell<HashMap<String, ManuallyDrop<Retained<OverlayPanel>>>> = RefCell::default();
-}
-
-/// The panel of an overlay. None for another window of ours, and for one that is gone. Main thread only.
-fn panel_of(label: &str) -> Option<Retained<OverlayPanel>> {
-    PANELS.with_borrow(|all| all.get(label).map(|panel| Retained::clone(panel)))
-}
-
-/// The panel of an overlay goes, now that Tauri's window does. Its page is taken out of it first, if it is still there.
-fn close(label: &str) {
-    let Some(panel) = PANELS.with_borrow_mut(|all| all.remove(label)) else { return };
-    let panel = ManuallyDrop::into_inner(panel);
-    panel.orderOut(None);
-    panel.setContentView(None);
-    panel.close();
-}
-
 /// An overlay's window, whether it should currently ignore the mouse, and whether it should be
-/// shown (full screen in front hides it). The panel is only touched on the main thread,
-/// looked up each time (one that is gone is skipped; one on its way out stays hidden).
+/// shown (full screen in front hides it). The AppKit window is only touched on the main thread,
+/// looked up through Tauri each time (a window that is gone is skipped; one on its way out stays hidden).
 #[derive(Clone)]
 pub struct Native {
     on_main: OnMain,
@@ -131,16 +86,16 @@ pub struct Native {
     over_full_screen: Arc<AtomicBool>,
 }
 
-/// Runs a job with the overlay's panel on the main thread, without waiting for it (at once when called there).
+/// Runs a job with the overlay's window on the main thread, without waiting for it (at once when called there).
 type OnMain = Arc<dyn Fn(Box<dyn FnOnce(&NSWindow) + Send>) + Send + Sync>;
 
-fn with_panel(window: &WebviewWindow) -> OnMain {
+fn with_window(window: &WebviewWindow) -> OnMain {
     let window = window.clone();
     Arc::new(move |job: Box<dyn FnOnce(&NSWindow) + Send>| {
         let of = window.clone();
         let _ = window.run_on_main_thread(move || {
-            if let Some(panel) = panel_of(of.label()) {
-                job(&panel);
+            if let Some(ns) = ns_window(&of) {
+                job(&ns);
             }
         });
     })
@@ -161,8 +116,7 @@ impl Native {
     }
 }
 
-/// The AppKit object of a window as Tauri made it, which for an overlay is the one that never shows. Main thread only (Tauri answers
-/// there without a round trip).
+/// The window's AppKit object. Main thread only (Tauri answers there without a round trip).
 fn ns_window(window: &WebviewWindow) -> Option<Retained<NSWindow>> {
     let ptr = window.ns_window().ok()?.cast::<NSWindow>();
     // SAFETY: Tauri hands out its live NSWindow; retaining keeps it alive while it is used here.
@@ -228,15 +182,18 @@ fn io_error(message: &str) -> tauri::Error {
     tauri::Error::Io(std::io::Error::other(message.to_string()))
 }
 
-/// Makes the window an overlay: a panel with its page in it covers exactly `bounds` and shows, without activating
-/// the app. Must run on the main thread, before the tracker starts.
+/// Makes the window an overlay covering exactly `bounds` and shows it without activating the
+/// app. Must run on the main thread, before the tracker starts.
 pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {
     let mtm = MainThreadMarker::new().ok_or_else(|| io_error("overlays are made on the main thread"))?;
-    let made = ns_window(window).ok_or_else(|| io_error("the overlay has no window"))?;
-    let height = main_height(mtm).ok_or_else(|| io_error("there is no screen for the overlay"))?;
-    let ns = OverlayPanel::make(to_frame(bounds, height), mtm);
-    ns.setTitle(&made.title());
-    ns.setAcceptsMouseMovedEvents(true);
+    let ns = ns_window(window).ok_or_else(|| io_error("the overlay has no window"))?;
+    if !ns.isKindOfClass(OverlayPanel::class()) {
+        let object: &AnyObject = &ns;
+        // SAFETY: the new class is an NSWindow subclass (NSPanel) with no instance variables of its
+        // own, so the object's memory (an NSWindow plus tao's variables) fits it as it is.
+        unsafe { AnyObject::set_class(object, OverlayPanel::class()) };
+    }
+    ns.setStyleMask(ns.styleMask() | NSWindowStyleMask::NonactivatingPanel);
     prevent_activation(&ns);
     // Panels hide while their app is inactive, which this one always is.
     ns.setHidesOnDeactivate(false);
@@ -250,22 +207,10 @@ pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {
     ns.setOpaque(false);
     ns.setBackgroundColor(Some(&NSColor::clearColor()));
     ns.setIgnoresMouseEvents(true);
-    // (Again: whatever AppKit made of the frame at first, this one stands.)
-    ns.setFrame_display(to_frame(bounds, height), true);
-    // The page, with the view it is in. Tauri's window gets an empty one instead, as tao counts on there being one.
-    let page = made.contentView();
-    made.setContentView(Some(&NSView::new(mtm)));
-    ns.setContentView(page.as_deref());
-    let label = window.label().to_string();
-    PANELS.with_borrow_mut(|all| all.insert(label.clone(), ManuallyDrop::new(ns.clone())));
-    window.on_window_event(move |event| {
-        if let WindowEvent::Destroyed = event {
-            close(&label);
-        }
-    });
+    place(&ns, bounds, mtm);
     ns.orderFrontRegardless();
     Ok(Native {
-        on_main: with_panel(window),
+        on_main: with_window(window),
         input: Input::new(ns.windowNumber()),
         shown: Arc::new(AtomicBool::new(true)),
         over_full_screen: Arc::new(AtomicBool::new(false)),
@@ -307,8 +252,8 @@ pub fn over_full_screen(native: &Native, on: bool) {
 /// The window server activates an app when one of its windows is clicked, unless the window
 /// carries the "prevents activation" flag. AppKit sets that flag only for a panel created as a
 /// non-activating one, not when the style is changed later (measured: with the style alone, a
-/// click on a companion made the app frontmost). The overlays' panels are created so, and the flag
-/// is set all the same, with AppKit's own private setter, when it exists.
+/// click on a companion made the app frontmost). The window is Tauri's, made before it became a
+/// panel, so the flag is set here with AppKit's own private setter, when it exists.
 fn prevent_activation(ns: &NSWindow) {
     if ns.respondsToSelector(sel!(_setPreventsActivation:)) {
         // SAFETY: an NSWindow method taking a BOOL (checked to exist above), on the main thread.
@@ -341,6 +286,11 @@ fn to_frame(bounds: Rect, main_height: f64) -> NSRect {
 fn to_desktop(frame: NSRect, main_height: f64) -> Value {
     let top = main_height - (frame.origin.y + frame.size.height);
     json!({ "left": frame.origin.x, "top": top, "right": frame.origin.x + frame.size.width, "bottom": top + frame.size.height })
+}
+
+fn place(ns: &NSWindow, bounds: Rect, mtm: MainThreadMarker) {
+    let Some(height) = main_height(mtm) else { return };
+    ns.setFrame_display(to_frame(bounds, height), true);
 }
 
 /// The page stays in points: WKWebView draws at the screen's whole backing scale, so art pixels
@@ -442,15 +392,6 @@ pub fn show(native: &Native) {
     });
 }
 
-/// Takes a window of ours off the screen, an overlay or another one. From any thread, without waiting for it.
-pub fn hide(window: &WebviewWindow) {
-    let of = window.clone();
-    let _ = window.run_on_main_thread(move || match panel_of(of.label()) {
-        Some(panel) => panel.orderOut(None),
-        None => drop(of.hide()),
-    });
-}
-
 /// Back to the front of its level, without activating the app or waiting for the main thread.
 pub fn raise(native: &Native) {
     on_main(native, |n, window| {
@@ -507,7 +448,7 @@ pub fn thread_cpu_ms() -> f64 {
 
 /// For the log, on the main thread (null elsewhere, and for a window that is gone).
 pub fn describe(window: &WebviewWindow) -> Value {
-    let (Some(mtm), Some(ns)) = (MainThreadMarker::new(), panel_of(window.label())) else { return Value::Null };
+    let (Some(mtm), Some(ns)) = (MainThreadMarker::new(), ns_window(window)) else { return Value::Null };
     let height = main_height(mtm).unwrap_or(0.0);
     json!({
         "label": window.label(),

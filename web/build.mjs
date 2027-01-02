@@ -1,8 +1,7 @@
 // Builds the website embed: web/dist/companions.min.js, a classic script (minified, with a source
 // map) that holds the engine, the runtime and the page world, and a list of every companion (id,
 // name, group); and next to it the folder companions/ with one file per companion (its design and
-// the abilities it uses), one per group of companions with their designs alone (for the pictures and
-// descriptions in menus; a large group has two), one
+// the abilities it uses), one with every design (for the pictures and descriptions in menus), one
 // with the settings sheet and its menu (web/sheet.js, ui/), one with the fights (engine/fights.js), one
 // with parties and games (engine/together.js), one with what plays a Show me (runtime/showme-play.js), one with the snow a page can ask for (web/snow.js), two per language (its texts, i18n/<code>.json) and the parts they
 // share, and a folder per companion with the still pictures of its moves (companions/<id>/stills.png and .json).
@@ -28,16 +27,15 @@ import { fileURLToPath } from 'node:url';
 import { WEATHER_PLAYS } from '../engine/weather-options.js';
 import { LICENSES, licenses } from '../tools/licenses.mjs';
 import { airborne, ownTravel } from '../engine/catalog.js';
-import { keepOnly, put } from './built-files.mjs';
 import { packedTimes } from './packed-times.mjs';
-import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, WITHOUT_SHAKE, companionIds, companionParts, designFiles, fileWith, languageParts, madeParts } from './parts.mjs';
+import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, WITHOUT_SHAKE, companionIds, companionParts, languageParts, madeParts } from './parts.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
 const BUDGET = 122400;                          // bytes of gzip for the script, however many companions (why it is that: web/README.md)
 // (GitHub's Node 24 packs it about 0.8 kB larger than Node 26 does: what counts is what it says there.)
-// The designs, bytes of gzip: all of them come when the settings first open, and 300 kB take a second and a half at 1.6 Mbit/s. One file, with
-// what it imports, is what the first picture of a group costs. (The numbers behind both: web/README.md.)
-const DESIGNS_BUDGET = 300 * 1000, DESIGNS_FILE_BUDGET = 45 * 1000;
+// 190.4 kB for 127 companions, plus 40 at that average, rounded up to 255 kB.
+// Keep this fixed: adding companions must eventually require a size review.
+const DESIGNS_BUDGET = 255 * 1000;
 const PARTS = 'companions';                      // the folder next to the script
 const MARK = '.companions-build';                // in that folder: it is ours to empty on the next build
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
@@ -105,12 +103,10 @@ const LEFT_OUT = {
 // The colors a person chose (engine/paint.js): a part of their own for whoever has some (runtime/paint.js asks for it), and
 // along with the menu, where they are chosen. The script has PAINT_LATER in its place.
 const PAINT = 'engine/paint.js', PAINT_LATER = path.join(WEB, 'paint-later.js');
-// One module per companion (its design, its abilities, the designs they draw, its idle animations' reach), those with the
-// designs alone, and two per language: web/parts.mjs. The script itself has an empty table of reaches, and each companion's
+// One module per companion (its design, its abilities, the designs they draw, its idle animations' reach), one with every
+// design, and two per language: web/parts.mjs. The script itself has an empty table of reaches, and each companion's
 // file brings its own lines (load, below, adds them). A page loads only the language in use (web/languages.js).
 const { designs, entries } = await companionParts(ids);
-delete entries.designs;                          // (all of them in one, for Try it on our site. Here they are in several: designs-0, designs-1, ...)
-const inFiles = designFiles(designs), DESIGNS_PART = 'designs-';
 const { languages, entries: languageEntries } = await languageParts();
 // All other parts. A companion of the same name would lose its file to one of them, so that stops the build.
 function addPart(name, source) {
@@ -118,7 +114,6 @@ function addPart(name, source) {
   entries[name] = source;
 }
 for (const [name, source] of Object.entries(languageEntries)) addPart(name, source);
-inFiles.forEach(({ source }, n) => addPart(DESIGNS_PART + n, source));
 
 // What the menu has for other hosts (ui/menu/has.js): companions of one's own, their files, and which of them a click opens it for. The
 // website's sheet has no way to any of it, so its file has these in their place. (One whose name isn't there any more stops the build, and
@@ -252,10 +247,6 @@ const nothing = () => null;`;
 let taken = null;
 let pointerMovesFile;
 const ASKS = 'companionsTakes', PURE = '/* @__PURE__ */';
-// What most companions take. esbuild makes a file for each group of parts that take the same, so the few lines for each of these were a file
-// of their own, a dozen requests for a page with one companion. Here they import each other: whoever takes one loads them all, in one file.
-const TOGETHER = new Set(['clock', 'core', 'stage', 'particles', 'companion', 'acts', 'travel', 'world', 'catalog', 'activity', 'props', 'arms', 'pixels', 'rig', 'speech',
-  'block-shape', 'edges', 'color', 'lost'].map(name => `engine/${name}.js`));
 // The script and desktop hosts use these themselves. Leaving them out of both sides of
 // the table lets esbuild drop their code where unused and flag any new import in a part.
 const PRIVATE = {
@@ -293,8 +284,7 @@ const besideTheParts = source => {
   if (after === undefined || more.length) { console.error("ui/menu/stills.js names the companions' folder another way than web/build.mjs expects."); process.exit(1); }
   return `${before}'./${pictureFolder}/'${after}`;
 };
-// isTogether: with TOGETHER in one file. (Not for a part that is built apart from the companions: it would get them all for the two it takes.)
-const partsPlugin = isTogether => ({
+const partsPlugin = {
   name: 'companions-parts',
   setup(build) {
     build.onResolve({ filter: /^entry:/ }, a => ({ path: a.path.slice(6), namespace: 'entry' }));
@@ -331,11 +321,8 @@ const partsPlugin = isTogether => ({
       if (rel === POINTER && a.namespace === 'entry' && a.importer === 'pointer') return null;
       if (rel === POINTER_MOVES && pointerMovesFile) return { path: './' + pointerMovesFile, external: true };
       if (!inScript.has(file) || rel === CARE || COPIED.has(rel)) return null;   // (the script has only empty functions for CARE)
-      return { path: rel, namespace: 'shared', sideEffects: isTogether && TOGETHER.has(rel) };
+      return { path: rel, namespace: 'shared', sideEffects: false };
     });
-    build.onResolve({ filter: /^together$/, namespace: 'shared' }, () => ({ path: 'together', namespace: 'together' }));
-    build.onLoad({ filter: /.*/, namespace: 'together' }, () => ({ contents: [...TOGETHER].filter(rel => taken.has(rel)).map(rel => `import ${JSON.stringify(rel)};`).join('\n'), loader: 'js' }));
-    build.onResolve({ filter: /.*/, namespace: 'together' }, a => ({ path: a.path, namespace: 'shared' }));
     build.onLoad({ filter: /.*/, namespace: 'shared' }, async a => {
       // (Those nobody uses stay a call in the second build, too: they may still be named in an import.)
       const names = taken?.get(a.path) ?? [], plain = names.filter(n => n !== 'default');
@@ -347,7 +334,6 @@ const partsPlugin = isTogether => ({
       return names.length === 0 ? { loader: 'js', contents: asked.join('\n') } : {
         loader: 'js',
         contents: [
-          isTogether && TOGETHER.has(a.path) ? "import 'together';" : '',
           `const m = globalThis[Symbol.for(${JSON.stringify(SHARED)})]?.[${JSON.stringify(a.path)}];`,
           `if (!m) throw new Error(${JSON.stringify(`Companions: ${a.path} is missing from the script (an older or newer companions.min.js?)`)});`,
           plain.length ? `export const { ${plain.join(', ')} } = m;` : '',
@@ -357,7 +343,7 @@ const partsPlugin = isTogether => ({
       };
     });
   },
-});
+};
 
 async function build(options) {
   try { return await esbuild.build({ logLevel: 'silent', write: false, target: ['es2020'], platform: 'browser', bundle: true, ...options }); } catch (e) {
@@ -379,10 +365,9 @@ async function noWarnings(...results) {
 }
 
 // ---------- the parts ----------
-const WRITTEN = { minify: true, sourcemap: 'linked', sourcesContent: true, metafile: true };
-const buildParts = (names, chunkNames, more = WRITTEN, isTogether = false) => build({
+const buildParts = (names, chunkNames, more = { minify: true, sourcemap: 'linked', sourcesContent: true, metafile: true }) => build({
   entryPoints: names.map(name => ({ in: 'entry:' + name, out: name })),
-  format: 'esm', splitting: true, outdir: partsDir, entryNames: '[name]-[hash]', chunkNames, ...more, plugins: [partsPlugin(isTogether)],
+  format: 'esm', splitting: true, outdir: partsDir, entryNames: '[name]-[hash]', chunkNames, ...more, plugins: [partsPlugin],
 });
 const uses = new Map();
 for (const { text } of (await buildParts(Object.keys(entries), 'shared-[hash]', {})).outputFiles) {
@@ -394,25 +379,15 @@ taken = new Map([...uses].map(([file, names]) => [file, [...names].sort()]));
 const pointerMoves = await buildParts(['pointer-moves'], 'shared-[hash]');
 pointerMovesFile = path.basename(pointerMoves.outputFiles.find(file => file.path.endsWith('.js')).path);
 const apart = ['made', 'directed', 'showme', 'snow', 'pointer'];
-const parts = [pointerMoves, await buildParts(Object.keys(entries).filter(name => name !== 'pointer-moves' && !apart.includes(name)), 'shared-[hash]', WRITTEN, true)];
+const parts = [pointerMoves, await buildParts(Object.keys(entries).filter(name => name !== 'pointer-moves' && !apart.includes(name)), 'shared-[hash]')];
 for (const name of apart) parts.push(await buildParts([name], name + '-[name]-[hash]'));
 await noWarnings(...parts);
-// The files with the designs all get the same letters in their names, made from everybody's, so the script has those once, however many
-// files there are. (A change to one of them gives all a new address.) Nothing imports these files; each names only its map.
-const builtFiles = parts.flatMap(part => part.outputFiles), DESIGNS_FILE = /\b(designs-\d+)-[A-Z0-9]{8}(?=\.js)/g;
-const theirNames = builtFiles.flatMap(file => file.path.match(DESIGNS_FILE) ?? []).sort();
-const designLetters = BigInt('0x' + createHash('sha256').update(theirNames.join()).digest('hex')).toString(36).slice(0, 8).toUpperCase();
-const sameLetters = text => text.replace(DESIGNS_FILE, `$1-${designLetters}`);
-const partFiles = builtFiles.map(file => {
-  if (!file.path.match(DESIGNS_FILE)) return file;
-  const text = sameLetters(file.text);
-  return { path: sameLetters(file.path), text, contents: Buffer.from(text) };
-});
+const partFiles = parts.flatMap(part => part.outputFiles);
 for (const { path: file, text } of partFiles) if (file.endsWith('.js') && text.includes(ASKS)) throw new Error(`${file} uses a name that the script doesn't list (web/build.mjs, taken).`);
 // Which file is whose, and what each one imports (to count a companion's whole part).
 const files = {}, imports = {};
 for (const [file, o] of parts.flatMap(part => Object.entries(part.metafile.outputs))) {
-  const rel = sameLetters(path.relative(partsDir, path.resolve(file)).split(path.sep).join('/'));
+  const rel = path.relative(partsDir, path.resolve(file)).split(path.sep).join('/');
   if (o.entryPoint?.startsWith('entry:')) files[o.entryPoint.slice(6)] = rel;         // (else it's a move of `made`)
   imports[rel] = o.imports.filter(i => i.kind === 'import-statement').map(i => i.external ? path.basename(i.path) : path.relative(partsDir, path.resolve(i.path)).split(path.sep).join('/'));
 }
@@ -423,16 +398,16 @@ for (const [file, o] of parts.flatMap(part => Object.entries(part.metafile.outpu
 // for the parts (see SHARED). The list has only what a page's menu needs before any design is here:
 // a description comes with the design (the runtime's catalog() then has it). web/languages.js
 // becomes the loader of the languages' parts, and web/menu.js the loader of the menu's.
-// It is written as one text, a row per companion: id, name, number of the file with its design (GROUPS has the group of each), the
-// letters in its own file's name. (As objects, with the files in a list of their own, it was a tenth of the script's minified size.) The
-// other parts follow, name and letters.
+// It is written as one text, a row per companion: id, name, number of the group, the letters in its file's name. (As objects,
+// with the files in a list of their own, it was a tenth of the script's minified size.) The other parts follow, name and letters.
+const groups = [...new Set(ids.map(id => designs[id].group || 'Others'))];
 const lettersOf = name => files[name].match(/^(.*)-([A-Z0-9]{8})\.js$/)?.[1] === name ? files[name].slice(-11, -3) : null;
 const table = rows => rows.map(row => {
   if (row.some(cell => cell === null || /[,;]/.test(cell))) throw new Error(`This doesn't fit into the script's table: ${row.join(' | ')} (web/build.mjs).`);
   return row.join(',');
 }).join(';');
-const catalog = table(ids.map(id => [id, designs[id].name, fileWith(id, inFiles), lettersOf(id)]));
-const others = table(Object.keys(files).filter(name => name !== 'pointer-moves' && !ids.includes(name) && !name.startsWith(DESIGNS_PART)).map(name => [name, lettersOf(name)]));
+const catalog = table(ids.map(id => [id, designs[id].name, groups.indexOf(designs[id].group || 'Others'), lettersOf(id)]));
+const others = table(Object.keys(files).filter(name => name !== 'pointer-moves' && !ids.includes(name)).map(name => [name, lettersOf(name)]));
 const modules = [...taken.keys()].sort();
 // The files take the same objects and functions for the whole run. Only modules with
 // changing exports (and those replaced in the script) need a module namespace.
@@ -454,8 +429,8 @@ const registry = [
   // they have at that moment would be missing in the files. ??=: a second copy of the script on the page doesn't run, so the files go
   // on taking the first one's.)
   `const share = () => { globalThis[Symbol.for(${JSON.stringify(SHARED)})] ??= { ${modules.map(sharedEntry).join(', ')} }; };`,
-  `const GROUPS = ${JSON.stringify(inFiles.map(({ group }) => group))}, FILES = {}, DESIGNS = {}, file = (name, letters) => { FILES[name] = name + '-' + letters + '.js'; };`,
-  `const CATALOG = ${JSON.stringify(catalog)}.split(';').map(row => { const [id, name, n, letters] = row.split(','); file(id, letters); file(DESIGNS[id] = '${DESIGNS_PART}' + n, '${designLetters}'); return { id, name, group: GROUPS[n] }; });`,
+  `const GROUPS = ${JSON.stringify(groups)}, FILES = {}, file = (name, letters) => { FILES[name] = name + '-' + letters + '.js'; };`,
+  `const CATALOG = ${JSON.stringify(catalog)}.split(';').map(row => { const [id, name, group, letters] = row.split(','); file(id, letters); return { id, name, group: GROUPS[group] }; });`,
   `for (const row of ${JSON.stringify(others)}.split(';')) file(...row.split(','));`,
   // Its files are next to the script: where it was loaded from (also when added by another script).
   `const SRC = runningScript(document)?.src ?? (() => {
@@ -476,12 +451,11 @@ const registry = [
   `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); share(); const n = tried[name] ?? 0, m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name] + (n ? '?again=' + n : ''), SRC).href).catch(e => { if (n === (tried[name] ?? 0)) tried[name] = n + 1; throw e; }); if (m.care) takeCare(m.care); if (m.flight) takeFlight(m.flight); if (m.ways) takeWays(m.ways); Object.assign(IDLE_REACH, m.reach); return m; }`,
   'export const catalog = async () => CATALOG.map(c => ({ ...c }));',
   'export const loadPart = async name => (FILES[name] ? part(name) : null);',
-  // Without `moves` only the files that hold these designs, side by side. (Asked for once for each companion: the browser loads a file once.)
   'export async function load(ids, { moves = false } = {}) {',
+  '  if (!moves) { const all = (await part("designs")).default; return Object.fromEntries(ids.filter(id => all[id]).map(id => [id, all[id]])); }',
   '  const found = {};',
-  '  await Promise.all(ids.filter(id => DESIGNS[id]).map(async id => {',
-  '    const m = await part(moves ? id : DESIGNS[id]);',
-  '    if (!moves) { found[id] = m.default[id]; return; }',
+  '  await Promise.all(ids.filter(id => FILES[id]).map(async id => {',
+  '    const m = await part(id);',
   '    registerDesigns(m.extra); registerAbilities(m.abilities); found[id] = m.design;',
   '  }));',
   '  return found;',
@@ -550,26 +524,28 @@ function mapOf(file) {
   map.sources = map.sources.map(source => (!/^[\w-]+:/.test(source) ? path.join(up, path.relative(ROOT, path.resolve(from, source))).split(path.sep).join('/') : source));
   return JSON.stringify(map);
 }
-// Files that hold the same already stay as they are, and what an earlier build left is taken out (old files have other names), but only
-// in a folder this build made.
+await fs.mkdir(path.dirname(out), { recursive: true });
+// The folder is emptied first (old files have other names), but only one this build made.
 const existing = await fs.readdir(partsDir).catch(() => null);
-if (existing?.length && !existing.includes(MARK)) { console.error(`${partsDir} exists and wasn't made by this build: move it away first.`); process.exit(1); }
-const written = new Map([[path.join(partsDir, MARK), 'Made by web/build.mjs; emptied on the next build.\n'], [path.join(path.dirname(out), LICENSES), licenseTexts]]);
-for (const file of [...partFiles, ...script.outputFiles]) written.set(file.path, file.path.endsWith('.map') ? mapOf(file) : file.contents);
-for (const [file, contents] of pictures) written.set(path.join(partsDir, pictureFolder, file), contents);
-await keepOnly(partsDir, written.keys());
-for (const [file, contents] of written) await put(file, contents);
+if (existing?.length) {
+  if (!existing.includes(MARK)) { console.error(`${partsDir} exists and wasn't made by this build: move it away first.`); process.exit(1); }
+  await fs.rm(partsDir, { recursive: true });
+}
+await fs.mkdir(partsDir, { recursive: true });
+await fs.writeFile(path.join(partsDir, MARK), 'Made by web/build.mjs; emptied on the next build.\n');
+for (const file of [...partFiles, ...script.outputFiles]) await fs.writeFile(file.path, file.path.endsWith('.map') ? mapOf(file) : file.contents);
+for (const [file, contents] of pictures) {
+  const to = path.join(partsDir, pictureFolder, file);
+  await fs.mkdir(path.dirname(to), { recursive: true });
+  await fs.writeFile(to, contents);
+}
+await fs.writeFile(path.join(path.dirname(out), LICENSES), licenseTexts);
 
 // ---------- sizes ----------
 const gz = contents => zlib.gzipSync(contents, { level: 9 }).length;
 const sizeOf = new Map(partFiles.filter(f => f.path.endsWith('.js')).map(f => [path.relative(partsDir, f.path).split(path.sep).join('/'), gz(f.contents)]));
 const closure = (file, seen = new Set()) => { if (seen.has(file)) return seen; seen.add(file); for (const i of imports[file] || []) closure(i, seen); return seen; };
-// (One without a size would count as nothing, and its budget would never stop it.)
-function sizeOfFile(file) {
-  if (!sizeOf.has(file)) throw new Error(`The build wrote no file called ${file}, so its size can't be counted (web/build.mjs).`);
-  return sizeOf.get(file);
-}
-const partSize = (...names) => [...names.reduce((seen, name) => closure(files[name], seen), new Set())].reduce((n, file) => n + sizeOfFile(file), 0);
+const partSize = name => [...closure(files[name])].reduce((n, f) => n + (sizeOf.get(f) || 0), 0);
 const kB = n => (n / 1000).toFixed(1).padStart(6) + ' kB';
 const rel = file => path.relative(process.cwd(), file);
 const js = script.outputFiles.find(f => f.path === out), scriptGz = gz(js.contents);
@@ -580,13 +556,11 @@ if (BUDGET - scriptGz < 100) {
   console.log('Largest sources in the script (minified bytes before gzip)');
   for (const [file, { bytesInOutput }] of largest.slice(0, 12)) console.log(bytesInOutput, file);
 }
-const designsGz = partSize(...inFiles.map((file, n) => DESIGNS_PART + n));
-const designsEach = inFiles.map(({ group, ids }, n) => ({ group, ids, size: partSize(DESIGNS_PART + n) })).sort((a, b) => b.size - a.size);
+const designsGz = partSize('designs');
 const each = ids.map(id => [id, partSize(id)]).sort((a, b) => b[1] - a[1]);
 console.log(`${ids.length} companions: ${ids.length === index.length ? 'all of them' : ids.join(', ')}`);
 console.log(`${rel(out)}  minified ${kB(js.contents.length)}  gzip ${kB(scriptGz)}  (budget ${kB(BUDGET).trim()})`);
-console.log(`${rel(partsDir)}/  ${sizeOf.size} files; one companion ${kB(each.at(-1)[1]).trim()} to ${kB(each[0][1]).trim()} (${each[0][0]}) with what it shares`);
-console.log(`the designs ${kB(designsGz).trim()} gzip (budget ${kB(DESIGNS_BUDGET).trim()}) in ${inFiles.length} files, one of them up to ${kB(designsEach[0].size).trim()} with what it shares (${designsEach[0].group}; budget ${kB(DESIGNS_FILE_BUDGET).trim()}), all loaded when the settings open`);
+console.log(`${rel(partsDir)}/  ${sizeOf.size} files; the designs ${kB(designsGz).trim()} gzip (budget ${kB(DESIGNS_BUDGET).trim()}), one companion ${kB(each.at(-1)[1]).trim()} to ${kB(each[0][1]).trim()} (${each[0][0]}) with what it shares`);
 console.log(`the settings sheet and its menu ${kB(partSize('menu')).trim()} gzip, loaded when the visitor reaches for the settings`);
 console.log(`the still pictures of their moves ${kB([...pictures.values()].reduce((n, file) => n + file.length, 0)).trim()} for all of them, one companion's loaded with its tab Moves`);
 console.log(`the colors a person chose ${kB(partSize('colors')).trim()} gzip, loaded with a companion that has some`);
@@ -605,10 +579,6 @@ console.log(`two building a snowman on a page ${kB([...sizeOf].find(([file]) => 
 console.log(`languages besides English: ${languages.length ? languages.map(code => `${code} ${kB(partSize('lang-' + code)).trim()} + ${kB(partSize('lang-' + code + '-menu')).trim()} with the menu`).join(', ') + ' gzip' : 'none yet'}`);
 if (scriptGz > BUDGET) { console.error(`The script is over budget by ${kB(scriptGz - BUDGET).trim()}.`); process.exit(1); }
 if (designsGz > DESIGNS_BUDGET) {
-  console.error(`The designs are over budget by ${kB(designsGz - DESIGNS_BUDGET).trim()}: the settings would open too late on a slow line (web/README.md has the times). Make them smaller, or have the menu wait for fewer of them.`);
-  process.exit(1);
-}
-for (const { group, ids, size } of designsEach) if (size > DESIGNS_FILE_BUDGET) {
-  console.error(`The file with the designs of ${group} (${ids[0]} to ${ids.at(-1)}) is over budget by ${kB(size - DESIGNS_FILE_BUDGET).trim()} with what it shares: one of them is very large, or DESIGNS_IN_ONE in web/parts.mjs is.`);
+  console.error(`The designs are over budget by ${kB(designsGz - DESIGNS_BUDGET).trim()}. Reduce their payload or load menu designs per group; raise DESIGNS_BUDGET only after reviewing the size and documenting the new headroom in web/README.md.`);
   process.exit(1);
 }

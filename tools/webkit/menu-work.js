@@ -3,7 +3,6 @@
 // timed: how often drawn pictures are read back (the page stands still until they come) and which entries of the
 // list are made anew. And that what stays is never out of date.
 // Returns a JSON list of { what, saw, ok }.
-const { readPicture } = await import('/tools/webkit/read-canvas.js');
 const { one, all, frames, focusOn, found, press, speak, openPage, openAgain, onScreen, search } = window.steps;
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: String(saw), ok: Boolean(ok) });
@@ -51,13 +50,13 @@ await part("a companion's page", async () => {
   await openPage('bit');
   const first = await work(open('gingerbread')), pictures = all('.body canvas').length;
   check('its pictures are read together and the side bar stays', `${said(first)}, ${pictures} pictures`, first.read > 0 && first.read <= 6 && pictures > 10 && !first.made.length);
-  const entry = focusOn('roster:gingerbread'), canvas = entry.querySelector('canvas'), old = readPicture(canvas);
+  const entry = focusOn('roster:gingerbread'), canvas = entry.querySelector('canvas'), old = canvas.toDataURL();
   check('its entry is the one stop', entry.tabIndex, entry.tabIndex === 0 && all('.list .pick').filter(b => !b.tabIndex).length === 1);
   await open('bit')();
   const again = await work(open('gingerbread'));
   check('opened again: no picture is read again', said(again), again.read === 0 && !again.made.length);
   const skin = await work(async () => { runtime.setCompanion('gingerbread', { skin: 'gold' }); await frames(); });
-  check('another skin changes its picture in place', said(skin), !skin.made.length && entry.isConnected && entry.querySelector('canvas') === canvas && readPicture(canvas) !== old);
+  check('another skin changes its picture in place', said(skin), !skin.made.length && entry.isConnected && entry.querySelector('canvas') === canvas && canvas.toDataURL() !== old);
   const still = await work(async () => { runtime.setCompanion('gingerbread', { activity: 'still' }); await frames(); });
   check('keeping still adds a sign without redrawing the pictures', said(still), !still.read && !still.made.length && !!entry.querySelector('.sign-still'));
   runtime.setCompanion('gingerbread', { skin: 'original', activity: null });

@@ -133,8 +133,6 @@ export default `
 & :is(.notice, .note) > p { flex: 1 1 260px; min-width: 0; overflow-wrap: break-word; }
 & .note b { font-weight: var(--bold); }
 & .note-does { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-/* (a long name in a small window) */
-& :is(.notice, .note, .told) .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 & :is(.notice, .note) .btn:not(.primary, :hover) { --fill: var(--sheet); }
 & .above-editor > .notices { padding-bottom: var(--space-2); }
 & .above-editor > .notices:empty { padding: 0; }
@@ -156,7 +154,7 @@ export default `
 
 /* over all of it: a few words, and where files are dropped */
 &.over { position: absolute; inset: 0; z-index: 9; pointer-events: none; }
-& .told { position: absolute; inset-inline: var(--list-wide) 0; bottom: var(--space-4); width: fit-content; max-width: calc(100% - var(--list-wide) - 2 * var(--space-4)); margin: 0 auto; padding: var(--space-2) var(--space-4); --fill: var(--ink); color: var(--sheet); text-align: center; overflow-wrap: anywhere; }
+& .told { position: absolute; inset-inline: var(--list-wide) 0; bottom: var(--space-4); width: fit-content; max-width: calc(100% - var(--list-wide) - 2 * var(--space-4)); margin: 0 auto; padding: var(--space-2) var(--space-4); --fill: var(--ink); color: var(--sheet); text-align: center; }
 .companions-menu[data-editing] & .told { inset-inline: 0; }
 & .told:empty { opacity: 0; }                 /* (still there: a screen reader says what comes into it) */
 & .drop-here { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }

@@ -11,13 +11,11 @@
 // minutes, so on a computer in use it only runs when told so (--take-the-screen; a CI runner has
 // CI=true). Needs Node 22+, and on macOS Xcode's command line tools; no packages.
 //
-// Parts (--only): start, made, unseen, unsaved, files, own, windows, free, dock (macOS), taskbar (Windows), screen, travel, clicks, snow, modes, life,
-// picture, rest.
+// Parts (--only): start, made, unseen, unsaved, files, own, windows, free, dock (macOS), taskbar (Windows), screen, travel, clicks, snow, modes, life, rest.
 // Each starts the app afresh (made: four times, files and own: three times, modes: twice, each with what the one before left). Prints a line per check and writes results.json, report.md,
 // each part's app.log and, for failed checks, a picture of the screen with whatever is on it to --out: a new or
 // an empty folder, or one from an earlier run. Exit code 1 on a failure, and with --all also when something
-// could not be tested: for a computer that is known to manage everything. (What a computer can't show whatever the app does is
-// "not judged", and fails nothing.) The checks themselves are in checks.mjs.
+// could not be tested: for a computer that is known to manage everything. The checks themselves are in checks.mjs.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,7 +29,6 @@ import { listeningPages } from './pages.mjs';
 import { placesIn } from './places.mjs';
 import { lentOut } from './unattended.mjs';
 import { openHelper } from './windows.mjs';
-import { cardHere, paintedHere } from './painted.mjs';
 import { look, rowsUnder, take } from './picture.mjs';
 
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
@@ -50,7 +47,7 @@ try {
 } catch (e) { stop(e.message); }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'companions-live-test-'));
 
-const MARKS = { pass: '✅', FAIL: '❌', 'not tested': '⚠️ not tested', 'not judged': '➖ not judged' };
+const MARKS = { pass: '✅', FAIL: '❌', 'not tested': '⚠️' };
 function result({ part, name, status, detail }) {
   console.log(`${status.padEnd(10)}  ${part}: ${name}${detail ? `  (${detail})` : ''}`);
   if (GITHUB && status !== 'pass') console.log(`::${status === 'FAIL' ? 'error' : 'warning'} title=Live test on ${system}, ${status}::${part}: ${name}: ${detail.replaceAll('\n', ' ')}`);
@@ -71,11 +68,10 @@ function picture(part, name) {
   const problem = take(file);
   if (problem) { noPictures = true; note(`no pictures of failed checks: ${problem}`); }
 }
-// Whether a picture of the screen shows the test's window and a companion, and where only that is missing, whether this computer
-// shows anything of the kind (`painted`).
-async function tryPicture({ window, id, body }) {
-  const file = path.join(tmp, 'try.png'), problem = take(file), seen = problem ? { why: problem } : look(file, { width: screen.width, frame: window.frame, body, colors: colorsOf(id) });
-  return seen.window && !seen.companion && system === 'macOS' ? { ...seen, painted: await paintedHere(tmp, card.off) } : seen;
+// Once, whether pictures of the screen can be taken here and show the test's window and a companion.
+function tryPicture({ window, id, body }) {
+  const file = path.join(tmp, 'try.png'), problem = take(file);
+  return problem ?? look(file, { width: screen.width, frame: window.frame, body, colors: colorsOf(id) });
 }
 const colorsOf = id => Object.values(designOf(id).body.palette ?? {}).map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
 // How close it stands to the edge it is on, by a picture that is kept: rowsUnder() in picture.mjs.
@@ -100,7 +96,7 @@ const pages = system === 'Windows' ? listeningPages({ program: lentOut() ? progr
 process.once('exit', () => { try { pages?.end(); } catch { /* a web view still has it open */ } });
 process.once('exit', () => { try { places.end(); fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* somebody still has it open */ } });
 for (const [signal, number] of [['SIGHUP', 1], ['SIGINT', 2], ['SIGTERM', 15]]) process.once(signal, () => process.exit(128 + number));
-let windows, screen, card = null, done = { results: [], notes: [] };
+let windows, screen, done = { results: [], notes: [] };
 const results = [];
 try {
   windows = await openHelper(tmp, system === 'Windows' ? { args: ['per-monitor'] } : {});   // (the part `taskbar` changes the scale)
@@ -113,7 +109,6 @@ try {
       installed: writeApp(tmp, system), clicked: { corners: CORNERS, ribbons: RIBBONS }, windows, places, pages, screen, picture, tryPicture, underFeet, only, note, trace, lent: lentOut(),
       // A runner draws without a graphics card, so its limit is wide.
       cpuLimit: Number(process.env.LIVE_CPU_LIMIT) || (process.env.CI ? 60 : 20),
-      ...(system === 'macOS' && { drawing: async () => (card = await cardHere(tmp)) }),
       clock: { now: Date.now, sleep }, result: r => { results.push(r); result(r); },
       startApp(part, options) {
         const folder = path.join(OUT, part);
@@ -135,11 +130,11 @@ try {
 
 // ---------- the report ----------
 const count = status => results.filter(r => r.status === status).length;
-const sum = `${count('pass')} passed, ${count('FAIL')} failed, ${count('not tested')} not tested${count('not judged') ? `, ${count('not judged')} not judged` : ''}`;
+const sum = `${count('pass')} passed, ${count('FAIL')} failed, ${count('not tested')} not tested`;
 const cell = text => String(text).replaceAll('|', '\\|').replaceAll('\n', ' ');
 const report = [`### Live test on ${system}: ${sum}`, '', ...done.notes.map(n => `- ${n}`), '',
   '| | Part | Check | What was seen |', '|---|---|---|---|',
-  ...results.map(r => `| ${MARKS[r.status]} | ${r.part} | ${cell(r.name)} | ${cell(r.detail)} |`), ''].join('\n');
+  ...results.map(r => `| ${MARKS[r.status]}${r.status === 'not tested' ? ' not tested' : ''} | ${r.part} | ${cell(r.name)} | ${cell(r.detail)} |`), ''].join('\n');
 fs.writeFileSync(path.join(OUT, 'report.md'), report);
 fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ system, notes: done.notes, results }, null, 2));
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + '\n');

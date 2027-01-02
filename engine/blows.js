@@ -546,7 +546,7 @@ const hold = {
 // ---------- who has which ----------
 export const BLOWS = [shove, headbutt, kick, buck, jump, slide, lash, skim, charge, roll, swoop, swipe], SHOTS = [flick, lob, spike, hold];
 // Own attacks that look like one of these (attack: the blows it leaves out).
-const LIKE = { pixelfight: 'jump', todofight: 'jump', dinostomp: 'jump', bellyflop: 'jump', pounce: 'jump', firepounce: 'jump', sockstomp: 'jump', snowdive: 'jump', gloop: 'jump', stingdive: 'swoop', horncharge: 'charge headbutt', unicornhorn: 'charge',
+const LIKE = { pixelfight: 'jump', dinostomp: 'jump', bellyflop: 'jump', pounce: 'jump', firepounce: 'jump', sockstomp: 'jump', snowdive: 'jump', gloop: 'jump', stingdive: 'swoop', horncharge: 'charge headbutt', unicornhorn: 'charge',
   spikeball: 'roll', ricochet: 'roll swoop', burrow: 'jump', tailswish: 'lash', tailslam: 'lash', tailspring: 'lash', henpeck: 'headbutt', peck: 'headbutt', patpat: 'swipe', slowswipe: 'swipe', stickyslap: 'swipe', dukegc: 'slide', nosepoke: 'headbutt', timber: 'jump' };
 const ROLLS = ['roll', 'wheelroll', 'spikeroll', 'bowlroll', 'tumble'], CURLS = ['curlroll', 'hamsterball', 'pumpkinroll', 'fireroll', 'somersault', 'snowroll'], HOPS = ['hop', 'bunnyhop', 'stiffhop', 'hopalong', 'pumpkinhop', 'gambol'], RUNS = ['runner'];
 const UPRIGHT = [...RUNS, 'waddle', 'slither', 'gridwalk'];                  // (none of them would tumble over)

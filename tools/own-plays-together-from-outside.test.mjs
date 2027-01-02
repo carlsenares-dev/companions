@@ -69,8 +69,8 @@ const forSeeds = async run => { for (let seed = 1; seed <= SEEDS; seed++) await 
 const throwing = { throws: true };
 
 // ---------- in a duel ----------
-// (Bit, Clawd and the snowman have an attack of several moves, and keep those in a duel: engine/fights.js. So each is with one that has a single one.)
-for (const [one, other] of [['bit', 'duck'], ['bee', 'terminal'], ['snowman', 'cactus'], ['clawd', 'chrome']]) test(`${one} and ${other} in a duel: it comes to its own end, whatever becomes of the animations of either of them`, async () => { const blows = new Set(), fight = (seed, what = `seed ${seed}`) => stand([one, other], async (live, A, B) => {
+// (Bit and the snowman have an attack of several moves, and keep those in a duel: engine/fights.js.)
+for (const [one, other] of [['bit', 'duck'], ['bee', 'terminal'], ['snowman', 'cactus'], ['clawd', 'bit']]) test(`${one} and ${other} in a duel: it comes to its own end, whatever becomes of the animations of either of them`, async () => { const blows = new Set(), fight = (seed, what = `seed ${seed}`) => stand([one, other], async (live, A, B) => {
   const { runtime, step } = live, storms = [one, other].map(id => changes(live, id, seed)), random = randomFrom(seedOf(`duel ${seed}`));
   await step(seed);
   runtime.commands.startDuel(seed % 2 ? A : B, seed % 2 ? B : A);

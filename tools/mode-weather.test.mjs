@@ -136,52 +136,6 @@ test('a change to the other switch cannot start a shower here', async t => {
   assert.deepEqual(d.writes, [['weather', 'off']]);
 });
 
-test('snow for once counts in the mode it was wanted in, for its shower alone', async t => {
-  const d = await screen(t, { mode: 'ambient', saved: { weather: 'off' } });
-  const once = (started, mode = 'ambient') => JSON.stringify({ started, mode });
-  const comes = () => { const { often, started, ended } = d.now(); return nextSnow(dry + 10 * minute, dry + 6000 * minute, often, started, ended); };
-  d.receive({ 'weather.once': once(dry) });
-  assert.equal(d.now().kind, 'off', 'its time is not here yet');
-  d.receive({ 'weather.started': String(dry) });
-  assert.deepEqual([d.now().kind, d.now().started, d.saved().kind, d.saved().calm], ['snow', dry, 'off', undefined]);
-  await d.w.until(() => hooks.weather?.snows(), 2000);
-  assert.equal(comes(), dry + 6000 * minute, 'none comes by itself');
-  assert.equal(d.moreSnow(), true);
-  assert.deepEqual([d.now().kind, d.now().more], ['snow', 1], 'more of the same shower');
-  assert.deepEqual(d.writes.splice(0), [['weather.more', dry + ':1']]);
-  for (const text of [once(dry, 'lively'), once(dry + 1), once(String(dry)), '{ half a fi', 'null', '[]', '']) {
-    d.receive({ 'weather.once': text });
-    assert.equal(d.now().kind, 'off', text);
-  }
-  d.receive({ 'weather.once': once(dry) });
-  d.setMode('lively');
-  assert.equal(d.now().kind, 'off', 'another mode goes by its own switch');
-  d.setMode('ambient');
-  assert.equal(d.now().kind, 'snow', 'as long as the host leaves it there');
-  // Switched on by hand, it snows as somebody chose.
-  d.receive({ 'weather.calm': 'snow' });
-  assert.deepEqual([d.now().kind, d.now().often], ['snow', d.saved().often]);
-  d.receive({ 'weather.calm': 'off', 'weather.once': '' });
-  assert.equal(d.now().kind, 'off');
-  assert.deepEqual(d.writes, []);
-});
-
-test('snow for once that is saved at the start counts from there on', async t => {
-  const saved = { weather: 'off', 'weather.started': String(dry - minute), 'weather.once': JSON.stringify({ started: dry - minute, mode: 'ambient' }) };
-  const d = await screen(t, { mode: 'ambient', saved });
-  assert.deepEqual([d.now().kind, d.now().started], ['snow', dry - minute]);
-  await d.w.until(() => hooks.weather?.snows(), 2000);
-  // A stop ends it, and the host has nothing to take away first.
-  assert.equal(d.stopSnow(), true);
-  assert.deepEqual(d.writes, [['weather.started', (dry - minute) + ':' + dry]]);
-  assert.equal(d.now().kind, 'off');
-  assert.equal(d.stopSnow(), false);
-  // Asked for once more.
-  d.at(dry + minute);
-  d.receive({ 'weather.once': JSON.stringify({ started: dry + minute, mode: 'ambient' }), 'weather.started': [dry + minute, dry].join(':') });
-  assert.deepEqual([d.now().kind, d.now().started, d.now().ended], ['snow', dry + minute, dry]);
-});
-
 test('a relay cannot revive an interrupted request, but More can start another', async t => {
   const d = await screen(t, { saved: { 'weather.started': String(dry - minute), 'weather.more': (dry - minute) + ':3' } });
   await d.w.until(() => hooks.weather?.snows(), 2000);

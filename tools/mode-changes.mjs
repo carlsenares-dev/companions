@@ -23,7 +23,7 @@ const { live } = await import('./lib/live.mjs');
 const { ownIdle } = await import('../engine/catalog.js');
 const { doing } = await import('../engine/records.js');
 const { screenMode } = await import('../engine/modes.js');
-const { row, louder } = await import('../engine/mode-rules.js');
+const { MODES, louder } = await import('../engine/mode-rules.js');
 const { wait } = await import('../engine/core.js');
 const { duelOn } = await import('../engine/duel.js');
 
@@ -79,12 +79,12 @@ async function gentle(w, seed) {
   await w.play(180000, 100);
   assert.ok(h.over && !cast.some(me => me.evil));
   for (const me of cast) for (const r of chain(me))
-    assert.ok(!louder(r.size, row(target).may.largest), r.id);
+    assert.ok(!louder(r.size, MODES[target].largest), r.id);
   return [timer.kind, h.ended];
 }
 
 async function change(w, seed, key) {
-  const { cast } = w.runtime.inspect, { may, travel } = row(target);
+  const { cast } = w.runtime.inspect, row = MODES[target];
   const random = randomFrom(seedOf('instant ' + key));
   await w.play(1000 + random() * 85000, 50);
   await w.until(() => cast.some(me => chain(me).some(r => r.size || r.trip)), 90000);
@@ -93,7 +93,7 @@ async function change(w, seed, key) {
     if (free) w.runtime.commands.run(free, g => wait(5000, g));
   }
   const requested = cast.filter(me => doing(me)?.asked).map(me => [me, me.gen]);
-  const all = active().filter(h => !h.asked && !h.hunt && !may[h.kind]);
+  const all = active().filter(h => !h.asked && !h.hunt && !row[h.kind]);
   const before = cast.map(me => [me, me.gen, chain(me)]);
   const gone = new Set(all.flatMap(h => [...h.things]));
   assert.ok(w.runtime.commands.setMode(target));
@@ -102,8 +102,8 @@ async function change(w, seed, key) {
   const cut = before.filter(([me, n]) => me.gen !== n);
   for (const [me, n, records] of before) {
     if (me.napState || records.some(r => r.event || r.asked || r.trip?.rescue || ['fall', 'moveOn'].includes(r.id))) continue;
-    if (records.some(r => louder(r.size, may.largest) || r.id === 'pointer' && !may.pointer ||
-        r.trip && (louder(r.trip.size, travel.limit) || !r.trip.near && !travel.far)))
+    if (records.some(r => louder(r.size, row.largest) || r.id === 'pointer' && !row.pointer ||
+        r.trip && (louder(r.trip.size, row.largest) || !r.trip.near && !row.far)))
       assert.notEqual(me.gen, n, records.map(r => r.id).join('/'));
   }
   for (const [, , records] of cut) for (const r of records) {

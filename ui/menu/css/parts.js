@@ -146,8 +146,7 @@ ${SWITCH}
 & .pictures { padding-top: 2px; }
 & .pictures section + section { margin-top: var(--space-5); }
 & .pictures h2 { margin-bottom: var(--space-2); }
-/* (max-content: with auto rows WebKit keeps a row's old height when the window gets narrower and a name needs another line) */
-& .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); grid-auto-rows: max-content; gap: var(--tiles-gap); }
+& .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: var(--tiles-gap); }
 & .tile { position: relative; display: flex; flex-direction: column; min-width: 0; }
 & .tile-pick { display: grid; place-items: center; padding: var(--space-0) var(--space-2) var(--tile-floor); }
 & :is(.tile-pick, .whole > .sign, .gone > .sign, .star) { --fill: var(--plate); }

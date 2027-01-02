@@ -20,8 +20,6 @@
 //                 error: what it's about is away for the moment, a companion that was deleted. Then the step isn't over, it waits: nothing is
 //                 done with it, and the one before it is taken
 //   of            what it is about, as in `keys`, for a step without keys: 'bit skin'
-//   within        keys of something larger, where this changed a part of it: an older step about all of that isn't judged by what is there now
-//                 while this one is the newer
 // changed(): something lasting was changed. A temporary step has Undo all the same. went(about): something was put back, or changed again:
 // what it's about, as in its keys ('clawd outfit head'), or null.
 const MOST = 60;
@@ -30,7 +28,7 @@ export const isSame = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(
 
 export function createHistory({ changed = () => {}, went = () => {}, confirm = command => command() } = {}) {
   const before = [], after = [];
-  let pulled = null, work = Promise.resolve(), queued = 0, pressed = 0, kept = 0, writing = false;
+  let pulled = null, work = Promise.resolve(), pressed = 0, kept = 0, writing = false;
 
   function drop(list, entry) { const i = list.indexOf(entry); if (i >= 0) list.splice(i, 1); }
   // A change, or a promise of one (nothing when the press didn't take).
@@ -80,7 +78,7 @@ export function createHistory({ changed = () => {}, went = () => {}, confirm = c
       for (const entry of [...list].reverse()) {
         if (!entry.keys) continue;
         const covered = entry.keys.some(key => seen.has(key));
-        for (const key of [...entry.keys, ...entry.change?.within ?? []]) seen.add(key);
+        for (const key of entry.keys) seen.add(key);
         if (covered || (keys && !overlaps(keys, entry.keys))) continue;
         try { if (entry.change.matches(list === after) === false) retire(entry.keys, pressed); } catch { /* gone for now */ }
       }
@@ -97,8 +95,7 @@ export function createHistory({ changed = () => {}, went = () => {}, confirm = c
     for (const entry of [...from].reverse()) {
       if (entry.at > then || (only && !entry.keys?.includes(only))) continue;
       if (entry.pending) await entry.pending;
-      // (One that has to wait for its turn, and was pressed after this Redo, only begins when this is over.)
-      if (isBack) for (const one of [...before]) if (one.pending && one.at > entry.undone && !(one.inTurn && one.at > then)) await one.pending;
+      if (isBack) for (const one of [...before]) if (one.pending && one.at > entry.undone) await one.pending;
       if (!from.includes(entry)) continue;
       const { change } = entry;
       if (entry.keys?.some(key => blocked.has(key))) continue;
@@ -125,50 +122,20 @@ export function createHistory({ changed = () => {}, went = () => {}, confirm = c
       drop(from, entry);
       refused.delete(change);
       // (Without `again` it's over: Redo goes by it as if it had never been. So is what was undone while something new was changed: that ended Redo.)
-      // (What was pressed after this Redo and waits for its turn has its place already, and that is behind this one.)
-      if (change.again && (isBack || then >= kept)) {
-        entry.undone = then;
-        const later = isBack ? to.findIndex(one => one.inTurn && one.at > then) : -1;
-        to.splice(later < 0 ? to.length : later, 0, entry);
-      }
+      if (change.again && (isBack || then >= kept)) { entry.undone = then; to.push(entry); }
       went(change.of ?? entry.keys?.[0] ?? null);
       return done?.notice ? done : change.name;
     }
     return stays ? false : null;
   }
-  // One after the other: every Undo and Redo, and what is changed in its turn (inTurn). counts: whether a window that closes has to wait for it.
-  function next(does, counts = true) {
-    const done = work.then(does), over = () => { if (counts) queued--; };
-    if (counts) queued++;
-    work = done.then(over, over);
-    return done;
-  }
   function queue(from, to, isBack, only = null) {
     pulled = null;
     const then = pressed;
-    return next(() => step(from, to, isBack, then, only), [...before, ...after].some(entry => entry.inTurn));
-  }
-  // While anything waits for its turn, what was changed at once still has its place in the order behind that: only then does it end Redo.
-  function press(change, keys = null, previous = null) {
-    if (!queued) return add(change, keys, previous);
-    const entry = add(next(() => change), keys ?? change.keys ?? null, previous);
-    entry.inTurn = true;
-    return entry;
+    return (work = work.then(() => step(from, to, isBack, then, only)));
   }
 
   return {
-    add: press, observe,
-    // For changes that share one saved value with others, and with their Undo and Redo: run() begins once all that was pressed before it is
-    // over, and reads what is there only then. It gives a promise of the step, or of nothing when nothing was changed. The step has its place
-    // in the order at once. keys: what it can change, as far as that is known before. The promise is kept when the step counts.
-    inTurn(run, keys = null) {
-      const entry = add(next(run), keys);
-      entry.inTurn = true;
-      return entry.pending;
-    },
-    // Whether any of those is under way or waits, or an Undo or Redo where there are any, and a promise that none does.
-    isBusy: () => queued > 0,
-    async settled() { while (queued) await work; },
+    add, observe,
     // Changes something that can be read and written: read() gives what this change sets, and nothing beside it; write(value) sets that.
     // accepted() checks whether a successful delayed answer still counts for Undo.
     // inOrder: reserve the press now, but read and change the setting only after its previous answer.
@@ -197,7 +164,7 @@ export function createHistory({ changed = () => {}, went = () => {}, confirm = c
         if (isSame(was, change.now)) change.now = read();     // (only visible once the host has answered)
         return isSame(was, change.now) ? last?.step : change;
       }) : change;
-      const entry = press(step, keys, last?.entry);
+      const entry = add(step, keys, last?.entry);
       if (pull !== null) pulled = { key: pull, was: change.was, step, entry };
       return done;
     },

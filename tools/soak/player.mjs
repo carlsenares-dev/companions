@@ -18,7 +18,7 @@ const { discoverLedges } = await import('../../engine/world.js');
 const { travelTo, baseOf } = await import('../../engine/travel.js');
 const { attackOnce, duel } = await import('../../engine/fights.js');
 const WAYS = { playertree: 'treeSpot', playerfirework: 'rocketSpot', playerbubble: 'bubbleSpot' };   // (what looks for room there)
-const BIG = ['playergiant', 'ultra', 'playerpillows', 'playerrace', 'playercake', 'playerbalcony'];                  // ("ultra": two giants, in a duel)
+const BIG = ['playergiant', 'ultra', 'playerpillows', 'playerrace', 'playercake', 'playerbalcony'];                  // ("ultra": the giant, in a duel)
 const WEAPONS = ['mace', 'bow', 'rod', 'blocks'];                                                  // (one attack with it, as in a duel)
 const FIGHTS = [...WEAPONS, 'duel'];                                                                 // (a whole one, with what it has drawn beside its weapons)
 const RESTS = ['playerarmor', 'playerbows', 'playerfishing', 'playerlikeness', 'playerpockets', 'playerswap'];
@@ -75,7 +75,6 @@ async function tryOne(move, k) {
   const put = (design, more) => { const q = pick([{ id: 'floor', x1: 0, x2: w }, ...windows, ...windows]); return st.add(design, q.id, between(q.x1 + 9, q.x2 - 9), more); };
   const me = put(pick(skins), { skin: pick([undefined, undefined, 'gold', 'rainbow']), block: pick([undefined, 'linen', 'sleepy', 'parcel', 'gone']) });
   const company = FIGHTS.includes(move) ? [beside(st, me)] : trip ? [] : Array.from({ length: pick(BIG.includes(move) ? [0, 1, 1, 2, 4, 9] : [0, 1, 1]) || (BIG.includes(move) && move !== 'playergiant' ? 1 : 0) }, () => put(pick([...skins, ...others])));
-  if (move === 'ultra') company.unshift(put(pick(skins.filter(d => d.id !== me.design.id))));           // (one skin against another)
   const cut = Math.random() < 0.55 ? between(100, trip ? 7000 : move === 'duel' ? 25000 : 12500) : Infinity, how = pick(['pick', 'pick', 'pickother', 'window', 'narrower', 'move', 'leave', 'leaveother', 'again']);
   let did = false, letGo = Infinity, over = 0, together = false;
   const bad = text => findings.push(`${move} ${k} (${me.design.id} at ${s}, ${w} by ${h}, with ${company.map(o => o.design.id).join(', ') || 'nobody'}${did ? `, ${how} at ${Math.round(cut)} ms` : ''}): ${text}`);

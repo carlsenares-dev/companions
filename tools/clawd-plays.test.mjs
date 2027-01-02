@@ -44,11 +44,8 @@ function isBlock(me, what) {
 }
 
 // Him in the middle of the screen, with these files, all of them picked.
-// (attack: another way of fighting than his own, as one that somebody made of him has it.)
-async function page(run, { set = {}, plays = picksOf(FILES), options = {}, errors = 0, more = [], attack = CLAWD.moves.attack, ...rest } = {}) {
-  const designs = Object.fromEntries(['clawd', ...more].map(id => [id, read(id)]));
-  designs.clawd = { ...designs.clawd, moves: { ...designs.clawd.moves, attack } };
-  const live = await startLive({ designs, options: { alive: false, gatherings: 'never', size: 3, companions: Object.keys(designs), ...options }, ...rest });
+async function page(run, { set = {}, plays = picksOf(FILES), options = {}, errors = 0, more = [], ...rest } = {}) {
+  const designs = Object.fromEntries(['clawd', ...more].map(id => [id, read(id)])), live = await startLive({ designs, options: { alive: false, gatherings: 'never', size: 3, companions: Object.keys(designs), ...options }, ...rest });
   try {
     live.runtime.setCompanion('clawd', { plays });
     live.runtime.setOwn('clawd', { animations: FILES, ...set });
@@ -129,21 +126,20 @@ for (const [how, cut] of Object.entries(CUTS)) test(`cut off at every picture, b
   }, { ...TOP, errors: how === 'it throws' ? 1 : 0 });
 });
 
-// One with a single attack makes the drawn one in a duel, too. One with several keeps those there, and the drawn one is for bugs.
-for (const [says, attack, drawn] of [['with a single attack, in a duel the drawn one is in his pictures', 'sword', true], ['with several of his own he keeps those in a duel', undefined, false]]) test(`${says}, and both stand as ever after it`, () => page(async (live, me) => {
+test('in a duel his own attack is in his pictures, and both stand as ever after it', () => page(async (live, me) => {
   let over = null, on = 0, block = 0;
   // (While Bit has him in coarse squares, those are drawn in his place and he isn't: his drawing is the one from before that.)
   live.runtime.on('drawn', () => { if (pictureOf(me) >= 0) on++; else if (me.alpha > 0) { isBlock(me, 'in a duel'); block++; } });
   // (It comes once or twice a duel, but not in one he loses before he gets to it.)
-  for (let i = 0; i < (drawn ? 4 : 2) && !on; i++) {
+  for (let i = 0; i < 4 && !on; i++) {
     over = null;
     live.runtime.showMe.play('clawd', 'fight.duel', { with: 'bit' }).then(answer => { over = answer; });
     assert.ok(await live.until(() => duelOn(me), 900));
     assert.ok(await live.until(() => over, 6000));
     await live.step(60);
   }
-  assert.deepEqual([over.played, on > 0, block > 200, [me.shape.bw, me.shape.bh, me.shape.leg]], [true, drawn, true, SHAPES.front], `${on} frames in a picture, ${block} as the block`);
-}, { more: ['bit'], attack }));
+  assert.deepEqual([over.played, on > 0, block > 200, [me.shape.bw, me.shape.bh, me.shape.leg]], [true, true, true, SHAPES.front], `${on} frames in a picture, ${block} as the block`);
+}, { more: ['bit'] }));
 
 test('it is off, or rests in what he wears: he does it all as the block', () => page(async (live, me) => {
   live.runtime.on('drawn', () => isBlock(me, 'without a picture'));

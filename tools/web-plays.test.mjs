@@ -42,19 +42,17 @@ test('a companion with animations of its own brings what plays them, the script 
   const holding = files.filter(file => !file.startsWith('made-') && sources(file).some(source => PLAYING.includes(source)));
   assert.equal(holding.length, 1, 'one copy of it');
   const text = file => readFileSync(path.join(parts, file), 'utf8'), bringing = files.filter(file => holding.includes(file) || holding.some(one => text(file).includes(one)));
-  const alone = files.filter(file => file.startsWith('designs-')), hers = alone.filter(file => text(file).includes('name:"Wren"'));
-  assert.deepEqual([alone.length, hers.length], [2, 1], "Bit's design is in another file than hers");
-  assert.deepEqual(bringing.filter(file => !file.startsWith('shared-')).sort(), [...hers, fileOf('wren')].sort());
+  assert.deepEqual(bringing.filter(file => !file.startsWith('shared-')).sort(), [fileOf('designs'), fileOf('wren')].sort());
 
   // The files take the engine from the script: here it's the repository's.
   const modules = globalThis[Symbol.for('companions.modules')] = {};
   t.after(() => { delete globalThis[Symbol.for('companions.modules')]; });
   for (const file of files) for (const [, name] of text(file).matchAll(/\?\.\["((?:engine|runtime|ui)\/[\w/-]+\.js)"\]/g)) modules[name] ??= await import(`../${name}`);
   assert.deepEqual(PLAYING.filter(name => name in modules), [], 'nor does any file ask the script for it');
-  const bring = file => import(pathToFileURL(path.join(parts, file))), part = name => bring(fileOf(name));
+  const part = name => import(pathToFileURL(path.join(parts, fileOf(name))));
   // As the script loads them (web/build.mjs): a menu's designs first, then the companion's own file.
   async function load(ids, { moves = false } = {}) {
-    if (!moves) { const all = Object.assign({}, ...(await Promise.all(alone.map(bring))).map(one => one.default)); return Object.fromEntries(ids.map(id => [id, all[id]])); }
+    if (!moves) { const all = (await part('designs')).default; return Object.fromEntries(ids.map(id => [id, all[id]])); }
     const found = {};
     for (const id of ids) { const one = await part(id); registerDesigns(one.extra); registerAbilities(one.abilities); found[id] = one.design; }
     return found;

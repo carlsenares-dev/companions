@@ -196,10 +196,8 @@ await part('small menus', async () => {
   await me.click('level');
   pane.dispatchEvent(new me.w.Event('scroll')); await pause(40);
   const stays = !!list();
-  pane.style.paddingBottom = '2000px'; pane.scrollTop = 60;
-  const from = performance.now();
-  await until(() => !list(), 'it goes', 3000).catch(() => {});  // (a browser tells of a scroll with its next picture, which a busy computer takes a while for)
-  check('it stays when a scroll from before is told late, and goes when its button moves away', [stays, !!list(), pane.scrollTop, `${Math.round(performance.now() - from)} ms`], stays && !list() && pane.scrollTop === 60);
+  pane.style.paddingBottom = '2000px'; pane.scrollTop = 60; await pause(80);
+  check('it stays when a scroll from before is told late, and goes when its button moves away', [stays, !!list(), pane.scrollTop], stays && !list() && pane.scrollTop === 60);
   pane.scrollTop = 0; pane.style.paddingBottom = ''; await pause(60);
   await me.click('level');
   me.all('.pop button').at(-1).click(); await pause(60);
