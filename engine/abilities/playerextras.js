@@ -50,8 +50,8 @@ function answers(D) {
     turn: me => has.get(me)?.turn?.() ?? other(me)?.asks?.(),
     sees: me => other(me)?.ghost?.(),
     // (Not where it has been settled who wins, by a god, by a friend who comes to help or because the other one is beaten already: a charm changes
-    // nothing about that.)
-    saves: (me, S) => !D.favor && !D.gods && D.fighters.every(q => D.f.get(q).hp > 0) && !!has.get(me)?.saves?.(S),
+    // nothing about that. Whoever is to win anyway has it break in the place of a last hit that doesn't count.)
+    saves: (me, S) => (!D.favor || (D.favor.winner === me && !D.favor.god && !D.favor.lastHit && !D.favor.ends)) && !D.gods && D.fighters.every(q => D.f.get(q).hp > 0) && !!has.get(me)?.saves?.(S),
     undo(attack) { for (const it of has.values()) it.undo?.(attack); },
     drops(me) { has.get(me)?.undo?.(); has.delete(me); },
   });

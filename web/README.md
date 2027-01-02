@@ -765,6 +765,8 @@ viewport.
 | `made.js`, `made-moves.js` | The companions a page brings itself (`addDesign`): checked, with their moves, kept for the next start. |
 | `snow.js`, `snow-later.js`, `snow-wish.js` | The app's snow on a page (`snow`): what makes and renews it, what the script has in the place of the runtime's files that only the snow needs, and what becomes of a call while the first of these loads. |
 | `builds.js` | Keeps track of the request for snow or a placed snowman, from before the first file loads. |
+| `paint-later.js`, `clothes-later.js` | Receive the colors a person chose and the clothes, which come in one file or with the menu. |
+| `babies-later.js` | Receives the babies with the file of a companion that has some. |
 | `wander-later.js` | Receives free flight with the first floating companion or the part for designs of your own. |
 | `directed.js` | What a page's script has them do at a point or a moment it says: `setOnScreen` and `showMe` with a `place`, a snowman, and `party`. |
 | `storage.js` | The visitor's choices under a prefix, with a fallback to memory. |
@@ -808,6 +810,7 @@ gets them from `designs-<n>-<hash>.js`, a file for each group of companions. A g
 another one (`designFiles` in `parts.mjs`, always the same way for the same designs). Only the files with those asked for load, side by
 side and each once. One that couldn't be had is asked for again the next time, and the others stay. The script has the number of the file
 with each companion, and one hash for all of them: a change to one design gives every one of these files a new address.
+The companions' own files share one hash in the same way. Each with its own, those letters were 1.4 kB of the script, more with every companion.
 
 `LICENSES.txt` is put together from `LICENSE`, `NOTICE.md` and each `companions/<id>/LICENSE.txt`
 (`tools/licenses.mjs`; `node --test tools/licenses.test.mjs` checks it and that the build writes it).
@@ -867,6 +870,9 @@ either, which has `ways-later.js` in their place. All of ours have ways of their
 these, and `made-<hash>.js` (below) brings them: they are here before the first such companion is, and nobody waits for them. One
 of ours without a way of its own would have them in its own file.
 
+Babies (`engine/babies.js`) are in the file of a companion that has some (`"babies"` in its design: only Clawd), and the script has
+`babies-later.js` in their place. They come with it, so nobody waits for them either.
+
 What sunglasses are made of (`engine/sunglasses.js`: black, or something lighter on a face as dark as they are) is a file of its
 own in the same way, `sunglasses-<hash>.js`, and the script has `sunglasses-later.js` in its place. Whoever puts some on first
 sends for the file; until it is here they are black.
@@ -885,18 +891,19 @@ the console says so once and another invitation can ask for it after ten minutes
 retry right away. Abilities that aim at or follow a point take their helpers from the same
 `pointer-moves-<hash>.js` as the play does.
 
-The colors a person chose (`engine/paint.js`) are a file of their own as well, `colors-<hash>.js`, and come along with the menu,
-where they are chosen. The script has `paint-later.js` in their place, which says that they aren't here. The runtime asks for
-them before it makes a companion whose saved settings hold a choice (`runtime/README.md`, Colors a person chose, brought
-later), so a visitor who has none never loads them. Where they can't be had, a companion wears its skin as its design has it,
-and the choice stays saved.
+The colors a person chose (`engine/paint.js`) and the clothes (`engine/clothes.js`) are a file of their own as well,
+`colors-<hash>.js`, and come along with the menu, where they are chosen. The script has `paint-later.js` and `clothes-later.js` in
+their place, which say that they aren't here. The runtime asks for them before it makes a companion whose saved settings hold a
+choice, or which the page gives clothes (`runtime/README.md`, Colors a person chose, and clothes, brought later), so a visitor who
+has none never loads them. Where they can't be had, a companion wears its skin as its design has it and no clothes, and the choice
+stays saved. Hats are in the script: some moves put one on.
 
 The companions a page brings itself (`addDesign`) have `made-<hash>.js`: the check of a design (`engine/made-file.js`, `engine/design-check.js`),
 what a player skin's plan adds, the code for `"fit": "careful"`, `"hanging"`, `"neck"` and `"hands"`, and the four ways to travel above. Each move they can have
 (`engine/made-moves.js`, and those of the plans) is a file of its own next to it, `made-<move>-<hash>.js`, loaded for the companion that uses
 it unless one on the page has brought it already. They are built apart from the other companions' files. Built together, those would be split into
 more files, and every page would load a few more of them (33 for a companion on average instead of 28, and 6% more bytes).
-One from a player skin has all the moves of its plan, 168 kB zipped, and 12 kB for what its looks need. Our own page can bring just some of them
+One from a player skin has all the moves of its plan, 168 kB zipped, and 14 kB for what its looks need. Our own page can bring just some of them
 (`(await Companions.ours.made()).add(design, { travel: ['playerbridge'] })`, also with `idle`, `attack` and `sleep`; `onlyWith` in `made.js`): the design is checked as ever and its plan
 applied, then only the moves named stay, and only their files load. A name that isn't its plan's is refused, and so is a design without a plan.
 What isn't named it doesn't have: it sleeps sitting down and fights with its sword, and it has no clothes and no last stand of its own.

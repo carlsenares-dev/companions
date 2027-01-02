@@ -93,6 +93,7 @@
     "sleep": "blanketnap",
     "idle": ["knit", "countsocks"]
   },
+  "fight": { "with": { "anansi": "greatweb" } },
   "skins": {
     "peacock": {
       "label": "Peacock",

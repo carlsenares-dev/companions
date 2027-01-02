@@ -26,7 +26,8 @@ import { FULL } from './lib/hostile-designs.mjs';
 // places far off are reached in steps, with nothing of that in it.)
 // (Everybody helps with the large snowballs, from wherever they are: the snow weighs 163,084 bytes with Node 24. A fight that somebody asks for can name its
 // blow: some 60 bytes more in the fights.)
-const FIGHTS_MOST = 34050, SNOW_MOST = 163400;
+// (Who wins is settled at the bow and counted at the impact. That comes with the fights, too: engine/who-wins.js.)
+const FIGHTS_MOST = 34700, SNOW_MOST = 163400;
 const SCRIPT_MOST = 122400;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
@@ -115,9 +116,9 @@ test('the script knows every companion by name and group, in the order of the li
   const lines = text.slice(text.indexOf('const tried'), text.indexOf('export const catalog'));
   assert.ok(lines.includes('await import('));
   const asked = [], down = { yes: true }, nothing = () => {}, late = [];
-  const part = new Function('come', 'SRC', 'FILES', 'share', 'takeCare', 'takeFlight', 'takeWays', 'IDLE_REACH', `${lines.replace('import(', 'come(')} return part;`)(
+  const part = new Function('come', 'SRC', 'FILES', 'share', 'takeCare', 'takeFlight', 'takeWays', 'takeBabies', 'IDLE_REACH', `${lines.replace('import(', 'come(')} return part;`)(
     async url => { asked.push(url.slice(url.indexOf('/companions/') + 12)); await null; if (down.late) await new Promise((_, fail) => late.push(fail)); if (down.yes) throw new Error('no network'); return { url }; },
-    'https://example.org/c/companions.min.js?v=2', { bit: 'bit-A.js', sky: 'sky-B.js' }, nothing, nothing, nothing, nothing, {});
+    'https://example.org/c/companions.min.js?v=2', { bit: 'bit-A.js', sky: 'sky-B.js' }, nothing, nothing, nothing, nothing, nothing, {});
   await Promise.all(['bit', 'bit'].map(name => assert.rejects(part(name), /no network/)));
   await assert.rejects(part('bit'));
   down.yes = false;
@@ -215,8 +216,8 @@ test('a design alone brings the one file it is in, several the files of each sid
     const asked = [], addresses = new Map(), down = new Set(), nothing = () => {};
     const bring = async file => { if (down.has(file.split('?')[0])) throw new Error('no network'); return file.startsWith('designs-') ? import(pathToFileURL(path.join(parts, file.split('?')[0]))) : { design: file, abilities: {}, extra: {} }; };
     const come = url => { const file = url.slice(url.lastIndexOf('/') + 1); if (!addresses.has(file)) { asked.push(file); addresses.set(file, bring(file)); } return addresses.get(file); };
-    return { asked, down, ...new Function('come', 'SRC', 'share', 'takeCare', 'takeFlight', 'takeWays', 'IDLE_REACH', 'registerDesigns', 'registerAbilities', `${source} return { load, fileOf: id => FILES[DESIGNS[id]] };`)(
-      come, 'https://example.org/c/companions.min.js', nothing, nothing, nothing, nothing, {}, nothing, nothing) };
+    return { asked, down, ...new Function('come', 'SRC', 'share', 'takeCare', 'takeFlight', 'takeWays', 'takeBabies', 'IDLE_REACH', 'registerDesigns', 'registerAbilities', `${source} return { load, fileOf: id => FILES[DESIGNS[id]] };`)(
+      come, 'https://example.org/c/companions.min.js', nothing, nothing, nothing, nothing, nothing, {}, nothing, nothing) };
   }
   const page = open(), alone = { moves: false }, groups = Map.groupBy(ids, id => designs[id].group), [[one], [two], [three]] = [...groups.values()];
   assert.deepEqual([...new Set(ids.map(page.fileOf))].sort(), [...files].sort(), 'the script knows every file there is');
@@ -244,17 +245,21 @@ test('a design alone brings the one file it is in, several the files of each sid
   assert.deepEqual(torn.asked, [lost + '?again=2'], 'the next time only that one, at an address that has not failed');
 });
 
-test('the files with the designs have a new address when one of them changes, and one that gets too large stops the build', async t => {
+test('the files with the designs have a new address when one of them changes, the companions\' own too, and one that gets too large stops the build', async t => {
   const own = async id => JSON.parse(await readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8')), wren = { ...await own('bit'), id: 'wren', name: 'Wren', group: 'Critters' };
   const lettersIn = more => {
     const { parts, files, sources } = buildWith(t, more, ['bit', 'wren']), theirs = files.filter(file => file.startsWith('designs-'));
-    for (const file of theirs) assert.ok(readFileSync(path.join(parts, file), 'utf8').endsWith(`//# sourceMappingURL=${file}.map\n`) && sources(file).length, `${file} names its map`);
+    const own = files.filter(file => /^(bit|wren)-/.test(file)).map(file => file.match(/^(\w+)-([A-Z0-9]{8})\.js$/).slice(1));
+    assert.deepEqual([own.map(([name]) => name).sort(), new Set(own.map(([, letters]) => letters)).size], [['bit', 'wren'], 1], 'the same letters in the names of the companions\' files');
+    for (const file of [...theirs, ...own.map(one => one.join('-') + '.js')]) assert.ok(readFileSync(path.join(parts, file), 'utf8').endsWith(`//# sourceMappingURL=${file}.map\n`) && sources(file).length, `${file} names its map`);
     const names = theirs.map(file => file.match(/^(designs-\d)-([A-Z0-9]{8})\.js$/).slice(1)).sort();
     assert.deepEqual(names.map(([name]) => name), ['designs-0', 'designs-1']);
     assert.equal(new Set(names.map(([, letters]) => letters)).size, 1, 'the same letters in all their names');
-    return names[0][1];
+    return [names[0][1], own[0][1]];
   };
-  assert.notEqual(lettersIn([wren]), lettersIn([{ ...wren, about: 'Another text' }]));
+  const [before, after] = [lettersIn([wren]), lettersIn([{ ...wren, about: 'Another text' }])];
+  assert.ok(before.every((letters, i) => letters !== after[i]), `${before} and ${after}`);
+  assert.deepEqual(lettersIn([wren]), before, 'and the same one when nothing does');
   const noise = Array.from({ length: 1600 }, (_, i) => createHash('sha256').update(String(i)).digest('base64')).join('');
   assert.throws(() => buildWith(t, [{ ...wren, about: noise }], ['bit', 'wren']), /designs of Critters \(wren to wren\) is over budget/);
   // What a file imports counts, too: this one is within the limit by itself, and not with the code for a companion drawn with care.
@@ -277,7 +282,7 @@ test('the build stops when a design has another id than its folder, is in two of
   const line = 'ids: Object.keys(designs), source', inFiles = ids => wrong('web/parts.mjs', line, `ids: ${ids}, source`);
   assert.throws(() => build(inFiles("[...Object.keys(designs), 'bit']")), /The design of bit is in 2 of the files with designs/);
   assert.throws(() => build(inFiles("Object.keys(designs).filter(id => id !== 'wren')")), /The design of wren is in 0 of the files with designs/);
-  assert.throws(() => build(wrong('web/build.mjs', 'const rel = sameLetters(path.relative(partsDir, path.resolve(file)).split(path.sep).join(\'/\'));', 'const rel = path.relative(partsDir, path.resolve(file)).split(path.sep).join(\'/\');')),
+  assert.throws(() => build(wrong('web/build.mjs', 'files[name] = nameOf(file);', 'files[name] = file;')),
     /The build wrote no file called designs-\d-[A-Z0-9]{8}\.js, so its size can't be counted/);
   assert.equal(build(null).files.filter(file => file.startsWith('designs-')).length, 2, 'as it is, it builds');
 });
@@ -294,7 +299,7 @@ test('the table of the attacks\' times says the same once it is packed', async (
 test('the fights, the plain blows with them, are a file of their own and stay small; so does the snow', async t => {
   const folder = withBit();
   const { sources } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
-  assert.deepEqual(sources.filter(name => /\/engine\/(fights|blows|bodies|fight-times)\.js$|\/web\/snow\.js$|\/engine\/weather\//.test(name)), [], 'the script has none of it');
+  assert.deepEqual(sources.filter(name => /\/engine\/(fights|who-wins|blows|bodies|fight-times)\.js$|\/web\/snow\.js$|\/engine\/weather\//.test(name)), [], 'the script has none of it');
   const parts = path.join(folder, 'companions'), files = (await readdir(parts)).filter(name => name.endsWith('.js'));
   for (const [name, most, has] of [['fights', FIGHTS_MOST, /Shoves it/], ['snow', SNOW_MOST, /weather\.started/]]) {
     const own = files.filter(file => file.startsWith(name + '-')), text = await readFile(path.join(parts, own[0])), size = gzipSync(text).length;

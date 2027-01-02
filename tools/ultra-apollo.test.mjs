@@ -451,7 +451,7 @@ test('peak rectangles and pictures on the same screen as Wrath', async t => {
   }
 });
 
-test('Apollo gets the ordinary god advantage, including the one chance in ten of losing', async () => {
+test('Apollo wins against somebody who is no god, whatever is drawn', async () => {
   for (const roll of [0.099, 0.101]) {
     const world = await live(['apollo', 'bit'], { options: { gatherings: 'never' } });
     try {
@@ -466,7 +466,7 @@ test('Apollo gets the ordinary god advantage, including the one chance in ten of
       });
       await world.until(() => !!duelOn()?.favor, 3000);
       assert.equal(duelOn().favor.god, god);
-      assert.equal(duelOn().favor.winner, roll < 0.1 ? other : god);
+      assert.equal(duelOn().favor.winner, god);
     } finally { await world.close(); }
   }
 });

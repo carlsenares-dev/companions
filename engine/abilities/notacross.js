@@ -7,6 +7,7 @@ import { topOf } from '../pests.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { groundOf } from './weapons.js';
+import { itself } from './heavyblow.js';
 import { RED, think, yes } from './notaparts.js';
 
 const STROKE = 110;              // how long one takes (ms)
@@ -43,7 +44,13 @@ export default {
       p.variant = 'cross';
       const high = topOf(mite).h / s, half = Math.round(clamp(high * 0.62, 4, 9));
       const last = { x: mite.x, y: groundOf(mite) - (high / 2) * s };
-      o = crossProp(me, () => (mite.alive ? Object.assign(last, { x: mite.x, y: groundOf(mite) - (high / 2) * s }) : last), half);
+      // (Whoever hops aside: it stays as far from that one as the tips of it would touch.)
+      const foe = duel && itself(mite), clear = q => {
+        if (!foe?.bbox || mite.mode !== 'off') return q;
+        const aside = Math.sign(foe.x - q.x) || dir, into = (half + 1.5) * s + aside * (q.x - (aside > 0 ? foe.bbox.l : foe.bbox.r));
+        return { x: q.x - aside * clamp(into, 0, 4 * s), y: q.y };
+      };
+      o = crossProp(me, () => clear(mite.alive ? Object.assign(last, { x: mite.x, y: groundOf(mite) - (high / 2) * s }) : last), half);
       const each = STROKE;
       await animate(each, g, t => { o.k = t; me.jump = 2 * s * 4 * t * (1 - t); });
       await wait(duel ? 60 : 110, g);
