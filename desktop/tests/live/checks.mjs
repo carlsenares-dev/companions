@@ -2066,7 +2066,7 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       await windows.point(at(1));
       await button(false);
       const ball = await leaves(from);
-      if (ball.let !== 'thrown') throw new Error(`swung ${u(Math.hypot(b.x - a.x, b.y - a.y))} px in ${now() - start} ms and let go, it was ${ball.let ?? ball.state}${ball.met?.length ? ` (it met ${ball.met.join(', ')})` : ''}, not thrown`);
+      if (ball.let !== 'thrown') throw new Error(`swung ${u(Math.hypot(b.x - a.x, b.y - a.y))} px in ${now() - start} ms and let go, it was ${ball.let ?? ball.state}, not thrown`);
       return ball;
     }
     // Where it comes to an end: it lies somewhere, is put down on the snow (a snowman of one ball, or a part of one: app/ball-log.js), or it is gone.
@@ -2230,8 +2230,7 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
         });
       }
       await checkBall('moved quickly and let go, it flies the way it was flung', async () => {
-        // (Over everybody's heads: one that is swung past somebody in its last moment hits them.)
-        const b = await aBall(), who = await take(b), to = inward(b.x), a = { x: b.x, y: Math.min(above(150), ...PLAYERS.map(id => here(id).body.t - 40)) }, z = { x: a.x + to * 200, y: a.y - 100 };
+        const b = await aBall(), who = await take(b), to = inward(b.x), a = { x: b.x, y: above(150) }, z = { x: a.x + to * 200, y: a.y - 100 };
         await goes(b, a);
         const from = app.log.read(), flies = await fling(a, z), end = await ends(from);
         onlyTheBall(await who({ dragged: true }));

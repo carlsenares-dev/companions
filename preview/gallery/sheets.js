@@ -222,6 +222,8 @@ import { sentOut } from '../../engine/abilities/littlehelpers.js';
 import { asking } from '../../engine/abilities/mayi.js';
 import { peekaboo } from '../../engine/abilities/nobodyatall.js';
 import { watching } from '../../engine/abilities/lookintoit.js';
+import { turned } from '../../engine/abilities/runsout.js';
+import { early } from '../../engine/abilities/earlyforonce.js';
 import { lookingFor } from '../../engine/abilities/findpip.js';
 import { saved } from '../../engine/abilities/savepoint.js';
 import { speakerPixels, standPixels } from '../../engine/party-props.js';
@@ -2575,9 +2577,14 @@ const STRIPS = [
   missedStrip(ultrathink, 'ultrathink', 'Clawd: ultrathink', 'clawd', 80, 240, 136,
     'The beam pours down where the other one stood. Clawd has spent its last ray and floats down like a leaf.',
     [['ares', 160, 'vs Ares'], ['hermes', 130, 'vs Hermes']]),
-  // The giants of the player skins (abilities/playergiantfight.js), their last resort against each other.
-  { ...DUEL, id: 'giant-fight-two', title: 'Player skins: two giants', S: 2, w: 330, h: 146, frames: 48, wrap: 6, whole: true, start: ['floor', 138],
-    about: 'Two player skins, and under the feet of each a giant rises that looks just like it. Every blow knocks blocks out, and they roll away. Up on the head its builder sees the hole, has a new block in its hand and closes it, and climbs down for what is further down. A hook into the chest, one from above onto an arm that is put up, head against head, a leg gone. Then one of them is too slow once, and the next blow goes right through. Nothing holds the head any more: down it comes with its builder on top, and all of it is one heap.',
+  // The giant of the player skins (abilities/playergiantfight.js), their last resort: on an opponent, on everyone, and two of them.
+  { ...DUEL, id: 'giant-fight', title: 'Player skins: the giant that fights', S: 2, w: 240, h: 146, frames: 30, whole: true, start: ['floor', 84], cast: ['clawd', 'terminal', 'duck'],
+    about: 'A leap back, a hand in its pockets, and cushions fly together under its feet into a giant of cushions that looks just like it. From then on it stands on the giant\'s head and steers: whatever the small one does up there, the mountain of cushions does in the same moment. Two steps that shake the ground, a sweep that its opponent ducks under, a hand that scoops it up, and one great arc down to the ground. Then the giant sits down, holds its hand up to its head, and its builder rides down on it.',
+    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)\nvs one', with: [{ design: ds.clawd, start: ['floor', 150] }] },
+      { design: testDesign('gardener'), label: 'Gardener\nvs everyone', with: [{ design: ds.clawd, start: ['floor', 146] }, { design: ds.terminal, start: ['floor', 20] }, { design: ds.duck, start: ['floor', 222] }] }],
+    run: (g, w, others) => playergiantfight.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
+  { ...DUEL, id: 'giant-fight-two', title: 'Player skins: two giants', S: 2, w: 330, h: 146, frames: 30, wrap: 5, whole: true, start: ['floor', 138],
+    about: 'Two player skins, and both let their giant loose. One hits first, so hard that an arm of the other flies off. That one leans back out of the way of the next blow, takes a foot away with the arm it has left, and brings it up from below. The beaten one comes down in a heap of its own cushions, and the giant that still stands holds its hand out to it.',
     rows: () => [{ design: testDesign('gardener'), label: 'Gardener\nvs Lighthouse\nkeeper', with: [{ design: testDesign('keeper'), start: ['floor', 192] }] },
       { design: testDesign('knight'), label: 'Knight\nvs the same\nonce more', with: [{ design: { ...testDesign('knight'), id: 'skin-knight-2' }, start: ['floor', 192] }] }],
     run: (g, w, others) => playergiantfight.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
@@ -3685,6 +3692,34 @@ const STRIPS = [
   { ...ACT, id: 'lull-sleep', title: 'Lull cools down', S: 4, w: 34, h: 32, frames: 20, wrap: 10, start: ['floor', 16], cast: ['lull'],
     about: 'Its light goes out and everything sinks. Now and then a dream comes loose. Then the light flickers on.',
     rows: ds => [{ design: ds.lull, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 14000, bed: false }) },
+  // Trickle, an hourglass (abilities/runningsand.js, endoverend.js, sandstream.js, quicksand.js, timeoff.js, runsout.js, stuckgrain.js, earlyforonce.js, grainbygrain.js).
+  { ...ACT, id: 'hourglass-walk', title: 'Trickle walks', S: 3, w: 84, h: 28, frames: 20, wrap: 5, start: ['floor', 12], cast: ['hourglass'],
+    about: 'Over its own edge, flat on its side and up on its head. Its face slips through the neck and is on top again, and so is the sand.',
+    rows: ds => [{ design: ds.hourglass, label: '' }], run: (g, w) => travelTo(floorSpot(70, w), g, 'walk') },
+  { ...ACT, id: 'hourglass-stream', title: 'Trickle runs off, upward', S: 3, w: 84, h: 66, frames: 20, wrap: 5, start: ['floor', 16], blocks: [[44, 82, 22]], cast: ['hourglass'],
+    about: 'Its lid comes apart first, and all of it goes up as a thin stream of sand. Up there it runs in again, from the bottom up.',
+    rows: ds => [{ design: ds.hourglass, label: '' }], run: (g, w) => travelTo(blockSpot(0, 62, w), g, 'sandstream') },
+  { ...ACT, id: 'hourglass-runsout', title: "Trickle's sand runs out", S: 4, w: 62, h: 46, frames: 30, wrap: 6, start: ['floor', 34], longest: 30000, cast: ['hourglass', 'bit'],
+    about: 'Time flies, until the last grain is through. Then it hangs there, and the ball too. A friend turns it over, and all of it goes backwards.',
+    rows: ds => [{ design: ds.hourglass, label: `With\n${ds.bit.name}`, with: [{ design: ds.bit, start: ['floor', 9] }] }, { design: ds.hourglass, label: 'Alone' }],
+    run: (g, w, [friend]) => (friend ? turned([g, friend]) : ability('runsout').idle(g)) },
+  { ...ACT, id: 'hourglass-stuck', title: 'Trickle: one grain too big', S: 5, w: 24, h: 26, frames: 30, wrap: 10, start: ['floor', 12], longest: 30000, cast: ['hourglass'],
+    about: 'It knocks, it shakes, it goes and has a look, it pushes. Pop. And then there is a purple one.',
+    rows: ds => [{ design: ds.hourglass, label: '' }], run: g => ability('stuckgrain').idle(g) },
+  { ...ACT, id: 'hourglass-early', title: 'Early for once', S: 3, w: 104, h: 42, frames: 40, wrap: 5, start: ['floor', 14], longest: 40000, cast: ['hourglass', 'white-rabbit'],
+    about: 'He is late, and off he runs. It turns over, and he runs all the way back. Now he has time, and no idea what one does with it. Without him there is a leaf.',
+    rows: ds => [{ design: ds.hourglass, label: `With\n${ds['white-rabbit'].name}`, with: [{ design: ds['white-rabbit'], start: ['floor', 36] }] }, { design: ds.hourglass, label: 'Alone' }],
+    run: (g, w, [friend]) => (friend ? early([g, friend]) : ability('earlyforonce').idle(g)) },
+  { ...ACT, id: 'hourglass-grains', title: 'Trickle watches the last grains', S: 5, w: 24, h: 26, frames: 30, wrap: 10, start: ['floor', 12], longest: 30000, cast: ['hourglass'],
+    about: 'Each has a color of its own and runs down over the last one. The last of them waits until it shuts its eyes.',
+    rows: ds => [{ design: ds.hourglass, label: '' }], run: g => ability('grainbygrain').idle(g) },
+  { ...ACT, id: 'hourglass-bug', title: 'Trickle puts a bug in order', S: 4, w: 66, h: 42, frames: 28, wrap: 7, start: ['floor', 16], longest: 30000, cast: ['hourglass'],
+    about: 'It comes down over the bug and turns itself over. The bug sinks in the sand, and out of the neck it comes sorted by color.',
+    rows: ds => [{ design: ds.hourglass, label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('quicksand').attack(g, mite); } } },
+  { ...ACT, id: 'hourglass-sleep', title: 'Trickle takes time off', S: 4, w: 34, h: 38, frames: 20, wrap: 10, start: ['floor', 17], cast: ['hourglass'],
+    about: 'On its side the sand lies still, so no time goes by, and the z’s stay where they are. When it gets up they go on.',
+    rows: ds => [{ design: ds.hourglass, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 9000, bed: false }) },
   // Clawd, who wants to help with all its heart (abilities/noodling.js, headfull.js, littlehelpers.js, todosteps.js, mayi.js).
   { ...ACT, id: 'clawd-noodling', title: 'Clawd thinks very, very hard', S: 4, w: 46, h: 38, frames: 40, wrap: 10, start: ['floor', 23], longest: 40000, cast: ['clawd'],
     about: 'Its body does what the word over its head says. Then it has it: one tiny step to the side, and one back. Now and then it takes all its colors to get there.',

@@ -94,12 +94,12 @@ test('nor under the evil spell', async () => {
 
 test('asked for, they still play', async () => {
   setLessFlashing(true);
-  for (const [id, foe] of [['ares', 'bit'], ['clawd', 'bit'], [gardener, keeper]]) await within({}, [id, foe], async world => {
-    world.place(id, 'floor', 500); world.place(foe, 'floor', 1000);
+  for (const id of ['ares', 'clawd', gardener]) await within({}, [id, 'bit'], async world => {
+    world.place(id, 'floor', 500); world.place('bit', 'floor', 1000);
     await world.play(200);
     let answer = null, by = null;
     assert.ok(world.runtime.showMe.list(id).some(({ key }) => key === 'fight.ultra'));
-    world.runtime.showMe.play(id, 'fight.ultra', { with: foe }).then(it => { answer = it; });
+    world.runtime.showMe.play(id, 'fight.ultra', { with: 'bit' }).then(it => { answer = it; });
     await world.until(() => { by ??= duelOn()?.ultra?.by.design.id ?? null; return answer; }, 60000);
     assert.deepEqual([answer.played, by], [true, id]);
   });

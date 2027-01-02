@@ -28,7 +28,7 @@ const BENCH = [
   'ttttttttttt',
   '.d.......d.',
 ];
-const WOOD = { T: '#C99A62', t: '#8C5E34', d: '#6E4626', P: '#E23B3B', p: '#FFFFFF', n: '#8A939D' };
+export const WOOD = { T: '#C99A62', t: '#8C5E34', d: '#6E4626', P: '#E23B3B', p: '#FFFFFF', n: '#8A939D' };
 const BENCH_PX = BENCH.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r - BENCH.length, WOOD[ch]]])));
 const NEAR = 6;                  // where the bench starts in front of it (its pixels from its middle)
 const TOP = 3;                   // how high the bench's top is

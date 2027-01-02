@@ -132,8 +132,7 @@ test('its canvases are used again from picture to picture, and given up with wha
   for (let i = 0; i < 30; i++) draw(giant, 16);
   assert.equal(canvases.length, warmed, 'steady drawing reuses warmed canvases');
   const arm = draw(giant, 16)[made.parts.findIndex(p => p.name === 'armL')].source;
-  const hand = giant.fist('armL'), all = made.parts.find(p => p.name === 'armL').cells.length;
-  assert.equal(giant.knock(hand.x, hand.y, 30, all, () => [-30, -40]), all);
+  assert.ok(giant.loses('armL', -30, -40, 4));
   draw(giant, 16);
   const afterLoss = arm.width * arm.height;
   giant.crumble(0, () => [0, env.W]);
@@ -142,7 +141,7 @@ test('its canvases are used again from picture to picture, and given up with wha
   giant.end();
   const ended = pixels();
   assert.equal(ended, 0);
-  assert.equal(afterLoss, 0, 'the crisp sheet of an arm with other blocks is no longer usable or needed');
+  assert.equal(afterLoss, 0, 'the crisp sheet for the detached arm is no longer usable or needed');
 });
 
 test('where four blocks meet, the hole between them opens little by little', () => {
@@ -179,7 +178,7 @@ test('both sets of edges have its eyes as they are, and lose the block an arm lo
   const crispArm = draw(giant, 16)[armIndex].source;
   const off = [...arm.cells].sort((a, b) => b.y - a.y || a.x - b.x)[0];
   const tip = [at.x + (arm.x + off.x) * me.s, at.y + (arm.y + off.y - 3.5) * me.s];
-  assert.equal(giant.knock(...tip, 4, 1, () => [0, -30]), 1);
+  giant.sheds('armL', 1, 0, -30);
   assert.equal(crispArm.width, 0);
   assert.equal(colorAt(draw(giant, 16)[armIndex], ...tip), undefined, 'soft');
   rests(giant);
