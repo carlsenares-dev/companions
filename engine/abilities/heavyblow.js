@@ -64,17 +64,28 @@ export const itself = mite => (mite.mode === 'off' ? Object.getPrototypeOf(mite.
 export const missed = (mite, o) => !!o && mite.mode === 'off';
 // Where something comes down then, so that nobody takes it for a hit: as near to (x, y) as what is drawn from l to r and from t to b
 // around that (screen pixels) has `air` between it and the other one, beside it, or over its head, for one that ducks and where there is no
-// room. (way: how that got out of the way, "up" and all below it is in the way, too.)
-export function clearOf(o, { x, y }, { l, t, r, b }, air, way = null) {
+// room. (way: how that got out of the way, "up" and all below it is in the way, too. side: where it has gone already, -1 or 1.)
+export function clearOf(o, { x, y }, { l, t, r, b }, air, way = null, side = 0) {
   const q = o.bbox && { ...o.bbox, b: way === 'up' ? Math.max(o.bbox.b, y) : o.bbox.b };
   if (!q || x + r + air <= q.l || x + l - air >= q.r || y + b + air <= q.t || y + t - air >= q.b) return { x, y };
-  const beside = way === 'under' ? [] : [q.l - air - r, q.r + air - l].filter(at => at + l >= 0 && at + r <= env.W).sort((a, c) => Math.abs(a - x) - Math.abs(c - x));
+  const beside = way === 'under' ? [] : [q.l - air - r, q.r + air - l].filter(at => at + l >= 0 && at + r <= env.W).sort((a, c) => Math.abs(a - x) - Math.abs(c - x) + (side && 1e4 * ((Math.sign(a - x) !== side) - (Math.sign(c - x) !== side))));
   return beside.length ? { x: beside[0], y } : { x, y: q.t - air - b };
 }
 
 // The same for what comes down on its ground there: where its middle goes (screen x), when it is `w` wide and `h` high (screen pixels) and was meant
-// to come down at x.
-export const besideIt = (mite, o, x, w, h) => (missed(mite, o) ? clearOf(o, { x, y: groundOf(mite) }, { l: -w / 2, t: -h, r: w / 2, b: 0 }, 2 * env.S).x : x);
+// to come down at x. It glides there on its way down, and stays on the side it has begun to go to.
+const aside = new WeakMap(), GLIDE = 130;      // (ms, in which it goes as far as it is wide)
+export function besideIt(mite, o, x, w, h) {
+  if (!missed(mite, o)) return x;
+  const now = clockNow(), it = aside.get(mite) ?? { off: 0, side: 0, at: now };
+  const to = clearOf(o, { x, y: groundOf(mite) }, { l: -w / 2, t: -h, r: w / 2, b: 0 }, 2 * env.S, null, it.side).x - x;
+  it.side ||= Math.sign(to);
+  const step = (now - it.at) * w / GLIDE;
+  it.off += clamp(to - it.off, -step, step);
+  it.at = now;
+  aside.set(mite, it);
+  return x + it.off;
+}
 
 // ---------- a place of its own ----------
 // Where it has come to along its surface is its place from now on. (Once it's off that, or the host has put it on another one, nothing.)

@@ -2,7 +2,7 @@
 // shield): their pixels in the companion's skin, drawn turned at any angle (a spear in flight, one
 // stuck in the ground), and where the tip of one held in the hand is. Not an ability itself.
 
-import { env, density, wait, animate, clamp, lerp, easeOut, easeInOut } from '../core.js';
+import { env, density, wait, animate, clamp, lerp, easeOut, easeInOut, putSince } from '../core.js';
 import { blit, bounds, square } from '../pixels.js';
 import { itemArt } from '../rig.js';
 import { props } from '../stage.js';
@@ -97,9 +97,12 @@ export async function shove(g, x, ms, ease = t => t, fn = () => {}) {
   me.moving = true;
   try {
     await animate(ms, g, t => { const q = base?.geom(); if (!left()) { me.x = lerp(x0 + off(q), to(q), ease(t)); if (q) me.y = q.y; } fn(t); });
-  } finally { me.moving = false; }
-  const q = base?.geom();
-  if (q && me.anchor && !left()) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+  } finally {
+    me.moving = false;
+    // (Cut off as well: where it got to is its place. Not where somebody has put it meanwhile.)
+    const q = base?.geom();
+    if (q && me.anchor && !left() && !putSince(g)) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+  }
 }
 
 // The side of the other one in a duel that somebody going `dir` gets to first, as it is drawn (screen x). A pest's is where it is.

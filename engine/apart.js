@@ -84,11 +84,12 @@ let parted = [];               // the two that it was for last, until both of th
 // What these two did together is broken off (a duel whose window closes, somebody picks one of them up): up in the air, or with nothing under
 // them any more, they would come down at one and the same place. Whoever falls comes down beside the other: on the side it is on, or on the far
 // one where there is no room for it, and where nobody else stands, if there is such a place. Of each only the fall that comes of this counts, not
-// where it goes later. (Where neither falls and they end up over each other, one is asked to step aside at the next look.)
+// where it goes later, and not where a person puts it. (Where neither falls and they end up over each other, one is asked to step aside at the next look.)
 export function comeDownApart(a, b) {
   parted = [a, b];
   const until = clockNow() + SOON, way = Math.sign(b.x - a.x) || 1, fell = new Set(), landed = new Set(), sides = new Map();
   const falling = me => {
+    if (me.fall?.byHand || me.fall?.thrown) landed.add(me);
     if (me.fall) fell.add(me); else if (me.anchor && fell.has(me)) landed.add(me);
     return !!me.fall && !!me.dest && !landed.has(me);
   };
