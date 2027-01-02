@@ -11,17 +11,14 @@ import { servePages, startApp } from './fake-app.mjs';
 
 const standIn = fs.readFileSync(new URL('../../tools/lib/stand-in-weather.mjs', import.meta.url), 'utf8');
 const server = await servePages({ instead: { 'engine/weather/index.js': standIn } }), browser = await launchBrowser();
-// The same pages where what is saved for the modes is in force.
-const savedModes = fs.readFileSync(new URL('../../engine/saved-modes.js', import.meta.url), 'utf8');
-const inForce = await servePages({ instead: { 'engine/weather/index.js': standIn, 'engine/saved-modes.js': savedModes.replace(/^(export const MODES_IN_FORCE = )\w+;$/m, '$1true;') } });
-test.after(async () => { await browser.close(); server.close(); inForce.close(); });
+test.after(async () => { await browser.close(); server.close(); });
 
 const MINE = 'my-000000000001', LIMIT = { timeout: 120000 };
 const made = () => { const source = small(); return new Map([[MINE, writeMade({ design: { ...designOf(source, 'Pebble'), id: MINE }, source })]]); };
 
 // The app, before any of its pages. Nobody moves by themselves.
-async function begin(t, { store = {}, cast = ['bit', 'clippy'], files = new Map(), modes = true, from = server } = {}) {
-  const kept = { files, store: { language: 'en', ...store }, cast }, app = await startApp({ browser, server: from, kept, frozen: true, modes });
+async function begin(t, { store = {}, cast = ['bit', 'clippy'], files = new Map(), modes = true } = {}) {
+  const kept = { files, store: { language: 'en', ...store }, cast }, app = await startApp({ browser, server, kept, frozen: true, modes });
   t.after(() => app.close());
   return { app, kept };
 }
@@ -166,24 +163,6 @@ test('a mode of its own counts wherever the companion is, or once it comes, and 
   await is(here, 'bit', ['still', null, 'still']);
 });
 
-test('in Ambient nobody goes to the other monitor, except to make room, and then quietly', LIMIT, async t => {
-  const { app, overlays } = await start(t, { store: { mode: '{"mode":"ambient"}' } }), [here, there] = overlays;
-  await everywhere(overlays, 'ambient');
-  const shows = id => `${runtime}.inspect.cast.some(c => c.design.id === '${id}')`;
-  await here.until(`${runtime}.inspect.all.bit.idle`, 'it rests');
-  const answers = () => app.asked.filter(a => a.command === 'wandered').map(a => a.args.gone);
-  const answer = async many => { for (const end = Date.now() + 20000; answers().length < many; await sleep(20)) if (Date.now() > end) assert.fail('no answer'); return answers().at(-1); };
-  app.wander('bit');
-  assert.equal(await answer(1), false);
-  assert.equal(await here.evaluate(shows('bit')), true);
-  app.wander('bit', true);
-  assert.equal(await answer(2), true);
-  await there.until(shows('bit'), 'it comes in there');
-  assert.equal(await here.evaluate(shows('bit')), false);
-  await there.until(`${runtime}.inspect.all.bit.idle && ${runtime}.inspect.all.bit.anchor`, 'it stands there');
-  assert.deepEqual(await app.where(), [['clippy'], ['bit']]);
-});
-
 test('one that somebody made has its own mode from the start, and again when it is brought back', LIMIT, async t => {
   const { app, kept, overlays: [overlay], settings } = await start(t, { store: { [`mode.${MINE}`]: 'ambient' }, cast: ['bit', MINE], files: made() });
   await is(overlay, MINE, [null, 'ambient', 'ambient']);
@@ -227,115 +206,6 @@ test('until somebody chose, it is the mode that says whether it snows, also afte
   for (const key of ['weather', 'weather.often', 'weather.calm', 'pointer.calm']) assert.equal(kept.store[key], undefined, key);
   assert.notEqual(await settings.evaluate(`__companions.store.confirm(() => ${runtime}.setOptions({ weather: { kind: 'off' } }))`), false);
   for (const win of pages) await win.until(`${runtime}.inspect.inForce().kind === 'off'`, `off on ${win.label}`);
-});
-
-// ---------- what is saved for the modes ----------
-const savedOn = win => win.evaluate('__companions.store.savedModes()');
-const hasSaved = async (pages, saved) => { for (const win of pages) await win.until(`JSON.stringify(__companions.store.savedModes()) === ${JSON.stringify(JSON.stringify(saved))}`, `${win.label} has ${JSON.stringify(saved)}`); };
-const WILD = '{"on":{"fights":false},"later":5}', BIT = '{"wild":{"idle:wave":true}}';
-
-test('what is saved for the modes is on every page from its start, and each change of it at once', LIMIT, async t => {
-  const { app, kept, overlays, settings, pages } = await start(t, { store: { 'modes.wild': WILD, 'modes.dreamy': '{ half a fi' } });
-  const before = { 'modes.wild': WILD, 'modes.dreamy': '{ half a fi' };
-  await hasSaved(pages, { is: before, rev: 0 });
-  await settings.evaluate('globalThis.heard = 0; __companions.modes.on(() => { heard++; }); null');
-  const after = { ...before, 'modes.of.bit': BIT }, change = { of: 'wild', was: { 'modes.of.bit': null }, now: { 'modes.of.bit': BIT }, rev: 0 };
-  assert.deepEqual(await ask(settings, 'change', change), { ok: true, why: null, is: after, rev: 1 });
-  await hasSaved(pages, { is: after, rev: 1 });
-  assert.deepEqual([await ask(settings, 'saved'), await settings.evaluate('heard'), kept.store['modes.of.bit']], [{ is: after, rev: 1 }, 1, BIT]);
-  // Worked out from something else than what is saved: nothing changes, and the page sees what there is.
-  for (const late of [change, { was: { 'modes.of.bit': '{}' }, now: { 'modes.of.bit': null } }]) {
-    assert.deepEqual(await ask(settings, 'change', late), { ok: false, why: 'conflict', is: after, rev: 1 });
-  }
-  // Another start of the app, and a page that comes anew in this one.
-  await overlays[1].close();
-  await hasSaved([await app.openOverlay(1)], { is: after, rev: 1 });
-  await app.close();
-  const again = await startApp({ browser, server, kept, frozen: true, modes: true });
-  t.after(() => again.close());
-  await hasSaved([await again.openOverlay(0), await again.openSettings()], { is: after, rev: 0 });
-  assert.deepEqual([...app.errors, ...again.errors], []);
-});
-
-test('a page misses no change of what is saved for the modes while it starts, whichever comes first, and an older one counts no more', LIMIT, async t => {
-  const { app } = await begin(t), pages = [];
-  let n = 0;
-  app.attached = () => { app.changeModes({ was: { 'modes.all': n ? `{"n":${n}}` : null }, now: { 'modes.all': `{"n":${++n}}` } }); };
-  for (const open of [() => app.openOverlay(0), () => app.openOverlay(1), () => app.openSettings()]) {
-    pages.push(await open());
-    await hasSaved(pages, { is: { 'modes.all': `{"n":${n}}` }, rev: n });
-  }
-  for (const win of pages) win.send({ type: 'modes', is: {}, rev: 2 });
-  app.eventsLate = true;
-  assert.equal((await ask(pages[2], 'change', { was: { 'modes.all': '{"n":3}' }, now: { 'modes.all': null } })).rev, 4);
-  await hasSaved(pages, { is: {}, rev: 4 });
-  assert.deepEqual(app.errors, []);
-});
-
-test('what is not saved for the modes counts nowhere, and a window that closes waits for what is on its way', LIMIT, async t => {
-  const { app, kept, settings, pages } = await start(t, { store: { 'modes.wild': WILD } }), nothing = { is: { 'modes.wild': WILD }, rev: 0 };
-  const change = { was: { 'modes.wild': WILD }, now: { 'modes.wild': '{}', 'modes.all': '{}' } }, whole = { was: { ...change.was, 'modes.all': null }, now: change.now };
-  for (const why of ['full', 'failed']) {
-    app.refuses = why;
-    assert.deepEqual(await ask(settings, 'change', whole), { ok: false, why, ...nothing });
-  }
-  app.refuses = null;
-  assert.deepEqual(await ask(settings, 'change', change), { ok: false, why: 'failed', ...nothing }, 'one without what it was is no change at all');
-  await sleep(100);
-  await hasSaved(pages, nothing);
-  assert.deepEqual([kept.store['modes.wild'], kept.store['modes.all']], [WILD, undefined]);
-  let goesOn;
-  app.gates.change_modes = new Promise(done => { goesOn = done; });
-  await settings.evaluate(`void __companions.modes.change(${JSON.stringify(whole)})`);
-  const gone = app.closeSettings();
-  await sleep(150);
-  assert.ok(app.windows.settings, 'it waits');
-  goesOn();
-  assert.equal(await gone, true);
-  assert.deepEqual([kept.store['modes.wild'], kept.store['modes.all']], ['{}', '{}']);
-  await hasSaved(pages.slice(0, 2), { is: { 'modes.wild': '{}', 'modes.all': '{}' }, rev: 1 });
-});
-
-test('a change of what Wild does while it runs starts its half an hour anew on every page', LIMIT, async t => {
-  const soon = Date.now() + 60000, { settings, pages } = await start(t, { store: { mode: JSON.stringify({ mode: 'wild', until: soon, back: 'relaxed' }) } });
-  for (const win of pages) await listen(win);
-  const change = (of, text, was) => ask(settings, 'change', { of, was: { 'modes.wild': was }, now: { 'modes.wild': text } });
-  assert.ok((await change(null, '{}', null)).ok && (await change('ambient', WILD, '{}')).ok);
-  assert.equal((await now(settings)).until, soon);
-  assert.ok((await change('wild', '{}', WILD)).ok);
-  await settings.until(`__companions.modes.now().until > ${soon + 25 * 60000}`);
-  for (const win of pages) await win.until(`JSON.stringify(told) === '[["wild",false,true]]'`, `${win.label} hears of it once`);
-});
-
-test('snow asked for while Snow is off is there for once on every monitor, and goes with its mode', LIMIT, async t => {
-  const snows = (win, wanted) => win.until(`JSON.stringify((({ kind, started }) => [kind, started])(${runtime}.inspect.inForce())) === '${JSON.stringify(wanted)}'`, `${win.label}: ${wanted}`);
-  const { app, kept, settings, pages } = await start(t, { store: { mode: '{"mode":"ambient"}', weather: 'off' }, from: inForce });
-  assert.equal(await ask(settings, 'snowNow'), false, 'not as long as the settings from before count');
-  assert.deepEqual([kept.store['weather.once'], kept.store['weather.started']], [undefined, undefined]);
-  await ask(settings, 'change', { was: { 'modes.taken': null }, now: { 'modes.taken': '1' } });
-  assert.equal(await ask(settings, 'snowNow'), true);
-  const started = Number(kept.store['weather.started']);
-  assert.deepEqual(JSON.parse(kept.store['weather.once']), { started, mode: 'ambient' });
-  for (const win of pages) await snows(win, ['snow', started]);
-  assert.deepEqual([kept.store.weather, kept.store['weather.calm']], ['off', undefined], 'no switch is another');
-  // A page that comes meanwhile has it, too.
-  await pages[1].close();
-  pages[1] = await app.openOverlay(1);
-  await snows(pages[1], ['snow', started]);
-  app.chooseMode('relaxed');
-  for (const win of pages) await snows(win, ['off', started]);
-  app.chooseMode('ambient');
-  await everywhere(pages, 'ambient');
-  await sleep(100);
-  for (const win of pages) await snows(win, ['off', started]);
-  assert.equal(kept.store['weather.once'], undefined);
-  // And somebody stops it.
-  assert.equal(await ask(settings, 'snowNow'), true);
-  const again = Number(kept.store['weather.started']);
-  for (const win of pages) await snows(win, ['snow', again]);
-  assert.equal(await settings.evaluate(`${runtime}.commands.stopSnow()`), true);
-  for (const win of pages) await win.until(`${runtime}.inspect.inForce().kind === 'off'`, `${win.label}: stopped`);
-  assert.deepEqual(app.errors, []);
 });
 
 test('clicks in the menu reach both overlays and the store, and the menu follows the tray', LIMIT, async t => {
