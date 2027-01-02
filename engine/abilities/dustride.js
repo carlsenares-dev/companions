@@ -1,9 +1,8 @@
 // The feather end comes round in front of his boots. Two strokes and the sill shines.
 import { animate, env, easeOut } from '../core.js';
-import { sprite } from '../pixels.js';
+import { sprite, blit } from '../pixels.js';
 import { props } from '../stage.js';
 import { burst, star } from '../particles.js';
-import { drawTurned } from './weapons.js';
 import { letDown } from './letdown.js';
 
 const plume = sprite(`
@@ -14,15 +13,6 @@ XXXhhHHHHh..
 .xxXxhhHHHH
 ...xxhhhxx.
 .....xxx`, { h: '@h', H: '#FCFAEA', x: '@x', X: '@X' }, -1, -3);
-
-// It gets narrower toward its end, by whole pixels: a few shapes, each made once. Together its columns tell them apart.
-const tufts = new Map();
-function tuftOf(narrow) {
-  let key = 0;
-  for (let c = 1; c <= 6; c++) key += Math.round(c * narrow);
-  if (!tufts.has(key)) tufts.set(key, plume.map(([x, y, color]) => [Math.round((x - 5) * narrow), y, color]));
-  return tufts.get(key);
-}
 
 export default {
   label: 'Duster ride',
@@ -43,7 +33,8 @@ export default {
       ctx.fillStyle = '#91522C'; ctx.fillRect((-n - 2) * s, 0, (2 * n + 4) * s, 2 * s);
       ctx.fillStyle = '#E5A559'; ctx.fillRect((-n - 1) * s, 0, (2 * n + 3) * s, s);
       // Seen end on, the tuft stays round as it crosses the handle.
-      drawTurned(tuftOf(0.65 + 0.35 * Math.abs(dx)), (Math.round(14 * Math.abs(dx)) + 0.5) * s, s / 2, s, 0, me.look, now);   // (in one piece: square by square its seams would show)
+      const tip = plume.map(([x, y, color]) => [Math.round((x - 5) * (0.65 + 0.35 * Math.abs(dx))), y, color]);
+      blit(tip, Math.round(14 * Math.abs(dx)) * s, 0, s, now, me.look);
       ctx.restore();
     }
     const brush = { owner: me, kind: 'duster', draw: now => draw(now, false), drawFront: now => draw(now, true) };

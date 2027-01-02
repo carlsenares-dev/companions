@@ -528,6 +528,7 @@ engine/abilities/hugmother.js company import 2b95db1f5adb
 engine/abilities/hugmother.js hugmother playWith 81b5f7638600
 engine/abilities/hugmother.js hugmother may 13b34bd4d673
 engine/abilities/inarishrine.js inarishrine may a53e3f26ecac
+engine/abilities/inboxzero.js deepbreath import a609412ab7ad
 engine/abilities/insnow.js snowfall import 7234f9d9d5e2
 engine/abilities/insnow.js insnow later 978a9d81922c
 engine/abilities/insultpost.js company import 12f21b8a0bcb
@@ -1181,6 +1182,8 @@ engine/abilities/superposition.js superposition may b79c8dd762c5
 engine/abilities/superposition.js superposition may ba80b3992c0a
 engine/abilities/superposition.js superposition may 13b34bd4d673
 engine/abilities/superposition.js superposition playWith f597b011a1f7
+engine/abilities/supper.js company import b2370cbf2c08
+engine/abilities/supper.js supper playWith 15c623367f6a
 engine/abilities/swallow.js burp import 0e8b36c159ad
 engine/abilities/sweethearts.js sweethearts o.sleeping d1083435eccd
 engine/abilities/sweethearts.js sweethearts canMakeRoom( 8260c77b1d5e
