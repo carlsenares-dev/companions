@@ -203,10 +203,10 @@
   "moves": {
     "walk": "pawline",
     "travel": ["snowdive", "snowplunge"],
-    "no": ["lean"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "attack": "snowdive",
     "sleep": "snowcurl",
-    "idle": ["snowhunt", "tailtap", "sitdown"],
+    "idle": ["snowhunt", "tailtap", "sitdown", "eartwist"],
     "weather": ["snowhunt"]
   },
   "skins": {

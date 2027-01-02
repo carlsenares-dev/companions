@@ -36,7 +36,6 @@ const { Cancelled } = await import('../engine/core.js');
 const { default: giant } = await import('../engine/abilities/playergiant.js');
 const { makeBed } = await import('../engine/abilities/playerbedparts.js');
 const { layOver, liesOn } = await import('../engine/look-over.js');
-const { rollFor } = await import('./lib/rolls.mjs');
 const fights = await import('../engine/fights.js');
 const together = await import('../engine/together.js');
 const skin = testDesign('gardener');
@@ -188,7 +187,7 @@ test('the last blow cannot take hold after cancellation', () =>
 test('a booked helper cannot arrive after the duel ends', () =>
   scene(['ares', 'bit', 'byte'], async (w, c, a, b, helper) => {
     const random = Math.random;
-    Math.random = () => rollFor({ pair: null, help: true }, { wins: 4 });
+    Math.random = () => .5;
     c.startDuel(a, b);
     const h = current('duel');
     await w.until(() => h.duel);
