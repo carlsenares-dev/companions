@@ -95,7 +95,7 @@ impl Screen {
 
     fn wish(&self, wish: Wish, now: u64) -> Result<(State, u64), String> {
         let tell = |changed: Changed| self.heard.lock().unwrap().push((changed.now.state, changed.now.rev, changed.gently));
-        self.modes.change(&self.settings, wish, || now, tell).map(|told| (told.state, told.rev))
+        self.modes.change(&self.settings, wish, now, tell).map(|told| (told.state, told.rev))
     }
 
     /// Something is asked for and not refused: what the pages heard of it, or none if nothing has changed.

@@ -89,8 +89,6 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     change: changing,
     // Something with its own way back, or a promise of it while the host answers.
     did(change) { history.add(change); redraw(); },
-    // Something that is only worked out once all before it is over (history.js).
-    inTurn: history.inTurn,
 
     async put(id, on) {
       if (!isIn(all, id) || isOn(id) === on) return;

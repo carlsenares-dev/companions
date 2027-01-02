@@ -246,32 +246,6 @@ export function createOwnMoves(ctx) {
     ctx.did?.(work);
     return work;
   }
-  // ---------- what is ticked in a mode ----------
-  // mode-ticks.js asks by the names of engine/mode-names.js: 'play:my-000000000001', 'idle:topple'. In the file of a companion somebody made only what
-  // is picked there is done at all, so that comes before any tick. { isPicked, ask() }, or null where there is no such thing. (For one of ours
-  // every animation that is kept counts as picked.)
-  function inFile(id, name) {
-    const at = name.indexOf(':'), kind = name.slice(0, at), what = name.slice(at + 1);
-    if (!hasPage(id)) return null;
-    const list = animations.list(id), { moments } = list;
-    if (kind === 'play') {
-      const one = list.animations.find(one => one.id === what);
-      return one && isSwitched(one.as) ? { ...one, for: id, isPicked: !moments || one.isScene || one.on, ask: () => animations.turn(id, what, true, list) } : null;
-    }
-    const tile = isSwitched(kind) && moments?.find(({ as }) => as === kind)?.tiles.find(tile => tile.id === what);
-    return tile ? { as: kind, for: id, isPicked: tile.on, ask: () => animations.readyMove(id, kind, what, true, list) } : null;
-  }
-  // Picks it as its own mark does, but the step is for somebody else to keep. null when it was refused, or can't play there even so: then that has been said.
-  async function pickIn(id, name) {
-    const one = inFile(id, name), answer = one ? await during(one.ask()) : { refused: { text: t('made.no.failed') } };
-    if (answer.refused) { tell(answer.refused.text); return null; }
-    const step = restoreStep({ for: id }, name, answer.undo);
-    if (!answer.why) return step;
-    await step.back();
-    tell(reason(one, answer.why));
-    return null;
-  }
-
   function switchedOff(me, as, key) {
     const slot = { attack: 'pests', dance: 'party.join', sleep: key === 'bed' ? 'bed' : null }[as] ?? (isSwitched(as) ? key : null);
     if (slot && runtime.getOptions().events?.[eventOf(slot)] === false) return t('moves.offForAll');
@@ -451,9 +425,6 @@ export function createOwnMoves(ctx) {
   }
   return {
     about, theirs, left,
-    // What somebody called that one of a companion's. (Its design doesn't say.)
-    nameOf: (id, play) => find({ for: id, id: play })?.name || t('made.myAnimation'),
-    isPicked: (id, name) => inFile(id, name)?.isPicked ?? null, pickIn,
     // Whether "Less flashing" leaves that one of a companion's out now.
     isLeftOut: (me, id) => !!me.design.plays?.some(play => play.id === id && isLeftOut(me.design, play)),
     pictures(me, rows) {

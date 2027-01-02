@@ -10,104 +10,17 @@ import { isPlayName, playsFor } from './plays-here.js';
 
 export const loadModeRules = null;
 
-// What a mode is, in rows. Each field is for one question, so that one can be changed and leaves the others as they are:
-//
-//   on       what is switched on at first, out of the sizes and the events that a person can switch for a mode (mode-names.js has them, and
-//            mode-verdict.js asks): { <size or event>: true or false }
-//   may      what comes by itself: up to which size, as the abilities say theirs (largest: 'small', 'medium' or 'big'), and whether these do
-//            at all: party, ball, duel, evil, babies, naps, pointer, snow
-//   much     how much of it there is.
-//            rest, fidget   how long they rest between two things and between two little moves, times the usual
-//            own            how likely a little move is one of its own things. many: more than four of them share that, and rest longer
-//            wait           how long until friends meet again, times the usual
-//            medium         how often a medium thing that one does alone goes ahead (1: each time)
-//            alone          of this size or louder only one thing at a time, on the whole screen (null: as they come)
-//            again          minutes until somebody does the same thing once more (0: at once)
-//            pointers       how many play with the pointer at the same time (null: as they come)
-//   travel   how they get about, whatever they do there: a table of its own, TRAVEL below
-//   clocks   when it comes: party, ball, duel and evil have one each, { every, first, after }, in minutes.
-//            every          from one to the next, a number or [from, to] (null: never)
-//            first          until the very first one on this screen (null: like every other)
-//            after          until the first one after somebody switched it on there (null: nobody can)
-//            gap            between the end of one and the start of any other
-//            naps           { tired, wake }: minutes without anybody until they lie down (null: never), and the seconds within which they get up
-//                           one after the other when somebody is back
-//            snow           how often it snows (engine/weather), null: as it is chosen for everyone
-
-// How they get about in a mode. What somebody does when it gets there has a size of its own, and so has each way in the menu (mode-sizes.js):
-// neither says how far anybody goes.
-//   limit      how loud a trip may be (WAYS, and how near it is: mode-trips.js). small: only to somewhere close by
-//   far        how many of the trips to somewhere far are taken (0: none, 1: all)
-//   steps      to somewhere far they go in small steps instead (mode-steps.js)
-//   alone      as in `much`, for a trip to another screen
-//   leaves     whether they go to another screen by themselves
-//   back       minutes on the floor until somebody looks for a place higher up (null: it doesn't by itself)
-//   pointer    how loud a trip to the pointer may be (null: as the play itself is)
-const TRAVEL = {
-  ambient: { limit: 'small', far: 0, steps: true, alone: 'small', leaves: false, back: 20, pointer: 'small' },
-  relaxed: { limit: 'medium', far: .25, steps: false, alone: 'medium', leaves: true, back: 20, pointer: null },
-  lively: { limit: 'big', far: 1, steps: false, alone: 'big', leaves: true, back: null, pointer: null },
-  wild: { limit: 'big', far: 1, steps: false, alone: null, leaves: true, back: null, pointer: null },
+// Times are minutes, except wake (seconds). A null interval means never. `far`: how often one trip goes far. `steps`: it gets to
+// places far away in steps instead (mode-steps.js).
+export const MODES = {
+  ambient: { rest: 8, fidget: 2.5, own: .04, many: true, largest: 'small', turn: 'small', medium: 0, far: 0, steps: true, wait: 1, ball: null, party: null, duel: null, evil: null, bugs: 0, babies: 0, pointer: false, snow: false, back: 20, tired: 5, wake: 60 },
+  relaxed: { rest: 3, fidget: 1.5, own: .07, many: true, largest: 'medium', turn: 'medium', medium: .25, far: .25, wait: 1, ball: [12, 20], party: null, duel: null, evil: null, bugs: 0, babies: 0, pointer: true, snow: 'rarely', back: 20, tired: 5, wake: 20 },
+  lively: { rest: 1, fidget: 1, own: .12, many: false, largest: 'big', turn: 'big', medium: 1, far: 1, wait: 1, ball: [6, 10], party: [20, 30], first: 5, duel: [30, 60], evil: null, bugs: 1, babies: 1, pointer: true, snow: 'rarely', back: null, tired: 5, wake: 5 },
+  wild: { rest: .55, fidget: .8, own: .3, many: false, largest: 'big', turn: null, medium: 1, far: 1, wait: .5, ball: [2, 4], party: [2, 4], duel: [4, 6], evil: 15, bugs: 3, babies: 3, pointer: true, snow: 'rarely', back: null, tired: null, wake: 5 },
 };
-// How loud each way is that there is for everyone, wherever it leads (a short trip can be small all the same: mode-trips.js). One of its own
-// says so itself ("size" in its ability).
-const WAYS = { jetpack: 'medium', jetpackOld: 'medium', parachute: 'medium', wormhole: 'medium', hook: 'big', skywindows: 'big' };
-
-// (Marked as free of side effects: a part of the website that asks for no row leaves it out.)
-const ROWS = /* @__PURE__ */ (() => ({
-  ambient: {
-    on: { calm: true, playful: false, big: false, epic: false, parties: false, fights: false, bugs: false, evil: false, naps: true, pointer: false, snow: false },
-    may: { largest: 'small', party: false, ball: false, duel: false, evil: false, babies: false, naps: true, pointer: false, snow: false },
-    much: { rest: 8, fidget: 2.5, own: .04, many: true, wait: 1, medium: 0, alone: 'small', again: 10, pointers: 1 },
-    travel: TRAVEL.ambient,
-    clocks: {
-      party: { every: null, first: null, after: null }, ball: { every: null, first: null, after: null },
-      duel: { every: null, first: null, after: null }, evil: { every: null, first: null, after: null },
-      gap: 5, naps: { tired: 5, wake: 60 }, snow: null,
-    },
-  },
-  relaxed: {
-    on: { calm: true, playful: true, big: false, epic: false, parties: false, fights: false, bugs: false, evil: false, naps: true, pointer: true, snow: true },
-    may: { largest: 'medium', party: false, ball: true, duel: false, evil: false, babies: false, naps: true, pointer: true, snow: true },
-    much: { rest: 3, fidget: 1.5, own: .07, many: true, wait: 1, medium: .25, alone: 'medium', again: 0, pointers: null },
-    travel: TRAVEL.relaxed,
-    clocks: {
-      party: { every: null, first: null, after: null }, ball: { every: [12, 20], first: null, after: null },
-      duel: { every: null, first: null, after: null }, evil: { every: null, first: null, after: null },
-      gap: 5, naps: { tired: 5, wake: 20 }, snow: 'rarely',
-    },
-  },
-  lively: {
-    on: { calm: true, playful: true, big: true, epic: true, parties: true, fights: true, bugs: true, evil: false, naps: true, pointer: true, snow: true },
-    may: { largest: 'big', party: true, ball: true, duel: true, evil: false, babies: true, naps: true, pointer: true, snow: true },
-    much: { rest: 1, fidget: 1, own: .12, many: false, wait: 1, medium: 1, alone: 'big', again: 0, pointers: null },
-    travel: TRAVEL.lively,
-    clocks: {
-      party: { every: [20, 30], first: 5, after: null }, ball: { every: [6, 10], first: null, after: null },
-      duel: { every: [30, 60], first: null, after: null }, evil: { every: null, first: null, after: null },
-      gap: 5, naps: { tired: 5, wake: 5 }, snow: 'rarely',
-    },
-  },
-  wild: {
-    on: { calm: true, playful: true, big: true, epic: true, parties: true, fights: true, bugs: true, evil: true, naps: false, pointer: true, snow: true },
-    may: { largest: 'big', party: true, ball: true, duel: true, evil: true, babies: true, naps: false, pointer: true, snow: true },
-    much: { rest: .55, fidget: .8, own: .3, many: false, wait: .5, medium: 1, alone: null, again: 0, pointers: null },
-    travel: TRAVEL.wild,
-    clocks: {
-      party: { every: [2, 4], first: null, after: null }, ball: { every: [2, 4], first: null, after: null },
-      duel: { every: [4, 6], first: null, after: null }, evil: { every: 15, first: null, after: null },
-      gap: .75, naps: { tired: null, wake: 5 }, snow: 'rarely',
-    },
-  },
-}))();
-// The row of a mode, undefined for what is none (a screen without one).
-export const row = mode => ROWS[mode];
-// For the weather alone (runtime/mode-weather.js), until it asks for the row: how often it snows, or false.
-export const MODES = /* @__PURE__ */ (() => Object.fromEntries(Object.entries(ROWS).map(([mode, { may, clocks }]) => [mode, { snow: may.snow && clocks.snow }])))();
-
 const rank = { small: 1, medium: 2, big: 3 };
 export const louder = (a, b) => (rank[a] ?? 0) > (rank[b] ?? 0);
-export const modeWait = () => row(screenMode.mode).much.wait;
+export const modeWait = () => MODES[screenMode.mode].wait;
 
 // A life nap can span three runs: going to bed, sharing, and sleeping alone.
 // Only those two handovers keep its first wake signal across startRun.
@@ -140,7 +53,7 @@ function signal(type, now, did, travelled) {
   for (const me of cast) {
     const nap = me.napState;
     if (!nap || nap.wakeAt != null) continue;
-    const span = row(modeOf(me)).clocks.naps.wake;
+    const span = MODES[modeOf(me)].wake;
     const draw = span ? 1 + Math.floor(Math.random() * span) : 0;
     const second = Math.floor(now / 1000);
     let delay = draw;
@@ -158,9 +71,9 @@ export const naps = {
     if (decision.what.id === 'shareBed') decision.members.forEach(carry);
   },
   after(me, ordinary) {
-    const its = row(modeOf(me));
-    if (its && me.napLater && clockNow() < me.napLater) return Infinity;
-    return !its ? ordinary : its.may.naps ? Math.max(ordinary, its.clocks.naps.tired * 60000) : Infinity;
+    const row = MODES[modeOf(me)];
+    if (row && me.napLater && clockNow() < me.napLater) return Infinity;
+    return !row ? ordinary : row.tired == null ? Infinity : Math.max(ordinary, row.tired * 60000);
   },
   asleep(me) { if (me.napState && !me.lost) me.napState.slept = true; },
   cut(me) { if (!carrying.delete(me)) finish(me); },
@@ -192,14 +105,15 @@ function groupMode(me, what, others, outer) {
 }
 
 export function rhythm(me) {
-  const much = row(modeOf(me))?.much;
-  if (!much?.many) return much;
+  const row = MODES[modeOf(me)];
+  if (!row?.many) return row;
   const n = screenMode.cast.reduce((sum, o) => sum + !o.atHome, 0);
-  return n > 4 ? { ...much, rest: much.rest * n / 4, own: much.own * 4 / n } : much;
+  return n > 4 ? { ...row, rest: row.rest * n / 4, own: row.own * 4 / n } : row;
 }
 
 // Only exceptions to the big default. An ability supplies its own size.
 const sizes = {
+  jetpack: 'medium', jetpackOld: 'medium', parachute: 'medium', wormhole: 'medium', hook: 'big', skywindows: 'big',
   shuffle: 'small', near: 'small', wander: 'small', chair: 'small', think: 'small', watch: 'small', lateReply: 'small', shower: 'small',
   shareBed: 'medium', giveBed: 'medium', dream: 'medium', wake: 'medium', startle: 'medium', cheer: 'medium', 'basketball.throw': 'medium',
 };
@@ -208,8 +122,7 @@ const snow = {
   stack: 'medium', tease: 'medium', throw: 'medium', flake: 'small', firstFlakes: 'small',
 };
 const switches = { bug: 'pests', glitch: 'pests', help: 'fight.duel', hunt: 'fight.evil', shareBed: 'bed', giveBed: 'bed' };
-// The switch over an action, by its id in the catalog.
-export const switchOf = ({ id, snow: play }) => play || snow[id] ? 'weather' : switches[id] ?? id;
+const switchOf = ({ id, snow: play }) => play || snow[id] ? 'weather' : switches[id] ?? id;
 export const events = new Set(['party.host', 'party.join', 'fight.duel', 'fight.evil', 'help', 'watch', 'hunt', 'flee']);
 
 function pictureSize(me, id) {
@@ -235,15 +148,15 @@ export function sizeOf(me, what, count = 1) {
   }
   if (id === 'company' && what.snow) return 'medium';
   const drawn = !what.snow && me?.design?.plays?.length && id && isPlayName(id) ? pictureSize(me, id) : undefined;
-  const value = snow[id] ?? WAYS[id] ?? sizes[id] ?? (what.snow ? ability(id)?.snowSize : drawn ?? ability(id)?.size);
+  const value = snow[id] ?? sizes[id] ?? (what.snow ? ability(id)?.snowSize : drawn ?? ability(id)?.size);
   if (!Array.isArray(value)) return value ?? 'big';
   return count > 1 ? value[1] : value[0] ?? value[1];
 }
 
 export function pointerAllowed(mode, size) {
-  const { may } = row(mode);
+  const row = MODES[mode];
   if (mode === 'ambient' && screenMode.events?.pointerCalm === 'on') return !louder(size, 'medium');
-  return may.pointer && !louder(size, may.largest);
+  return row.pointer && !louder(size, row.largest);
 }
 
 export function pointerRecord(record) {
@@ -254,7 +167,7 @@ export function pointerRecord(record) {
 export function losesRoll(decision, paired = false) {
   if (decision.size !== 'medium' || decision.asked || paired || decision.members.length !== 1) return false;
   const [me] = decision.members;
-  const share = row(modeOf(me))?.much.medium ?? 1;
+  const share = MODES[modeOf(me)]?.medium ?? 1;
   if (share >= 1 || ability(decision.what.id)?.size?.[0] === null) return false;
   return Math.random() >= share;
 }
@@ -277,9 +190,9 @@ export function sizeWith(me, what, others, outer) {
 
 // Whether a mode never has something of that size, whoever does it.
 export function outside(mode, id, size) {
-  const { may } = row(mode);
-  return !size || (id === 'pointer' ? !pointerAllowed(mode, size) : louder(size, may.largest)) ||
-    ['fight.evil', 'hunt', 'flee'].includes(id) && !may.evil;
+  const row = MODES[mode];
+  return !size || (id === 'pointer' ? !pointerAllowed(mode, size) : louder(size, row.largest)) ||
+    ['fight.evil', 'hunt', 'flee'].includes(id) && !row.evil;
 }
 
 export function modeRefusal(me, what, others, outer, doing, last) {
@@ -289,20 +202,20 @@ export function modeRefusal(me, what, others, outer, doing, last) {
   const key = switchOf(what);
   if (offFor(me, key) || others.some(o => key === 'weather' && offFor(o, key) || id === 'fight.duel' && offFor(o, id))) return 'one';
   if (forEveryone(key) === false) return 'all';
-  const { much, travel } = row(mode), alone = what.kind === 'crossing' ? travel.alone : much.alone;
+  const row = MODES[mode];
   const size = sizeWith(me, what, others, outer);
   if (outside(mode, id, size)) return 'mode';
   if (id === 'pointer' && screenMode.cast.some(o => o !== me &&
-      [mode, modeOf(o), screenMode.mode].some(one => row(one).much.pointers === 1) &&
+      (mode === 'ambient' || modeOf(o) === 'ambient' || screenMode.mode === 'ambient') &&
       pointerRecord(doing(o)))) return 'turn';
   const owner = outer?.turn?.owner;
   if (size === 'big' && screenMode.events?.waiting && !owner?.event && !events.has(id)) return 'turn';
   if (!takesTurn(what) && !owner) return null;
-  if (much.again && !what.raise && outer?.id !== id && clockNow() - last.get(me)?.get(id) < much.again * 60000) return 'mode';
-  if (alone && !louder(alone, size)) {
+  if (mode === 'ambient' && !what.raise && outer?.id !== id && clockNow() - last.get(me)?.get(id) < 600000) return 'mode';
+  if (row.turn && !louder(row.turn, size)) {
     for (const o of screenMode.cast) {
       const other = doing(o)?.turn?.owner;
-      if (other && other !== owner && !louder(alone, other.size)) return 'turn';
+      if (other && other !== owner && !louder(row.turn, other.size)) return 'turn';
     }
   }
   return null;

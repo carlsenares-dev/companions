@@ -12,7 +12,7 @@ registerHooks({ load(url, context, next) {
 const { live, designs, WINDOW } = await import('./lib/live.mjs');
 const { ACTIVITY, activity, activityOf, gatherings, keepsStill } = await import('../engine/activity.js');
 const { wait } = await import('../engine/core.js');
-const { row } = await import('../engine/mode-rules.js');
+const { MODES } = await import('../engine/mode-rules.js');
 const { modeOf, screenMode } = await import('../engine/modes.js');
 const { doing } = await import('../engine/records.js');
 
@@ -202,7 +202,7 @@ test('with a mode the saved activity levels count for nothing, Still included, a
   const kept = { ...OLD }, { runtime, commands, still, members } = await desk(t, { mode: 'lively' }, kept);
   const follow = mode => {
     assert.deepEqual([still(), activity()], [[], ACTIVITY.normal]);
-    for (const me of members) assert.equal(activityOf(me).rest, row(mode).much.rest, me.design.id);
+    for (const me of members) assert.equal(activityOf(me).rest, MODES[mode].rest, me.design.id);
   };
   follow('lively');
   for (const [key, text] of Object.entries(OLD)) assert.equal(kept[key], text, key);
@@ -223,9 +223,9 @@ test('without a mode they count as ever, and there is no mode for one alone', as
 
 test('with a mode "Getting together" is as often as the mode has it, whatever is saved, unless the host itself says how often', async t => {
   const kept = { ...OLD }, { w, runtime, commands } = await desk(t, { mode: 'lively' }, kept);
-  assert.equal(gatherings().wait, row('lively').much.wait);
+  assert.equal(gatherings().wait, MODES.lively.wait);
   runtime.setOptions({ gatherings: 'never' });                 // (from another page)
-  assert.deepEqual([gatherings().wait, kept.together], [row('lively').much.wait, 'never']);
+  assert.deepEqual([gatherings().wait, kept.together], [MODES.lively.wait, 'never']);
   runtime.setOptions({ alive: true });
   commands.setMode('wild');
   await w.until(() => [...screenMode.events.active].some(e => e.kind === 'party' && e.visible), 60000);

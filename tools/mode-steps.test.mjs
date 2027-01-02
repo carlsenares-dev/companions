@@ -2,8 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { live, ids } from './lib/live.mjs';
-import { order } from '../engine/modes.js';
-import { row } from '../engine/mode-rules.js';
+import { MODES } from '../engine/mode-rules.js';
 import { trips } from '../engine/mode-trips.js';
 import { setOut, smallWay, step, taken, underway } from '../engine/mode-steps.js';
 import { discoverLedges, FLOOR } from '../engine/world.js';
@@ -39,8 +38,8 @@ test('the files load in any order', async () => {
 });
 
 test('only Ambient goes in steps, and one far trip stays refused there', () => {
-  assert.deepEqual(order.filter(mode => row(mode).travel.steps), ['ambient']);
-  assert.equal(row('ambient').travel.far, 0);
+  assert.deepEqual(Object.keys(MODES).filter(mode => MODES[mode].steps), ['ambient']);
+  assert.equal(MODES.ambient.far, 0);
 });
 
 for (const id of ['bit', 'ares', 'clawd', 'duo', 'bee', 'frog', 'ghost', 'terminal']) test(id + ' gets to the high window over the two in between, each trip short and small', async t => {
@@ -125,7 +124,7 @@ test('cut off in any frame of a jump or a swirl it is whole and on its feet agai
 
 test('a life in Ambient: it sets out now and then, rests a moment between the steps, and off the floor after 20 minutes', async t => {
   const { w, people: [me] } = await desk(t, ['clawd'], { alive: true, seed: 'life' });
-  const before = row('ambient').travel.back; let minute = 0, ways = 0, last, high = 0, pauses = [], ended = null;
+  const before = MODES.ambient.back; let minute = 0, ways = 0, last, high = 0, pauses = [], ended = null;
   for (const end = w.now + 120 * 60000; w.now < end;) {
     await w.frame(50);
     if (Math.floor(w.now / 60000) !== minute) { minute = Math.floor(w.now / 60000); w.send({ type: 'activity' }); }      // (somebody is there: it takes no nap)

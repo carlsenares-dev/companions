@@ -1,9 +1,10 @@
 import { animate, easeOut, env } from '../core.js';
 import { pointOf } from '../companion.js';
-import { blit, sprite } from '../pixels.js';
+import { sprite } from '../pixels.js';
 import { inkAt } from '../ink.js';
 import { props } from '../stage.js';
 import { wagFront } from './headtilt.js';
+import { drawTurned } from './weapons.js';
 import { letDown } from './letdown.js';
 
 export default {
@@ -32,7 +33,7 @@ EEee
         ctx.save();
         ctx.translate(Math.round(q.x), Math.round(q.y));
         ctx.scale(-d, 1); ctx.rotate(angle);
-        blit(ear, 0, 0, me.s, now, me.look);
+        drawTurned(ear, me.s / 2, me.s / 2, me.s, 0, me.look, now);   // (in one piece: square by square its seams would show)
         ctx.restore();
       }
     } };
