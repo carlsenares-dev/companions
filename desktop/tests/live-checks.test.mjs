@@ -1184,6 +1184,7 @@ test('a companion that is missing in a picture of the screen fails, but on a mac
   for (const [wrong, system, status, says] of [
     ['', 'macOS', 'pass', /^the companion is there$/],
     ['the companion is not in the picture', 'macOS', 'FAIL', /^the companion is MISSING$/],
+    ['the control shows no text', 'macOS', 'FAIL', /^the companion is MISSING; in an ordinary web view: element 100 %, canvas 100 %, text 0 %$/],
     ['the companion is not in the picture', 'Windows', 'FAIL', /^the companion is MISSING$/],
     ['nothing painted is shown', 'macOS', 'not judged', /^this machine shows no painted web content: not judged; the companion is MISSING$/],
     ['the control can not tell', 'macOS', 'not tested', /^the companion is MISSING; .* can't be told: made up$/],

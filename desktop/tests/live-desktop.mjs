@@ -19,8 +19,15 @@ import { LEVELS, rateOf } from '../app/pacing.js';
 import { appOf, CORNERS, looks, RIBBONS, STRIPE } from './live/cast.mjs';
 import { NotTested } from './live/driving.mjs';
 import { Log } from './live/log.mjs';
-import { NO_PAINTED } from './live/painted.mjs';
+import { judgePainted, NO_PAINTED } from './live/painted.mjs';
 import { NOTHING_OF_IT } from './live/windows.mjs';
+
+// What the control says of a picture with its element and its canvas (at 20 and 80 on a page that lies at 40, 230), and no text.
+function onlyCanvas() {
+  const width = 500, height = 400, data = new Uint8Array(width * height * 4).fill(255);
+  for (const from of [60, 120]) for (let y = 250; y < 290; y++) for (let x = from; x < from + 40; x++) data.set([255, 128, 0], (y * width + x) * 4);
+  return judgePainted({ width, height, data }, { left: 40, top: 230, screen: 500 });
+}
 
 const W = 1200, H = 800, TALL = 39, HZ = 2e9;   // (HZ: cycles the processor counts in a second)
 export const CAST = { players: ['bit', 'robot'], four: ['bit', 'robot', 'byte', 'qubit'],
@@ -138,8 +145,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
   // How far above its edge the picture shows a companion.
   const tryPicture = async () => {
     if (is('there is no picture of the screen')) return { why: 'no picture: made up' };
-    const missing = ['the companion is not in the picture', 'nothing painted is shown', 'the control can not tell'].find(is), seen = { window: true, companion: !missing, text: `the companion ${missing ? 'is MISSING' : 'is there'}` };
-    const painted = { 'nothing painted is shown': { shown: false, why: NO_PAINTED }, 'the control can not tell': { shown: null, why: 'made up' } }[missing] ?? { shown: true };
+    const missing = ['the companion is not in the picture', 'nothing painted is shown', 'the control shows no text', 'the control can not tell'].find(is), seen = { window: true, companion: !missing, text: `the companion ${missing ? 'is MISSING' : 'is there'}` };
+    const painted = { 'nothing painted is shown': { shown: false, why: NO_PAINTED }, 'the control shows no text': onlyCanvas(), 'the control can not tell': { shown: null, why: 'made up' } }[missing] ?? { shown: true };
     return missing && system === 'macOS' ? { ...seen, painted } : seen;
   };
   const underFeet = ({ body, edge }) => (is('the picture can not tell') ? { why: 'made up' } : { rows: edge - body.b + (is('a gap at a larger scale') && scaled > 1 ? 2 : is('a gap above the taskbar') && edge >= 780 ? 3 : 0) });

@@ -398,7 +398,7 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = macOS ]; then app="$PWD/desktop/src-tauri/target/release/bundle/macos/Companions.app"; else app="$RUNNER_TEMP/app/companions.exe"; fi
           node desktop/tests/live/run.mjs --app "$app" --out "$RUNNER_TEMP/live" --all
-      # (On 26 these are in the desktop tests and the menu's. What a WebKit gives back of a canvas is a look, never a failure.)
+      # (On 26 these are in the desktop tests and the menu's. What a WebKit gives back of a canvas is a look: it fails only when there is none.)
       - name: The live preview, in macOS 27's own engine
         if: ${{ !cancelled() && matrix.os == 'xcode-27' }}
         run: node tools/check-stage.mjs --engine WebKit

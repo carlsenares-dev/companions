@@ -1,6 +1,7 @@
 // Whether this Mac brings painted web content onto its screen at all: the control for a check that misses something of the app in a
 // picture of the screen. GitHub's machines with macOS 27 show no canvas and no text, in no web view, and say nothing of it; an
-// element with a color for its background they show. So an ordinary window with an ordinary web view (painted.swift) shows all three.
+// element with a color for its background they show. So an ordinary window with an ordinary web view (painted.swift) has all three. The
+// canvas decides, as companions are canvases; what became of the text is only told.
 //
 // What a web view draws without the graphics card those machines do show. So before the app starts:
 //
@@ -25,8 +26,8 @@ export const NO_PAINTED = 'this machine shows no painted web content: not judged
 // WebKit's own switches for it, off. The app has the same two.
 export const CARD = ['AcceleratedDrawingEnabled', 'CanvasUsesAcceleratedDrawing'];
 export const NO_CARD = 'drawn without the graphics card, as this machine shows nothing otherwise';
-// Where each is on the page, and how much of its middle is in its color at least. (Of letters that is less: between them is white.)
-const COLOR = [255, 128, 0], PLACES = { element: { l: 20, r: 60, least: 0.5 }, canvas: { l: 80, r: 120, least: 0.5 }, text: { l: 140, r: 380, least: 0.1 } }, TOP = 20, BOTTOM = 60;
+// Where each is on the page.
+const COLOR = [255, 128, 0], PLACES = { element: { l: 20, r: 60 }, canvas: { l: 80, r: 120 }, text: { l: 140, r: 380 } }, TOP = 20, BOTTOM = 60;
 const PAGE = `<!doctype html><meta charset="utf-8"><title>Painted</title><style>
 body { margin: 0; background: #fff; } body > * { position: fixed; top: ${TOP}px; height: ${BOTTOM - TOP}px; width: 40px; }
 div { left: ${PLACES.element.l}px; background: rgb(${COLOR}); } canvas { left: ${PLACES.canvas.l}px; }
@@ -37,13 +38,13 @@ p { left: ${PLACES.text.l}px; margin: 0; width: auto; font: 900 40px/40px sans-s
 // What a picture of the screen says: `at` is what painted.swift said of its page.
 export function judgePainted(picture, { left, top, screen }) {
   const scale = picture.width / screen;
-  const seen = Object.entries(PLACES).map(([name, { l, r, least }]) => {
+  const seen = Object.entries(PLACES).map(([name, { l, r }]) => {
     const box = { l: left + l + 8, t: top + TOP + 8, r: left + r - 8, b: top + BOTTOM - 8 }, share = shareOf(picture, Object.fromEntries(Object.entries(box).map(([side, v]) => [side, v * scale])), [COLOR], 60);
-    return { name, share, ok: share >= least };
+    return { name, share };
   });
-  const text = `in an ordinary web view: ${seen.map(({ name, share }) => `${name} ${Math.round(share * 100)} %`).join(', ')}`, [element, ...painted] = seen;
-  if (!element.ok) return { shown: null, why: `the test's own web view is not in the picture (${text})` };
-  return painted.every(one => one.ok) ? { shown: true, why: text } : { shown: false, why: `${NO_PAINTED} (${text})` };
+  const text = `in an ordinary web view: ${seen.map(({ name, share }) => `${name} ${Math.round(share * 100)} %`).join(', ')}`, [element, canvas] = seen;
+  if (element.share < 0.5) return { shown: null, why: `the test's own web view is not in the picture (${text})` };
+  return canvas.share >= 0.5 ? { shown: true, why: text } : { shown: false, why: `${NO_PAINTED} (${text})` };
 }
 
 // `look` is paintedHere(), or a test's own. { env, off, note, shown, why }: the last two of how it is drawn then.

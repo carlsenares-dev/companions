@@ -11,6 +11,8 @@
 //                                          (crate-licenses.mjs; every build that makes an app)
 //   node scripts/stage.mjs --trials        with the part for trying things (app/trials/), as COMPANIONS_TRIALS=1 in the
 //                                          environment does: only for a test version, never for what other people get
+//                                          (A build with that in its environment also has what is switched on for it in
+//                                          the app itself: src-tauri/src/overlay/space.rs.)
 //   node scripts/stage.mjs --out <folder>  into another folder, new or empty (tests)
 
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

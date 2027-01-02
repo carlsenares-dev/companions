@@ -1,8 +1,8 @@
 // What comes of reading a canvas back in the engines people see the app in, WebKit and Chrome (tools/lib/in-engines.mjs has how):
 // a plain canvas, one with willReadFrequently, and a plain one drawn onto such a one, each by getImageData, toDataURL, toBlob and
 // createImageBitmap, in a page and in a worker. Then, in WebKit, what is left when the process that draws has ended (engine/lost.js).
-// A look, not a check: it prints tables and always ends well. The ways are in tools/webkit/readback-ways.js.
-//   node tools/check-readback.mjs [--engine WebKit|Chrome]
+// A look, not a check: it prints tables and ends well whatever they say, unless an engine gave none (it ran out of time). The ways are in tools/webkit/readback-ways.js.
+//   node tools/check-readback.mjs [--engine WebKit|Chrome]      LIMIT=<seconds>: how long an engine gets for each of the two, else 900
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import { checkInEngines } from './lib/in-engines.mjs';
@@ -33,8 +33,10 @@ const shown = results => {
 
 process.env.CANVASES = 'plain';                              // (tools/webkit/page.swift would make all of them in memory where that is needed)
 // (Each in a page of its own: the second ends the process that draws.)
+let missing = 0;
 for (const [part, title] of [['read', 'Canvases read back'], ['ended', 'The process that draws has ended']]) {
   console.log(`\n${title}`);
-  await checkInEngines({ name: 'check-readback', page: '/tools/webkit/readback.html', script: '/tools/webkit/readback.js', parts: [part], limit: 900000, shown });
+  await checkInEngines({ name: 'check-readback', page: '/tools/webkit/readback.html', script: '/tools/webkit/readback.js', parts: [part], limit: (Number(process.env.LIMIT) || 900) * 1000, shown });
+  missing ||= process.exitCode;
 }
-process.exitCode = 0;
+process.exitCode = missing;

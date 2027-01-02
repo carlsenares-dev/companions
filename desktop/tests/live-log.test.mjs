@@ -251,7 +251,7 @@ test('colors in a picture and ps times', () => {
   assert.deepEqual(['0:01.50', '12:03.25', '1:00:00', '2-01:00:00'].map(seconds), [1.5, 723.25, 3600, 176400]);
 });
 
-test('a picture of an ordinary web view says whether the machine shows painted content: a canvas and text, beside an element that is always shown', () => {
+test('a picture of an ordinary web view says whether the machine shows painted content: the canvas decides, beside an element that is always shown', () => {
   // The page lies at 40, 230 of a screen 500 wide. Each square is 40 wide, the text 240: every fourth column of it is a letter.
   const at = { left: 40, top: 230, screen: 500 }, ORANGE = [255, 128, 0, 255], parts = { element: [20, 60, 1], canvas: [80, 120, 1], text: [140, 380, 4] };
   const shows = (names, scale = 1) => {
@@ -260,7 +260,9 @@ test('a picture of an ordinary web view says whether the machine shows painted c
     return judgePainted({ width, height, data }, at);
   };
   for (const scale of [1, 2]) assert.deepEqual(shows(['element', 'canvas', 'text'], scale), { shown: true, why: 'in an ordinary web view: element 100 %, canvas 100 %, text 25 %' });
-  for (const some of [[], ['canvas'], ['text']]) {
+  // (Companions are canvases: a text that is missing beside a good one is told, and excuses nobody.)
+  assert.deepEqual(shows(['element', 'canvas']), { shown: true, why: 'in an ordinary web view: element 100 %, canvas 100 %, text 0 %' });
+  for (const some of [[], ['text']]) {
     const { shown, why } = shows(['element', ...some]);
     assert.equal(shown, false, some.join());
     assert.ok(why.startsWith(`${NO_PAINTED} (`), why);

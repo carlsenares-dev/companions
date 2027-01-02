@@ -198,7 +198,7 @@ await part('small menus', async () => {
   const stays = !!list();
   pane.style.paddingBottom = '2000px'; pane.scrollTop = 60;
   const from = performance.now();
-  await until(() => !list(), 'it goes').catch(() => {});      // (a browser tells of a scroll with its next picture, which a busy computer takes a while for)
+  await until(() => !list(), 'it goes', 3000).catch(() => {});  // (a browser tells of a scroll with its next picture, which a busy computer takes a while for)
   check('it stays when a scroll from before is told late, and goes when its button moves away', [stays, !!list(), pane.scrollTop, `${Math.round(performance.now() - from)} ms`], stays && !list() && pane.scrollTop === 60);
   pane.scrollTop = 0; pane.style.paddingBottom = ''; await pause(60);
   await me.click('level');

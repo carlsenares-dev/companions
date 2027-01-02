@@ -38,6 +38,14 @@
 //!   over that. Such a display has no title bar strip and no menu bar there until the pointer is at the top. See `join_parts`.
 //! - Layers 1 to 20 are above every app window and below our overlays (21): what an app keeps in
 //!   front, palettes and small players (3), its dialogs (8), helpers (19). See `over`.
+//! - While Mission Control, one app's windows or the desktop show, a window of the system as large as the display is above all others,
+//!   one on each display: the Dock's at layer 18, on macOS 27 WindowManager's at 19 (18 for the desktop). It is there 16 to 280 ms after
+//!   that began and goes 60 to 340 ms after its end began. (WindowManager has one at layer 1500 as well, but only for the 0.6 s in which
+//!   the windows move.) See `overview`.
+//! - When a Space slides away and another one comes, everything in both goes along, the desktop's own windows too (the picture, the
+//!   icons): as large as the display, they lie beside it from the first look to the last, and nowhere else at any other time. Where the
+//!   app's windows are says less: one that goes to full screen can stay where it was until the end, and the others are then only one that
+//!   moves. Each display has Spaces of its own: on the others nothing moves. Seen on macOS 26 and 27, for 250 to 750 ms. See `sliding`.
 //!
 //! The work area is `NSScreen.visibleFrame`, which AppKit wants read on the main thread
 //! (objc2's `MainThreadMarker`): `display` keeps the last reading for the other threads and
@@ -74,9 +82,10 @@ pub fn open_page(address: &str) -> Result<(), String> {
 use std::collections::{HashMap, HashSet};
 use std::ops::RangeInclusive;
 use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 use objc2_app_kit::NSWorkspace;
-use objc2_core_graphics::{kCGDesktopIconWindowLevel, kCGDockWindowLevel};
+use objc2_core_graphics::{kCGDesktopIconWindowLevel, kCGDockWindowLevel, kCGScreenSaverWindowLevel};
 use objc2_foundation::{NSString, NSURL};
 
 use super::{AppWindow, Desktop, Edge, FullScreenOwner, InParts, Monitor, Rect, Seen, Snapshot, Taskbar, Widget};
@@ -92,6 +101,9 @@ const ICONS_LAYER: i32 = kCGDesktopIconWindowLevel;
 const ICONS_HOST: &str = "Finder";
 /// Where its widgets are: above the icons, below every app window.
 const WIDGETS_LAYER: i32 = ICONS_LAYER + 2;
+/// The lowest layer of the desktop's pictures (the Dock's, WindowManager's, and one that is there only while a Space slides). Below it is what
+/// the window server itself has behind everything, which never moves.
+const PICTURES_LAYER: i32 = ICONS_LAYER - 22;
 /// The process whose windows they are, and how far each window reaches beyond its card on every side (seen on macOS 26 with a
 /// small one: 180x180 points for a card of 164x164).
 const WIDGETS_HOST: &str = "NotificationCenter";
@@ -125,6 +137,15 @@ const SPARE_ROWS: i32 = 2;
 /// Stage Manager: a thumbnail in its strip is a frame of this process with the app's window at
 /// exactly the same bounds, and it hides the desktop's icons with a window (`desktops`).
 const STAGE_MANAGER: &str = "WindowManager";
+/// The Dock's process, and the layer of its window over a display whose windows are put aside (`overview`). The same of Stage Manager's
+/// process, which has that window on macOS 27: for the desktop it is at the Dock's layer, else one higher.
+const DOCK: &str = "Dock";
+const ASIDE_LAYER: i32 = kCGDockWindowLevel - 2;
+/// The process that has the lock screen and the screen saver. Their windows are at this layer and above it.
+const LOGIN_WINDOW: &str = "loginwindow";
+const LOCKED_LAYER: i32 = kCGScreenSaverWindowLevel;
+/// How long ago the windows may have been read for what is on screen of our own (`own_on_screen`).
+const OWN_FOR: Duration = Duration::from_secs(1);
 /// The Dock's id as a taskbar. Window ids (CGWindowID) are 32-bit, so these never collide.
 const DOCK_ID: u64 = 2 << 32;
 /// `active` for an app that has no window on screen: this plus its pid.
@@ -141,9 +162,28 @@ pub fn snapshot() -> Snapshot {
         let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
         let mut snapshot = build(&displays, &listed, &display::dock_prefs(), list::frontmost_pid(), &mut held);
         snapshot.over = over(&listed, &snapshot.monitors, std::process::id());
+        if let Some(spaces) = &mut held.spaces {
+            spaces.own = (!listed.is_empty()).then(|| (Instant::now(), own(&listed, std::process::id())));
+        }
         snapshot.seen = seen;
         snapshot
     })
+}
+
+/// Whether each look from now on also sees what the system does with the Spaces (`Spaces`): only for somebody who needs it.
+fn watch_spaces(on: bool) {
+    HELD.lock().unwrap_or_else(|e| e.into_inner()).watch(on);
+}
+
+/// Our own windows that are on the screen, by the last look at all of them. `None` when nobody looked for them lately (`watch_spaces`), or
+/// when the system listed none at all: that says nothing.
+pub fn own_on_screen() -> Option<Vec<u64>> {
+    let held = HELD.lock().unwrap_or_else(|e| e.into_inner());
+    held.spaces.as_ref()?.own.as_ref().filter(|(at, _)| at.elapsed() < OWN_FOR).map(|(_, windows)| windows.clone())
+}
+
+fn own(listed: &[Listed], own_pid: u32) -> Vec<u64> {
+    listed.iter().filter(|w| w.pid == own_pid).map(|w| u64::from(w.id)).collect()
 }
 
 /// The snapshot from what the system said (pure but for `held`, which carries what full screen
@@ -200,7 +240,37 @@ fn build(
     let active = front_pid.map(|pid| active_of(pid, listed));
     // Spots inside apps: the watcher adds them (`apps::Apps::place`).
     let desktops = desktops(listed, &monitors);
-    Snapshot { monitors, windows, taskbars, foreground, active, fullscreen, fullscreen_owners, widgets, desktops, ..Snapshot::default() }
+    let (overview, sliding) = held.spaces.as_mut().map(|spaces| spaces.looked(listed, &monitors)).unwrap_or_default();
+    Snapshot { monitors, windows, taskbars, foreground, active, fullscreen, fullscreen_owners, widgets, desktops, overview, sliding, ..Snapshot::default() }
+}
+
+/// The monitors whose windows the system has put aside or lies over (`Snapshot::overview`), told by its own window over all of them, or
+/// over all below the menu bar and the notch.
+fn overview(listed: &[Listed], monitors: &[Monitor]) -> Vec<String> {
+    let its = |w: &&Listed| match w.exe.as_str() {
+        DOCK => w.layer == ASIDE_LAYER,
+        STAGE_MANAGER => w.layer == ASIDE_LAYER || w.layer == ASIDE_LAYER + 1,
+        LOGIN_WINDOW => w.layer >= LOCKED_LAYER && w.alpha > 0.0,
+        _ => false,
+    };
+    let below = |m: &Monitor| Rect { top: m.cutouts.iter().map(|c| c.bottom).fold(m.work.top, i32::max), ..m.bounds };
+    monitors.iter().filter(|m| listed.iter().filter(its).any(|w| w.bounds.contains(&below(m)))).map(|m| m.id.clone()).collect()
+}
+
+/// The monitors on which a Space slides away and another one comes (`Snapshot::sliding`): a window of the desktop, as large as the display,
+/// lies to the side of it, and is none of another one. Of displays as large and as high up as each other it can be either's. It is that of
+/// one with no such window in its place, and at the last look, when the one that came is there already, of one that slid at the look
+/// `before`.
+fn sliding(listed: &[Listed], monitors: &[Monitor], before: &[String]) -> Vec<String> {
+    let pictures: Vec<Rect> = listed.iter().filter(|w| (PICTURES_LAYER..=ICONS_LAYER).contains(&w.layer)).map(|w| w.bounds).collect();
+    let mut found: Vec<&Monitor> = Vec::new();
+    for w in pictures.iter().filter(|w| !monitors.iter().any(|m| m.bounds == **w)) {
+        let could: Vec<&Monitor> = monitors.iter().filter(|m| (w.top, w.width(), w.height()) == (m.bounds.top, m.bounds.width(), m.bounds.height())).collect();
+        let only = |is: &dyn Fn(&Monitor) -> bool| could.iter().copied().filter(|m| is(m)).collect::<Vec<_>>();
+        let (empty, slid) = (only(&|m| !pictures.contains(&m.bounds)), only(&|m| before.contains(&m.id)));
+        found.extend([empty, slid, could].into_iter().find(|those| !those.is_empty()).unwrap_or_default());
+    }
+    monitors.iter().filter(|m| found.iter().any(|f| f.id == m.id)).map(|m| m.id.clone()).collect()
 }
 
 /// The monitors whose desktop is on screen (not one that shows a full-screen app's Space), and whether Stage Manager
@@ -472,6 +542,29 @@ struct Held {
     apart: HashSet<u64>,
     /// The window in parts last seen over all of a monitor, up to its very top, per monitor.
     joined: HashMap<String, Joined>,
+    /// What the system does with the Spaces, while somebody needs it (`watch_spaces`).
+    spaces: Option<Spaces>,
+}
+
+/// Looked at only for windows of ours in a Space of their own (`overlay/space.rs`).
+#[derive(Debug, Default)]
+struct Spaces {
+    /// The monitors whose windows were put aside (`overview`), and those whose Spaces were sliding.
+    overview: Vec<String>,
+    sliding: Vec<String>,
+    /// Our own windows on the screen, and when that was (`own_on_screen`).
+    own: Option<(Instant, Vec<u64>)>,
+}
+
+impl Spaces {
+    /// `Snapshot::overview` and `sliding` by now. (A list without a single window says nothing: they stay as they were.)
+    fn looked(&mut self, listed: &[Listed], monitors: &[Monitor]) -> (Vec<String>, Vec<String>) {
+        if !listed.is_empty() {
+            self.overview = overview(listed, monitors);
+            self.sliding = sliding(listed, monitors, &self.sliding);
+        }
+        (self.overview.clone(), self.sliding.clone())
+    }
 }
 
 /// The parts of a window that took all of its monitor (`join_parts`): the page's window and its frame, the others, and where the whole began.
@@ -499,6 +592,14 @@ impl Joined {
 }
 
 impl Held {
+    fn watch(&mut self, spaces: bool) {
+        if spaces {
+            self.spaces.get_or_insert_default();
+        } else {
+            self.spaces = None;
+        }
+    }
+
     /// Whether this window, which takes all of a monitor below the menu bar or all of it, is in native full screen: its app has the title
     /// bar strip there, or it is as it was when that was last there.
     fn has_space_of_its_own(&mut self, w: &AppWindow, m: &Monitor, listed: &[Listed]) -> bool {

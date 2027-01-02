@@ -118,15 +118,23 @@ let inMemory = """
     its.getContext = function (kind, how) { return getContext.call(this, kind, kind === '2d' ? { ...how, willReadFrequently: true } : how); };
   }
   """
+// (Three tries, each with a canvas of its own: one that fails can be a busy computer, and with canvases in memory nothing is said of plain ones.)
+let probe = """
+  for (let tries = 1; ; tries++) {
+    const pen = document.createElement('canvas').getContext('2d');
+    pen.fillRect(0, 0, 1, 1);
+    try { pen.getImageData(0, 0, 1, 1); return true; } catch { if (tries === 3) return false; }
+    await new Promise(done => setTimeout(done, 500));
+  }
+  """
 // Asked in a page of its own, which is gone afterwards.
 @MainActor func readsPlainOnes() async -> Bool {
   let settings = WKWebViewConfiguration()
   settings.websiteDataStore = .nonPersistent()
   let web = WKWebView(frame: .zero, configuration: settings)
-  let look = "const pen = document.createElement('canvas').getContext('2d'); pen.fillRect(0, 0, 1, 1); try { pen.getImageData(0, 0, 1, 1); return true; } catch { return false; }"
   web.loadHTMLString("<!doctype html>", baseURL: nil)
   for _ in 0..<100 {
-    if let said = (try? await web.callAsyncJavaScript(look, contentWorld: .page)) as? Bool { return said }
+    if let said = (try? await web.callAsyncJavaScript(probe, contentWorld: .page)) as? Bool { return said }
     try? await Task.sleep(nanoseconds: 100_000_000)
   }
   return true

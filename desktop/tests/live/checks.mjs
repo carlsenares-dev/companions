@@ -2470,7 +2470,7 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       if (drawn) throw new NotTested(`${text}; and the app still draws with the graphics card: ${drawn.problem}`);
       if (painted?.shown === false) throw new NotJudged(`${painted.why}; ${text}`);
       if (painted?.shown === null) throw new NotTested(`${text}; and whether this machine shows anything painted can't be told: ${painted.why}`);
-      throw new Error(text);
+      throw new Error(painted?.why ? `${text}; ${painted.why}` : text);
     });
   });
 
