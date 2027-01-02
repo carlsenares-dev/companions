@@ -229,7 +229,6 @@
       "legs": [3, 6]
     }
   },
-  "fight": { "daring": 0.25 },
   "outfits": ["head"],
   "moves": {
     "walk": "glidestep",

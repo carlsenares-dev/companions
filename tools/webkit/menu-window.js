@@ -18,11 +18,11 @@ export async function until(done, what, most = 25000) {              // (a slow 
 }
 
 // ---------- a window, and what a person does in it ----------
-// (`before(w)`: with the window, before its own scripts run. `mode`: the screen's, and without one there are no modes. `changeable`: a person can change what each does.)
-export async function openWindow([width, height] = [1040, 782], before = null, mode = null, changeable = false) {
+// (`before(w)`: with the window, before its own scripts run.)
+export async function openWindow([width, height] = [1040, 782], before = null, mode = null) {
   const frame = document.createElement('iframe');
   Object.assign(frame.style, { position: 'fixed', left: 0, top: 0, width: `${width}px`, height: `${height}px`, zIndex: 99999, border: 0 });
-  frame.src = '/preview/index.html?lang=en' + (mode ? '&mode=' + encodeURIComponent(mode) : '') + (changeable ? '&changeable' : '');
+  frame.src = '/preview/index.html?lang=en' + (mode ? '&mode=' + encodeURIComponent(mode) : '');
   document.body.append(frame);
   if (before) {
     while (!frame.contentWindow.location.pathname.startsWith('/preview/')) await pause(0);
@@ -95,8 +95,8 @@ export async function openWindow([width, height] = [1040, 782], before = null, m
 }
 // The menu, on its first page. (Into every page of the preview a file is dropped before it's ready, preview.js, and "Make your
 // own" opens for it. That is waited for here, or it would come in the middle of a check. What became of the file still stands there.)
-export async function openFresh(size = [1040, 782], before = null, mode = null, changeable = false) {
-  const me = await openWindow(size, before, mode, changeable);
+export async function openFresh(size = [1040, 782], before = null, mode = null) {
+  const me = await openWindow(size, before, mode);
   await until(() => me.title() === STRINGS['made.entry'], 'the page for the file that was dropped');
   await me.panel.finish();
   await pause(40);

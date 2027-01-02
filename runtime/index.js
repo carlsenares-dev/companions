@@ -20,7 +20,7 @@ import { shows, look } from '../engine/lost.js';
 import { travelTo, arrive, fallDown, fallOn, placeGone, tooHighUp, spotUnder, baseOf, stopHere } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
 import { partyOn } from '../engine/party.js';
-import { duelOn, dueling, duelApart, releaseDuelFeet } from '../engine/duel.js';
+import { duelOn, dueling, duelApart, releaseDuelFeet, mayBegin } from '../engine/duel.js';
 import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
@@ -86,9 +86,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const scheduler = createClock(clock), store = createStorage(storage), events = new Map(), busy = new Set(), fights = createFights(fightsFrom), together = createTogether(togetherFrom);
     let destroyed = false, started = false, initializing = true, loopFrame = null, looked = -Infinity;
     function checkLive() { if (destroyed) throw new Error('This companion runtime was destroyed.'); }
-    // The colors a person chose. The code for that is here before anybody who needs it (null: nobody of these does).
+    // The colors a person chose, and clothes (the page's choice too). The code for that is here before anybody who needs it (null:
+    // nobody of these does).
     const all = {}, paint = createPaint(paintFrom, () => Object.values(all), me => emit('change', { type: 'companion', id: me.design.id }));
-    const paintFor = ids => paint.before(ids.map(id => loadSettings(store, id))), paintHere = paintFor(Object.keys(designs));
+    const paintFor = ids => paint.before(ids.map(id => loadSettings(store, id, { outfit: options.looks?.[id]?.outfit }))), paintHere = paintFor(Object.keys(designs));
     // What a page wants of some of them for now (forNow): id -> { activity, does }, over what the person chose.
     const passing = new Map();
     // The language (language.js): the host's choice, else the saved one, else 'auto'. Its table is
@@ -667,9 +668,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       return true;
     }
-    const startDuel = (A, B, asked) => runDuel(A, B, (gA, gB) => fights.code.duel(gA, gB, {
+    // trial: what somebody who tries something wants to be different in it (startDuel in commands).
+    const startDuel = (A, B, asked, trial) => runDuel(A, B, (gA, gB) => fights.code.duel(gA, gB, {
       shown: !!(showMe.of(A) || showMe.of(B)),   // also when a Show me started an evil spell
-      ...fights.code.godScore(store),
+      ...fights.code.godScore(store), ...trial,
       canHelp: me => playsAlong(me) && !unseen(me) && !inGroup(me) && !mainBusy(me) && !strikes.reacts(me)
         && admit(me, { id: 'help', by: A, asked: modeEvents ? false : undefined }, [A, B], doing(A)),
       runHelper: (me, action, decision) => run(me, decision, async g => {
@@ -1153,6 +1155,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // watches a duel, and keeps an eye on an evil one, backing off when it comes close.
     const FIGHT_EVERY = [30, 60], EVIL_EVERY = [110, 150];       // minutes, at normal activity
     const minutes = ([lo, hi]) => rand(lo, hi) * 60000;
+    const paired = (some, all = some) => some.filter(me => all.some(o => mayBegin(me, o)));     // those with somebody there to begin a fight with
     const clocks = modeEvents?.timers ?? { fight: 0, evil: 0, fightDue: minutes(FIGHT_EVERY), evilDue: minutes(EVIL_EVERY),
       play: 0, playDue: minutes(PLAY_FIRST), played: null, tried: false, last: null };   // (played: what there was last, 'party' or 'ball'; tried: a party since then came to nothing)
     function fightDirector(now, dt) {
@@ -1178,21 +1181,21 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       if (!alive) return true;
       const fighters = cast.filter(me => can(me, 'fight.duel') && !me.babies.length && playsAlong(me));
-      if (fighters.length >= 2) clocks.fight += dt;
-      if (cast.length >= 2 && cast.some(me => can(me, 'fight.evil') && playsAlong(me))) clocks.evil += dt;
+      if (paired(fighters).length) clocks.fight += dt;
+      if (paired(cast).some(me => can(me, 'fight.evil') && playsAlong(me))) clocks.evil += dt;
       const level = activity().fights;
       if (clocks.fight >= clocks.fightDue * level) {
-        const ready = fighters.filter(me => joins(me) && why(me, 'fight.duel', undefined, null));
-        if (ready.length >= 2 && fights.ready()) {
+        const ready = paired(fighters.filter(me => joins(me) && why(me, 'fight.duel', undefined, null)));
+        if (ready.length && fights.ready()) {
           const A = pick(ready), fightDue = minutes(FIGHT_EVERY);
-          if (startDuel(A, pick(ready.filter(o => o !== A)))) {
+          if (startDuel(A, pick(ready.filter(o => mayBegin(A, o))))) {
             Object.assign(clocks, { fight: 0, fightDue });
             return true;
           }
         }
       }
       if (clocks.evil >= clocks.evilDue * level && !evil.length) {
-        const ready = cast.filter(me => joins(me) && can(me, 'fight.evil'))
+        const ready = paired(cast.filter(me => joins(me) && can(me, 'fight.evil')), cast)
           .map(me => admit(me, event(me, 'fight.evil'), [], null)).filter(Boolean);
         if (ready.length && fights.ready()) {
           const evilDue = minutes(EVIL_EVERY);
@@ -1945,6 +1948,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       try {
         stop(); destroyed = true; alive = false;
         modeEvents?.destroy();
+        if (!import.meta.companionsEmbed && import.meta.companionsModes !== false) createWhyNot.endModes();
         showsNoMore();
         showMe.dispose(); lang.reset();
         for (const me of Object.values(all)) { startRun(me); me.evil = null; }
@@ -1993,7 +1997,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         ...(!import.meta.companionsEmbed && {
           runPair: (A, B, script) => command([A, B], () => runPair(A, B, wish('scene'), script)),
           startParty: onceHere(together, me => startParty(me, null, event(me, 'party.host', true)), 'party'),
-          startDuel: onceHere(fights, (a, b) => startDuel(a, b, true), 'duel'),
+          // (trial: { plan, wins } of atTheBow in engine/who-wins.js, for somebody who tries something. Nothing of such a fight is counted.)
+          startDuel: (A, B, trial) => onceHere(fights, (a, b) => startDuel(a, b, true, trial && { onGodResult: null, ...trial }), 'duel')(A, B),
           turnEvil: onceHere(fights, me => turnEvil(me, true), 'evil'),
           setModeOf: (id, mode, how) => chosenModes?.setOf(id, mode, how) ?? false,
           setBusy: (id, on) => setBusy(companion(id), on), leave, hold, drop, startShower, moreSnow, stopSnow,

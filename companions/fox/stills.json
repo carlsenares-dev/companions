@@ -1,7 +1,7 @@
 {
   "near": {"at":0,"of":"3e75caff"},
   "nap": {"at":1,"of":"3ef857b9"},
-  "snowdive": {"at":2,"of":"e6812f50"},
+  "snowdive": {"at":2,"of":"40778f50"},
   "snowplunge": {"at":3,"of":"3a017be9"},
   "snowhunt": {"at":4,"of":"122813ab"},
   "tailtap": {"at":5,"of":"be66e946"},
@@ -10,7 +10,7 @@
   "pointer": {"at":8,"of":"bf41c4e3"},
   "party.join": {"at":9,"of":"80192382"},
   "party.host": {"at":10,"of":"80192382"},
-  "pests:bug": {"at":11,"of":"09240059"},
+  "pests:bug": {"at":11,"of":"9dcd25cb"},
   "fight.duel": {"at":12,"of":"80192382"},
   "text": {"at":13,"of":"8a447775"},
   "fight.evil": {"at":14,"of":"d6f1fb63"},

@@ -11,6 +11,8 @@ import { about, against, change, given, keeps, modesNow, tickOf } from '../engin
 
 // All of what a person changed about the modes, in the place of what was there (`change` in engine/mode-verdict.js).
 export const setModes = (saved, { inForce } = {}) => change(saved, { inForce });
+// The runtime is destroyed: nothing here holds on to it any more.
+export const endModes = () => change(null, { snowsIn: () => null });
 
 // all: the companions, by id. isReady(id): its moves are here. snowsIn(mode): runtime/weather.js. before: whyNot of an id of the
 // catalog (why-not.js), which has other reasons.

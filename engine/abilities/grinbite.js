@@ -17,7 +17,8 @@ import { inPieces, vanish, chatter, GRIN } from './vanishing.js';
 async function biteOther(g, mite, dir, cat, it) {
   const me = g.me, s = me.s, F = mite.foe, grin = it.off.grin, { h } = sizeOf(F);
   // Where its grin has to be (from its own place) to be round the middle of the other one.
-  const over = () => ({ x: (F.x - me.x) / s - GRIN.x, y: (F.y - (h * 0.4) * F.s - me.y) / s - GRIN.y });
+  // (Where that stood, when it has got away.)
+  const over = () => { const q = mite.foe; return { x: (q.x - me.x) / s - GRIN.x, y: (q.y - (h * 0.4) * q.s - me.y) / s - GRIN.y }; };
   mite.reach = 24;                                           // (it's the grin that has to be there, not the cat)
   await vanish(g, it, 420);
   await animate(240, g, t => { const k = easeInOut(t), q = over(); grin.x = q.x * k; grin.y = lerp(0, q.y, k) - 6 * Math.sin(Math.PI * k * 0.6); it.jaw = Math.round(6 * k); });

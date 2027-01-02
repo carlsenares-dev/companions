@@ -12,12 +12,12 @@
   "pointer": {"at":10,"of":"2288f526"},
   "party.join": {"at":11,"of":"46a9b9a1"},
   "party.host": {"at":12,"of":"46a9b9a1"},
-  "attack.bytefight.drop": {"at":13,"of":"16125821"},
-  "attack.bytefight.shift": {"at":14,"of":"4a7e7a89"},
-  "attack.bytefight.stream": {"at":15,"of":"5fb0e1db"},
+  "attack.bytefight.drop": {"at":13,"of":"f0a2b51d"},
+  "attack.bytefight.shift": {"at":14,"of":"bbfd162d"},
+  "attack.bytefight.stream": {"at":15,"of":"6732191f"},
   "fight.duel": {"at":16,"of":"46a9b9a1"},
   "text": {"at":17,"of":"ecd7c900"},
-  "pests:bug": {"at":18,"of":"02bd69ef"},
+  "pests:bug": {"at":18,"of":"61da4b9e"},
   "fight.evil": {"at":19,"of":"01b50b36"},
   "weather": {"at":20,"of":"2288f526"}
 }

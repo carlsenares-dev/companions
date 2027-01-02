@@ -17,6 +17,7 @@ import { killMite } from '../acts.js';
 import { weaponOf, holdAt, carryAngle, fist, along, gripAngle, itemPx, reachOf, onSurfaceOf, groundOf } from './weapons.js';
 import { sparkle } from './starlight.js';
 import { farSide } from './water.js';
+import { missed } from './heavyblow.js';
 
 const COLORS = { H: '#C99A5E', h: '#9C7240', j: '#E2BC86', d: '#3E2A18', m: '#5E3E22', k: '#2A1C10', b: '#7A5530', B: '#94683C',
   o: '#3A2A1E', O: '#6E5A46', r: '#C8322E', g: '#E2A33A', G: '#F2C76A', S: '#F0C49A', T: '#C9B8A0', t: '#8E7A60', w: '#E8E2D6', l: '#7A4E22' };
@@ -67,7 +68,13 @@ export default {
     // The horse comes from beyond the pest (facing her), and stops just behind it.
     const stop = () => onSurfaceOf(mite, behind() + dir * 13 * s, 9 * s), start = onSurfaceOf(mite, behind() + dir * 60 * s, 9 * s);
     const horse = { kind: 'trojan', owner: me, alpha: 1, x: start, y: ground(), dir: -dir, open: false, roll: 0 };
-    horse.draw = now => put(HORSE[`${horse.open ? 'open' : 'shut'}${Math.floor(horse.roll / (2 * s)) % 2}`], horse.x, horse.y, horse.dir, s, now);
+    // (Whoever hops back bumps into it, and back it rolls; and the men stay behind that one.)
+    const o = mite.foe, past = () => (missed(mite, o) && o.bbox ? dir * Math.max(dir * behind(), dir * (dir > 0 ? o.bbox.r : o.bbox.l) + 2 * s) : behind());
+    const bumped = () => {
+      const x = onSurfaceOf(mite, past() + dir * 10 * s, 9 * s);
+      if (horse.alpha === 1 && missed(mite, o) && dir * (x - horse.x) > 0) { horse.roll += Math.abs(x - horse.x); horse.x = x; }
+    };
+    horse.draw = now => { bumped(); put(HORSE[`${horse.open ? 'open' : 'shut'}${Math.floor(horse.roll / (2 * s)) % 2}`], horse.x, horse.y, horse.dir, s, now); };
     const men = [];
     const army = { kind: 'achaeans', owner: me, alpha: 1, drawFront: now => men.forEach(m => m.alpha > 0 && put(SOLDIER[m.look], m.x, m.y, m.dir, s, now)) };
     const roll = async (to, ms, ease) => {
@@ -105,7 +112,7 @@ export default {
       }
       await wait(duel ? 130 : 260, g);
       // At it from behind, and their spears jab in turn.
-      const spot = m => onSurfaceOf(mite, behind() + dir * m.slot * s * 0.75, 2 * s);
+      const spot = m => onSurfaceOf(mite, past() + dir * m.slot * s * 0.75, 2 * s);
       const xs = men.map(m => m.x);
       await animate(duel ? 160 : 380, g, t => men.forEach((m, i) => { m.x = lerp(xs[i], spot(m), easeOut(t)); m.y = ground(); m.look = Math.floor(t * 8) % 2 ? 'step' : 'stand'; }));
       for (const [i, m] of men.entries()) {
