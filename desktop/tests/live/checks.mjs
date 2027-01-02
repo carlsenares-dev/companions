@@ -2086,7 +2086,7 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       await windows.point(at(1));
       await button(false);
       const ball = await leaves(from);
-      if (ball.let !== 'thrown') throw new Error(`swung ${u(Math.hypot(b.x - a.x, b.y - a.y))} px in ${now() - start} ms and let go, it was ${ball.let ?? ball.state}${ball.met?.length ? ` (it met ${ball.met.join(', ')})` : ''}, not thrown`);
+      if (ball.let !== 'thrown') throw Object.assign(new Error(`swung ${u(Math.hypot(b.x - a.x, b.y - a.y))} px in ${now() - start} ms and let go, it was ${ball.let ?? ball.state}${ball.met?.length ? ` (it met ${ball.met.join(', ')})` : ''}, not thrown`), { met: ball.met });
       return ball;
     }
     // Where it comes to an end: it lies somewhere, is put down on the snow (a snowman of one ball, or a part of one: app/ball-log.js), or it is gone.
@@ -2265,13 +2265,20 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
           // (It swings on the side of ONE with more of the screen. TWO is up on the window.)
           const b = await aBall();
           await inSnow(TWO);
-          const c = here(ONE), to = inward(c.x), who = await take(b), y = c.body.t + 6, a = { x: c.x + to * 230, y }, z = { x: c.x + to * 90, y };
+          const c = here(ONE), y = c.body.t + 6, inside = x => x > 40 && x < where().width - 40;
+          // (The second time from the other side, where there is room for it: a snowman may stand on this one.)
+          const to = times === 2 && inside(c.x - inward(c.x) * 230) ? -inward(c.x) : inward(c.x), who = await take(b), a = { x: c.x + to * 230, y }, z = { x: c.x + to * 90, y };
           await goes(b, { x: b.x, y: above(150) }, { x: a.x, y: above(150) }, a);
           await sleep(150);                  // (a new swing, whatever the way there was)
           const from = app.log.read();
-          await fling(a, z);
+          // (A snowman on its way is hit while the ball is still in the hand, and that is where it ends. They come as they like.)
+          const snowman = await fling(a, z).then(() => null, error => { if (error.met?.some(id => id.startsWith('snowman'))) return error; throw error; });
           const end = await ends(from);
           onlyTheBall(await who({ dragged: true }));
+          if (snowman) {
+            if (times < 3) continue;
+            throw new NotTested(`${times} times a snowman was in the way: ${snowman.message}`);
+          }
           if (!end.met?.includes(ONE)) {
             const way = balls(from), { l, t, r, b: low } = c.body, at = (p, q, k) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k });
             const through = way.some((p, i) => i && Array.from({ length: 20 }, (_, k) => at(way[i - 1], p, k / 20)).some(({ x, y }) => x > l && x < r && y > t && y < low));

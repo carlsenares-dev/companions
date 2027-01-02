@@ -40,6 +40,7 @@ import { foundAgain } from '../../maker/guess.js';
 import { cleanSource, followsNow, keepPlay, paint, playToOpen, resize, viewOf } from '../../maker/source.js';
 import { drawing, marked } from './drawn-sources.mjs';
 import { playId } from './made-plays.mjs';
+import { winners } from './strokes.mjs';
 
 export const frozen = value => { if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.values(value).forEach(frozen); Object.freeze(value); } return value; };
 export const at = (c, r) => `${c},${r}`, place = text => text.split(',').map(Number);
@@ -450,8 +451,8 @@ const makers = {
   'one that looks to the right': () => drawing(SIDE, { kind: 'legs', faces: 'right', colors: COLORS, eyes: side.eyes, legs: side.legs, arms: side.arms }),
   'one of a single color': () => drawing(['..BBBB..', '.BBBBBB.', 'BBBBBBBB', 'BBBBBBBB', 'BBBBBBBB', '.BBBBBB.'], { colors: { B: COLORS.B } }),
 };
-// (All of ours, one after another, take some minutes: some of them, but with "all" behind the file's name.)
-export const some = (list, nth = 6) => (process.argv.includes('all') ? list : list.filter((_, i) => i % nth === 0));
+// (All of ours, one after another, take some minutes: some of them, always the same ones, but with "all" behind the file's name.)
+export const some = (list, many = 28) => (process.argv.includes('all') ? list : winners(list, 'some of them', many));
 const people = new Map();
 export const PEOPLE = Object.keys(makers);
 export const person = name => { if (!people.has(name)) people.set(name, frozen(makers[name]())); return people.get(name); };

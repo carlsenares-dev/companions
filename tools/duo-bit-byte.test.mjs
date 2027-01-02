@@ -350,7 +350,7 @@ async function finish(fighter, helper, { evil = null, spectator = false } = {}) 
     world.runtime.commands.startDuel(god, winner);
     await world.until(duelOn, 2000);
     const D = duelOn();
-    D.favor.pair = 'hits';
+    D.favor.roll = .5;
     await world.until(() => Number.isFinite(D.endAt), 6000);
     const random = Math.random;
     if (spectator) {

@@ -5,15 +5,15 @@ export const withAttack = (design, friend) => ({
   ...design, fight: { ...design.fight, with: { [friend]: name } },
 });
 
-export function hopWithFriend({ stand = 'beside', before = 640, after = 320, began, blows, frame, automatic = false, thrown, also } = {}) {
+export function hopWithFriend({ stand = 'beside', before = 640, after = 320, began, blows, frame, automatic = false, thrown } = {}) {
   return { together: {
-    stand, thrown, also,
-    async play(g, gF, targets, strike, others) {
-      began?.(g, gF, targets, strike, others);
+    stand, thrown,
+    async play(g, gF, targets, strike) {
+      began?.(g, gF, targets, strike);
       const hop = (t, part) => {
         g.me.jump = 16 * g.me.s * Math.sin(Math.PI * t);
         gF.me.jump = 13 * gF.me.s * Math.sin(Math.PI * t);
-        frame?.(g, gF, part, t, others);
+        frame?.(g, gF, part, t);
       };
       try {
         await animate(before, g, t => hop(t, 'before'));

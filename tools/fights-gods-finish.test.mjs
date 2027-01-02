@@ -9,10 +9,7 @@ const { props } = await import('../engine/stage.js');
 const WINDOW = { id: 'desk', kind: 'edge', x1: 290, x2: 1350, y: 680 };
 const FAN = 'bit';
 
-// How Ares ends it against somebody who isn't a god (plan: atTheBow in engine/who-wins.js).
-const BIG = { big: true, together: false, help: false, pair: null }, BLOW = { ...BIG, big: false };
-
-async function realDuel(id, { plan = BIG, separate = false, fan = false }, run) {
+async function realDuel(id, { roll, separate = false, fan = false }, run) {
   const world = await live(fan ? ['ares', id, FAN] : ['ares', id], { seed: 'real last exchange', surfaces: [WINDOW], options: { gatherings: 'never' } });
   let closed = false;
   const close = async () => { if (!closed) { closed = true; await world.close(); } };
@@ -23,8 +20,8 @@ async function realDuel(id, { plan = BIG, separate = false, fan = false }, run) 
     if (fan) world.place(FAN, 'floor', 210);
     await world.play(200);
     const random = Math.random;
-    Math.random = () => 0.8;
-    world.runtime.commands.startDuel(god, other, { plan });
+    Math.random = () => roll;
+    world.runtime.commands.startDuel(god, other);
     await world.until(() => duelOn());
     Math.random = random;
     const D = duelOn();
@@ -66,44 +63,43 @@ function clean(me) {
 }
 
 for (const id of ['cerberus', 'medusa']) for (const separate of [false, true]) {
-  test(`Ares closes in and ${id} reacts ${separate ? 'across surfaces' : 'on the same surface'}`, async () => {
-    await realDuel(id, { plan: BLOW, separate }, async ({ world, D, god, other, end }) => {
-      const attacker = D.f.get(god), defender = D.f.get(other);
-      const moveIds = plains(god, false).map(m => m.id);
+  test(`${id} closes in and Ares reacts ${separate ? 'across surfaces' : 'on the same surface'}`, async () => {
+    await realDuel(id, { roll: 0.16, separate }, async ({ world, D, god, other, end }) => {
+      const attacker = D.f.get(other), defender = D.f.get(god);
+      const moveIds = plains(other, false).map(m => m.id);
       let followed = false, reacted = false;
       await world.until(() => {
-        followed ||= D.goes === god;
+        followed ||= D.goes === other;
         reacted ||= defender.doing === 'too late';
         return D.result;
       });
       assert.ok(moveIds.includes(attacker.lastMove), `expected a close blow, got ${attacker.lastMove}`);
-      assert.ok(reacted, `${id} reacts before the blow`);
-      if (separate) assert.ok(followed, 'Ares went after the other one');
-      assert.equal((await end()).winner, god);
+      assert.ok(reacted, 'Ares reacts before the blow');
+      if (separate) assert.ok(followed, 'the challenger went after Ares');
+      assert.equal((await end()).winner, other);
     });
   });
 }
 
-// (Of two gods with as many hits left Ares ends it here. What was won against somebody who isn't one stays won.)
-for (const gods of [false, true]) for (const cut of ['pick up', 'click', 'close window']) {
-  test(`${cut} clears the pose and tint of the downed ${gods ? 'god' : 'challenger'}`, async () => {
-    await realDuel(gods ? 'zeus' : 'cerberus', {}, async ({ world, D, god, other, end }) => {
-      await world.until(() => D.f.get(other).down && other.pose.sit && !D.result, 14000);
-      assert.ok(other.tint, 'the blow still has a tint to clear');
+for (const godWins of [false, true]) for (const cut of ['pick up', 'click', 'close window']) {
+  test(`${cut} clears the pose and tint of the downed ${godWins ? 'challenger' : 'god'}`, async () => {
+    await realDuel('cerberus', { roll: godWins ? 0.8 : 0.16 }, async ({ world, D, god, other, end }) => {
+      const loser = godWins ? other : god;
+      await world.until(() => D.f.get(loser).down && loser.pose.sit && !D.result, 14000);
+      assert.ok(loser.tint, 'the blow still has a tint to clear');
       const beforeCut = [...props];
-      if (cut === 'pick up') world.pickUp(other.design.id)();
-      if (cut === 'click') click(world, other);
+      if (cut === 'pick up') world.pickUp(loser.design.id)();
+      if (cut === 'click') click(world, loser);
       if (cut === 'close window') world.screen.surfaces.length = 0;
-      const { off = false, winner = null } = await end(beforeCut);
-      assert.deepEqual([off, winner], gods ? [true, null] : [false, god]);
-      clean(other);
-      assert.ok(Object.isFrozen(other.rig));
+      assert.deepEqual(await end(beforeCut), { off: true });
+      clean(loser);
+      assert.ok(Object.isFrozen(loser.rig));
     });
   });
 }
 
 test('whoever is carried out of the duel goes on hanging from the hand while the other one finds its way out of it', async () => {
-  await realDuel('cerberus', {}, async ({ world, D, god, other, end }) => {
+  await realDuel('cerberus', { roll: 0.8 }, async ({ world, D, other, end }) => {
     await world.until(() => D.f.get(other).down && other.pose.sit && !D.result, 14000);
     const drop = world.pickUp(other.design.id), from = world.now;
     assert.ok(other.held, 'the press reserves the fighter immediately');
@@ -114,13 +110,13 @@ test('whoever is carried out of the duel goes on hanging from the hand while the
     assert.equal(other.tint ?? null, null, 'nor does it show the blow any more');
     assert.ok(!duelOn(), 'the duel is over by then');
     drop();
-    assert.equal((await end()).winner, god);
+    assert.deepEqual(await end(), { off: true });
     clean(other);
   });
 });
 
 test('Ares and its watcher clean up at forty cuts across the real ultra', async () => {
-  const span = await realDuel('cerberus', { fan: true }, async ({ world, D, god, other, watcher, end, random }) => {
+  const span = await realDuel('cerberus', { roll: 0.8, fan: true }, async ({ world, D, god, other, watcher, end, random }) => {
     await world.until(() => D.ultra);
     Math.random = random;
     const start = world.now;
@@ -131,7 +127,7 @@ test('Ares and its watcher clean up at forty cuts across the real ultra', async 
     return duration;
   });
   for (let i = 0; i < 40; i++) {
-    await realDuel('cerberus', { fan: true }, async ({ world, D, god, other, watcher, end, close, random }) => {
+    await realDuel('cerberus', { roll: 0.8, fan: true }, async ({ world, D, god, other, watcher, end, close, random }) => {
       await world.until(() => D.ultra);
       Math.random = random;
       await world.play(i * (span - 80) / 39);
@@ -144,8 +140,7 @@ test('Ares and its watcher clean up at forty cuts across the real ultra', async 
       } else {
         if (i % 3 === 1) world.pickUp(god.design.id)();
         else world.screen.surfaces.length = 0;
-        const { off = false, winner = null } = await end(beforeCut);
-        assert.deepEqual([off, winner], struck.includes(other) ? [false, god] : [true, null]);
+        assert.deepEqual(await end(beforeCut), { off: true });
         for (const me of [god, other, watcher]) clean(me);
       }
       assert.deepEqual([...D.ultra.struck], struck, `no extra impacts at cut ${i}`);

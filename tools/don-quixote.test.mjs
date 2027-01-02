@@ -177,7 +177,7 @@ test('he never kneels inside the friend he speaks to, however narrow the window 
 // From the fist to the middle of its last square: whether the lance is on the other one, as both are drawn.
 function lies(me, foe, now) {
   const { rows } = outline(foe, now), from = fist(me), a = gripAngle(me);
-  for (let n = 0; n <= 21; n += 0.25) {
+  for (let n = 0; n <= 16; n += 0.25) {
     const p = along(me, from, a, n), row = rows.get(Math.floor(p.y / env.S));
     if (row && p.x >= row[0] - 1 && p.x <= row[1] + 1) return true;
   }

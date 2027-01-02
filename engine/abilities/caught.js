@@ -37,9 +37,6 @@ export function asideOf(mite, home, off) {
 }
 // How wide and how high it is as it stands, its pixels.
 export const sizeOf = ({ shape }) => ({ w: shape.bw, h: shape.bh + shape.leg });
-// How high somebody can be thrown, of `high` of its pixels (`s` each), and all of it stays under the top of the screen: it stands `tall` high (screen
-// pixels) on a ground at y.
-export const roomFor = (high, y, tall, s) => clamp((y - tall) / s - 2, Math.min(2, high), high);
 
 // Whether it's so flat that more of it is seen standing on end, where only its upper part looks out of something.
 export const isFlat = F => { const { w, h } = sizeOf(F); return w > h * 1.2; };
@@ -114,10 +111,9 @@ export async function throwOut(g, mite, to, { from = null, s = mite.s, ms = 420,
   const dir = Math.sign(to().x - a.x) || Math.sign(F.x - g.me.x) || 1;
   put(mite, a);
   mite.alpha = 1;
-  const up = roomFor(high, to().y, h * s, s);
   await animate(ms, g, t => {
     const b = to();
-    put(mite, { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) - 4 * up * s * t * (1 - t), s: lerp(a.s, s, clamp(2.5 * t, 0, 1)), rot: t < 1 ? lerp(a.rot, dir * turns * 2 * Math.PI, easeOut(t)) : 0 });
+    put(mite, { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) - 4 * high * s * t * (1 - t), s: lerp(a.s, s, clamp(2.5 * t, 0, 1)), rot: t < 1 ? lerp(a.rot, dir * turns * 2 * Math.PI, easeOut(t)) : 0 });
   });
   const b = to();
   for (const way of [-1, 1]) fx.burst(b.x + way * 3 * s, b.y, s, DUST, 4, 6, 8, 260);

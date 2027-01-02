@@ -963,6 +963,15 @@ test('balls come from the snow or from a companion: where one of the two gives n
   }
 });
 
+test('a snowman on the way of a swing is no fault of the app: the ball is thrown again, and where one always stands it is not tested', async () => {
+  const once = await snowing('a snowman is in the way of the first swing');
+  only(once.failed); only(once.open);
+  assert.match(once.one(HITS).detail, /^bit turned by 0\.2$/);
+  const always = await snowing('a snowman is always in the way of a swing');
+  only(always.failed); only(always.open, HITS);
+  assert.match(always.one(HITS).detail, /^3 times a snowman was in the way: swung \d+ px in \d+ ms and let go, it was gone \(it met snowman-1\), not thrown$/);
+});
+
 test('a hill is pressed where nobody stands', async () => {
   const r = await snowing('somebody stands at the middle of a hill');
   only(r.failed); only(r.open);
