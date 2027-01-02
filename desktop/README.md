@@ -1985,6 +1985,10 @@ Environment variables, all off by default:
   permission: Trying it without the permission, above).
 - `COMPANIONS_DEBUG_AX_SETTINGS=0` (macOS): System Settings never opens for the permission; the
   log says when it would have (tests on a Mac in use, where it would come to the front).
+- `COMPANIONS_DEBUG_NO_CARD=1` (macOS, only in the app that the live test builds): every page is drawn without the graphics card, by two
+  switches of WebKit's own (`macos/no_card.rs`); with `COMPANIONS_DEBUG=log` each window says so (`{"kind":"no_card"}`, with the `problem`
+  when one stayed on). The app people get doesn't have it: it is behind the feature `live-test`, which only `tests/live/build.json` asks
+  for, `build.rs` refuses it under an identifier that doesn't end in `.dev`, and `scripts/release-build.mjs` takes no program that has it.
 - `COMPANIONS_DEBUG_SOURCE=0`: the menu's link to the source code opens no browser; the log says that it was asked
   (`{"kind":"panel","source":…,"opened":false}`).
 
@@ -2166,7 +2170,11 @@ empty one, or one from an earlier run, which is emptied) gets the report, the lo
 screen, with whatever is on it, for each failed check. A check passes, fails or is **not tested**: what
 it needs didn't come about on this computer (the window never went full screen, the screen is too
 small), which the report counts and shows on its own. With `--all` that counts as a failure: the test
-runners manage every check.
+runners manage every check. Where a picture of the screen misses something of the app, `painted.mjs` shows a canvas and a line of text in
+an ordinary web view: a machine that doesn't bring that canvas onto its screen either can't show the app, and the check is **not judged**,
+which fails nothing. (Companions are canvases, so what became of the text is only told.) The same is asked before that check's own start of
+the app (the part `picture`): a machine that shows the canvas only when it is drawn without the graphics card (GitHub's with macOS 27) gets
+the app drawn so (`COMPANIONS_DEBUG_NO_CARD`, above), and the report says it. Nothing else of the live test runs that way.
 
 The checks are in `tests/live/checks.mjs`, how they drive the app in `tests/live/driving.mjs` and the system's window for
 saving in `tests/live/saving.mjs`, how they read
@@ -2180,8 +2188,10 @@ in `tests/live/places.mjs`, how the app's pages are asked in `tests/live/pages.m
 with a good app and then with one thing after another going wrong. `tools/clickable.test.mjs` checks with the real
 engine what is at the places that are clicked.
 
-`.github/workflows/test.yml` runs it on macOS and Windows for every change that can reach the app
-(for a draft pull request, a try, on Windows only: macOS machines are few), and keeps the built app for three days (artifact `companions-app-macOS` or `-Windows`). It runs in a
+`.github/workflows/test.yml` runs it on macOS 26, macOS 27 and Windows for every change that can reach the app
+(for a draft pull request, a try, on Windows only: macOS machines are few), and keeps the built app for three days (artifact `companions-app-macOS`,
+`-macOS 27` or `-Windows`). GitHub's machines with 27 bring no canvas and no text onto their screen that a web view draws with the graphics
+card, so the picture of the screen there says nothing of how the app is drawn on a Mac with 27 that somebody uses. It runs in a
 public repository only: a private one would pay for every run. Its last job, "All tests", fails unless
 every job passed or had nothing to test (`tools/ci.mjs`), so that one name can be required.
 
@@ -2484,6 +2494,7 @@ only on a Mac that GitHub lends out, as it changes the displays:
 gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=macos -f script=desktop/tests/live/displays.mjs [-f commit=<all 40 digits>]
 ```
 
+Where the machine shows nothing else, the app is drawn without the graphics card, as for the live test's picture, and the report says it.
 The report says which exceptions were thrown in the app and by whom, and has what macOS wrote when it crashed. `tests/live/displays.mjs`
 runs it, `tests/live/displays.swift` changes the displays, and `tests/live/screens.mjs` says what is tried;
 `tests/live-displays.test.mjs` tests that on a made-up desktop.
@@ -2638,7 +2649,8 @@ Browser discovery reads App Paths for the user and the machine before checking t
   output, Applications, a read-only volume, translocation), moving it into Applications
   (`moving.rs` the question, `installing.rs` putting the copy there, `handover.rs` from the old copy
   to the new one; the last two tested on made-up bundles), the Accessibility permission (`accessibility.rs`: whether it is given, asking
-  for it, the offer) and the one for the pictures on the desktop (`desktop_pictures.rs`). `src-tauri/Info.plist` (no
+  for it, the offer) and the one for the pictures on the desktop (`desktop_pictures.rs`); only in the live test's build, drawing without the graphics
+  card (`no_card.rs`). `src-tauri/Info.plist` (no
   Dock icon, the app's languages, why it asks for the files on the desktop) and `src-tauri/tauri.macos.conf.json` (the .app and the disk image, macOS 13 or
   newer, signed ad hoc unless a Developer ID is given) are merged in on macOS only.
 - `src-tauri/src/system/`: what is on screen, idle time, lock and sleep, power and the display, one

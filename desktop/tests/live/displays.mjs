@@ -24,6 +24,7 @@ import { buildApp } from './built.mjs';
 import { allDesigns, castOf, designOf } from './cast.mjs';
 import { NotTested } from './driving.mjs';
 import { shareOf } from './log.mjs';
+import { cardHere } from './painted.mjs';
 import { take, WINDOW } from './picture.mjs';
 import { reportFiles } from './reports.mjs';
 import { displaysChange, thrownIn } from './screens.mjs';
@@ -66,7 +67,7 @@ function picture({ name, screen, frame, body, id }) {
 
 const version = execFileSync('sw_vers', ['-productVersion'], { encoding: 'utf8' }).trim(), title = `The overlays while the displays change, on macOS ${version}`;
 const about = [`macOS ${version}`, ...(options.note ? [options.note] : [])], results = [], started = [];
-const MARKS = { pass: '✅', FAIL: '❌', 'not tested': '⚠️ not tested' }, cell = text => String(text).replaceAll('|', '\\|').replaceAll('\n', ' ');
+const MARKS = { pass: '✅', FAIL: '❌', 'not tested': '⚠️ not tested', 'not judged': '➖ not judged' }, cell = text => String(text).replaceAll('|', '\\|').replaceAll('\n', ' ');
 // (Whoever still runs at the end is killed.)
 const crashed = app => /SIG(?!KILL)/.test(app.exit?.why ?? '');
 const read = file => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');
@@ -81,7 +82,7 @@ function finish(broke) {
     thrown.push(`#### Exceptions thrown in the app: ${scene.what}`, '', all.length ? `${all.length}: ${[...new Set(all.map(one => one.kind))].join(', ')}.${crashed(app) ? ` The app ended with ${app.exit.why}.` : ''} The last one, a ${last.kind}, was thrown by:` : 'None.', '',
       ...(last ? ['```', ...last.by, '```', ''] : []));
   }
-  const findings = results.filter(one => one.status !== 'pass').map(({ name, status, detail }) => `${name}: ${status === 'FAIL' ? '' : 'not tested: '}${detail}`);
+  const findings = results.filter(one => !['pass', 'not judged'].includes(one.status)).map(({ name, status, detail }) => `${name}: ${status === 'FAIL' ? '' : 'not tested: '}${detail}`);
   const text = [`### ${title}`, '', ...about.map(line => `- ${line}`), ...(broke ? [`- **Not run to the end: ${broke}**`] : []), '',
     '| | Check | What was seen |', '|---|---|---|', ...results.map(({ name, status, detail }) => `| ${MARKS[status]} | ${cell(name)} | ${cell(detail)} |`), '', ...thrown].join('\n');
   end({ out, tmp }, { title, broke, findings, text, files: { 'results.json': JSON.stringify({ about, broke, results }, null, 1), ...files }, outputs });
@@ -92,19 +93,19 @@ try {
   const program = programOf(options.app ?? buildApp());
   spawn('caffeinate', ['-d', '-i', '-w', String(process.pid)], { stdio: 'ignore' }).unref();   // (the screen stays on)
   windows = await openHelper(tmp);
-  const displays = openDisplays(tmp), ids = castOf(allDesigns()).four.slice(0, 3);
-  about.push(`at first: ${JSON.stringify(displays.look(0).displays)}`, `the companions ${ids.join(', ')}`);
+  const displays = openDisplays(tmp), card = await cardHere(tmp), ids = castOf(allDesigns()).four.slice(0, 3);
+  about.push(`at first: ${JSON.stringify(displays.look(0).displays)}`, `the companions ${ids.join(', ')}`, ...(card.note ? [card.note] : []));
   // (Whatever holds it up then: the app, the helpers and what is on the screen end with this process.)
   watch = setTimeout(() => { finish(`it was not done after ${LONGEST / 60000} minutes`); process.exit(1); }, LONGEST);
   const start = scene => {
     const folder = path.join(tmp, scene.name), since = Date.now();
     fs.mkdirSync(folder);
-    const app = startApp({ program, folder, env: { COMPANIONS_DEBUG_COMPANIONS: ids.join(), COMPANIONS_DEBUG_APPS: '0', OBJC_PRINT_EXCEPTION_THROW: 'YES' },
+    const app = startApp({ program, folder, env: { COMPANIONS_DEBUG_COMPANIONS: ids.join(), COMPANIONS_DEBUG_APPS: '0', OBJC_PRINT_EXCEPTION_THROW: 'YES', ...card.env },
       settings: { 'desktop.hinted': '1', 'desktop.flashingTold': '1', 'desktop.axOffered': 'again', language: 'en', weather: 'off', ...Object.fromEntries(ids.map(id => [`companion.${id}`, JSON.stringify({ activity: 'still' })])) } });
     started.push({ scene, app, program, since });
     return app;
   };
-  await displaysChange({ start, ids, displays, windows, picture, clock: { now: Date.now, sleep }, results, tell: console.log });
+  await displaysChange({ start, ids, displays, windows, picture, painted: card, clock: { now: Date.now, sleep }, results, tell: console.log });
   // (macOS takes a moment to write what it has to say about a crash.)
   const waits = started.filter(({ app }) => crashed(app));
   for (const until = Date.now() + 30000; waits.some(one => !reportFiles(one.program, one.since).length) && Date.now() < until;) await sleep(500);
