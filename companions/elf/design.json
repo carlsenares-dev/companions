@@ -147,8 +147,7 @@
     "travel": ["lightslide", "pogo"],
     "attack": "giftwrap",
     "sleep": "stockingnap",
-    "idle": ["workshop", "stringlights", "heelclick", "helpsanta", "shoeout"],
-    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
+    "idle": ["workshop", "stringlights", "heelclick", "helpsanta"]
   },
   "skins": {
     "redelf": {

@@ -148,11 +148,7 @@
       "scatter"
     ],
     "no": [
-      "lean",
-      "lounge",
-      "sunglasses",
-      "chair",
-      "think"
+      "lean"
     ],
     "attack": "pixelfight",
     "sleep": "standby",
@@ -160,8 +156,7 @@
       "minibits",
       "colorcycle",
       "lowres",
-      "poppixel",
-      "softspread"
+      "poppixel"
     ]
   },
   "evil": {

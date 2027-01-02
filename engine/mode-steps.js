@@ -22,7 +22,7 @@ const SMALL = new Set(`alwayssideways antennacopter arrowflight babyflight batfl
   bunnyhop burrow capdive catleap cornertrip craneflight crossroads curlroll desertwind dipaway dotpop dustdrift emptylist facedown firedash
   fishleap flitahead foldplane foxfirewarp goatleap gorgonwings grinlast gustride henflap kobanslide leafboat nekoleap nethops newtswim
   oldonerise owlflight owlform pegasusflight petalcarpet pigeonwings pogo postage pronk pumpkinroll quantumtunnel rabbithole rightangles
-  rocketfeet sandstream scramble shadowpool sixfeetunder snowdive snowroll somersault sootpuff soundwave starfloat steamroll stickclimb stiffhop
+  rocketfeet scramble shadowpool sixfeetunder snowdive snowroll somersault sootpuff soundwave starfloat steamroll stickclimb stiffhop
   stringclimb swim tailcopter talaria throwsitself transfer trunkrun typeover vanish waft wallrun waxlift windstride wingflight woolcloud zoomies
   bitcascade blockdrop capchute catfall chaindrop driftdown drip eaglelift flipdown flitter flutter flutterdown paperfall propeller rosefall
   shelldrop sled slide soulfall springcoil starfall stringdrop twirldown umbrelladrift`.split(/\s+/));

@@ -31,6 +31,7 @@
   },
   "outfits": ["head", "body"],
   "moves": {
+    "attack": "typefight",
     "idle": ["typeaway", "cursorloose", "pipeworks", "remotecontrol", "clearscreen"],
     "no": ["lounge", "sunglasses", "chair", "think"],
     "travel": ["lettertrain", "newline"]
