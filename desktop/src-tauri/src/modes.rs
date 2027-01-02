@@ -10,15 +10,6 @@
 //! may want a change, too.
 //!
 //! A companion's own mode (`mode.<id>`) is a setting like any other, which the pages write (`app/store.js`).
-//!
-//! What a person changed about the modes themselves is under `modes.` (`SAVED`). For the app these are texts: a page reads them,
-//! works out the new ones (engine/saved-modes.js), and has all it changes saved together (`change_modes`), or nothing of it.
-//! It says what it worked from, so a change that came in between is never written over. These take turns with the changes
-//! of the screen's mode, and every page hears them in their order. Whoever changes what Wild does while it runs is trying it out:
-//! its half an hour starts anew with that, in the same write.
-//!
-//! None of it counts before it is taken over from the settings there were until then (`TAKEN`), which a page does, once. The app
-//! itself goes by it for the snow (`snow.rs`).
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -30,7 +21,7 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::overlay::Overlays;
 use crate::panel::Panel;
-use crate::settings::{check_key, short, Commit, Rejected, SavedModes, Settings, Values, Why, Writes};
+use crate::settings::{Rejected, Settings};
 
 /// The setting: `{"mode":"wild","until":1798600000000,"back":"lively"}`. `until` (ms since 1970) and `back` are there only
 /// for Wild, and Wild without `until` stays. Only the app writes it (`settings::NATIVE_ONLY`).
@@ -39,16 +30,6 @@ pub const KEY: &str = "mode";
 pub const BEGUN: &str = "desktop.modesBegun";
 /// With a companion's id: its own mode.
 pub const OWN: &str = "mode.";
-/// What a person changed about the modes: with a mode's name what it does, with `of.` and a companion's id what that one does in
-/// each, with `all` what everybody does. Values this version can't read stay as they are. Only `change_modes` writes them.
-pub const SAVED: &str = "modes.";
-/// What a companion does in each mode, with its id.
-pub const OF: &str = "modes.of.";
-/// It is there: what is under `SAVED` counts. Not there: the settings from before do.
-pub const TAKEN: &str = "modes.taken";
-/// Whether any of that counts in this version. Off, the settings from before do, whatever is saved. The pages say the same
-/// (`MODES_IN_FORCE` in engine/saved-modes.js): desktop/tests/kinds.test.mjs.
-pub const IN_FORCE: bool = false;
 
 /// How long Wild lasts, in ms.
 const WILD_FOR: u64 = 30 * 60 * 1000;
@@ -159,26 +140,6 @@ pub fn count(saved: Option<&str>, now: u64) -> State {
     State { mode: wanted, until, back: Some(back), chosen: true }
 }
 
-/// Whether what is saved for the modes counts, and not the settings from before.
-pub fn taken(saved: &Values, in_force: bool) -> bool {
-    in_force && saved.contains_key(TAKEN)
-}
-
-/// Whether what has this name is switched on or off in `mode` (`{"on":{"snow":false}}` under `modes.<mode>`). None: nobody
-/// chose, or it can't be read.
-pub fn switched(saved: &Values, mode: Mode, name: &str) -> Option<bool> {
-    let all = fields(saved.get(&format!("{SAVED}{}", mode.name())).map(String::as_str));
-    all.get("on")?.get(name)?.as_bool()
-}
-
-/// The saved text with Wild's half an hour starting at `now`. None unless Wild counts and ends by itself.
-fn anew(saved: Option<&str>, now: u64) -> Option<String> {
-    count(saved, now).until?;
-    let mut fields = fields(saved);
-    fields.insert("until".into(), json!(now + WILD_FOR));
-    Some(Value::Object(fields).to_string())
-}
-
 /// Whether Wild is saved, but its time is up.
 fn is_over(saved: Option<&str>, now: u64) -> bool {
     fields(saved).get("mode").and_then(Value::as_str) == Some(Mode::Wild.name()) && count(saved, now).mode != Mode::Wild
@@ -215,74 +176,10 @@ fn after(saved: Option<&str>, wish: Wish, now: u64) -> Result<Map<String, Value>
     Ok(fields)
 }
 
-/// What a page wants saved together (`change_modes`).
-#[derive(Debug, Default)]
-pub struct Ask {
-    /// The mode it is about, or none. For Wild its time starts anew.
-    pub of: Option<String>,
-    /// What it worked from: each key's value, or none where there was no such key. Also keys it only read, of any kind.
-    pub was: Writes,
-    /// The new values, or none for a key that goes. Each of them has to be in `was`, too.
-    pub now: Writes,
-    /// With the number the page has (`SavedModes`): refused if anything under `modes.` changed since.
-    pub rev: Option<u64>,
-}
-
-impl Ask {
-    /// Refuses what no page of ours means: other settings than the modes', or a value without what it was.
-    fn check(&self) -> Result<(), String> {
-        for key in self.now.keys() {
-            check_key(key).map_err(|e| format!("{}: {e}", short(key)))?;
-            if !key.starts_with(SAVED) {
-                return Err(format!("{}: this isn't saved with the modes", short(key)));
-            }
-            if !self.was.contains_key(key) {
-                return Err(format!("{}: what it was is missing", short(key)));
-            }
-        }
-        Ok(())
-    }
-
-    /// What is to be saved at `time`, if everything it was worked out from is what is `saved` now.
-    fn writes(&self, saved: &Values, rev: u64, time: u64) -> Result<Writes, Why> {
-        let newest = self.rev.is_none_or(|known| known == rev);
-        if !newest || self.was.iter().any(|(key, was)| saved.get(key) != was.as_ref()) {
-            return Err(Why::Conflict);
-        }
-        let mut writes = self.now.clone();
-        let changes = writes.iter().any(|(key, value)| saved.get(key) != value.as_ref());
-        if changes && self.of.as_deref() == Some(Mode::Wild.name()) {
-            if let Some(text) = anew(saved.get(KEY).map(String::as_str), time) {
-                writes.insert(KEY.into(), Some(text));
-            }
-        }
-        Ok(writes)
-    }
-}
-
-/// What everybody hears of a change.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum News<'a> {
-    /// Another mode counts, or the same one until another time.
-    Mode(Changed),
-    /// What is saved for the modes: all of it.
-    Saved(&'a SavedModes),
-}
-
-/// What the page gets for it: whether the change counts, why not, and everything saved under `modes.` then. With `Why::Readonly`
-/// it counts, but only until the app ends.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Answer {
-    pub ok: bool,
-    pub why: Option<Why>,
-    #[serde(flatten)]
-    pub saved: SavedModes,
-}
-
 /// The order of the changes, and how many there were.
 #[derive(Default)]
 pub struct Modes {
-    /// Whoever changes it, or what is saved for the modes. Nobody who only reads takes this.
+    /// Whoever changes it. Nobody who only reads takes this.
     turn: Mutex<()>,
     /// The changes since the app started.
     rev: AtomicU64,
@@ -301,85 +198,32 @@ impl Modes {
         Told { state: count(settings.get(KEY).as_deref(), now), rev }
     }
 
-    /// Nobody changes the mode, or what is saved for the modes, until `what` is done.
-    pub fn in_turn<T>(&self, what: impl FnOnce() -> T) -> T {
-        let _turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
-        what()
-    }
-
     /// Does what `wish` says and tells it, or refuses, and nothing is changed then. Answers with what counts now, also
-    /// when that is what counted before. (`clock` is read once it is this change's turn: that can have taken a while.)
-    pub fn change(&self, settings: &Settings, wish: Wish, clock: impl FnOnce() -> u64, tell: impl FnOnce(Changed)) -> Result<Told, String> {
-        self.in_turn(|| self.change_at(settings, wish, clock(), tell))
-    }
-
-    /// The same, in its turn.
-    fn change_at(&self, settings: &Settings, wish: Wish, now: u64, tell: impl FnOnce(Changed)) -> Result<Told, String> {
+    /// when that is what counted before.
+    pub fn change(&self, settings: &Settings, wish: Wish, now: u64, tell: impl FnOnce(Changed)) -> Result<Told, String> {
+        let _turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
         let saved = settings.get(KEY);
         let next = after(saved.as_deref(), wish, now)?;
         if next != fields(saved.as_deref()) {
             // (Only kept in memory here: nobody waits for the disk.)
             settings.set(KEY, &Value::Object(next).to_string()).map_err(|e| e.to_string())?;
-            tell(self.changed(settings, now, wish == Wish::Over));
+            self.rev.fetch_add(1, Ordering::SeqCst);
+            tell(Changed { now: self.at(settings, now), gently: wish == Wish::Over });
         }
         Ok(self.at(settings, now))
     }
-
-    /// Another mode is saved: the next number, and what the pages get.
-    fn changed(&self, settings: &Settings, now: u64, gently: bool) -> Changed {
-        self.rev.fetch_add(1, Ordering::SeqCst);
-        Changed { now: self.at(settings, now), gently }
-    }
-
-    /// Saves what a page changed about the modes and tells it, or refuses, and nothing is changed then. Waits for the disk.
-    pub fn save(&self, settings: &Settings, ask: &Ask, clock: impl FnOnce() -> u64, tell: impl FnMut(News<'_>)) -> Result<Answer, String> {
-        ask.check()?;
-        Ok(self.in_turn(|| self.save_at(settings, ask, clock(), tell)))
-    }
-
-    /// The same, in its turn.
-    fn save_at(&self, settings: &Settings, ask: &Ask, now: u64, mut tell: impl FnMut(News<'_>)) -> Answer {
-        // Wild's time is up and nobody has noticed yet: then it is over, whatever becomes of this. So nothing starts it again,
-        // and a clock that is put back doesn't either.
-        if is_over(settings.get(KEY).as_deref(), now) {
-            let _ = self.change_at(settings, Wish::Over, now, |changed| tell(News::Mode(changed)));
-        }
-        let Commit { done, modes: saved } = settings.commit(|saved, rev| ask.writes(saved, rev, now));
-        let changed: &[String] = done.as_deref().unwrap_or_default();
-        if !changed.is_empty() {
-            tell(News::Saved(&saved));
-        }
-        if changed.iter().any(|key| key == KEY) {
-            tell(News::Mode(self.changed(settings, now, false)));
-        }
-        let only_here = !changed.is_empty() && !settings.saves();
-        let why = done.err().or(only_here.then_some(Why::Readonly));
-        Answer { ok: matches!(why, None | Some(Why::Readonly)), why, saved }
-    }
-}
-
-/// Every page hears it, in its turn, and what the app does itself goes by it. `by`: who wanted it, for the debug log.
-fn tell_all(app: &AppHandle, news: News<'_>, by: &str) {
-    let (overlays, panel) = (app.state::<Overlays>(), app.state::<Panel>());
-    match news {
-        News::Mode(changed) => {
-            overlays.mode_changed(changed);
-            panel.mode_changed(changed);
-            let State { mode, until, back, .. } = changed.now.state;
-            overlays.logger()(json!({ "kind": "mode", "mode": mode, "until": until, "back": back, "by": by }));
-        }
-        News::Saved(saved) => {
-            overlays.modes_saved(saved);
-            panel.modes_saved(saved);
-        }
-    }
-    crate::snow::modes_changed(app);
 }
 
 /// Changes the mode for everybody. `by`: who wants it, for the debug log.
 pub fn change(app: &AppHandle, wish: Wish, by: &str) -> Result<Told, String> {
     let settings = app.try_state::<Settings>().ok_or("the settings aren't open yet")?;
-    let done = app.state::<Overlays>().modes().change(&settings, wish, clock, |changed| tell_all(app, News::Mode(changed), by));
+    let overlays = app.state::<Overlays>();
+    let done = overlays.modes().change(&settings, wish, clock(), |changed| {
+        overlays.mode_changed(changed);
+        app.state::<Panel>().mode_changed(changed);
+        let State { mode, until, back, .. } = changed.now.state;
+        overlays.logger()(json!({ "kind": "mode", "mode": mode, "until": until, "back": back, "by": by }));
+    });
     // Also when nothing changed, or it was refused: the item that was clicked has switched its tick by itself.
     crate::tray::write_again(app);
     done
@@ -395,7 +239,6 @@ pub fn tick(app: &AppHandle) {
     } else {
         crate::tray::count_down(app, count(saved.as_deref(), now).until.map(|until| minutes(until, now)));
     }
-    crate::snow::tick(app);
 }
 
 // ---------- the settings window's commands ----------
@@ -414,23 +257,6 @@ pub async fn set_mode(window: WebviewWindow, mode: String) -> Result<Told, Strin
 pub async fn stay_in_wild(window: WebviewWindow, on: bool) -> Result<Told, String> {
     crate::panel::check(&window)?;
     change(window.app_handle(), Wish::Stay(on), "settings")
-}
-
-/// What a person changed about the modes: all of `now` is saved, or nothing. Answers with `Answer`, once it is on the disk;
-/// every page gets the same as an event, the asking one too.
-#[tauri::command]
-pub async fn change_modes(window: WebviewWindow, of: Option<String>, was: Writes, now: Writes, rev: Option<u64>) -> Result<Answer, String> {
-    crate::panel::check(&window)?;
-    let app = window.app_handle().clone();
-    // Off the threads the pages' commands share: saving waits for the disk.
-    tauri::async_runtime::spawn_blocking(move || save(&app, &Ask { of, was, now, rev })).await.map_err(|e| e.to_string())?
-}
-
-fn save(app: &AppHandle, ask: &Ask) -> Result<Answer, String> {
-    let (settings, overlays) = (app.state::<Settings>(), app.state::<Overlays>());
-    let answer = overlays.modes().save(&settings, ask, clock, |news| tell_all(app, news, "settings"))?;
-    overlays.logger()(json!({ "kind": "modes", "asked": ask.now.len(), "why": answer.why, "saved": answer.saved.is.len(), "rev": answer.saved.rev }));
-    Ok(answer)
 }
 
 // ---------- the settings from before ----------
@@ -580,7 +406,7 @@ mod tests {
             Screen { store: Store::new(name), modes: Modes::default(), told: RefCell::default() }
         }
         fn wants(&self, wish: Wish, at: u64) -> Result<Told, String> {
-            self.modes.change(&self.store.settings, wish, || NOW + at * MINUTE, |changed| self.told.borrow_mut().push(changed))
+            self.modes.change(&self.store.settings, wish, NOW + at * MINUTE, |changed| self.told.borrow_mut().push(changed))
         }
         /// The wish is done: what counts then. It was told if that `changes` anything, and else nobody heard of it.
         #[track_caller]
@@ -721,7 +547,7 @@ mod tests {
                 let (modes, told) = (&screen.modes, &told);
                 scope.spawn(move || {
                     for _ in 0..50 {
-                        modes.change(settings, Wish::Mode(mode), || NOW, |changed| told.lock().unwrap().push(changed.now)).unwrap();
+                        modes.change(settings, Wish::Mode(mode), NOW, |changed| told.lock().unwrap().push(changed.now)).unwrap();
                     }
                 });
             }
@@ -729,316 +555,6 @@ mod tests {
         let told = told.into_inner().unwrap();
         assert_eq!(told.last(), Some(&screen.modes.at(settings, NOW)));
         assert_eq!(told.iter().map(|told| told.rev).collect::<Vec<_>>(), (1..=told.len() as u64).collect::<Vec<_>>());
-    }
-
-    // ---------- what is changed about the modes ----------
-
-    fn texts(list: &[(&str, Option<&str>)]) -> Writes {
-        list.iter().map(|(key, value)| (key.to_string(), value.map(str::to_owned))).collect()
-    }
-
-    /// The key `key` was `was` and is to be `now`.
-    fn one(key: &str, was: Option<&str>, now: Option<&str>) -> Ask {
-        Ask { was: texts(&[(key, was)]), now: texts(&[(key, now)]), ..Ask::default() }
-    }
-
-    impl Screen {
-        /// What the page gets for `ask`. What was told of it is the same, and it was told only if something changed.
-        #[track_caller]
-        fn saves(&self, ask: &Ask) -> Answer {
-            let (before, mut told) = (self.store.settings.for_page().1, Vec::new());
-            let answer = self.modes.save(&self.store.settings, ask, || NOW, |news| {
-                let News::Saved(saved) = news else { panic!("{news:?}") };
-                told.push(saved.clone());
-            }).unwrap();
-            let now = self.store.settings.for_page().1;
-            assert_eq!(answer.saved, now, "the answer says what is saved");
-            assert_eq!(told, if now == before { vec![] } else { vec![now.clone()] }, "and everybody hears the same, if it is new");
-            assert_eq!(now.rev, before.rev + u64::from(now.is != before.is));
-            assert!(answer.ok || now == before, "nothing changed by a refusal");
-            answer
-        }
-    }
-
-    #[test]
-    fn two_pages_change_what_they_see_and_neither_writes_over_the_other() {
-        let screen = Screen::new("two-pages");
-        let why = |ask: Ask| {
-            let Answer { ok, why, .. } = screen.saves(&ask);
-            assert_eq!(ok, why.is_none());
-            why
-        };
-        // Different keys, both worked out from nothing: both stay.
-        assert_eq!(why(one("modes.ambient", None, Some("1"))), None);
-        assert_eq!(why(one("modes.of.bit", None, Some("1"))), None);
-        // The same one: the second sees in the answer what it didn't know.
-        assert_eq!(why(one("modes.ambient", Some("1"), Some("2"))), None);
-        let late = screen.saves(&one("modes.ambient", Some("1"), Some("3")));
-        assert_eq!((late.ok, late.why, late.saved.is["modes.ambient"].as_str()), (false, Some(Why::Conflict), "2"));
-        for outdated in [one("modes.of.bit", None, Some("2")), one("modes.wild", Some("1"), None), one("modes.ambient", Some("1"), Some("2"))] {
-            assert_eq!(why(outdated), Some(Why::Conflict));
-        }
-        // All or nothing.
-        let both = Ask { was: texts(&[("modes.of.bit", Some("1")), ("modes.ambient", Some("1"))]), now: texts(&[("modes.of.bit", Some("2")), ("modes.ambient", Some("2"))]), rev: None };
-        assert_eq!(why(both), Some(Why::Conflict));
-        assert_eq!(screen.store.settings.get("modes.of.bit").as_deref(), Some("1"));
-        // With the page's number: refused after any change since, and nothing else.
-        let rev = screen.store.settings.for_page().1.rev;
-        for (known, refusal) in [(rev - 1, Some(Why::Conflict)), (rev + 1, Some(Why::Conflict)), (rev, None), (rev, Some(Why::Conflict))] {
-            assert_eq!(why(Ask { rev: Some(known), ..one("modes.lively", None, Some("1")) }), refusal, "{known}");
-        }
-        // Nothing to change is no change.
-        assert_eq!(why(one("modes.ambient", Some("2"), Some("2"))), None);
-        assert_eq!(why(Ask::default()), None);
-        // Gone again.
-        assert_eq!(why(one("modes.ambient", Some("2"), None)), None);
-        assert_eq!(screen.store.settings.get("modes.ambient"), None);
-    }
-
-    #[test]
-    fn what_a_page_only_read_is_compared_and_never_written() {
-        let screen = Screen::new("only-read");
-        let settings = &screen.store.settings;
-        settings.set("activity", "calm").unwrap();
-        settings.set(KEY, r#"{"mode":"ambient"}"#).unwrap();
-        let ask = |activity: Option<&str>| Ask {
-            was: texts(&[("activity", activity), (KEY, Some(r#"{"mode":"ambient"}"#)), ("weather", None), ("modes.taken", None)]),
-            now: texts(&[("modes.taken", Some("1"))]), rev: Some(0), of: None,
-        };
-        assert_eq!(screen.saves(&ask(None)).why, Some(Why::Conflict));
-        assert_eq!(screen.saves(&ask(Some("lively"))).why, Some(Why::Conflict));
-        assert!(screen.saves(&ask(Some("calm"))).ok);
-        assert_eq!([settings.get("activity").unwrap(), settings.get(KEY).unwrap()], ["calm", r#"{"mode":"ambient"}"#]);
-    }
-
-    #[test]
-    fn what_this_version_cannot_read_stays_as_it_is() {
-        let screen = Screen::new("unreadable");
-        let strange = [("modes.ambient", "{ half a fi"), ("modes.dreamy", r#"{"on":{"glow":true}}"#), ("modes.of.nobody", "[1e400]"), ("modes.own-1", "")];
-        for (key, text) in strange {
-            screen.store.settings.set(key, text).unwrap();
-        }
-        assert!(screen.saves(&one("modes.wild", None, Some(r#"{"on":{"fights":false},"later":5}"#))).ok);
-        let answer = screen.saves(&one("modes.ambient", Some("{ half a fi"), Some("{}")));
-        let is: Vec<_> = answer.saved.is.iter().map(|(key, text)| (key.as_str(), text.as_str())).collect();
-        assert_eq!(is, [("modes.ambient", "{}"), strange[1], strange[2], strange[3], ("modes.wild", r#"{"on":{"fights":false},"later":5}"#)]);
-    }
-
-    #[test]
-    fn what_cannot_be_saved_is_refused_with_the_reason() {
-        let screen = Screen::new("refused");
-        let settings = &screen.store.settings;
-        assert!(screen.saves(&one("modes.ambient", None, Some("1"))).ok);
-        assert_eq!(screen.saves(&one("modes.wild", None, Some(&"x".repeat(crate::settings::MAX_VALUE + 1)))).why, Some(Why::Full));
-        crate::settings::block_writes(&screen.store.dir, true);
-        let failed = screen.saves(&one("modes.ambient", Some("1"), Some("2")));
-        assert_eq!((failed.ok, failed.why), (false, Some(Why::Failed)));
-        crate::settings::block_writes(&screen.store.dir, false);
-        assert!(screen.saves(&one("modes.ambient", Some("1"), Some("2"))).ok, "it was never anything else");
-        // What no page of ours asks for: no answer at all.
-        for (ask, why) in [
-            (one("activity", None, Some("calm")), "another setting"),
-            (one(KEY, None, Some("{}")), "the screen's mode"),
-            (one("mode.bit", None, Some("still")), "a companion's own mode"),
-            (one(&format!("modes.of.{}", "x".repeat(200)), None, Some("{}")), "a key nobody could save"),
-            (Ask { now: texts(&[("modes.wild", Some("{}"))]), ..Ask::default() }, "without what it was"),
-        ] {
-            let before = settings.values();
-            assert!(screen.modes.save(settings, &ask, || NOW, |_| panic!("told")).is_err(), "{why}");
-            assert_eq!(settings.values(), before, "{why}");
-        }
-    }
-
-    #[test]
-    fn in_a_run_that_saves_nothing_a_change_counts_and_the_answer_says_so() {
-        let screen = Screen::new("readonly");
-        screen.store.settings.close();
-        let newer = r#"{ "version": 2 }"#;
-        std::fs::create_dir_all(&screen.store.dir).unwrap();
-        std::fs::write(screen.store.dir.join(crate::settings::FILE), newer).unwrap();
-        let screen = Screen { store: Store { dir: screen.store.dir.clone(), settings: Settings::open(&screen.store.dir, Timing::default(), Arc::new(|_| {})).settings }, ..Screen::new("readonly-2") };
-        let answer = screen.saves(&one("modes.ambient", None, Some("1")));
-        assert_eq!((answer.ok, answer.why, answer.saved.rev), (true, Some(Why::Readonly), 1));
-        assert_eq!(screen.saves(&one("modes.ambient", None, Some("2"))).why, Some(Why::Conflict));
-        assert_eq!(screen.saves(&one("modes.ambient", Some("1"), Some("1"))).why, None, "nothing that could be lost");
-        assert_eq!(std::fs::read_to_string(screen.store.dir.join(crate::settings::FILE)).unwrap(), newer);
-    }
-
-    #[test]
-    fn the_page_gets_the_answer_as_one_flat_object() {
-        let screen = Screen::new("answer");
-        let answer = screen.saves(&one("modes.ambient", None, Some("{}")));
-        assert_eq!(serde_json::to_value(&answer).unwrap(), json!({ "ok": true, "why": null, "is": { "modes.ambient": "{}" }, "rev": 1 }));
-        for (why, word) in [(Why::Conflict, "conflict"), (Why::Full, "full"), (Why::Readonly, "readonly"), (Why::Failed, "failed")] {
-            assert_eq!(json!(why), json!(word));
-        }
-        let panel = Panel::default();
-        let heard = panel.listen();
-        panel.modes_saved(&answer.saved);
-        assert_eq!(heard.lock().unwrap()[0], json!({ "type": "modes", "is": { "modes.ambient": "{}" }, "rev": 1 }));
-    }
-
-    #[test]
-    fn many_changes_at_once_are_told_in_their_order_and_none_is_lost() {
-        let screen = Screen::new("save-at-once");
-        let (settings, told) = (&screen.store.settings, Mutex::new(Vec::new()));
-        const ROUNDS: usize = 20;
-        std::thread::scope(|scope| {
-            for who in ["a", "b", "c"] {
-                let (modes, told) = (&screen.modes, &told);
-                scope.spawn(move || {
-                    let mut is = settings.for_page().1.is;
-                    for _ in 0..ROUNDS {
-                        // As a page does it: after a refusal once more, on what is there now.
-                        loop {
-                            let was = is.get("modes.all").cloned();
-                            let now = was.clone().unwrap_or_default() + who;
-                            let answer = modes.save(settings, &one("modes.all", was.as_deref(), Some(&now)), || NOW, |news| {
-                                let News::Saved(saved) = news else { panic!("{news:?}") };
-                                told.lock().unwrap().push(saved.clone());
-                            }).unwrap();
-                            is = answer.saved.is;
-                            if answer.ok {
-                                break;
-                            }
-                            assert_eq!(answer.why, Some(Why::Conflict));
-                        }
-                    }
-                });
-            }
-        });
-        let (told, last) = (told.into_inner().unwrap(), settings.for_page().1);
-        assert_eq!(told.iter().map(|told| told.rev).collect::<Vec<_>>(), (1..=3 * ROUNDS as u64).collect::<Vec<_>>());
-        assert_eq!(told.last(), Some(&last));
-        for who in ["a", "b", "c"] {
-            assert_eq!(last.is["modes.all"].matches(who).count(), ROUNDS, "{who}");
-        }
-    }
-
-    impl Screen {
-        /// What Wild does changes, for a page that says it is about the mode `of`, `at` so many minutes: the answer, and what was told,
-        /// in its order (None: what is saved for the modes).
-        fn tries_out(&self, of: Option<&str>, now: &str, at: u64) -> (Answer, Vec<Option<Changed>>) {
-            let was = self.store.settings.get("modes.wild");
-            let ask = Ask { of: of.map(str::to_owned), ..one("modes.wild", was.as_deref(), Some(now)) };
-            let mut told = Vec::new();
-            let answer = self.modes.save(&self.store.settings, &ask, || NOW + at * MINUTE, |news| {
-                told.push(match news {
-                    News::Mode(changed) => Some(changed),
-                    News::Saved(_) => None,
-                });
-            });
-            (answer.unwrap(), told)
-        }
-        fn now(&self, at: u64) -> Told {
-            self.modes.at(&self.store.settings, NOW + at * MINUTE)
-        }
-    }
-
-    #[test]
-    fn a_change_of_what_wild_does_starts_its_time_anew_in_the_same_write() {
-        let screen = Screen::new("anew");
-        screen.does(Wish::Mode(Mode::Relaxed), 0, true);
-        assert_eq!(screen.tries_out(Some("wild"), "1", 1).1, [None], "another mode counts");
-        assert_eq!(screen.now(1).state, plain(Mode::Relaxed));
-        screen.does(Wish::Mode(Mode::Wild), 10, true);
-        for (of, text, at, ends, why) in [
-            (None, "2", 12, 40, "it isn't about a mode"),
-            (Some("ambient"), "3", 13, 40, "it is about another one"),
-            (Some("wild"), "3", 14, 40, "nothing is another"),
-            (Some("wild"), "4", 15, 45, "five minutes later"),
-            (Some("wild"), "5", 44, 74, "in its last minute"),
-        ] {
-            let (rev, is) = (screen.now(at).rev, screen.store.settings.get("modes.wild"));
-            let (answer, told) = screen.tries_out(of, text, at);
-            let (now, began) = (screen.now(at), ends == at + 30);
-            assert!(answer.ok && answer.why.is_none(), "{why}");
-            assert_eq!(now, Told { state: wild(Some(NOW + ends * MINUTE), Mode::Relaxed), rev: rev + u64::from(began) }, "{why}");
-            let expected = match (is.as_deref() == Some(text), began) {
-                (true, _) => vec![],
-                (false, false) => vec![None],
-                (false, true) => vec![None, Some(Changed { now, gently: false })],
-            };
-            assert_eq!(told, expected, "{why}");
-            if began {
-                // (The file, right after the answer.)
-                let file = std::fs::read_to_string(screen.store.dir.join(crate::settings::FILE)).unwrap();
-                let values = &serde_json::from_str::<Value>(&file).unwrap()["values"];
-                assert_eq!((values["modes.wild"].as_str(), values[KEY].as_str()), (Some(text), screen.store.settings.get(KEY).as_deref()));
-            }
-        }
-        // Refused, or not written: its time goes on.
-        let outdated = Ask { of: Some("wild".into()), ..one("modes.wild", Some("1"), Some("6")) };
-        assert_eq!(screen.modes.save(&screen.store.settings, &outdated, || NOW + 50 * MINUTE, |_| panic!("told")).unwrap().why, Some(Why::Conflict));
-        crate::settings::block_writes(&screen.store.dir, true);
-        let (answer, told) = screen.tries_out(Some("wild"), "6", 50);
-        assert_eq!((answer.why, told), (Some(Why::Failed), vec![]));
-        crate::settings::block_writes(&screen.store.dir, false);
-        assert_eq!(screen.now(50).state, wild(Some(NOW + 74 * MINUTE), Mode::Relaxed));
-        // One that stays has no time.
-        screen.does(Wish::Stay(true), 60, true);
-        assert_eq!(screen.tries_out(Some("wild"), "7", 61).1, [None]);
-        assert_eq!(screen.now(61).state, wild(None, Mode::Relaxed));
-    }
-
-    #[test]
-    fn wild_that_ran_out_before_the_change_had_its_turn_stays_over() {
-        let screen = Screen::new("over-first");
-        let settings = &screen.store.settings;
-        screen.does(Wish::Mode(Mode::Relaxed), 0, true);
-        screen.does(Wish::Mode(Mode::Wild), 0, true);
-        settings.flush().unwrap();
-        // Nobody has noticed yet, and nothing can be written just now.
-        crate::settings::block_writes(&screen.store.dir, true);
-        let (answer, told) = screen.tries_out(Some("wild"), "1", 30);
-        assert_eq!(answer.why, Some(Why::Failed));
-        assert_eq!(told, [Some(Changed { now: Told { state: plain(Mode::Relaxed), rev: 3 }, gently: true })]);
-        // The clock is put back into its half an hour.
-        assert_eq!(screen.now(10), Told { state: plain(Mode::Relaxed), rev: 3 });
-        crate::settings::block_writes(&screen.store.dir, false);
-        let (answer, told) = screen.tries_out(Some("wild"), "1", 10);
-        assert!(answer.ok && told == [None], "the change counts, and Wild doesn't come back");
-        assert_eq!(screen.now(10), Told { state: plain(Mode::Relaxed), rev: 3 });
-        // Nor at the next start.
-        let again = Settings::open(&screen.store.dir, Timing::default(), Arc::new(|_| {})).settings;
-        assert_eq!((again.get(KEY), again.get("modes.wild").as_deref()), (settings.get(KEY), Some("1")));
-        assert_eq!(count(again.get(KEY).as_deref(), NOW + 10 * MINUTE), plain(Mode::Relaxed));
-    }
-
-    #[test]
-    fn a_change_goes_by_the_time_at_which_its_turn_comes() {
-        let screen = Screen::new("turn");
-        let (modes, settings, time) = (&screen.modes, &screen.store.settings, AtomicU64::new(NOW));
-        std::thread::scope(|scope| {
-            modes.in_turn(|| {
-                scope.spawn(|| modes.change(settings, Wish::Mode(Mode::Wild), || time.load(Ordering::SeqCst), |_| {}).unwrap());
-                std::thread::sleep(std::time::Duration::from_millis(50));
-                time.store(NOW + 5 * MINUTE, Ordering::SeqCst);
-            });
-        });
-        assert_eq!(screen.now(5).state.until, Some(NOW + 35 * MINUTE));
-    }
-
-    #[test]
-    fn the_switches_of_a_mode_are_read_only_where_they_can_be() {
-        for (text, is) in [
-            (None, None),
-            (Some(r#"{"on":{"snow":true}}"#), Some(true)),
-            (Some(r#"{"on":{"snow":false,"fights":true},"its":{"size":3}}"#), Some(false)),
-            (Some(r#"{"on":{"fights":true}}"#), None),
-            (Some(r#"{"on":{"snow":"rarely"}}"#), None),
-            (Some(r#"{"on":[]}"#), None),
-            (Some(r#"{"snow":true}"#), None),
-            (Some("[]"), None),
-            (Some("{ half a fi"), None),
-        ] {
-            let saved: Values = text.map(|text| ("modes.ambient".to_string(), text.to_string())).into_iter().collect();
-            assert_eq!(switched(&saved, Mode::Ambient, "snow"), is, "{text:?}");
-            assert_eq!(switched(&saved, Mode::Wild, "snow"), None);
-        }
-        for (key, in_force, counts) in [(TAKEN, true, true), (TAKEN, false, false), ("modes.ambient", true, false)] {
-            assert_eq!(taken(&Values::from([(key.to_string(), "1".to_string())]), in_force), counts, "{key}");
-        }
     }
 
     /// The settings of an older version, and which of them there are afterwards beside those and the marker.

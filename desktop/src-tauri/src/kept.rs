@@ -629,11 +629,6 @@ fn named_in<T: Ord>(dir: &Path, of: impl Fn(&OsStr) -> Option<T>) -> io::Result<
     Ok(names)
 }
 
-/// The names of all that is in `dir`, in small letters. An error unless it is there and every one of them could be read.
-pub(crate) fn every_name(dir: &Path) -> io::Result<Vec<String>> {
-    fs::read_dir(dir)?.map(|entry| entry.map(|entry| entry.file_name().to_string_lossy().to_ascii_lowercase())).collect()
-}
-
 /// In ms since 1970.
 fn ms(at: SystemTime) -> u64 {
     at.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis() as u64

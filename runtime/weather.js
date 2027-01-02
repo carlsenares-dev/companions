@@ -11,8 +11,7 @@ import { beganAt, snowsUntil, snowToStop, snowedBetween } from '../engine/weathe
 import { report } from './clock.js';
 
 // Where each choice is saved, in this order: whoever hears of a kind from the store has the rest by then.
-// (`once` is read only here: mode-weather.js. Nothing of this page writes it, and the website has no modes.)
-const KEYS = { ...(!import.meta.companionsEmbed && { once: 'weather.once' }), started: 'weather.started', more: 'weather.more', often: 'weather.often', piles: 'weather.piles', balls: 'weather.balls', atYou: 'weather.atYou', bottom: 'weather.bottom', overFull: 'weather.overFull', calm: 'weather.calm', kind: 'weather' };
+const KEYS = { started: 'weather.started', more: 'weather.more', often: 'weather.often', piles: 'weather.piles', balls: 'weather.balls', atYou: 'weather.atYou', bottom: 'weather.bottom', overFull: 'weather.overFull', calm: 'weather.calm', kind: 'weather' };
 const HINTED = 'weather.hinted';             // whether a person has thrown a snowball: from then on nobody says how any more
 // Thrown out of draw() when the weather failed, and is gone: the frame has to be drawn again without it.
 export const WEATHER_GONE = new Error('The weather failed.');

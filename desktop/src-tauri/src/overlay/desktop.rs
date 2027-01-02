@@ -61,8 +61,10 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
         st.snapshot = Some(Arc::new(first));
         let saved = app.try_state::<crate::settings::Settings>().and_then(|s| s.get(super::OVER_FULL_SCREEN));
         st.over_full_screen = super::over_full_screen(saved.as_deref());
-        let snows = |saved: &crate::settings::Values| crate::snow::can_be(saved, crate::modes::clock(), crate::modes::IN_FORCE);
-        st.snowballs.possible = app.try_state::<crate::settings::Settings>().is_some_and(|s| s.look(snows));
+        for key in [super::WEATHER, super::WEATHER_CALM, super::WEATHER_BALLS] {
+            let saved = app.try_state::<crate::settings::Settings>().and_then(|s| s.get(key));
+            st.snowballs.set(key, saved.as_deref());
+        }
         for (key, value) in app.try_state::<crate::settings::Settings>().map(|s| s.values()).unwrap_or_default() {
             st.sizes.set(&key, &value);
         }
