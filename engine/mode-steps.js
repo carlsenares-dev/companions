@@ -18,11 +18,11 @@ import { glance, lasts, noWayTo, roomier } from './spread.js';
 
 // Its own ways that are small enough for a short trip here: little moves beside its body, without a burst or a flash. (Measured,
 // with one friend at most.) Whoever has none goes the quiet way one of its abilities has for this (`calm`), or jumps.
-const SMALL = new Set(`alwayssideways antennacopter arrowflight babyflight batflight batlift beeline bigjump bitstream bloomring bonehop bound
+const SMALL = new Set(`alwayssideways antennacopter arrowflight babyflight batflight batlift beeline bigjump bitstream bloomring bonehop bootsfirst bound
   bunnyhop burrow capdive catleap cornertrip craneflight crossroads curlroll desertwind dipaway dotpop dustdrift emptylist facedown firedash
   fishleap flitahead foldplane foxfirewarp goatleap gorgonwings grinlast gustride henflap kobanslide leafboat nekoleap nethops newtswim
   oldonerise owlflight owlform pegasusflight petalcarpet pigeonwings pogo postage pronk pumpkinroll quantumtunnel rabbithole rightangles
-  rocketfeet sandstream scramble shadowpool sixfeetunder snowdive snowroll somersault sootpuff soundwave starfloat steamroll stickclimb stiffhop
+  rocketfeet scramble shadowpool sixfeetunder snowdive snowroll somersault sootpuff soundwave starfloat steamroll stickclimb stiffhop
   stringclimb swim tailcopter talaria throwsitself transfer trunkrun typeover vanish waft wallrun waxlift windstride wingflight woolcloud zoomies
   bitcascade blockdrop capchute catfall chaindrop driftdown drip eaglelift flipdown flitter flutter flutterdown paperfall propeller rosefall
   shelldrop sled slide soulfall springcoil starfall stringdrop twirldown umbrelladrift`.split(/\s+/));
