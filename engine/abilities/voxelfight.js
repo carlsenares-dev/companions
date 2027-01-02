@@ -15,6 +15,7 @@ import { blit } from '../pixels.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { squish, wobble, turn, arcHeight } from './bounce.js';
+import { headroom } from './heavyblow.js';
 import { cubeOf, depthProp, spinAt, coloredCube } from './voxelcube.js';
 
 const FAR = 20;                  // a pest further off than this (its pixels) is far
@@ -44,7 +45,7 @@ const blockDrop = {
       await wait(160, g);
       squish(me, 0);
       // Up high over it, tumbling a whole turn...
-      const on = topOf(mite), x0 = me.x, y0 = me.y, over = on.x - mid, high = on.h + 18 * s;
+      const on = topOf(mite), x0 = me.x, y0 = me.y, over = on.x - mid, high = clamp(headroom(me) - 2 * s, on.h + 5 * s, on.h + 18 * s);
       depth = depthProp(me);
       p.variant = 'flat';
       await animate(520, g, t => {

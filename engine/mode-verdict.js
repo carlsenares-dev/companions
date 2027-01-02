@@ -54,7 +54,7 @@ const SHARED = new Set(['parties', 'fights', 'evil', 'snow']);
 const ON_WITH_MODES = new Set(ACTIONS.filter(action => action.on === false).map(({ id }) => `does:${id}`));
 
 // A companion's own rows for an event: one of them has to be ticked for what else belongs to it.
-export const ROWS_OF = { parties: ['party.join', 'party.host'], fights: ['fight.duel'], bugs: ['pests'], evil: ['fight.evil'], naps: ['nap'], pointer: ['pointer'], snow: ['weather'] };
+const ROWS_OF = { parties: ['party.join', 'party.host'], fights: ['fight.duel'], bugs: ['pests'], evil: ['fight.evil'], naps: ['nap'], pointer: ['pointer'], snow: ['weather'] };
 const isRow = (event, name) => ROWS_OF[event].some(id => name === `does:${id}`);
 
 // What goes with an event and has no name of its own: [the event, the rows of whoever does it]. Without rows anybody does it, also one who

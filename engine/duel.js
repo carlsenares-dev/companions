@@ -5,13 +5,19 @@ import { isCurrent } from './core.js';
 // not have loaded yet, or never does (runtime/fights.js). So who duels is kept here, once for the page, and an ability
 // takes it from here, never from fights.js.
 
+// Who begins one with whom is here, too, as that is asked before there are any fights (who wins it is in who-wins.js). These never begin one with each
+// other, nor does one of them go for the other as an evil one. (Somebody who asks for it gets it.)
+const NEVER = { ares: 'aphrodite', cupid: 'aphrodite', apollo: 'artemis' };
+const never = (a, b) => NEVER[a.design.id] === b.design.id;
+export const mayBegin = (a, b) => a !== b && !never(a, b) && !never(b, a);
+
 let current = null;
 // Null when there's none.
 export const duelOn = () => (current?.live() ? current : null);
-// Whether it's taken by the duel: one of the two, or the friend that is coming to help one of them, who has a run of its own.
+// Whether it's taken by the duel: one of the two, or the friend that is coming to help one of them and who comes along, who have runs of their own.
 export function dueling(me) {
-  const D = duelOn(), h = D?.help;
-  return !!D && (D.fighters.includes(me) || (h?.me === me && !h.closed && !!h.booked && isCurrent(h.booked)));
+  const D = duelOn();
+  return !!D && (D.fighters.includes(me) || [D.help, ...(D.help?.also ?? [])].some(h => h?.me === me && !h.closed && !!h.booked && isCurrent(h.booked)));
 }
 // Whom the big attack in it is about, from its beginning until all of the duel is over, also what comes once it's decided (the other one is
 // helped up): the one whose ultra it is, a friend it does it with, and all it is aimed at. Null when there's none, or none yet.

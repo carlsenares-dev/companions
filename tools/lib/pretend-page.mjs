@@ -6,8 +6,7 @@
 //   click(el), press(el, 'ArrowDown', { shiftKey: true }), type(input, 'neko')
 //   press gives the event back: whether anybody took it is event.defaultPrevented
 //
-// Nothing is laid out: a test gives an element its place with el.box = [left, top, width, height]. And no style counts: what one hides says
-// the test, hides('.past-3'), until the next page.
+// Nothing is laid out: a test gives an element its place with el.box = [left, top, width, height].
 import { readFile } from 'node:fs/promises';
 import { PaintedCanvas } from '../live-runtime.mjs';
 
@@ -63,8 +62,6 @@ function fits(el, selector) {
 }
 
 // ---------- elements ----------
-let hidden = '[hidden]';
-export const hides = selector => { hidden = `[hidden], ${selector}`; };
 const camel = key => key.replace(/-(\w)/g, (_, ch) => ch.toUpperCase()), dashed = key => key.replace(/[A-Z]/g, ch => `-${ch.toLowerCase()}`);
 const styleOf = () => ({ setProperty(key, value) { this[key] = String(value); }, removeProperty(key) { delete this[key]; }, getPropertyValue(key) { return this[key] ?? ''; } });
 const after = node => { const all = node.parentNode?.childNodes ?? []; return all[all.indexOf(node) + 1] ?? null; };
@@ -119,7 +116,6 @@ class Element extends Target {
   querySelectorAll(selector) { return [...this.inside()].filter(one => fits(one, selector)); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
   getBoundingClientRect() { const [left, top, width, height] = this.box; return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }; }
-  getClientRects() { return this.isConnected && !this.closest(hidden) ? [this.getBoundingClientRect()] : []; }
   focus() { if (!this.isConnected || document.activeElement === this) return; document.activeElement = this; this.dispatchEvent(new PageEvent('focusin', { bubbles: true })); }
   click() { this.dispatchEvent(new PageEvent('click', { bubbles: true, cancelable: true, detail: 1 })); }
   scrollIntoView() {} setPointerCapture() {} select() {}
@@ -162,7 +158,6 @@ const fromWeb = globalThis.fetch;
 globalThis.fetch = async url => (String(url).startsWith('file:') ? { ok: true, json: async () => JSON.parse(await readFile(new URL(url), 'utf8')) } : fromWeb(url));
 
 export function openPage() {
-  hidden = '[hidden]';
   document.forget(); view.forget();                            // (what an earlier one listened to)
   for (const observer of watching) observer.disconnect();
   document.body = Object.assign(new Element('body'), { parentNode: document });

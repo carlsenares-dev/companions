@@ -15,12 +15,13 @@ import { travelTo, baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { miteTo } from '../acts.js';
-import { EMPTY, shove } from './weapons.js';
+import { EMPTY, shove, stepUp } from './weapons.js';
 import { bodyPoint } from './snooze.js';
 import { clank } from './chainrattle.js';
 import { eyeRows, grab, homeOf, inside, isFlat, sizeOf, throwOut } from './caught.js';
 
 const REACH = 1.45;              // his arm held out to grab (radians out from hanging, forward)
+const HAND = 7;                  // so far in front of his middle it is then, his pixels
 const OVER = 3.9;                // ... and flung up and back over his shoulder
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
@@ -56,11 +57,11 @@ export async function stuffIn(g, thing, dir, { onGrab = () => true, spin = 0 } =
   const keep = p.grip;
   p.grip = EMPTY;                                            // (his switches tucked away a moment)
   try {
-    // A lunge, and he's got it.
+    // A lunge, and he's got it. (In a duel it goes all the way to the other.)
     pulse(me, 'sideSquash');
     await wait(110, g);
     p.armR = REACH;
-    await shove(g, me.x + dir * 2 * s, 120);
+    await (thing.foe ? stepUp(g, thing, dir, HAND, 120) : shove(g, me.x + dir * 2 * s, 120));
     if (onGrab() === false) {
       await wait(250, g);
       return false;

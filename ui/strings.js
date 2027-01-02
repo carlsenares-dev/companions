@@ -386,7 +386,7 @@ export const STRINGS = {
   costPage: 'More memory and power until the app restarts, a lot if its page is huge',   // beside “Everywhere”, for an app that shows a web page
   costBrowser: 'More memory and power until the browser restarts, a lot with many huge pages',
   extraSharp: 'Extra sharp',
-  extraSharpCosts: 'Uses more memory',
+  extraSharpCosts: 'Finer edges, for about 50 MB more memory, or more on a large screen.',
   startWindows: 'Start with Windows',
   startUnavailable: 'Can’t start with Windows',
   startMac: 'Open at login',

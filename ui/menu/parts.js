@@ -106,10 +106,10 @@ export function described(row) {
 export const line = (name, control, { key = typeof name === 'string' ? name : undefined, kind = '', orElse = null } = {}) => hinted({ class: cls('line', kind), key, 'data-line': key, 'data-else': orElse }, typeof name === 'string' ? h('span', { class: 'name' }, name) : name, control);
 // A row that leads to a page of its own, and says in a few words how things stand there.
 export const way = (name, says, onclick, { focus }) => h('button', { type: 'button', key: focus, 'data-focus': focus, class: 'line way', onclick }, h('span', { class: 'name' }, name, h('small', {}, says)), icon('open'));
-// The head of what can be opened and closed (does.place.isOpen). says: how things stand in it, while it's closed. orElse: as for a line.
-export const fold = (does, { focus, title, says = null, kind = 'grouprow', orElse = null, onclick = () => does.fold(focus) }) => {
+// The head of what can be opened and closed (does.place.isOpen). says: how things stand in it, while it's closed.
+export const fold = (does, { focus, title, says = null, kind = 'grouprow', onclick = () => does.fold(focus) }) => {
   const open = does.place.isOpen(focus);
-  return h('button', { type: 'button', key: focus, 'data-focus': focus, class: kind, 'data-else': orElse, 'aria-expanded': String(open), onclick }, icon('open', open ? 'down' : ''),
+  return h('button', { type: 'button', key: focus, 'data-focus': focus, class: kind, 'aria-expanded': String(open), onclick }, icon('open', open ? 'down' : ''),
     kind === 'fold' ? [h('b', {}, title), says && !open ? h('small', {}, says) : null] : [h('span', { class: 'name' }, title), h('span', { class: 'what' }, open ? '' : says)]);
 };
 

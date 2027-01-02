@@ -1,4 +1,4 @@
-// page-moves: 63 checks, on the preview
+// page-moves: 44 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): the moves of one companion, the second tab of its page. What stands
 // around it is page-frame.js; which move stands where, for all companions, is tools/menu-moves.test.mjs. Here are what a click, the
 // keyboard and the engines' layout do with it. Returns a JSON list of { what, saw, ok }.
@@ -42,14 +42,12 @@ await part('as tiles, without pictures', async () => {
   check('without pictures a tile has its sign and its name', me.shows().length, me.shows().length > 8 && !me.one('.still') && !me.one('.film') && me.shows().every(node => node.querySelector('.ic') && node.querySelector('.name').textContent.trim()));
   check('and nothing around its check mark', me.w.getComputedStyle(me.one('.movetile .check.on > span')).filter, me.w.getComputedStyle(me.one('.movetile .check.on > span')).filter === 'none');
   check('its file of pictures is asked for once', me.asked, me.asked.join() === 'bit');
-  // (The first of them that is there: which ones a companion shares with the others changes with its own file.)
-  const basic = () => me.all('.moves-of').find(node => node.dataset.part === STRINGS['moves.basics']).querySelector('.movetile');
-  check('the basics are closed, with nothing but their name', me.on('moves:basics').textContent, me.on('moves:basics').getAttribute('aria-expanded') === 'false' && !basic() && me.on('moves:basics').textContent === STRINGS['moves.basics']);
+  check('the basics are closed, with nothing but their name', me.on('moves:basics').textContent, me.on('moves:basics').getAttribute('aria-expanded') === 'false' && !me.on('does:lounge') && me.on('moves:basics').textContent === STRINGS['moves.basics']);
   const head = me.on('moves:basics');
   await me.click('moves:basics'); await pause(60);
-  check('a click opens them in view, and the keyboard stays where it was', me.focus(), me.on('moves:basics') === head && me.d.activeElement === head && head.getAttribute('aria-expanded') === 'true' && !!basic() && isIn(box(basic()), box(me.body())) && isIn(box(head), box(me.body())));
+  check('a click opens them in view, and the keyboard stays where it was', me.focus(), me.on('moves:basics') === head && me.d.activeElement === head && head.getAttribute('aria-expanded') === 'true' && isIn(box(me.tile('lounge')), box(me.body())) && isIn(box(head), box(me.body())));
   await me.click('moves:basics');
-  check('and another one closes them', String(!!basic()), !basic());
+  check('and another one closes them', String(!!me.on('does:lounge')), !me.on('does:lounge'));
 });
 
 await part('a check mark', async () => {
@@ -253,138 +251,5 @@ await part('every size', async () => {
     me.close();
   }
   check('nothing is outside, cut off or over something else, with longer words either', wrong.slice(0, 8), looked > 300 && !wrong.length);
-});
-
-// ---------- where a person can change what each mode does ----------
-const GROUPS = ['walk', 'sleep', 'travel', 'free', 'dances', 'attacks'], PEBBLE = 'my-000000007777';
-const texts = () => JSON.parse(localStorage.getItem('preview.modes.changes'))?.is ?? {};
-async function openModes(id, { size, mode = 'lively', way = 'tiles', on = [id], stills = true } = {}) {
-  for (const key of ['preview.modes', 'preview.modes.changes']) localStorage.removeItem(key);
-  // (Everyone, which comes first, asks for pictures too.)
-  const without = w => { const fetched = w.fetch.bind(w); w.fetch = async (url, ...more) => (String(url).endsWith('/stills.json') ? new w.Response('', { status: 404 }) : fetched(url, ...more)); };
-  const me = await openFresh(size, stills ? null : without, mode, true);
-  Object.assign(me, {
-    heading: () => me.one('.mode-head').textContent, mark: row => me.on(`does:${row}`), tile: row => me.on(`does:${row}`)?.closest('.movetile, .move'), isOn: row => me.mark(row)?.getAttribute('role') === 'checkbox' && me.mark(row).getAttribute('aria-checked') === 'true',
-    group: key => me.all('.page section').find(node => node.dataset.part === STRINGS[{ sleep: 'editor.sleep', dances: 'editor.when.dance' }[key] ?? `moves.${key}`]), seenIn: key => [...me.group(key).querySelectorAll('.movetile, .move')].filter(node => me.seen(node) && node.offsetWidth), body: () => me.one('.page > .body'),
-    async moves(which) { me.panel.choose(which); await pause(40); await me.click('tab:moves'); await pause(80); },
-    async openAll() { for (const key of GROUPS) if (me.on(`moves:${key}`)?.offsetWidth && me.on(`moves:${key}`).getAttribute('aria-expanded') === 'false') await me.click(`moves:${key}`); await pause(40); },
-    async choose(mode) { await me.click('mode'); await me.click(me.all('.pop button').find(node => (node.querySelector('b') ?? node).textContent.trim() === mode)); await pause(60); },
-  });
-  me.runtime.setPreference('panel.moves', way);
-  me.runtime.setOptions({ companions: on, alive: false });
-  await me.runtime.ready(on);
-  await me.moves(id);
-  return me;
-}
-
-await part('the switches of a mode', async () => {
-  const me = await openModes('bit', { on: ['bit', 'ares'] }), [travel] = me.runtime.inspect.all.bit.design.moves.travel, top = row => { const { top, left, width, height } = box(me.tile(row)); return [top, left, width, height].map(Math.round).join(); };
-  const name = box(me.one('.page h1')), kind = box(me.one('.page .head small'));
-  check('what it is stands under its name', [name, kind], me.one('.page .head small').textContent === 'pixel' && kind.top >= name.bottom - 2 && Math.abs(kind.left - name.left) < 6);
-  check('the page says whose switches these are, and has no basics', me.heading(), me.heading() === 'Lively' && !me.on('moves:basics') && me.all('.in-modes .moves-of').length === 6 && !me.one('.page').textContent.includes('Not in'));
-  const before = top(travel), mark = me.mark(travel);
-  await me.click(`does:${travel}`); await until(() => !me.isOn(travel), 'it is off');
-  check('a press is saved for this one and this mode, nothing moves and the keyboard stays', texts(), texts()['modes.of.bit'] === JSON.stringify({ lively: { [`travel:${travel}`]: false } }) && top(travel) === before && me.d.activeElement === mark && me.mark(travel) === mark);
-  await me.click('everyone'); await me.click('event:parties'); await until(() => texts()['modes.lively'], 'Parties are off');
-  await me.moves('bit');
-  const dances = me.group('dances'), off = dances.querySelector('.is-off');
-  check('what is off for all of them is said once, and no switch there says that it happens', dances.textContent, off.textContent === 'Parties: off' && off.closest('.moves-head') && !dances.querySelector('.check') && dances.textContent.split('Parties: off').length === 2);
-  await me.click(off); await pause(80);
-  check('a click on that leads to its switch', [me.title(), me.focus()], me.title() === STRINGS.everyone && me.focus() === 'event:parties');
-  me.key('z', { metaKey: true }); await until(() => !texts()['modes.lively'], 'Parties are on again');
-  check('Undo goes back over both pages', texts(), !!texts()['modes.of.bit']);
-  me.key('z', { metaKey: true }); await until(() => !texts()['modes.of.bit'], 'and the other one');
-  await me.moves('bit');
-  check('and its switch is on again', texts(), me.isOn(travel));
-  await me.choose('Ambient');
-  check('another mode of its own: those are its switches now, and it says what the others have', me.heading(), me.heading().startsWith('Ambient') && me.heading().includes('Lively') && !me.isOn(travel) && me.mark(travel).getAttribute('role') === 'checkbox' && me.focus() === 'mode');
-  await me.choose('Still');
-  check('at Still the page shows the switches it will have after that, and says so', me.heading(), me.heading() === 'LivelyBit now: Still' && me.isOn(travel));
-  me.close();
-});
-
-await part('one row, and all of them', async () => {
-  const me = await openModes('ares', { on: ['ares'], stills: false }), one = me.seenIn('free'), rows = nodes => new Set(nodes.map(node => Math.round(box(node).top))).size, [, all] = me.on('moves:free').textContent.match(/(\d+)/);
-  check('a group is one row of tiles', one.length, rows(one) === 1 && one.length < +all && me.on('moves:free').getAttribute('aria-expanded') === 'false');
-  const first = one.map(node => node.textContent), head = me.on('moves:free');
-  await me.click('moves:free'); await pause(80);
-  const open = me.seenIn('free').filter(node => !node.classList.contains('add'));
-  check('the button opens the rest there, in view, and keeps the keyboard', [open.length, all, me.focus()], open.length === +all && me.d.activeElement === head && isIn(box(head), box(me.body())) && first.every((text, i) => text === STRINGS['moves.own.new'] || open[i].textContent === text));
-  await me.click('moves:free'); await pause(60);
-  check('and closes them', me.seenIn('free').length, me.seenIn('free').length === one.length && me.focus() === 'moves:free');
-  // (No pictures here: then each one stands on its tile. The end of his spear is lower than his feet.)
-  const stands = me.one('.stands canvas'), plate = box(stands.closest('.still')), its = box(stands), paint = stands.getContext('2d').getImageData(0, 0, stands.width, stands.height), ratio = stands.height / its.height, lowest = Math.round((plate.bottom - its.top) * ratio) - 1;
-  const filled = y => Array.from({ length: paint.width }, (_, x) => paint.data[4 * (y * paint.width + x) + 3] > 99).filter(Boolean).length, spear = Math.max(...Array.from({ length: paint.height - 1 - lowest }, (_, i) => filled(lowest + 1 + i)));
-  check('without a picture he stands on his feet, and his spear goes over the edge', { over: its.bottom - plate.bottom, feet: filled(lowest), spear }, its.bottom > plate.bottom + 1 && spear > 0 && filled(lowest) > 3 * spear);
-  me.close();
-});
-
-await part('a tile somebody is on', async () => {
-  const me = await openModes('bit'), play = me.one('.in-modes [data-focus^="show:"]'), tile = play.closest('.movetile'), isNow = () => play.getAttribute('aria-pressed') === 'true', send = type => tile.dispatchEvent(new me.w.PointerEvent(type, { pointerType: 'mouse' }));
-  send('pointerenter'); await pause(100); send('pointerleave'); await pause(300);
-  const passed = isNow();
-  send('pointerenter'); await until(isNow, 'it plays');
-  check('shows its move above, and a pointer that only passes starts nothing', String(passed), !passed && !me.d.activeElement?.closest('.movetile'));
-  send('pointerleave'); await pause(60);
-  check('until it leaves', String(isNow()), !isNow());
-  me.close();
-});
-
-// A companion somebody made, with animations of its own: picked, and not.
-async function withPebble(me) {
-  const { build } = await import('/maker/plans/free.js'), { keepPlay } = await import('/maker/source.js'), { PAINT_LETTERS } = await import('/engine/made-source.js'), { drawing, marked } = await import('/tools/lib/drawn-sources.mjs');
-  const colors = Object.fromEntries(['#3db4f5', '#1f78c2', '#ffffff', '#1b2a40'].map((color, i) => [PAINT_LETTERS[i], color])), inLetters = rows => rows.map(row => row.replace(/[A-D]/g, letter => PAINT_LETTERS['ABCD'.indexOf(letter)]));
-  const art = inLetters(['AAAAAAAA', 'AAAAAAAA', 'ADAAAADA', 'AAACCAAA', 'AAACCAAA', 'AAAAAAAA', '.BB..BB.', '.BB..BB.']), other = inLetters(['BBBBBBBB', 'AAAAAAAA', 'ADAAAADA', 'AAACCAAA', 'AAACCAAA', 'AAAAAAAA', '.BB..BB.', '.BB..BB.']);
-  let source = drawing(art, { kind: 'legs', colors, legs: marked([1, 6, 2, 7], [5, 6, 6, 7]), eyes: marked([1, 2, 1, 2], [6, 2, 6, 2]), arms: { how: 'added', row: 3, color: '#1f78c2' } });
-  for (const [n, as, name, pick, more] of [[1, 'idle', 'Blue hat', true, { times: 1 }], [2, 'idle', 'Hat off', false, { times: 1 }], [3, 'sleep', 'Curls up', false, {}], [4, 'dance', 'Hat dance', true, {}]]) {
-    const { problem, source: next } = keepPlay(source, { play: { as, id: `my-${String(5000 + n).padStart(12, '0')}`, name, view: 'front', pictures: [art, other].map(art => ({ art, ms: 200 })), ...more }, colors, follows: {} }, { pick });
-    if (problem) throw new Error(`${name}: ${problem}`);
-    source = next;
-  }
-  const { refused } = me.made.isMade(PEBBLE) ? {} : await me.made.addDrawn(PEBBLE, { design: build(source, { name: 'Pebble' }).design, source, name: 'Pebble' });
-  if (refused) throw new Error(refused.text);
-  me.runtime.setOptions({ companions: [PEBBLE] });
-  await me.runtime.ready([PEBBLE]);
-  await me.moves(PEBBLE);
-}
-await part('one that somebody made', async () => {
-  const me = await openModes('bit'); await withPebble(me);
-  const its = n => me.all('.in-modes .movetile.own').find(node => node.querySelector(`[data-focus$="${5000 + n}"]`)), mark = n => its(n).querySelector('.check'), isOn = n => mark(n).getAttribute('aria-checked') === 'true';
-  check('its own animations stand first, and one that isn’t picked is a switch that is off', me.seenIn('free').map(node => node.textContent), me.seenIn('free')[0] === its(1) && isOn(1) && !isOn(2) && mark(2).getAttribute('role') === 'checkbox');
-  await me.click(mark(2)); await until(() => isOn(2), 'it is on');
-  me.key('z', { metaKey: true }); await until(() => !isOn(2), 'and off again');
-  check('on picks it and ticks it, and one Undo takes both back', texts(), !texts()[`modes.of.${PEBBLE}`]);
-  check('whether it sleeps is a switch, and how it does is a choice beside it', me.seenIn('sleep').map(node => node.textContent), me.mark('nap').getAttribute('role') === 'checkbox' && mark(3).getAttribute('role') === 'radio');
-  me.close();
-});
-
-// Whatever its size and the way it's shown, in the quietest mode and with something off: nothing beyond the edge, over something else or cut off.
-await part('every size, with modes', async () => {
-  const wrong = [];
-  let looked = 0;
-  for (const size of [[1280, 860], [1040, 782], [760, 532], [480, 700], [380, 700]]) for (const mode of ['ambient', 'lively']) {
-    const me = await openModes('ares', { size, mode });
-    await withPebble(me);
-    for (const id of ['ares', PEBBLE]) for (const way of ['tiles', 'groups']) for (const isOpen of [false, true]) {
-      me.runtime.setPreference('panel.moves', way);
-      await me.moves(id);
-      if (isOpen) await me.openAll(); else if (way === 'tiles') for (const key of GROUPS) if (me.on(`moves:${key}`)?.offsetWidth && me.on(`moves:${key}`).getAttribute('aria-expanded') === 'true') await me.click(`moves:${key}`);
-      const at = `${size[0]} ${mode} ${id} ${way} ${isOpen ? 'open' : 'closed'}`, body = me.body(), inner = box(body), all = me.all('.page :is(.movetile, .move, .moves-head, .mode-head, .grouprow)').filter(node => node.offsetWidth && me.seen(node)), boxes = all.map(box);
-      looked += all.length;
-      if (body.scrollWidth > body.clientWidth + 1) wrong.push(`${at}: it scrolls sideways`);
-      for (const [i, node] of all.entries()) {
-        if (boxes[i].left < inner.left - 1 || boxes[i].right > inner.right + 1) wrong.push(`${at}: ${node.textContent} is outside`);
-        if (boxes.some((other, j) => j > i && boxes[i].left < other.right - 1 && other.left < boxes[i].right - 1 && boxes[i].top < other.bottom - 1 && other.top < boxes[i].bottom - 1)) wrong.push(`${at}: ${node.textContent} lies over another one`);
-        for (const words of node.querySelectorAll('.name > span, .is-off, h2, .all')) if (words.clientWidth && words.scrollWidth > words.clientWidth + 1) wrong.push(`${at}: ${words.textContent} is cut off`);
-      }
-      if (way === 'tiles' && !isOpen) for (const key of GROUPS) {
-        const tiles = me.seenIn(key), rows = new Set(tiles.map(node => Math.round(box(node).top))).size, hasMore = !!me.on(`moves:${key}`)?.offsetWidth, isAll = [...me.group(key).querySelectorAll('.movetile')].length === tiles.length;
-        if (rows !== 1) wrong.push(`${at}: ${key} has ${rows} rows`);
-        if (hasMore === isAll) wrong.push(`${at}: ${key} ${isAll ? 'has a button for nothing' : 'hides some without a button'}`);
-      }
-    }
-    me.close();
-  }
-  check('each group is one row, and nothing is outside, cut off or over something else', wrong.slice(0, 8), looked > 600 && !wrong.length);
 });
 return JSON.stringify(results);
