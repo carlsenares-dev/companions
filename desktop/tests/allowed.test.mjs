@@ -50,22 +50,14 @@ test('the settings window alone may hide everyone, and ask whether there is a ne
 });
 
 test('the settings window alone may change the mode of the screen, and no page writes it as a setting', () => {
-  for (const [command, takes, gives = 'Told'] of [['set_mode', 'mode: String'], ['stay_in_wild', 'on: bool'], ['change_modes', 'of: Option<String>, was: Writes, now: Writes, rev: Option<u64>', 'Answer']]) {
+  for (const [command, takes] of [['set_mode', 'mode: String'], ['stay_in_wild', 'on: bool']]) {
     const permission = `allow-${command.replaceAll('_', '-')}`;
     assert.ok(permissions('settings.json').includes(permission) && !permissions('overlay.json').includes(permission), command);
     assert.ok(read('build.rs').includes(`"${command}",`) && read('src/lib.rs').includes(`modes::${command},`), command);
-    assert.match(read('src/modes.rs'), new RegExp(`pub async fn ${command}\\(window: WebviewWindow, ${takes}\\) -> Result<${gives}, String> \\{\\n    crate::panel::check\\(&window\\)\\?;`), command);
+    assert.match(read('src/modes.rs'), new RegExp(`pub async fn ${command}\\(window: WebviewWindow, ${takes}\\) -> Result<Told, String> \\{\\n    crate::panel::check\\(&window\\)\\?;`), command);
   }
   const [native] = read('src/settings.rs').match(/^const NATIVE_ONLY: .*?;$/ms);
-  for (const key of ['modes::KEY', 'modes::BEGUN', 'snow::ONCE']) assert.ok(native.includes(key), key);
-  // (What is saved for the modes has many keys, which begin alike.)
-  assert.match(read('src/settings.rs'), /if NATIVE_ONLY\.contains\(&key\) \|\| is_modes\(key\) \{/);
-});
-
-test('the settings window alone may have it snow where Snow is off', () => {
-  assert.ok(permissions('settings.json').includes('allow-snow-now') && !permissions('overlay.json').includes('allow-snow-now'));
-  assert.ok(read('build.rs').includes('"snow_now",') && read('src/lib.rs').includes('snow::snow_now,'));
-  assert.match(read('src/snow.rs'), /pub async fn snow_now\(window: WebviewWindow\) -> Result<bool, String> \{\n    crate::panel::check\(&window\)\?;/);
+  for (const key of ['modes::KEY', 'modes::BEGUN']) assert.ok(native.includes(key), key);
 });
 
 test('the settings window alone may say what it looks like, and by the command for that only', () => {

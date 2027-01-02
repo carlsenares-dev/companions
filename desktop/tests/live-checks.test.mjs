@@ -1154,3 +1154,19 @@ test('a crash on quitting, a busy app at rest and a browser that stays away fail
   only(closed, '"Source code" opens the page with the code in the browser');
   assert.match(closed[0].detail, /it is not there/);
 });
+
+test('a companion that is missing in a picture of the screen fails, but on a machine that shows nothing painted it is not judged', async () => {
+  const NAME = 'a picture of the screen shows the companion where its log says it is';
+  for (const [wrong, system, status, says] of [
+    ['', 'macOS', 'pass', /^the companion is there$/],
+    ['the companion is not in the picture', 'macOS', 'FAIL', /^the companion is MISSING$/],
+    ['the companion is not in the picture', 'Windows', 'FAIL', /^the companion is MISSING$/],
+    ['nothing painted is shown', 'macOS', 'not judged', /^this machine shows no painted web content: not judged; the companion is MISSING$/],
+    ['the control can not tell', 'macOS', 'not tested', /^the companion is MISSING; .* can't be told: made up$/],
+    ['there is no picture of the screen', 'macOS', 'not tested', /^no picture: made up$/],
+  ]) {
+    const r = await run([wrong].filter(Boolean), { only: ['rest'], system }), one = r.one(NAME);
+    assert.deepEqual([one.status, r.results.filter(x => x.status !== 'pass').length, r.pictures], [status, Number(status !== 'pass'), ['FAIL', 'not judged'].includes(status) ? [NAME] : []], `${wrong}, ${system}`);
+    assert.match(one.detail, says);
+  }
+});
