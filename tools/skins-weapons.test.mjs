@@ -11,7 +11,7 @@ const { env, tick } = await import('../engine/core.js'), { spanOf } = await impo
 const { attackOnce, plains, rangeOf } = await import('../engine/fights.js'), { attackMoves, attacksOn, can } = await import('../engine/catalog.js'), { attackOf } = await import('../engine/acts.js');
 const { applySettings, settingsOf } = await import('../engine/settings.js'), { pressed } = await import('../ui/menu/pages/moves-list.js');
 const { MOVES, DRAWN: BEDS } = await import('../engine/abilities/playerfight.js'), { RISE } = await import('../engine/abilities/playermace.js'), { DRAWN } = await import('../engine/abilities/playerextras.js');
-const { default: box } = await import('../engine/abilities/playernet.js'), { default: sword } = await import('../engine/abilities/swing.js');
+const { default: box } = await import('../engine/abilities/playerbox.js'), { default: sword } = await import('../engine/abilities/swing.js');
 const [gardener, keeper, knight] = ['gardener', 'keeper', 'knight'].map(testDesign);
 for (const design of [gardener, keeper, knight]) designs[design.id] = design;
 await loadAbilities(designs);

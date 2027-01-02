@@ -2,7 +2,7 @@
 // (Windows; CHROME can name its path). An engine this computer doesn't have is skipped, and with none the check fails. Nothing
 // shows on the screen. (tools/check-stage.mjs, tools/check-scene.mjs)
 //
-//   await checkInEngines({ name, page, script, parts, more, asks, limit, file, shown })
+//   await checkInEngines({ name, page, script, parts, more, asks, limit, file })
 //     name     what its folders are called while it runs
 //     page     the address of a page in this repo that gets everything ready and sets window.ready; in Chrome it runs the script itself
 //     script   what runs in it, and returns a JSON list of { what, ok, ...what was seen }
@@ -11,7 +11,6 @@
 //     asks     further words somebody can give, as --who bit,fox: the page finds them in its address, too (?who=bit,fox)
 //     limit    ms for each engine
 //     file     (path, read) → what is sent for a file, or undefined for the file as it is. read(path): that one's text
-//     shown    (results) → the text to print for them, for a script that looks and doesn't check; else a line for each
 import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -20,12 +19,11 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { browserHere, startBrowser } from '../../web/test/browser.mjs';
-import { saysMemory } from './webkit-page.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../..'), run = promisify(execFile);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 
-export async function checkInEngines({ name, page, script, parts, more = [], asks = [], limit = 240000, file = () => undefined, shown }) {
+export async function checkInEngines({ name, page, script, parts, more = [], asks = [], limit = 240000, file = () => undefined }) {
   const options = Object.fromEntries(['engine', ...asks].map(word => [word, { type: 'string' }]));
   const { values, positionals } = parseArgs({ options, allowPositionals: true }), all = [...parts, ...more];
   const unknown = positionals.filter(part => !all.includes(part));
@@ -56,7 +54,7 @@ export async function checkInEngines({ name, page, script, parts, more = [], ask
   const ENGINES = {
     WebKit: process.platform === 'darwin' && (async work => {
       await run('swiftc', [join(root, 'tools/webkit/page.swift'), '-o', join(work, 'page')]);
-      return saysMemory(await run(join(work, 'page'), [address, join(root, script)], { timeout: limit, maxBuffer: 1 << 26 }));
+      return (await run(join(work, 'page'), [address, join(root, script)], { timeout: limit, maxBuffer: 1 << 26 })).stdout;
     }),
     Chrome: CHROME && (async work => {
       const child = startBrowser([`--user-data-dir=${join(work, 'profile')}`,
@@ -81,8 +79,7 @@ export async function checkInEngines({ name, page, script, parts, more = [], ask
     try {
       const results = JSON.parse(await look(work));
       if (!results.length) throw new Error('no results');
-      if (shown) console.log(shown(results));
-      else for (const { what, ok, ...seen } of results) { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${ok && !seen.ms ? '' : `: ${JSON.stringify(seen)}`}`); if (!ok) bad++; }
+      for (const { what, ok, ...seen } of results) { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${ok && !seen.ms ? '' : `: ${JSON.stringify(seen)}`}`); if (!ok) bad++; }
     } catch (error) { bad++; console.log(`  FAIL ${error.stderr || error.message}`); }
     await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
   }

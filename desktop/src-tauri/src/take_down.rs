@@ -39,7 +39,7 @@ pub fn take_down(window: WebviewWindow) {
     {
         let later = window.clone();
         if retire(
-            || crate::overlay::hide(&window),
+            || drop(window.hide()),
             |url| drop(window.navigate(url)),
             |task| std::thread::Builder::new().name("companions-take-down".into()).spawn(task).is_ok(),
             std::thread::sleep,

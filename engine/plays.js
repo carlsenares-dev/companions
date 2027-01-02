@@ -35,7 +35,7 @@ import { calm, clearOf, pointerAt } from './pointer.js';
 import { chase, eyesOn, halfWidth, spotBeside, target } from './pointer-moves.js';
 import { hopHeight } from './travel.js';
 import { SWITCHED, isSwitched } from './play-moments.js';
-import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, roomOf, roundMs, shapeIn, startOf, staysClose, tipOf, untilNext } from './play-pictures.js';
+import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, roomOf, roundMs, shapeIn, startOf, tipOf, untilNext } from './play-pictures.js';
 import { bringPlayer, isPlayName } from './plays-here.js';
 import { buildCompanion } from './rig.js';
 import { roomHere } from './room-here.js';
@@ -720,4 +720,4 @@ export function withPlays(design) {
 }
 
 // What the engine asks for, of a companion that has some.
-bringPlayer({ attackIn, attackTime, boxIn, danceIn, dazedIn, edgesIn, fightMove, flying, hopHere, hopIn, loseIn, playHere, playNow, playOf, pointerHere, pointerIn, roundMs, settingsChanged, sleepIn, spotToPlay, staysClose, walkHere, walkIn, winIn });
+bringPlayer({ attackIn, attackTime, boxIn, danceIn, dazedIn, edgesIn, fightMove, flying, hopHere, hopIn, loseIn, playHere, playNow, playOf, pointerHere, pointerIn, roundMs, settingsChanged, sleepIn, spotToPlay, walkHere, walkIn, winIn });

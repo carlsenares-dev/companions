@@ -58,8 +58,8 @@ test('the time every attack takes is known, so that it can be answered', async (
 test('nobody waits long for the first blow of an attack, and none goes on long after it', () => {
   const list = Object.entries(TIMES);
   assert.deepEqual(list.filter(([, [first]]) => first > 2900).map(([name, [first]]) => `${name}: ${first} ms`), []);
-  // (The box, which is a stretchy net: two blows from the two sides, and the one that sends the other one up and down again. The mace: up to three landings, and the other one can answer each.)
-  const longer = { 'playerfight.box': 4000, 'playerfight.mace': 3900 };
+  // (The box: cushion by cushion round the other one, and then it sits down on it. The mace: up to three landings, and the other one can answer each.)
+  const longer = { 'playerfight.box': 4300, 'playerfight.mace': 3900 };
   assert.deepEqual(list.filter(([name, [first, all]]) => all - first > (longer[name] ?? 2800)).map(([name, [first, all]]) => `${name}: ${all - first} ms after it`), []);
 });
 

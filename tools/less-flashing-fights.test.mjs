@@ -56,14 +56,14 @@ test('in duels nobody lets a big attack loose, and each still ends', async () =>
 });
 
 test('a god wins the same duels with it, by an ordinary blow', async () => {
-  let big = 0;
+  let wins = 0, losses = 0;
   for (const [god, foe] of [['ares', 'bit'], ['zeus', 'fox'], ['athena', 'ghost'], ['aphrodite', 'bit']]) for (let seed = 1; seed <= 7; seed++) {
     setLessFlashing(false); const off = await duel(god, foe, { seed });
     setLessFlashing(true); const on = await duel(god, foe, { seed });
-    assert.deepEqual([off.won, on.won, on.by], [god, god, null], `${god} and ${foe}, ${seed}`);
-    if (off.by === god) big++;
+    assert.deepEqual([on.won, on.by], [off.won, null], `${god} and ${foe}, ${seed}`);
+    if (on.won === god) wins++; else losses++;
   }
-  assert.ok(big > 7 && big < 21, `without it ${big} of 28 end with the big attack`);
+  assert.ok(wins > 20 && losses > 0, `${wins} and ${losses}`);
 });
 
 test('switched off again, a duel goes exactly as if it had never been on', async () => {

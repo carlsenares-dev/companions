@@ -4,7 +4,6 @@
 const { one, all, frames, focusOn, words, press, size, bars, openPage } = window.steps;
 const { asShown, colorGroups } = await import('/ui/colorgroups.js'), { choicesOf, lookFor, skinsFor } = await import('/engine/skins.js');
 const { seenOn } = await import('/ui/recolor.js'), { sprites } = await import('/ui/portrait.js'), { marksOn } = await import('/engine/paint-squares.js'), { testDesign } = await import('/tools/skin/test-design.mjs');
-const { readPicture } = await import('/tools/webkit/read-canvas.js');
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: String(saw), ok: Boolean(ok) });
 async function part(name, run) {
@@ -56,7 +55,7 @@ async function open(id, skin) {
   if (!isOpen()) await press(focusOn('recolor'), isOpen);
 }
 // Its picture at the top of the page and in the list, and what the picker shows, as they are now.
-const shot = node => { const c = document.createElement('canvas'); c.width = node.width; c.height = node.height; c.getContext('2d').drawImage(node, 0, 0); return readPicture(c); };
+const shot = node => { const c = document.createElement('canvas'); c.width = node.width; c.height = node.height; c.getContext('2d').drawImage(node, 0, 0); return c.toDataURL(); };
 const pictures = id => [one('.little canvas'), focusOn(`roster:${id}`).querySelector('canvas')].map(shot);
 const colorsNow = id => { const { look, design } = companions[id]; return Object.fromEntries(figure(id).groups.map(g => [g.letters.join(''), g.letters.map(ch => look.color('@' + ch, 0, 0, 0)).join()])); };
 const differing = (a, b) => Object.keys(a).filter(k => a[k] !== b[k]);

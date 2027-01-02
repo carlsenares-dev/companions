@@ -36,9 +36,7 @@ async function run(takes, { rounds = 4, wrong = {} } = {}) {
       if (what.do === 'press') {
         const which = what.on.slice('roster:'.length);
         assert.ok([id, SMALL.id].includes(which), `${which}: not one of this state`);
-        // (Its list has only those on the screen.)
-        const isListed = env.COMPANIONS_DEBUG_COMPANIONS.split(',').includes(which);
-        const ms = isListed ? takes({ state, id: which === id ? 'big' : 'small', opening: opened[which] = (opened[which] ?? 0) + 1, start }) : 'gone';
+        const ms = takes({ state, id: which === id ? 'big' : 'small', opening: opened[which] = (opened[which] ?? 0) + 1, start });
         say({ kind: 'settings_did', does: 'press', done: ms !== 'gone', why: ms === 'gone' ? `there is no ${what.on}` : undefined });
         if (ms !== 'gone') say({ kind: 'answered', id: which, ms, drawn: ms === null ? undefined : 50, why: ms === null ? 'its page is not there' : undefined });
       }
@@ -53,9 +51,8 @@ async function run(takes, { rounds = 4, wrong = {} } = {}) {
 test('each state makes the companion, then both are measured by turns, each page opened twice in every start', async () => {
   const { found, starts, told } = await run(({ state, id, opening, start }) => (state === 'before' ? 1000 : 100) + (id === 'big' ? 40 : 0) + (opening === 1 ? 5 : 0) + start);
   assert.deepEqual(starts.map(s => `${s.state} ${s.start}`), ['before 1', 'after 1', 'before 2', 'after 2', 'after 3', 'before 3', 'before 4', 'after 4', 'after 5', 'before 5'], 'each goes first as often as the other');
-  assert.ok(starts.every(s => s.app.ended));
-  assert.deepEqual(starts.map(s => s.env.COMPANIONS_DEBUG_COMPANIONS), starts.map(s => (s.start === 1 ? 'bit' : `bit,my-${s.state},bee`)), 'whoever is clicked is on the screen');
-  for (const { env, settings } of starts) for (const id of env.COMPANIONS_DEBUG_COMPANIONS.split(',')) assert.equal(settings[`companion.${id}`], '{"activity":"still"}', `${id} keeps still`);
+  assert.ok(starts.every(s => s.app.ended && s.env.COMPANIONS_DEBUG_COMPANIONS === 'bit'));
+  assert.deepEqual(starts.map(s => Boolean(s.settings)), starts.map(s => s.start === 1));
   assert.equal(found.length, 2 * 2 * 2 * 4);
   assert.deepEqual(told, found);
   assert.deepEqual(found.slice(0, 4), [['big', 1, 1047], ['small', 1, 1007], ['big', 2, 1042], ['small', 2, 1002]].map(([page, opening, ms]) => ({ state: 'before', page, opening, round: 1, ms, drawn: 50 })));
@@ -121,17 +118,6 @@ test('in the page: the time runs from the click until the page is drawn and noth
   await settings.evaluate(`addEventListener('click', () => setTimeout(() => { for (const end = performance.now() + 400; performance.now() < end;); }, 700)); 0`);
   const held = await click(other);
   assert.ok(held.ms >= 1100 && held.ms > held.drawn, JSON.stringify(held));
-  // A click on Everyone gives it work for two seconds without a break, in which nothing else has a turn (live/opening.mjs).
-  await settings.evaluate(`window.longest = 0; { let last = performance.now(); setInterval(() => { const now = performance.now(); longest = Math.max(longest, now - last); last = now; }, 10); } 0`);
-  settings.send({ type: 'byHand', does: 'press', on: 'everyone' });
-  const busy = await line(e => e.kind === 'busy');
-  assert.ok(busy.to - busy.from >= 2000 && busy.now >= busy.to, JSON.stringify(busy));
-  await settings.until('longest >= 2000', 'nothing else had a turn');
-  // One on App settings is over when its page is there. All its times are on the page's clock.
-  settings.send({ type: 'byHand', does: 'press', on: 'appentry' });
-  const there = await line(e => e.kind === 'answered' && e.id === 'appentry');
-  assert.ok(there.ms > 0 && there.until > busy.to && there.now >= there.until, JSON.stringify(there));
-  assert.equal(await settings.evaluate(`document.querySelector('.page h1').textContent`), STRINGS['frame.settings']);
   assert.deepEqual(app.errors, []);
   await app.close();
 });

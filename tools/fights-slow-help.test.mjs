@@ -17,9 +17,9 @@ const { ability } = await import('../engine/abilities.js');
 const { default: helpers } = await import('../engine/fight-help.js');
 
 const NEVER = () => new Promise(() => {}), NONE = () => Promise.resolve(null);
-async function match(help, check, storage = new Map()) {
+async function match(help, check) {
   coming = help;
-  const world = await live(['ares', 'bit'], { storage, options: { gatherings: 'never' } });
+  const world = await live(['ares', 'bit'], { options: { gatherings: 'never' } });
   try {
     world.place('ares', 'floor', 640);
     world.place('bit', 'floor', 940);
@@ -43,19 +43,7 @@ for (const [how, help, most] of [['never comes', NEVER, 3800], ['cannot be had',
     for (const f of D.f.values()) f.hp = 1;
     await world.until(() => D.result, 40000);
     assert.equal(D.result.winner, D.favor.winner);
-    assert.equal(D.f.get(D.result.loser).hp, 0, 'by a blow that struck');
   });
-});
-
-test('without it a god that hasn\'t won by the end of the time has won nothing, and isn\'t beaten either', async () => {
-  const storage = new Map([['gods.wins', '7']]);
-  await match(NONE, async ({ world, D }) => {
-    await world.until(() => D.endAt < Infinity, 9000);
-    D.endAt = world.now;
-    await world.until(() => D.result, 40000);
-    assert.deepEqual([D.result, [...D.f.values()].every(f => f.hp > 0)], [{ draw: true }, true]);
-  }, storage);
-  assert.equal(storage.get('gods.wins'), '7');
 });
 
 test('that part is used when it comes in time', async () => {

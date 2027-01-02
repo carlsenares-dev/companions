@@ -55,36 +55,30 @@ gets one warning, there are no duels, that Show me answers `failed`, and it's as
 earliest, or for the next Show me or command. `runtime/fights.js` is where the runtime has them. Who duels can be asked at
 any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
 
-**Who wins a duel** is settled in one place, `engine/who-wins.js`: every chance, and the order in
-which things come. The rule stands there in ten lines. In short:
+When a god with a loaded ultra duels an ordinary opponent, it usually wins. The opponent wins
+10% of the time by default, or at the chance set by its built-in `fight.daring` value. That
+is the result picked at the start, unless someone can help in the last exchange. A god that needs
+to turn the fight around uses its ultra. An opponent that needs to turn it around lands an
+ordinary counter. Peace and interruptions can still end the duel. Clawd's `godmode` makes him
+an equal opponent for this rule, as is another god (below). The rule applies to built-in `fight.god`
+designs with a loaded ultra. An ordinary opponent with an ultra of its own, such as a player
+skin's giant, keeps to ordinary blows in this matchup. Show me uses the ordinary duel and ultra
+demonstrations.
 
-- Against somebody who isn't one a god is beaten only by a big attack that hits. An ordinary blow never takes its last
-  hit, and when the time is up it still has the last exchange. Another god is even with it, and so is Clawd (`godmode`).
-- Everything is settled at the bow, each thing by a draw of its own: whether somebody comes to help (0%, 15%, 35%, 60% or 85%
-  after zero, one, two, three or at least four wins of the gods in a row) and whether the god ends it with its big attack
-  (one time in two, and never when its last win was by that) or with a blow.
-- Two who have an attack of their own (Bit and Byte, Frankenstein's Monster and Zeus: `with` in a design's `fight`) do that one time in two when both are there and have room for
-  it, whatever the count. What becomes of it follows from the god: it hits every other time; else the god dodges it, blocks it or sends it back. Those three can't be
-  seen yet: the attack isn't begun then, and the god ends it.
-- It comes to the last exchange at the blow that would decide it, or with the time up. The nearest free friend (`engine/friends.js`) with a way
-  behind the god comes then, from three wins on also somebody who is watching. It saves the other one from that
-  blow, strikes the god from behind, and helps its friend up at the end. It has a run of its own: when it leaves, the god ends it all the same.
-- Only an impact the attack itself reports (`strike`) beats a god. One that ends without it, because the friend leaves, say, or the window goes, hasn't hit.
-- A god whose big attack has no room, or isn't to be had with less flashing, ends it with a blow.
-- The result counts from the blow or the attack that strikes (`commit` in `engine/fights.js`, which writes the count, too). When one of
-  the two leaves before that, or the mode changes, nobody has won and the count stays. After it, it stands. When another god has come for a big
-  attack together and leaves before it strikes, the god ends it with a blow.
-- The last exchange is in a file that loads by itself (`engine/fight-help.js`). When it can't be had, an ordinary blow of the god ends it, and with the time up
-  nobody has won.
-- An arrow that has made peace goes before all of this, and then Ares, who comes between Aphrodite and the last blow when he can
-  reach her, even against a god. She wins then, and that isn't counted.
-- Two who aren't gods are even, but for those who could stand up to one (Clawd, Medusa, Cthulhu, the player skins): they beat the others three times
-  in four (`ODDS.strong`; at 0.5 nothing would be settled for them).
+At the first blow that would beat either fighter, or when time runs out, a friend may
+come to the opponent's aid. The chance is 0%, 15%, 35%, 60% or 85% after zero, one,
+two, three or at least four consecutive god wins. The nearest available friend
+(`engine/friends.js`) with a way behind the god goes first. From three wins on,
+a spectator can step in if no friend can reach the fight. With help, each fighter has
+an even chance. The same roll at the start decides all three questions. The helper
+uses its own run. Interrupting it leaves the two fighters to finish with that result.
+They both stop if either fighter leaves before the result.
+With help, too, the winner and the loser do what somebody drew for how they win and lose.
 
-Ares and Aphrodite, Apollo and Artemis, and Cupid and Aphrodite never begin a fight with each other, nor does one of them go for the
-other as an evil one (`mayBegin` in `engine/duel.js`, which is there before the fights are). Whoever asks for such a duel gets it. A Show me of a whole duel follows the rule, but it isn't counted and nobody
-comes by chance. A big attack shown by itself always hits. With help, too, the winner and the loser do what somebody drew
-for how they win and lose.
+Ares can also protect Aphrodite from a finishing blow, even against a god.
+When he can reach her, she wins. This rescue ignores the count and leaves it unchanged. He goes before
+a friend who is already on the way, and he can come at the blow that would decide the last exchange.
+Two friends don't try their attack together on her while he can come.
 
 Whoever leaves a duel for something else, by itself or in somebody's hand, keeps no light of a blow from that moment on
 (`untilItGoes` in `engine/fights.js`). Where a person has put somebody it stays: whatever in a fight gives back a place it
@@ -102,7 +96,6 @@ go. Whoever is struck is knocked out for a moment and is helped up. Only an evil
 
 Known limits of a duel:
 
-- Two screens that end a god's fight at the same moment count one of the two wins.
 - Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. A duel
   without a favored fighter can end in a draw after about 22 seconds there.
 - Two that shoot, on a short window with another short one right below it: when one goes down there, they can stand above each other
@@ -139,16 +132,15 @@ picked up, didn't fall asleep and weren't asked for something else meanwhile.
 `runtime/made.js` and the editor's preview (`maker/stage-show.js`) do. Import it at the start of the page: a companion can get
 its first animation at any time. A design with animations in a page without it is an error when it's added, and says so.
 
-**Colors a person chose, and clothes, brought later.** What a choice of colors does (`paint` in `setCompanion`) is in
-`engine/paint.js`, and the clothes (`outfit.body`) are in `engine/clothes.js`, which are here from the start as well. The
-website's script has a stand-in for each (`web/paint-later.js`, `web/clothes-later.js`), and a function in the place of
-`runtime/paint-source.js` (the option `paint`) that loads the real ones and hands them to the stand-ins. The runtime
-(`runtime/paint.js`) calls it, once while it loads, before a companion is made whose saved settings hold a choice, or for
-which the page chose clothes (`looks`), and when one gets a choice while it runs. Nobody is seen in other colors or without
-clothes first: the one with a saved choice isn't there before the code is (`ready` waits, too), and the other stays as it
-looks until then, though its choice is saved at once and `getCompanion` has it. Then there is a `companion` change. When it
-can't be had, the console gets one warning and the companion is in its skin as its design has it, without clothes; the
-choice stays saved, and it's asked for again with the next companion that comes with a choice, or gets one.
+**Colors a person chose, brought later.** What a choice of colors does (`paint` in `setCompanion`) is in `engine/paint.js`,
+which is here from the start as well. The website's script has a stand-in for it (`web/paint-later.js`), and a function in the
+place of `runtime/paint-source.js` (the option `paint`) that loads the real one and hands it to the stand-in. The runtime
+(`runtime/paint.js`) calls it, once while it loads, before a companion is made whose saved settings hold a choice, and
+when one gets a choice while it runs. Nobody is seen in other colors first: the one with a saved choice isn't there
+before the code is (`ready` waits, too), and the other stays as it looks until then, though its choice is saved at once and
+`getCompanion` has it. Then there is a `companion` change. When it can't be had, the console gets one warning and the
+companion is in its skin as its design has it; the choice stays saved, and it's asked for again with the next companion
+that comes with a choice, or gets one.
 
 `canvas` belongs to the host. The runtime sizes its backing store to the world's viewport
 and device scale, draws the companions, and clears it on destruction. Keep the canvas
@@ -766,9 +758,8 @@ A host that updates its store from another window calls `readCompanion(id, text)
 reads the updated store when it arrives.
 The preview also retains its old `friend.*` membership defaults. `gods.wins` is the consecutive win count shared by all gods
 against ordinary opponents under the rule above. It is a decimal string from 0 to 99. A win increments
-it up to 99 and a loss resets it. Other duels, Show me, interruptions, peace and draws leave it alone. `gods.big` beside it has the ids of
-the gods whose last win was by their big attack, with a space between them.
-The runtime reads both at the start and again when recording a result. The last write across screens wins.
+it up to 99 and a loss resets it. Other duels, Show me, interruptions, peace and draws leave it alone.
+The runtime reads it at the start and again when recording a result. The last write across screens wins.
 Storage is optional; failed writes and unavailable storage
 fall back to memory. A website can namespace its adapter; a desktop host can use its app settings.
 A storage that hands its changes on and hears later what became of them can have `unsaved()`: a promise for the keys
@@ -1141,8 +1132,6 @@ For host scripts that need engine actions, `runtime.commands` exposes `run`, `ru
 `run(me, script, { clicked })` is for something a click answers: while that run goes on, each click on the companion asks
 `clicked(pressedAt)` (when its press began, on the animation clock), and where that is true nothing else comes of it (no `click` event, no hop). Until the script is over the others leave the
 companion where it is: nobody takes it along or sends it aside, and no snowball hits it. (Not in the website's script.)
-`startDuel(a, b, { plan, wins })` is for trying something: what is settled in a certain way instead of being drawn, and how many wins of the
-gods are taken as given (`atTheBow` in `engine/who-wins.js`; `{}` for neither). Such a fight isn't counted.
 Only one pair can duel at a time, including preparation and a last resort shown on its own.
 Another pair's `startDuel` does nothing and its Show me answers `partner`. Asking a fighter to
 change partners interrupts the first duel.
@@ -1171,7 +1160,7 @@ companion keeps still as long as nobody has chosen a mode, for the screen or for
 `options.modeChosen` at startup, and `chosen` in the second argument of `setMode`, also when the mode stays the same. Left out,
 it is a choice.
 
-In a mode whose row in `engine/mode-rules.js` has `travel.steps` (Ambient) a place too far for one trip becomes a companion's goal
+In a mode whose row in `engine/mode-rules.js` has `steps` (Ambient) a place too far for one trip becomes a companion's goal
 (`engine/mode-steps.js`), and it gets there in steps over what lies between: along a surface, a short way up or down, a few seconds'
 rest, on. `engine/steps.js` works the steps out, anew each time. One goal at a time on the screen; whoever has been on the floor for 20
 minutes comes first. A goal ends with its window, with the mode, when its companion is taken somewhere else, and after 5 minutes or 16
@@ -1214,94 +1203,6 @@ as everyone) and `screen` ask about modes that a menu is only about to set; left
 Without modes only the switches and Still do. The answer is null where nothing can be said: no such companion,
 its moves aren't loaded, it can't do that at all, there is no weather here, or the pictures of an animation
 don't go with the skin it wears. The scripts for websites and the site don't have this question.
-Asked by a name with a colon in it (`idle:onsen`) it answers by the switches of each mode, with other reasons: see below.
-
-Each thing that a mode can switch by itself has a name, and `engine/mode-names.js` is the only place where names are made. A menu asks
-by them (below), and nothing that a companion does goes by them yet. They need no runtime, only the design as it runs:
-
-```js
-nameOf(capybara, { kind: 'idle', id: 'onsen' })    // 'idle:onsen', and the same for { kind: 'snow', id: 'onsen' } and { id: 'onsen' }
-nameOf(ares, { id: 'attack.hoplite.warcry' })      // 'attack:hoplite.warcry', also before his abilities are loaded
-nameOf(ares, { kind: 'walk', id: 'profile' })      // null: that has no switch
-namesFor(capybara)                                 // [..., { name: 'idle:onsen', size: 'playful', events: ['snow'], bySize: true }, ...]
-sizeOfName(clock, 'idle:alarm')                    // 'playful', and with a friend (true as the third) 'big'
-eventsOf(ares, 'epic:wrath')                       // ['fights']
-known('idle:nobody')                               // false
-```
-
-- Whatever has an id in the catalog is `does:<id>`, a general way to travel too (`does:jetpack`). What a design brings along has its
-  kind before it: `idle:`, `travel:`, `snow:`, `attack:` (one of several), `epic:` (a last resort) and `play:` (drawn by somebody).
-- One thing has one name, whatever it is for. How one sleeps, plays with the pointer or makes its only attack has none: `does:nap`,
-  `does:pointer`, `does:fight.duel` and `does:pests` say already whether it does. The ready dances have none either.
-- An attack that isn't there any more (`attack.hoplite.missing`, in an old choice) still gets a name from `nameOf` until the ability is
-  loaded, and null after. So whoever saves names before that asks `known(name)` again once it is loaded. A name that is unknown then may stay:
-  nothing goes by it. `known` is null only for an attack whose ability is still to be loaded, and false for one that no ability has.
-- null is "that can't be told before its abilities are loaded", undefined "this companion can't do that". A size is null for attacks, dances
-  and the rows that stand for all an event brings.
-- `bySize` is whether its size's switch stands over it. What only comes with an event (an attack, a snow game, a nap) goes by that alone,
-  and is on no size's list. `events` is what it can serve at all, not whether it may now: that is `whyNot`'s.
-- A choice saved for a nap, a ready dance or file basketball before there were names counts for nothing (`hasSwitch` in
-  `engine/catalog.js`), though `nameOf` has a name for two of them.
-
-The sizes are in `engine/mode-sizes.js`, a line for each ability: what a person would call it, `calm`, `playful`, `big` or `epic`. The `size` in an
-ability's own file is another one, by which the rules let something begin. A new ability needs both, and `node --test
-tools/mode-names.test.mjs` fails for one without a line, and for one with several attacks that isn't on the list `SEVERAL` in
-`engine/mode-names.js`. Something that gets another name leaves the old one in `RENAMED`, and nothing else may have that again.
-
-What a mode is stands in its row in `engine/mode-rules.js`: `row('relaxed')` gives `{ on, may, much, travel, clocks }`, each field for one question,
-and its head says what each is. `on` is what is switched on at first, the seven events and the four sizes.
-
-`runtime.setModes(saved)` takes what a person changed about the modes, all of it at once and in the place of what it was told before:
-
-```js
-runtime.setModes({
-  lively: { on: { fights: false }, its: { size: 3 } },                  // for a mode: events and sizes, and what else is the mode's own
-  of: { ares: { lively: { 'attack:hoplite.warcry': false } } },         // for one companion, in a mode
-  all: { lively: { 'does:think': false } },                             // for everybody, in a mode
-  taken: true,                                                          // the switches from before are in here
-});
-```
-
-What isn't in it is as the mode comes. Modes, names and fields that it doesn't know stay in it, and one that is broken counts as not there, alone.
-Every runtime of a host needs it, also one that is only there for a menu: at the start, and after each change. **It isn't in force yet:** as long as
-`MODES_IN_FORCE` in `engine/saved-modes.js` is false, or `taken` isn't exactly `true`, the switches from before count (`does`, `events`, the snow, Pointer play in
-Ambient), the same in every mode, and everybody does what they did. A test puts it in force with `setModes(saved, { inForce: true })`.
-
-These answer from what was chosen alone, also on a runtime that was never started and for companions that aren't on screen. None of them asks whether
-there is room now, or whether something's time has come.
-
-```js
-const { inspect } = runtime;
-inspect.modes()                                        // what is in force, in the form above, with every event and size of the four modes
-inspect.given('relaxed')                               // { on: { calm: true, …, fights: false } }: as the mode comes
-inspect.tickOf('ares', 'idle:warcry', 'lively')        // { on: true, by: 'size' }: its tick, before anything above it
-inspect.whyNot('ares', 'does:fight.duel', { mode: 'lively', screen: 'ambient' })       // [{ why: 'screenMode', mode: 'ambient', event: 'fights' }]
-inspect.keepsOne('ares', 'lively', 'attack:hoplite.thrust')        // ['fights', 'bugs']: it is the last one for both
-inspect.sizeOf('bit', 'idle:poppixel')                 // 'calm'
-inspect.eventsOf('ares', 'attack:hoplite.thrust')      // ['fights', 'bugs']
-inspect.canAt('bit', 'epic')                           // false: it has nothing of that size, whatever is switched
-```
-
-- null is "that can't be told yet" (its abilities are loading, or a drawn animation doesn't go with its skin) or a mode there isn't, undefined "this
-  companion can't do that".
-- `by` is `hand` (this companion's own), `all` (everybody's), `size` (its size's switch) or `given` (as it starts).
-- `whyNot` has all that stands against it, in the order in which the rules ask, `[]` when it may: `{ why: 'still' }` alone; `{ why: 'event', event, mode }`; `{ why:
-  'screenMode', mode, event }` for parties, fights, evil and snow, which the screen's mode has to have as well (for a game of basketball `size` in
-  place of `event`, or `name: 'does:basketball'` where it is the tick under Everyone in that mode); `{ why:
-  'row', event, name }`, where the companion's own row for the event is off (`does:fight.duel` over its attacks); `{ why: 'one' }`, its own tick; `{ why: 'size',
-  size, mode }`, also over the tick of a last resort; `{ why: 'lessFlashing' }`. Each names a switch that is off now. Of each event there is only the first
-  that keeps it off (its switch in the companion's mode, in the screen's, then the companion's row), so the next one can show once that is on. One that starts off for this companion (a
-  general way to travel, or a drawn animation that is switched off in its own file) gives its size first, if that is off as well, and then `one`: ticked it comes, whatever its size.
-- With an attack that somebody drew, which comes for every bug, its others are for duels alone, and one that is only for bugs is something it can't do.
-- One attack always stays for fights and one for bugs, each by itself. Where none that can be used is ticked, it is the first the companion has.
-
-While it snows because somebody asked for that (a shower for now), in a mode whose Snow is off, whoever asks adds `snowing: true` to the modes: until that is over
-Snow counts as on in the screen's mode, and they play in it. As long as the switches from before count nobody has to: `startShower` and `moreSnow` bring
-snow only where it is chosen, and there it is on anyway.
-
-One place decides all of this, `engine/mode-verdict.js`: `mayDo(me, what, { mode, screen })` is true exactly where `whyNot` is empty. It also takes what the
-engine calls an action (`help`, `hunt`, `shareBed`), and with `event` in its last argument it is about that one alone: whether an attack may come in a duel, or for a
-bug. Its head has the rules and what is different from them.
 
 An automatic `think` is a small action. It checks the mode and action switches before
 the companion looks up or shows a thought bubble. A Show me request can still play it
@@ -1606,12 +1507,6 @@ With a screen mode, a host that supplies the module can give `options.snowByMode
 `calm` counts (`'snow'` or `'off'`, off until chosen). In Relaxed, Lively and Wild an unset `kind` means snow and an unset
 `often` means rarely. Timing, extra snow and the other choices are shared, and count in Ambient as anywhere. Without that option or without a mode the
 ordinary choice holds. A website still requests its own snow.
-
-Where snow is off in the mode of the screen, a host can let it snow once all the same: it gives `weather.once` beside
-`weather.started`, `{"started":<the same time>,"mode":"ambient"}` as text, from its store at the start and as `once` in
-`readWeather`. In that mode snow then counts as on, for the shower that began at that `started`, until somebody stops it or asks for
-another one. None comes by itself, and the choice stays off. The host takes it away (`''`) when that snow has melted and when the
-screen is in another mode. The runtime never writes it.
 
 `runtime.inspect.inForce()` gives the weather in effect here, including the times this screen uses for Snow now,
 More and Stop. Switching modes saves nothing. A shower interrupted by a switch to off stays over on this screen,

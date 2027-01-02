@@ -14,7 +14,6 @@ import { props } from '../stage.js';
 import { blit, linePx } from '../pixels.js';
 import { NOTES } from '../props.js';
 import * as fx from '../particles.js';
-import { another } from './another.js';
 import { turn } from './bounce.js';
 import { holdAt } from './weapons.js';
 import { unseen, seenSince, vanish, pickUp, peek, comeUp, BROOM, HAMMER } from './capgone.js';
@@ -156,7 +155,7 @@ export default {
       p.eyes = 'right'; await wait(300, gg);
       p.eyes = 'center';
       if (shown) { await sweep(gg, tools); await hammer(gg, tools, 2); }
-      else if (another(me, 'unseenwork', { sweeps: 0.55, hammers: 0.45 }, work => work === 'hammers' || !!wayToSweep(me)) === 'sweeps') await sweep(gg, tools);
+      else if (chance(0.55) && wayToSweep(me)) await sweep(gg, tools);
       else await hammer(gg, tools);
     } catch (e) {
       if (!(e instanceof Cancelled) || !isCurrent(g)) throw e;

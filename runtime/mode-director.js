@@ -7,10 +7,10 @@ import { cast } from '../engine/companion.js';
 import { clockNow, env, pick, rand } from '../engine/core.js';
 import { pace } from '../engine/activity.js';
 import { modeOf } from '../engine/modes.js';
-import { row, sizeOf } from '../engine/mode-rules.js';
+import { MODES, sizeOf } from '../engine/mode-rules.js';
 import { doing, why, bystander } from '../engine/records.js';
 import { partyOn } from '../engine/party.js';
-import { duelOn, mayBegin } from '../engine/duel.js';
+import { duelOn } from '../engine/duel.js';
 
 const kinds = ['party', 'duel', 'ball', 'evil'];
 const draw = value => 60000 * (Array.isArray(value) ? rand(...value) : value);
@@ -18,7 +18,7 @@ const draw = value => 60000 * (Array.isArray(value) ? rand(...value) : value);
 export function createDirector(events, rt) {
   const { state, together, fights, own, joins, free, join, run, startParty, startDuel, turnEvil, runPair } = rt;
   const timers = events.timers = [];
-  let here, last, ended = -Infinity;      // (here: the row of the screen's mode)
+  let row, last, ended = -Infinity;
 
   function finishOpening() {
     if (!events.opening) return;
@@ -32,12 +32,12 @@ export function createDirector(events, rt) {
 
   events.reset = (mode, open) => {
     finishOpening();
-    here = row(mode);
+    row = MODES[mode];
     last = clockNow();
     const previous = timers.splice(0);
-    for (const kind of kinds) if (here.may[kind]) {
-      const { first, every } = here.clocks[kind], was = previous.find(t => t.kind === kind);
-      const interval = draw(!was && first || every);
+    for (const kind of kinds) if (row[kind]) {
+      const was = previous.find(t => t.kind === kind);
+      const interval = draw(!was && kind === 'party' && row.first || row[kind]);
       const timer = was ?? { kind, part: kind === 'party' || kind === 'ball' ? together : fights, last: -Infinity };
       timer.elapsed = was ? was.elapsed / was.interval * interval : 0;
       timer.interval = interval;
@@ -52,7 +52,7 @@ export function createDirector(events, rt) {
   function players(kind, ready) {
     const choices = [];
     const fits = me => own(me) && !rt.staysAway(me) && (kind === 'party' || kind === 'evil' || !me.babies.length)
-      && row(modeOf(me)).may[kind] && (!ready || joins(me));
+      && MODES[modeOf(me)][kind] && (!ready || joins(me));
     const first = { party: 'party.host', duel: 'fight.duel', ball: 'basketball.throw', evil: 'fight.evil' }[kind];
     for (const a of cast) {
       if (!fits(a) || !can(a, first) || ready && !why(a, first, [], null)) continue;
@@ -60,7 +60,6 @@ export function createDirector(events, rt) {
       else for (const b of cast) {
         if (a === b || !fits(b)) continue;
         if (kind === 'duel' && !can(b, first) || kind === 'ball' && !can(b, 'basketball.catch')) continue;
-        if (kind !== 'ball' && !mayBegin(a, b)) continue;
         if (ready && kind !== 'evil' && !why(a, first, [b], null)) continue;
         choices.push([a, b]);
         if (!ready || kind === 'evil') break;
@@ -77,7 +76,7 @@ export function createDirector(events, rt) {
     const spend = visible => {
       if (h.over || h.record.over || timer.pending !== h) return;
       timer.last = clockNow();
-      if (here.may[kind]) timer.interval = draw(here.clocks[kind].every);
+      if (row[kind]) timer.interval = draw(row[kind]);
       timer.elapsed = 0;
       timer.until = timer.pending = null;
       h.visible = visible;
@@ -163,7 +162,7 @@ export function createDirector(events, rt) {
       if (opening.busy?.gen !== opening.gen || opening.busy?.idle) opening.busy = null;
     }
     if (pace.gatherings === 'never') { if (opening && !blocked) solo(opening); return; }
-    const gap = here.clocks.gap * 60000;
+    const gap = row === MODES.wild ? 45000 : 300000;
     const due = [];
     for (const timer of timers) {
       timer.possible = !!players(timer.kind, false).length;
@@ -175,7 +174,7 @@ export function createDirector(events, rt) {
       if (!timer.part.ready() || blocked || !forced && now - ended < gap) continue;
       if (timer.kind === 'party' || timer.kind === 'duel') {
         timer.until ??= now + 60000;
-        if (here.much.alone && now < timer.until) events.reserved = true;
+        if (row.turn && now < timer.until) events.reserved = true;
       }
       due.push(timer);
     }

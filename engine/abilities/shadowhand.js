@@ -36,7 +36,7 @@ export function handPictures(fire, u) {
   const picture = () => {
     const canvas = document.createElement('canvas');
     canvas.width = cols; canvas.height = rows;
-    const ctx = canvas.getContext('2d'), image = ctx.createImageData(cols, rows);
+    const ctx = canvas.getContext('2d'), image = ctx.getImageData(0, 0, cols, rows);
     return { canvas, ctx, image, dots: new Uint32Array(image.data.buffer), used: false, visible: [] };
   };
   const back = picture(), front = picture(), part = new Uint8Array(size), near = new Float32Array(size), rim = new Float32Array(size);

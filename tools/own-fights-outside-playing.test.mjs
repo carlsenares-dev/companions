@@ -138,9 +138,8 @@ async function battle(world, pair, files, tick = () => {}) {
   return { seen, wasClose };
 }
 
-// (One that shoots uses a drawn attack only when the other one is right in front of it, so it needs somebody who comes that close: Ferris.)
 for (const [id, foe, kind] of [
-  ['clawd', 'terminal', 'several attacks'], ['duck', 'terminal', 'one attack'], ['robin-hood', 'ferris', 'ranged attacks'],
+  ['clawd', 'terminal', 'several attacks'], ['duck', 'terminal', 'one attack'], ['robin-hood', 'terminal', 'ranged attacks'],
 ]) test(`A companion with ${kind} uses its new attack regularly and still uses the attacks it came with`, async t => {
   const files = { [id]: [animation(id)], [foe]: [animation(foe, { n: 2, count: 1 })] };
   const count = process.env.CI ? 200 : 32;

@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync
 import { basename, dirname, join } from 'node:path';
 import { test } from 'node:test';
 
-import { IN_PIECES, LIVE_TEST, pickBuild } from '../scripts/release-build.mjs';
+import { IN_PIECES, pickBuild } from '../scripts/release-build.mjs';
 import { SECRETS } from '../scripts/release-check.mjs';
 import { appConfig } from '../scripts/release-files.mjs';
 import { checkApp, credentials, packMac, runTool } from '../scripts/release-mac.mjs';
@@ -369,7 +369,6 @@ test('each Mac architecture has the release version, public key and update addre
         [program('0.1.0'), 'is not version'],
         [program(ABOUT.version, 'OTHER'), "doesn't have the updater's public key"],
         [program(ABOUT.version, ABOUT.pubkey, 'elsewhere'), 'lacks the configured update address'],
-        [`${program(ABOUT.version, ABOUT.pubkey)}${LIVE_TEST}`, 'was built for the live test'],
       ]) {
         const both = JSON.stringify({ ...JSON.parse(macArchive()), [arch]: bytes });
         buildSlices(target, both);

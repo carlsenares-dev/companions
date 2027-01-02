@@ -18,7 +18,6 @@ const { lookFor, skinsFor } = await import('../engine/skins.js');
 const { OUTFITS } = await import('../engine/outfits.js');
 const { duelOn } = await import('../engine/duel.js');
 const { watch } = await import('../engine/fights.js');
-const { rollFor } = await import('./lib/rolls.mjs');
 const fx = await import('../engine/particles.js');
 await loadAbilities(designs);
 
@@ -364,22 +363,22 @@ test('screen rectangles and pictures per frame beside the storm of Ares', async 
   }
 });
 
-const BIG = rollFor({ big: true, together: false }, { god: 'athena' });
 test('the gods’ advantage, a spectator in the wings and a fall if Athena leaves', async t => {
-  for (const cut of [false, true]) {
+  for (const [roll, cut] of [[0.09, false], [0.11, false], [0.8, true]]) {
     const world = await live(['athena', 'terminal', 'duck'], { seed: 'night watch', options: { gatherings: 'never' } });
     try {
       const [me, foe, fan] = ['athena', 'terminal', 'duck'].map(world.me);
       world.place('athena', 'floor', 520); world.place('terminal', 'floor', 980); world.place('duck', 'floor', 160);
       await world.play(200);
       const random = Math.random;
-      Math.random = () => BIG;
+      Math.random = () => roll;
       world.runtime.commands.startDuel(me, foe);
       await world.until(() => duelOn());
       Math.random = random;
       const D = duelOn();
       assert.equal(D.favor?.god, me);
-      assert.equal(D.favor.winner, me);
+      assert.equal(D.favor.winner, roll < 0.1 ? foe : me);
+      if (roll < 0.1) continue;
       world.runtime.commands.run(fan, g => watch(g, D));
       await world.until(() => D.watchers.has(fan) && D.endAt < Infinity);
       D.f.get(me).hp = D.f.get(foe).hp = 1;
@@ -487,7 +486,7 @@ for (const evil of [null, 'athena', 'zeus', 'helper']) {
       await world.play(250);
       const [me, ...others] = ids.map(world.me), [foe] = others;
       if (evil && !helper) world.me(evil).evil = { until: Infinity, chased: new Set() };
-      if (helper) Math.random = () => rollFor({ pair: null, help: true, big: true }, { wins: 4, god: 'athena' });
+      if (helper) Math.random = () => 0.5001;
       world.runtime.commands.startDuel(me, foe);
       await world.until(() => duelOn());
       Math.random = random;

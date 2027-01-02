@@ -86,7 +86,7 @@ pub const MAX_FILE: u64 = 256 * 1024;
 pub const MAX_COUNT: usize = 2000;
 pub const MAX_TOTAL: u64 = 16 * 1024 * 1024;
 /// The settings that belong to one companion: these and its id (`runtime/index.js`, `app/store.js`).
-const OWN_SETTINGS: [&str; 4] = ["companion.", "desktop.clickOpens.", crate::modes::OWN, crate::modes::OF];
+const OWN_SETTINGS: [&str; 3] = ["companion.", "desktop.clickOpens.", crate::modes::OWN];
 
 // ---------- a change ----------
 
@@ -278,24 +278,11 @@ impl Made {
     }
 
     /// Takes the settings of those that are gone for good since this start out of the store: it holds
-    /// a bounded number, and nobody will ask for these again. At the start, before a page has them.
+    /// a bounded number, and nobody will ask for these again.
     pub fn clear_settings(&self, settings: &Settings) {
         for id in &self.cleared {
             for of in OWN_SETTINGS {
                 settings.remove(&format!("{of}{id}"));
-            }
-        }
-        self.clear_left_over(settings);
-    }
-
-    /// An older version that deleted one for good didn't know all of them, and left what it does in each mode. That goes now, if
-    /// nothing is left of it, by the same question as above (`kept::Names`).
-    fn clear_left_over(&self, settings: &Settings) {
-        let Some(names) = kept::Names::of(self.folder()) else { return };
-        for key in settings.values().into_keys() {
-            let id = key.strip_prefix(crate::modes::OF).filter(|id| is_id(id));
-            if id.is_some_and(|id| names.has_nothing_of(id)) {
-                settings.remove(&key);
             }
         }
     }
@@ -1361,7 +1348,7 @@ mod tests {
     #[test]
     fn the_settings_of_a_companion_go_with_its_deleted_file() {
         let config = Config::new("clear-settings");
-        let own = |id: &str| [format!("companion.{id}"), format!("desktop.clickOpens.{id}"), format!("mode.{id}"), format!("modes.of.{id}")];
+        let own = |id: &str| [format!("companion.{id}"), format!("desktop.clickOpens.{id}"), format!("mode.{id}")];
         let settings = config.settings();
         for id in [A, B, GONE, "bit"] {
             for key in own(id) {
@@ -1388,48 +1375,12 @@ mod tests {
             for key in [A, B, "bit"].into_iter().flat_map(own) {
                 assert_eq!(settings.get(&key).as_deref(), Some("true"), "{key}");
             }
-            assert_eq!(settings.values().len(), 13);
+            assert_eq!(settings.values().len(), 10);
         }
         // Nothing is cleared twice.
         let settings = config.settings();
         config.open().clear_settings(&settings);
-        assert_eq!(settings.values().len(), 13);
-    }
-
-    #[test]
-    fn what_an_older_version_left_of_one_that_is_gone_is_cleared_only_where_nothing_else_can_be() {
-        let config = Config::new("clear-left-over");
-        let settings = config.settings();
-        // Ours, and words that are no made one's id, stay whatever there is.
-        for id in [A, B, GONE, "bit", "everyone", "my-own", "my-0000000000000", "MY-000000000000"] {
-            settings.set(&format!("modes.of.{id}"), "{}").unwrap();
-        }
-        for key in [format!("companion.{GONE}"), "modes.ambient".into(), "modes.all".into(), "modes.taken".into(), format!("modes.{GONE}")] {
-            settings.set(&key, "{}").unwrap();
-        }
-        let before = settings.values();
-        let start = || {
-            config.open().clear_settings(&settings);
-            before.keys().filter(|key| settings.get(key).is_none()).cloned().collect::<Vec<_>>()
-        };
-        let nothing: [&str; 0] = [];
-        assert_eq!(start(), nothing, "there is no folder: it may be somewhere else for now");
-        config.write(&file(A), &text("{}", ""));
-        assert_eq!(start(), nothing, "nor one for the deleted ones");
-        config.write(DELETED, "in the way");
-        assert_eq!(start(), nothing, "it can't be read");
-        fs::remove_file(config.at(DELETED)).unwrap();
-        config.write(&deleted(B), &text("{}", ""));
-        let aside = format!("{GONE}.damaged.json");
-        config.write(&aside, "{ half a fi");
-        assert_eq!(start(), nothing, "something of it is left");
-        fs::remove_file(config.at(&aside)).unwrap();
-        config.write(&format!("{DELETED}/{GONE}.later-word.json"), "{}");
-        assert_eq!(start(), nothing, "also among the deleted ones");
-        fs::remove_file(config.at(&format!("{DELETED}/{GONE}.later-word.json"))).unwrap();
-        for _ in 0..2 {
-            assert_eq!(start(), [format!("modes.of.{GONE}")]);
-        }
+        assert_eq!(settings.values().len(), 10);
     }
 
     #[test]
@@ -1481,32 +1432,20 @@ mod tests {
         assert!(made.ids().is_empty());
         assert_eq!(json!(made.problems()), json!([{ "problem": "unreadable" }]), "no id and no file: it is the folder");
 
-        // The same, but only for a moment. (On a busy computer the first look can come when nothing is there any more, and
-        // then there is nothing to wait for. So it has three goes.)
-        let goes = || {
-            let config = Config::new("no-list-for-a-moment");
-            fs::write(config.0.join(FOLDER), "in the way").unwrap();
-            let ready = config.0.join("ready");
-            fs::create_dir(&ready).unwrap();
-            fs::write(ready.join(file(A)), text("{}", "")).unwrap();
-            let place = config.0.join(FOLDER);
-            let free = std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_millis(100));
-                fs::remove_file(&place).unwrap();
-                std::thread::sleep(Duration::from_millis(200));   // (for a moment there is nothing)
-                fs::rename(&ready, &place).unwrap();
-            });
-            let made = config.open();
-            free.join().unwrap();
-            (made.ids(), made.problems())
-        };
-        let (mut seen, wanted) = (goes(), (vec![A.to_string()], Vec::new()));
-        for _ in 0..2 {
-            if seen != wanted {
-                seen = goes();
-            }
-        }
-        assert_eq!(seen, wanted);
+        // The same, but only for a moment.
+        let ready = config.0.join("ready");
+        fs::create_dir(&ready).unwrap();
+        fs::write(ready.join(file(A)), text("{}", "")).unwrap();
+        let place = config.0.join(FOLDER);
+        let free = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            fs::remove_file(&place).unwrap();
+            std::thread::sleep(Duration::from_millis(200));   // (for a moment there is nothing)
+            fs::rename(&ready, &place).unwrap();
+        });
+        let made = config.open();
+        free.join().unwrap();
+        assert_eq!((made.ids(), made.problems()), (vec![A.to_string()], Vec::new()));
     }
 
     #[test]

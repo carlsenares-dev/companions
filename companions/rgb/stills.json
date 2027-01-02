@@ -10,12 +10,11 @@
   "pointer": {"at":8,"of":"e68397fd"},
   "party.join": {"at":9,"of":"51373d1c"},
   "party.host": {"at":10,"of":"51373d1c"},
-  "attack.mixbeam.beam": {"at":11,"of":"280f2bf2"},
-  "attack.mixbeam.flash": {"at":12,"of":"280f2bf2"},
-  "attack.mixbeam.tower": {"at":13,"of":"280f2bf2"},
-  "fight.duel": {"at":14,"of":"51373d1c"},
-  "text": {"at":15,"of":"0b0396d7"},
-  "pests:bug": {"at":16,"of":"ab5e8ec6"},
-  "fight.evil": {"at":17,"of":"793668e5"},
-  "weather": {"at":18,"of":"e68397fd"}
+  "attack.mixbeam.beam": {"at":11,"of":"978552ff"},
+  "attack.mixbeam.flash": {"at":12,"of":"978552ff"},
+  "fight.duel": {"at":13,"of":"51373d1c"},
+  "text": {"at":14,"of":"0b0396d7"},
+  "pests:bug": {"at":15,"of":"5e0f1f4b"},
+  "fight.evil": {"at":16,"of":"793668e5"},
+  "weather": {"at":17,"of":"e68397fd"}
 }

@@ -136,9 +136,6 @@ If storage refuses a write, the menu still shows the choice for this visit. Undo
 | `does.undoOf(id, 'paint')`, `does.canUndoOf(id, 'paint')` | for an Undo beside one setting of a companion: the newest step about that goes back, the same one ⌘Z would take, so each goes back once. Never keep steps of your own beside these |
 | `does.did({ name, back, again, untouched })` | something that is done by now and has its own way back (`history.js`). `of: 'bit skin'` says what of whom it is, so that Undo can open it. When `back` or `again` can't do it they answer `false` or `{ refused }`: that step stays and is asked again, and never bars the way to the others, so nobody has to know beforehand whether it will work. **Leave `again` out where something of a person's was taken away:** Redo never deletes. Brought back, that step is over, and Redo takes what was undone before it |
 
-`does.inTurn(run, keys)` is for changes that share one saved value with others, like the ticks of a mode: `run` begins once every press, Undo and
-Redo before it is over, reads what is there only then, and resolves to the step, or to nothing if nothing was changed.
-
 If a host answers later, give `did` a promise of the step at the press, resolving to nothing if refused. Return the host's promise from
 the command of `change` too. Undo waits for the answer in that place.
 
@@ -238,17 +235,6 @@ The menu updates the remaining minutes while Everyone is visible.
 
 `of(id)` returns a companion’s choice or null to follow everyone. The changes `set(mode)`, `stay(on)` and
 `setOf(id, mode)` resolve to a boolean. `on(fn)` subscribes to changes and returns a function that unsubscribes.
-
-A host that saves what a person changes about the modes has `saved()`, `{ is, rev }`: the texts by their keys, and the number of their last change
-(`engine/saved-modes.js` says what is in them, and changes one tick in a text: `withTick`). `change({ of, was, now, rev })` saves several of them together or
-none and resolves to `{ ok, why, is, rev }`. `snowNow()` lets it snow also in a mode where Snow is off, once, and resolves to whether it does.
-`desktop/app/modes.js` describes them. `on(fn)` hears of what is saved, too.
-
-What a row shows in a mode, and what a press on it changes, is in `mode-ticks.js` alone: its head has every function with an example, and no page
-works any of it out by itself. `changeable(does)` says whether a menu has that at all. What may happen it asks the runtime (`runtime.inspect.whyNot`
-and its neighbors, `runtime/README.md`). `tools/menu-mode-ticks.test.mjs` holds the rules over many made-up cases, `tools/menu-mode-ticks-drawn.test.mjs`
-those for what isn't picked in the file of a companion somebody made: a switch that is off, and a press that picks it there and ticks it in one step.
-
 Pages use `does.modes` for reads and changes. It is null if the host has no modes or its current mode is null.
 Those hosts keep Activity and Getting together. Otherwise the first screen choice enables motion and later choices have Undo.
 Move and event hints come from `runtime.inspect.whyNot` and leave Show me and the saved switches alone.

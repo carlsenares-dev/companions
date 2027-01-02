@@ -8,9 +8,8 @@ import { killMite, miteTo } from '../acts.js';
 import * as fx from '../particles.js';
 import { linePx } from '../pixels.js';
 import { turnTo } from './jump.js';
-import { groundOf, stepUp } from './weapons.js';
+import { groundOf } from './weapons.js';
 
-const PAW = 7;                   // so far in front of its middle its paw gets (its pixels)
 const MARK = '#FFFFFF', SHADE = '#E8E2F0';
 
 // Three scratch marks across (x, y), slanting, gone in a moment.
@@ -30,8 +29,8 @@ export default {
     turnTo(me, dir);
     p.eyes = dir > 0 ? 'right' : 'left';
     try {
-      // Up on its toes, paws raised... (In a duel it goes right up to the other.)
-      await stepUp(g, mite, dir, PAW, 200, t => { p.armR = 2.4 * t; me.jump = s * t; });
+      // Up on its toes, paws raised...
+      await animate(200, g, t => { p.armR = 2.4 * t; me.jump = s * t; });
       // ...a whirl of quick swipes.
       for (let k = 0; k < 6; k++) {
         await animate(90, g, t => { p.armR = lerp(k % 2 ? 0.6 : 2.6, k % 2 ? 2.6 : 0.6, t); });

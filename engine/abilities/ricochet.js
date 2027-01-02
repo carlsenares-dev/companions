@@ -45,7 +45,7 @@ export default {
     const base = me.anchor ? baseOf(me.anchor) : null, geo = base?.geom(), floor = geo?.y ?? me.y, ends = geo ? [geo.x1, geo.x2] : [0, env.W];
     // A fighter flies off at the first bounce. Only a pest stays put for the return trip.
     const w = foe ? (foe.shape.bw / 2) * foe.s : 3 * mite.s, h = foe ? (foe.shape.bh + foe.shape.leg) * foe.s * 0.8 : 4 * mite.s, hits = foe ? 1 : 3;
-    const at = foe ? foe.x : mite.x, pest = { x: at, l: at - w, r: at + w, t: floor - h };
+    const pest = { x: mite.x, l: mite.x - w, r: mite.x + w, t: floor - h };
     // The frame's size: the one its way through is over soonest in.
     let best = null;
     for (let back = 1; back <= 9; back += 2) for (let beyond = 2; beyond <= 14; beyond += 2) {

@@ -14,7 +14,7 @@
 import { modeOf } from '../modes.js';
 import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
-import { wait, animate, lerp, clamp, easeOut } from '../core.js';
+import { wait, animate, lerp, clamp, chance, easeOut } from '../core.js';
 import { cast, setShape, pulse, fits, pointOf } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { hooks, standHere } from '../acts.js';
@@ -22,7 +22,6 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import { blendHex } from '../color.js';
 import * as fx from '../particles.js';
-import { another } from './another.js';
 import { floatHeart, heartProp, heartPx, heartColors } from './hearts.js';
 import { erosProp, flyEros, shoot } from './eros.js';
 import { shove } from './weapons.js';
@@ -109,7 +108,7 @@ async function cupid(gA, gB, side) {
 }
 
 // The meeting itself (with Eros shooting him first, now and then, or as `eros` says).
-export async function sweethearts(gA, gB, { eros = another(gA.me, 'sweethearts', { eros: 0.35, rose: 0.65 }) === 'eros' } = {}) {
+export async function sweethearts(gA, gB, { eros = chance(0.35) } = {}) {
   const A = gA.me, B = gB.me, s = A.s, pa = A.pose, pb = B.pose;
   const side = await goTo(gA, gB);
   if (!side) return;

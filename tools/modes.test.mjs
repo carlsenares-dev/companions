@@ -2,7 +2,7 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { can, canByDefault } from '../engine/catalog.js';
-import { modeOf, order, setMode } from '../engine/modes.js';
+import { modeOf, setMode } from '../engine/modes.js';
 import { ACTIVITY, activityOf, directorPace, gatherings, pace } from '../engine/activity.js';
 
 afterEach(() => {
@@ -27,14 +27,13 @@ test('screen opt-in, overrides and the strictest participant', () => {
 
 test('from five on, sleepers count and those at home do not', () => {
   const people = [{}, {}, {}, {}, { sleeping: true }, { atHome: true }];
-  for (const mode of order) {
-    const { much } = row(mode);
+  for (const [mode, row] of Object.entries(MODES)) {
     setMode(mode, people);
     const factor = ['ambient', 'relaxed'].includes(mode) ? 5 / 4 : 1;
     const { rest, own, fidget } = activityOf(people[0]);
-    assert.deepEqual([rest, fidget, own], [much.rest * factor, much.fidget, much.own / factor]);
+    assert.deepEqual([rest, fidget, own], [row.rest * factor, row.fidget, row.own / factor]);
     people[0].atHome = true;
-    assert.equal(activityOf(people[1]), much);
+    assert.equal(activityOf(people[1]), row);
     people[0].atHome = false;
   }
 });
@@ -217,7 +216,7 @@ test('events also ask the screen, including evil with Wild participants', () => 
   assert.ok(why(a, 'fight.evil'));
 });
 
-import { losesRoll, row, strictest } from '../engine/mode-rules.js';
+import { MODES, losesRoll, strictest } from '../engine/mode-rules.js';
 
 test('the website waits for the size rules and uses the existing screen', async () => {
   const source = readFileSync(new URL('../web/modes-later.js', import.meta.url), 'utf8')
@@ -236,8 +235,8 @@ test('the website waits for the size rules and uses the existing screen', async 
   setMode('wild', [a, b]);
   assert.equal(await page.loadModeRules(), true);
   assert.equal(page.loads, 1);
-  assert.equal(page.rhythm(a), row('wild').much);
-  assert.equal(page.modeWait(), row('wild').much.wait);
+  assert.equal(page.rhythm(a), MODES.wild);
+  assert.equal(page.modeWait(), MODES.wild.wait);
   assert.equal(page.losesRoll, losesRoll);
 });
 

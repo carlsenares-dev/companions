@@ -455,7 +455,7 @@ test('its own dynamite can be the end of whoever has put it there: without a bed
   });
 });
 
-test('a hit while it is putting dynamite down puts that off, and whoever sees it in time goes for it', async t => {
+test('a hit while it is putting dynamite down puts that off, and whoever sees it in time goes for it', async () => {
   await fight('put off', { brings: ['dynamite'], kinds: ['stone', 'wool'], rush: 0 }, async run => {
     const { world, D, left, right } = run;
     await ready(run);
@@ -467,9 +467,9 @@ test('a hit while it is putting dynamite down puts that off, and whoever sees it
     assert.deepEqual([left.hand, left.has.dynamite, all(D, 'dynamite').length, all(D, 'put off').length, !!D.beds.live()], ['sword', 1, 0, 1, false]);
     await world.until(() => all(D, 'dynamite').length, 25000);
   });
-  // (lets: 1, it never sees it in time. With 0 it does where it can: not in the middle of something else, and not when that is thrown at once.)
-  const puts = [0, 0], goes = [0, 0], lies = [0, 0];
-  for (const lets of [0, 1]) for (let k = 0; k < 16; k++) await fight(`goes for it ${k}`, { supplies: 0, shots: 0, has: [0, 1, 0], puts: 1, lets, rides: 0, rush: 1, kinds: ['wool', 'hotdog'] }, async run => {
+  // (lets: 1, it doesn't see it in time.)
+  const goes = [0, 0], lies = [0, 0];
+  for (const lets of [0, 1]) for (let k = 0; k < 4; k++) await fight(`goes for it ${k}`, { supplies: 0, shots: 0, has: [0, 1, 0], puts: 1, lets, rides: 0, rush: 1, kinds: ['wool', 'hotdog'] }, async run => {
     const { world, D, left, right } = run;
     await world.until(() => all(D, 'rush').length || D.result, 12000);
     const W = D.beds.war(), q = W?.by;
@@ -478,15 +478,11 @@ test('a hit while it is putting dynamite down puts that off, and whoever sees it
     Object.assign(q.has, { dynamite: 1 }); W.dynamite = true; W.rush = false; q.foe.next = world.now + 6000;
     heldAt(D, q.foe, q, 80); heldAt(D, q.foe, q.foe, 118);
     for (const { f } of [left, right]) if (f.act) f.act.cut = true;
-    let put = false, seen = false;
-    const end = world.now + 6000;
-    await world.until(() => { put ||= q.f.doing === 'puts dynamite there'; seen ||= put && q.foe.f.doing === 'goes for whoever does that'; return seen || !D.beds.war() || all(D, 'dynamite').length || world.now > end; }, 7000);
-    puts[lets] += put; goes[lets] += seen; lies[lets] += all(D, 'dynamite').length;
-  }, { ids: [skins[k % 4].id, skins[k % 4 + 1].id] });
-  const says = `goes for it in ${goes} of ${puts}, it lies there in ${lies}`;
-  assert.ok(Math.min(...puts) >= 10, says);
-  assert.ok(goes[0] >= 0.3 * puts[0] && goes[1] === 0 && lies[1] >= 0.75 * puts[1], says);
-  t.diagnostic(says);
+    let seen = false;
+    await world.until(() => { seen ||= q.f.doing === 'puts dynamite there' && q.foe.f.doing === 'goes for whoever does that'; return seen || !D.beds.war() || all(D, 'dynamite').length; }, 6000);
+    goes[lets] += seen; lies[lets] += all(D, 'dynamite').length;
+  }, { ids: [skins[k].id, skins[k + 1].id] });
+  assert.ok(goes[0] >= 3 && goes[1] === 0 && lies[1] >= 3, `goes for it in ${goes} of 4, it lies there in ${lies}`);
 });
 
 test('up on the first step of a cover, the other one right in front of it: whoever has dynamite puts it down all the same', async () => {

@@ -15,7 +15,6 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { killMite } from '../acts.js';
 import { weaponOf, holdAt, carryAngle, groundOf, onSurface } from './weapons.js';
-import { upTo } from './heavyblow.js';
 import { lightningOf, bolt, flash, zap, scorch, crackle, jagged, drawLightning } from './lightning.js';
 import { boltTip } from './thunderbolt.js';
 import { slam } from './warleap.js';
@@ -60,7 +59,7 @@ export function lightningWave(me, x, y, { reach = 30, far = reach, way = 1, colo
 
 // Thrown up and away off its surface, tumbling, and gone where it comes down (also by the aegis).
 export async function blasted(g, mite, dir) {
-  const s = mite.s, x0 = mite.x, y0 = mite.y, far = 24 * s, high = upTo(mite, 18) * s;
+  const s = mite.s, x0 = mite.x, y0 = mite.y, far = 24 * s, high = 18 * s;
   mite.ledge = null;
   await animate(720, g, t => {
     mite.x = x0 + dir * far * easeOut(t);

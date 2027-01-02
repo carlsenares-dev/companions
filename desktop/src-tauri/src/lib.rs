@@ -33,7 +33,6 @@ mod panel;
 mod places;
 mod save_as;
 mod settings;
-mod snow;
 mod starts;
 mod system;
 mod take_down;
@@ -84,8 +83,7 @@ impl Companions {
 /// needs the same arguments from each). Tauri's defaults (no mini menu, no SmartScreen), plus two
 /// that save memory (measured): the network service runs inside the browser process instead of
 /// a process of its own (about 40 MB), and pages of one site share a renderer, so a second
-/// monitor's overlay doesn't start another one (about 40 MB each). A renderer has one thread for all
-/// its pages, so the settings window is of another site (`panel.rs`, `build`).
+/// monitor's overlay or the settings window doesn't start another one (about 40 MB each).
 /// The place for what a page makes and soon throws away gets at most 8 MB for each half of it: it
 /// grows by itself otherwise and stays that large, and a page that draws makes something in every frame.
 /// Other systems ignore them.
@@ -167,12 +165,6 @@ pub fn run() {
     let builder = builder.on_web_content_process_terminate(|webview| {
         webview.state::<Overlays>().page_ended(&webview.state::<panel::Panel>(), webview.label(), true);
     });
-    // Only in a build for the live test (`macos/no_card.rs`).
-    #[cfg(all(target_os = "macos", feature = "live-test"))]
-    let builder = match macos::no_card::plugin() {
-        Some(plugin) => builder.plugin(plugin),
-        None => builder,
-    };
     // The plugin goes by app identifier. Live checks have independent folders even with
     // the same identifier, so there only the folder decides.
     let config = debug_config();
@@ -222,8 +214,6 @@ pub fn run() {
             panel::set_hidden,
             modes::set_mode,
             modes::stay_in_wild,
-            modes::change_modes,
-            snow::snow_now,
             panel::set_start_with_windows,
             panel::open_settings,
             panel::app_icon,

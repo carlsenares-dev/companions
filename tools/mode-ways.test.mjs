@@ -10,7 +10,7 @@ registerHooks({ load(url, context, next) {
     source: result.source.toString().replace('inspect: { all, cast,', '$& run,') };
   if (!/\/(mode-trips|beeline)\.js$/.test(url)) return result;
   const source = result.source.toString()
-    .replace('Math.random() < check.travel.far', 'globalThis.farDraw() < check.travel.far')
+    .replace('Math.random() < check.row.far', 'globalThis.farDraw() < check.row.far')
     .replace('function plan(check, spot, from, after = false) {', '$& globalThis.planned(check);')
     .replaceAll('await loop(g,', 'globalThis.looped(); await loop(g,')
     .replace('skip = best.spot;', '$& globalThis.departure(best);');

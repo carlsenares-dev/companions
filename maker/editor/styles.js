@@ -50,8 +50,7 @@ ${CONTROLS}
 & .ed-bar { flex: none; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 8px; }
 @media (pointer: coarse) { & .ed-bar { height: 52px; } }
 & [dir="rtl"] .ed-back .ic, &:dir(rtl) .ed-back .ic { transform: scaleX(-1); }
-/* (the name gives way before a word beside it is cut) */
-& .ed-name { flex: 0 9999 240px; min-width: 60px; height: var(--ctl); --fill: var(--sheet); text-overflow: ellipsis; }
+& .ed-name { flex: 0 1 240px; min-width: 60px; height: var(--ctl); --fill: var(--sheet); text-overflow: ellipsis; }
 & .ed-name::placeholder { color: var(--ink-3); opacity: 1; font-style: italic; font-weight: normal; }
 & .ed-undo { flex: none; display: flex; gap: 2px; }
 & .ed-state { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-size: var(--text-detail); }
@@ -458,7 +457,7 @@ ${chooser}
 & .ed-moments .ed-choice { padding: 4px 11px; font-size: var(--text-detail); line-height: 1.2; }
 & .ed-choice.ed-cant:not(.on) { --fill: transparent; --frame: var(--rule); color: var(--ink-3); }
 & .ed-begins { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-& .ed-begin-some { display: grid; grid-auto-rows: max-content; gap: 8px; }   /* (max-content: see .tiles in ui/menu/css/parts.js) */
+& .ed-begin-some { display: grid; gap: 8px; }
 & .ed-begin-some[hidden], & .ed-begin-head[hidden] { display: none; }
 & .ed-begin-part { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; min-height: var(--ctl); }
 & .ed-begin-part h2 { font-size: var(--text-head); font-weight: var(--bold); }
