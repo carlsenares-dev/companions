@@ -44,7 +44,7 @@ function readPictures(given) {
   const looks = [groups.length, ...groups.keys()].filter((from, i) => !i || from % 3 === 0).map(telling);
   const drawn = sprites(views.flatMap(view => looks.map(its => [design, its, undefined, undefined, view])));
   const width = Math.max(...drawn.map(({ w }) => w)), tops = drawn.map((_, i) => drawn.slice(0, i).reduce((sum, { h }) => sum + h, 0)), height = tops.at(-1) + drawn.at(-1).h;
-  const read = drawn.some(({ missed }) => missed) ? null : pixelsOf(width, height, ctx => drawn.forEach(({ canvas }, i) => ctx.drawImage(canvas, 0, tops[i])), { willReadFrequently: true }), px = read ?? new Uint8ClampedArray(width * height * 4);
+  const read = drawn.some(({ missed }) => missed) ? null : pixelsOf(width, height, ctx => drawn.forEach(({ canvas }, i) => ctx.drawImage(canvas, 0, tops[i]))), px = read ?? new Uint8ClampedArray(width * height * 4);
   const most = groups.map(() => ({ share: 0 }));            // (where there is most of each)
   const shown = views.map((view, v) => {
     // (WebKit can leave out the faintest edge of a turned weapon in one drawing and not in another: each has a box of its own.)

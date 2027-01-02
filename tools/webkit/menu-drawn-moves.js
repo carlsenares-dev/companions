@@ -7,6 +7,7 @@ const { PAINT_LETTERS } = await import('/engine/made-source.js');
 const { drawing, marked } = await import('/tools/lib/drawn-sources.mjs');
 const { STRINGS } = await import('/ui/strings.js');
 const { check, menu, openFresh, part, results, until } = await import('/tools/webkit/menu-window.js');
+const { readPixels } = await import('/tools/webkit/read-canvas.js');
 
 const ID = 'my-000000007777', NAME = 'Pebble', WALK = 'my-000000005001', SLEEP = 'my-000000005002';
 const own = id => 'own:' + ID + ':' + id;
@@ -245,7 +246,7 @@ for (const width of [1040, 760, 430]) await part(`Moves in a window ${width} pix
 // The canvas is clear over the floor. Measure the floor at its edge and the
 // uninterrupted blue across Pebble's body, away from its eyes, feet and arms.
 function painted(canvas) {
-  const { width, height } = canvas, { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
+  const { width, height } = canvas, { data } = readPixels(canvas);
   let ground = -1, blue = 0;
   for (let y = 0; y < height; y++) {
     const edge = (y * width + 1) * 4;

@@ -207,7 +207,7 @@ export function itselfParts({ open: openAny, check, until, frame, pause, place }
       }
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider);
       wear(place, { theme: 'light', color: 'sky', density: 'comfortable' }); place.dir = 'ltr';
-      check('how a companion does it by itself: in every size nothing is cut off or covered', !bad.length, { n: bad.length, bad: Object.entries(Object.groupBy([...new Set(bad)], one => one.replace(/^.*?: /, '').replace(/-?\d+/g, '#'))).map(([, same]) => `${same.length} times, ${same[0]}`).slice(0, 25) });
+      check('how a companion does it by itself: in every size nothing is cut off or covered', !bad.length, { n: bad.length, bad: Object.entries(Object.groupBy([...new Set(bad)], one => one.replace(/^.*?: /, '').replace(/-?\d+/g, '#'))).map(([, same]) => `${same.length} times, ${same[0]}${same.length > 1 ? `; also ${same.slice(1).map(one => one.split(': ')[0]).join(' | ')}` : ''}`).slice(0, 25) });
     },
   };
 }

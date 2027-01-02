@@ -6,6 +6,7 @@
 const { STRINGS } = await import('/ui/strings.js'), { newMadeId } = await import('/engine/made-file.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
 const { writeHat } = await import('/engine/own-file.js'), { openColoring } = await import('/maker/coloring.js'), { check, menu, openFresh, openWindow, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
+const { readPixels } = await import('/tools/webkit/read-canvas.js');
 const RED = '#e5484d', BLUE = '#3db4f5', say = (key, vars = {}) => STRINGS[key].replace(/\{(\w+)\}/g, (_, name) => vars[name]);
 document.querySelector('#settings').scrollIntoView();
 
@@ -588,7 +589,7 @@ await part('one that somebody made', async () => {
   const { id: nova } = await me.made.addSkin(await encodePng(TEST_SKINS.gardener.draw()), 'Nova.png');
   me.panel.choose(nova); await pause(60);
   await me.kind('clothes'); await until(() => me.on('clothes:thornarmor'), 'its suits');
-  const high = key => { const canvas = me.on(key).querySelector('canvas'), { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height), rows = []; for (let i = 3; i < data.length; i += 4) if (data[i]) rows.push(Math.floor(i / 4 / canvas.width)); return rows.length ? (rows.at(-1) - rows[0] + 1) * canvas.clientHeight / canvas.height : 0; };
+  const high = key => { const canvas = me.on(key).querySelector('canvas'), { data } = readPixels(canvas), rows = []; for (let i = 3; i < data.length; i += 4) if (data[i]) rows.push(Math.floor(i / 4 / canvas.width)); return rows.length ? (rows.at(-1) - rows[0] + 1) * canvas.clientHeight / canvas.height : 0; };
   const highs = {};
   for (const key of ['suit', 'cape', 'moonarmor', 'thornarmor']) {           // (one is drawn when it comes into view)
     me.on(`clothes:${key}`).scrollIntoView({ block: 'center' });

@@ -17,7 +17,14 @@ const KINDS = {
   'plain': (make, size) => painted(make, size),
   'willReadFrequently': (make, size) => painted(make, size, MEMORY),
   'plain, drawn onto one with willReadFrequently': (make, size) => copied(make, size, painted(make, size).canvas),
+  'plain, filled by putImageData, drawn onto such a one': (make, size) => copied(make, size, filled(make, size).canvas),
 };
+function filled(make, size) {
+  const ctx = make(size).getContext('2d'), image = ctx.createImageData(size, size);
+  for (let i = 0; i < image.data.length; i += 4) image.data.set(COLOR, i);
+  ctx.putImageData(image, 0, 0);
+  return ctx;
+}
 function painted(make, size, settings) {
   const ctx = make(size).getContext('2d', settings);
   ctx.fillStyle = `rgb(${COLOR.slice(0, 3)})`;
@@ -93,9 +100,10 @@ export async function ended() {
   const end = window.webkit?.messageHandlers.drawing, make = MAKERS['a canvas'];
   if (!end) return [];
   const fresh = size => {
-    const [drawn, pictured, read] = [1, 2, 3].map(() => painted(make, size)), memory = painted(make, size, MEMORY), copy = make(size).getContext('2d', MEMORY);
+    const [drawn, again, pictured, read] = [1, 2, 3, 4].map(() => painted(make, size)), memory = painted(make, size, MEMORY), copy = make(size).getContext('2d', MEMORY);
     return {
       'plain, drawn onto the same one with willReadFrequently each time': () => { copy.clearRect(0, 0, size, size); copy.drawImage(drawn.canvas, 0, 0); return pixels(copy, size); },
+      'plain, drawn onto a new one each time': () => pixels(copied(make, size, again.canvas), size),
       'plain, by createImageBitmap': () => WAYS.createImageBitmap(make, size, pictured),
       'willReadFrequently': () => pixels(memory, size),
       'plain, by getImageData': () => pixels(read, size),      // (the last: it can wait a quarter of a minute)
