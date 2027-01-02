@@ -5,10 +5,11 @@
 // relieved, a happy hop.
 
 import { may, wait, animate, easeInOut } from '../core.js';
+import { blendHex } from '../color.js';
 import { layOver, takeOff } from '../look-over.js';
 import { setShape } from '../companion.js';
 import { standHere, happyHop } from '../acts.js';
-import { light, sputter, smoke, flare, candleDim } from './candlelight.js';
+import { light, sputter, smoke, flare } from './candlelight.js';
 import { shiver } from './scared.js';
 
 // The light drains from its face, it tips up toward its stem, and the candle warms again.
@@ -17,7 +18,12 @@ async function quiet(g) {
   if (!me.anchor) return;
   setShape(me, 'normal', 'front');
   let dim = 0;
-  const glow = candleDim(() => dim);
+  const glow = { make(under) {
+    return Object.assign(Object.create(under), { moves: true, color(tag, c, r, now, ink) {
+      const color = under.color(tag, c, r, now, ink);
+      return tag === '@Y' ? blendHex(color, under.color('@k', c, r, now), dim) + color.slice(7) : color;
+    } });
+  } };
   const candle = light(me, 'steady');
   try {
     layOver(me, glow);

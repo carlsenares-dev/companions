@@ -53,26 +53,6 @@
     },
     "head": { "cols": [2, 10], "top": 0 },
     "clothesRow": 7,
-    "variants": {
-      "ball": { "behind": [[-1, 4, ["D.............D", "DD...........DD", "D.............D", "DD...........DD", "D.............D", ".D...........D.", "..DD.......DD..", "....DDD.DDD...."]]] },
-      "peek": {
-        "art": [
-          "...LLLLLLL...",
-          ".LLBBeBeBBLL.",
-          ".LBeBBBBBeBB.",
-          "BBDDDBBBDDDBB",
-          "BBmmmBBBWWWBB",
-          "BBBBBBBBBWBBB",
-          "BBBBBBBmBBBBB",
-          "BGYGBmmBBGYGB",
-          "BYRYGBBBGYRYB",
-          ".GYGYBBBYGYG.",
-          "...DDDDDDD..."
-        ],
-        "eyes": [[8, 4]],
-        "behind": [[-1, 4, ["D.............D", "DD...........DD", "D.............D", "DD...........DD", "D.............D", ".D...........D.", "..DD.......DD..", "....DDD.DDD...."]]]
-      }
-    },
     "side": {
       "art": [
         "...LLLLLL....",
@@ -102,7 +82,7 @@
     "travel": ["webthread", "silkdrop"],
     "no": ["jetpack", "parachute", "lounge", "lean", "sunglasses", "chair", "think"],
     "attack": "webwrap",
-    "sleep": "orbweb",
+    "sleep": "webhammock",
     "idle": ["storybox", "threadswing", "catscradle"]
   },
   "skins": {

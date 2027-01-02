@@ -20,7 +20,7 @@
 //            where a companion is colored
 // Each page-*.js names its page and the number of checks on its first line.
 //   node tools/check-menu.mjs [page-<page>] [steps] [work] [lost] [colors] [made] [drawing] [skins] [drawnMoves] [apps] [texts] [--engine webkit|chrome]
-//     [--root <another checkout, whose menu is checked instead>]
+//     [--root <another checkout, whose menu is checked instead>] [--without <check>]: all but that one (more than once: for each)
 //   node tools/check-menu.mjs --pictures <folder>
 //     only saves "Make your own" in every language, at the settings window's smallest width (Chrome).
 //     Passing check names with --pictures is an error (exit 1).
@@ -37,7 +37,7 @@ import { browserHere, startBrowser } from '../web/test/browser.mjs';
 
 const run = promisify(execFile), LIMIT = 600000;                         // ms: a slow one takes more than three minutes for `drawing`
 const here = resolve(fileURLToPath(import.meta.url), '../..');
-const { values, positionals } = parseArgs({ options: { root: { type: 'string' }, engine: { type: 'string' }, pictures: { type: 'string' }, languages: { type: 'string' } }, allowPositionals: true });
+const { values, positionals } = parseArgs({ options: { root: { type: 'string' }, engine: { type: 'string' }, pictures: { type: 'string' }, languages: { type: 'string' }, without: { type: 'string', multiple: true, default: [] } }, allowPositionals: true });
 if (values.pictures !== undefined && positionals.length) { console.error('Use --pictures without check names.'); process.exit(1); }
 const root = values.root ? resolve(values.root) : here;
 if (values.languages !== undefined) {
@@ -71,8 +71,8 @@ for (const file of (await readdir(join(here, 'tools/webkit'))).filter(file => /^
   SCRIPTS[name] = { file: `/tools/webkit/${file}`, checks: Number(said[2]), page: said[3] === 'the preview' ? IN_ENGLISH : PAGE };
 }
 const fileOf = name => SCRIPTS[name].file;
-const chosen = positionals.length ? positionals : Object.keys(SCRIPTS);
-const unknown = chosen.filter(name => !Object.hasOwn(SCRIPTS, name));
+const chosen = (positionals.length ? positionals : Object.keys(SCRIPTS)).filter(name => !values.without.includes(name));
+const unknown = [...chosen, ...values.without].filter(name => !Object.hasOwn(SCRIPTS, name));
 if (unknown.length) { console.error(`No check called ${unknown.join(', ')}: ${Object.keys(SCRIPTS).join(', ')}.`); process.exit(2); }
 const said = values.languages && `languages=${values.languages}`, withLanguages = page => (said ? `${page}${page.includes('?') ? '&' : '?'}${said}` : page);
 const CHROME = browserHere();
@@ -111,7 +111,7 @@ async function pictures(folder) {
       if (e) throw new Error(e.exception?.description || e.text);
       return result.value;
     };
-    await page.send('Emulation.setDeviceMetricsOverride', { width: 760, height: 900, deviceScaleFactor: 2, mobile: false });
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 380, height: 900, deviceScaleFactor: 2, mobile: false });
     await page.send('Page.navigate', { url: `${origin}${SETTINGS}` });
     const codes = await evaluate(`while (!window.ready) await new Promise(done => setTimeout(done, 50));
       steps.focusOn('makeentry').click();

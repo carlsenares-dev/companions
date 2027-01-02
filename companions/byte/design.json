@@ -188,11 +188,7 @@
       "bitstream"
     ],
     "no": [
-      "lean",
-      "lounge",
-      "sunglasses",
-      "chair",
-      "think"
+      "lean"
     ],
     "attack": "bytefight",
     "sleep": "dimbits",
@@ -201,8 +197,7 @@
       "shiftwiggle",
       "binaryhi",
       "poppixel",
-      "ninthbit",
-      "backtoback"
+      "ninthbit"
     ]
   },
   "evil": {

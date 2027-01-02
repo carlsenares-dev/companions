@@ -187,11 +187,7 @@
       "jetpack",
       "hook",
       "wormhole",
-      "parachute",
-      "lounge",
-      "sunglasses",
-      "chair",
-      "think"
+      "parachute"
     ],
     "attack": "haunt",
     "sleep": "cornernap",
@@ -199,7 +195,7 @@
       "peekaboo",
       "spook",
       "shy",
-      "lantern", "pegged"
+      "lantern"
     ]
   },
   "evil": {"eyes": {"white": "#FFD6D6", "iris": "#FF2A3A"}},
