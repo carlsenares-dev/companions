@@ -180,9 +180,9 @@ test('Show me has each of them, after the bugs, and plays that one, on or off', 
     assert.deepEqual(errors, []);
   });
 });
-test('one with a single attack has no more to show than its bugs', () => onFloor(['tux', 'chrome'], async ({ runtime }) => {
-  for (const id of ['tux', 'chrome']) assert.deepEqual(runtime.showMe.list(id).filter(({ key }) => key.startsWith('attack.')), [], id);
-  assert.equal(await runtime.showMe.run('chrome', 'attack.sword.swing'), false);
+test('one with a single attack has no more to show than its bugs', () => onFloor(['tux', 'clawd'], async ({ runtime }) => {
+  for (const id of ['tux', 'clawd']) assert.deepEqual(runtime.showMe.list(id).filter(({ key }) => key.startsWith('attack.')), [], id);
+  assert.equal(await runtime.showMe.run('clawd', 'attack.sword.swing'), false);
 }));
 
 test('each has a text of its own for the translators, by its id', async () => {

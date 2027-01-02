@@ -90,7 +90,8 @@
     "travel": ["throwsitself", "paperbed"],
     "attack": "swallow",
     "sleep": "snore",
-    "idle": ["burp", "empty", "forgood", "bringsback", "goodasnew"]
+    "idle": ["burp", "empty", "forgood", "bringsback", "goodasnew", "oldnews"],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   },
   "outfits": ["head", "body"],
   "skins": {

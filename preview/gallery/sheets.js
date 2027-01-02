@@ -4761,6 +4761,8 @@ async function movesSheet(design) {
     // Duke's pointed head and surfboard need room below the timestamps and inside the frame.
     if (design.id === 'duke' && id === 'travel-up') return { ...row, start: ['floor', 12], blocks: [[30, 62, 20]] };
     if (design.id === 'duke' && id === 'travel-down') return { ...row, start: [0, 12], blocks: [[2, 26, 20]] };
+    // Anansi spins his web only where it has room to both sides and over him.
+    if (design.id === 'anansi' && id === 'nap') return { ...row, start: ['floor', 22], h: 36 };
     return row;
   };
   const strips = [...MOVES.map(rowFor),

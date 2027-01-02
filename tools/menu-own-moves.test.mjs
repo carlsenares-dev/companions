@@ -393,7 +393,7 @@ onBoth(FILE, 'those for now and then and the dances have a switch each', async i
   assert.equal(chosen(B), false, 'twice at once is one click');
 });
 
-for (const chosen of [BIT, 'jellyfish']) onBoth(FILE, `the count in Attacks of ${chosen} follows the checkboxes, with what it always does`, async its => {
+for (const chosen of [BIT, 'clawd']) onBoth(FILE, `the count in Attacks of ${chosen} follows the checkboxes, with what it always does`, async its => {
   const { page } = await begin(its, [[1, 'attack', 'Slam'], [2, 'attack', 'Bite']], { chosen, ways: 'groups' });
   await page.click('moves:attacks');
   function count() {
@@ -420,10 +420,10 @@ onBoth(FILE, 'attacks: theirs come after the others, one instead of all, and non
   await page.click(`does:${B}`);
   assert.deepEqual([page.theirs('attacks').slice(1), chosen('attack'), page.tiles('attacks').slice(0, ready.length)], [['Slam', 'Bite'], null, ready]);
   // One that has a single attack: that is the other choice.
-  const { page: jelly } = await begin({ ...its, w: hostWorld(its.w.kind) }, [[3, 'attack', 'Pinch']], { chosen: 'jellyfish' });
-  assert.deepEqual([jelly.find('does:attack')?.getAttribute('role'), jelly.isOn('does:attack'), jelly.theirs('attacks')], ['radio', true, ['Pinch']]);
-  await jelly.click(`does:${C}`);
-  assert.deepEqual([jelly.isOn('does:attack'), jelly.isOn(`does:${C}`)], [false, true]);
+  const { page: clawd } = await begin({ ...its, w: hostWorld(its.w.kind) }, [[3, 'attack', 'Pinch']], { chosen: 'clawd' });
+  assert.deepEqual([clawd.find('does:attack')?.getAttribute('role'), clawd.isOn('does:attack'), clawd.theirs('attacks')], ['radio', true, ['Pinch']]);
+  await clawd.click(`does:${C}`);
+  assert.deepEqual([clawd.isOn('does:attack'), clawd.isOn(`does:${C}`)], [false, true]);
 });
 
 onBoth(FILE, 'Undo waits for the press, also when the next press is saved first', async its => {

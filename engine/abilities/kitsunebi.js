@@ -23,7 +23,7 @@ export const foxfireOf = me => FOXFIRE.map((c, i) => letterColor(me, 'IOACZ'[i])
 
 // A foxfire, its bottom middle at (0, 0): rows from the top, its tip flickering.
 const FLAME = ['.f.', '.f.', 'fff', 'fff', '.f.'];
-const HEAT = (c, r) => (c === 1 && r > 1 ? 0 : 1.3) + (r < 2 ? 1.5 : 0);   // white in the middle, blue at the edges and tip
+const HEAT = (c, r) => (c === 1 && r > 1 ? 0 : 3.1) + (r < 2 ? 0.6 : 0);   // white in the middle, deep blue at the edges and tip
 
 // Where the tips of its tails are on screen now, in the look it shows (the design's "tips", front
 // or side, or a look's own), left to right.
@@ -43,7 +43,7 @@ export function drawFlame(x, y, k, fire, now, { size = 1, alpha = 1, seed = 0 } 
   const filled = new Set(px.map(([c, r]) => c + ',' + r)), glow = new Map();
   for (const [c, r] of px) for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const key = (c + dc) + ',' + (r + dr);
-    if (!filled.has(key)) glow.set(key, [c + dc, r + dr, fire[2]]);
+    if (!filled.has(key)) glow.set(key, [c + dc, r + dr, fire[3]]);
   }
   const ctx = env.ctx, a = ctx.globalAlpha;
   ctx.globalAlpha = a * alpha * 0.3;

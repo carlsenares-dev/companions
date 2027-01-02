@@ -375,14 +375,19 @@
       "slide"
     ],
     "no": [
-      "lean"
+      "lean",
+      "lounge",
+      "sunglasses",
+      "chair",
+      "think"
     ],
     "attack": "pebbletoss",
     "sleep": "kelpnap",
     "idle": [
       "shellcrack",
       "pebblejuggle",
-      "handhold"
+      "handhold",
+      "bellypebble"
     ]
   },
   "skins": {
