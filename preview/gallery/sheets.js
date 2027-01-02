@@ -2704,14 +2704,6 @@ const STRIPS = [
     about: 'The hook goes round over its head and off it flies. One pull, and the other one stands right in front of it, for as long as it takes to blink. Somebody much heavier stays where they are, and then it is the rod that pulls. With nothing on the hook it falls on its bottom, and the hook comes back and lands on its own head.',
     rows: ds => [weaponRow('rod', 'keeper', 'caught', ds.clawd, 78), weaponRow('rod', 'knight', 'somebody heavy', ds.docker, 78), weaponRow('rod', 'gardener', 'nothing on it', ds.duck, 74, { fate: 'out' }),
       weaponRow('rod', 'knight', 'a cushion on it', testDesign('gardener'), 76, { fate: 'out', way: 'block' })] },
-  { ...WEAPON, id: 'player-net', title: 'Player skins: the stretchy net', S: 3, w: 104, h: 66, frames: 40, start: ['floor', 26], cast: ['clawd', 'duck', 'docker'],
-    about: 'A net of elastic cord in its own colors flies out of a hoop and round the other one, and its buttons hold it to the ground. Whoever is in it gets as far as the cords let them and no further, and back they fly, right into the hoop: from this side, from the other side, and straight up. Down again with all the cords have, most of the buttons jump off, and the last one hits the skin on the head.',
-    rows: ds => [weaponRow('box', 'gardener', 'caught', ds.clawd, 54), weaponRow('box', 'keeper', 'caught', ds.duck, 54), weaponRow('box', 'knight', 'caught', ds.docker, 56),
-      weaponRow('box', 'keeper', 'past it', testDesign('gardener'), 54, { fate: 'out' }), { ...weaponRow('box', 'gardener', 'a bug', null, 0, { pest: 'bug' }), with: [] }],
-    run: (g, w, others) => (g.me.shows.pest ? acts.pestFight(g, g.me.anchor, g.me.shows.pest, playerfight.moves.find(m => m.id === 'box').move.attack) : WEAPON.run(g, w, others)) },
-  { ...WEAPON, id: 'player-net-low', title: 'Player skins: the stretchy net with little room', S: 3, w: 104, h: 24, frames: 40, start: ['floor', 26], cast: ['clawd', 'docker'],
-    about: 'Close under the top of the screen it goes low under the one in the net, which flies over it, and the last blow sends that one off to the side: both stay in the picture.',
-    rows: ds => [weaponRow('box', 'gardener', 'Clawd', ds.clawd, 54), weaponRow('box', 'knight', 'a wide one', ds.docker, 56)] },
   { ...WEAPON, id: 'player-blocks', title: 'Player skins: cushions in a fight', w: 88, h: 100, start: ['floor', 30], cast: ['clawd', 'terminal', 'duck'],
     about: 'Three cushions under its own feet, and down it comes from up there, sitting on the biggest of all. Beside the other one that throws it off again, right back into its own tower. And in the last moment before a blow it holds two of them up, or one over its head: there it lands, and feathers fly.',
     rows: ds => [weaponRow('blocks', 'gardener', 'on top', ds.clawd, 54), weaponRow('blocks', 'keeper', 'past it', ds.duck, 54, { fate: 'out' }),
@@ -2784,26 +2776,25 @@ const STRIPS = [
   missedStrip(queenbloom, 'queenbloom', 'Queen of spring', 'persephone', 76, 240, 136,
     'The other god leaps away just as the first bud breaks through the ground. The flower snaps shut on air and wilts.',
     [['ares', 160, 'vs Ares'], ['zeus', 223, 'vs Zeus,\nat the edge']]),
-  ...['bit', 'ares'].map(winner => ({
-    ...DUEL, id: 'help-' + winner, title: winner === 'bit' ? 'Byte gives Bit an opening' : 'Ares fights back',
-    S: 2, w: 168, h: 94, frames: winner === 'bit' ? 18 : 30, whole: true, start: ['floor', 80], cast: ['ares', 'bit', 'byte'],
-    about: winner === 'bit' ? 'Byte runs in from behind Ares. As he turns, Bit lands the last blow.' :
-      'Byte comes to help Bit. Ares shakes it off and strikes both. Byte gets up first and lends Bit a hand.',
+  ...[false, true].map(big => ({
+    ...DUEL, id: big ? 'help-ares' : 'help-blow', title: big ? 'Ares fights back' : 'Ares fights back with a blow',
+    S: 2, w: 168, h: 94, frames: big ? 30 : 24, whole: true, start: ['floor', 80], cast: ['ares', 'bit', 'byte'],
+    about: big ? 'Byte comes to help Bit. Ares shakes it off and strikes both. Byte gets up first and lends Bit a hand.' :
+      'Byte comes to help Bit and strikes Ares from behind. He shakes it off and ends it with a blow. Byte lends Bit a hand.',
     rows: ds => [{ design: ds.ares, label: 'Ares\nvs Bit', with: [{ design: ds.bit, start: ['floor', 132] }, { design: ds.byte, start: ['floor', 16] }] }],
     async run(g, w, [foe, friend]) {
       friend.me.idle = true;
       let helping;
-      const fight = fights.duel(g, foe, { hits: [1, 1], area: pictureOf(w), ledges: () => [FLOOR], wins: 4,
+      const fight = fights.duel(g, foe, { hits: [1, 1], area: pictureOf(w), ledges: () => [FLOOR], wins: 4, plan: { pair: null, help: true, big, together: false },
         runHelper(me, action) { helping = action(friend); } });
       const D = fights.duelOn();
-      D.favor.roll = winner === 'bit' ? .5 : .5001;
       while (!D.over) {
         await tick(g);
         D.apart(clock.now());
         if (Number.isFinite(D.endAt)) D.endAt = clock.now();
       }
       await Promise.all([fight, helping]);
-      if (!D.help?.hit || D.result?.winner?.design.id !== winner) throw new Error('Missing rescue');
+      if (!D.help?.lifted || D.result?.winner?.design.id !== 'ares' || !!D.ultra !== big) throw new Error('Missing rescue');
     },
   })),
   ...[false, true].map(wide => {
