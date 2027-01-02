@@ -74,7 +74,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
       pushed: null, to: null,                            // how it gets on with what pushes it (isStuck), and where it rolls to from a place without room for it (lie)
       behind: NONE, past: NONE,                          // the windows it is behind, by their ids, and those of them it hasn't been clear of on its way
       shell: null, stuck: null, broke: false,            // it caught somebody: what it grows by, where they are stuck in it, and that they broke out
-      ...empty(), still: false, shown: { x, y }, ...more };
+      ...empty(), still: false, shown: { x, down: y + radius(r) }, ...more };
     ball.seat = seatIn(ball);
     things.add(thing);
   }
@@ -868,8 +868,10 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
     const { state, sunk } = ball;
     if (state === 'offered') heldNow();
     if (!taken() && state !== 'stuck') view();           // (with somebody in it that is done already)
-    ball.still = Math.abs(ball.x - ball.shown.x) <= 0.5 && Math.abs(ball.y - ball.shown.y) <= env.S;
-    ball.shown.x = ball.x; ball.shown.y = ball.y;
+    // (By its underside: one that grows where it lies hasn't moved, and whoever has the pointer on it can take it.)
+    const down = ball.y + radius();
+    ball.still = Math.abs(ball.x - ball.shown.x) <= 0.5 && Math.abs(down - ball.shown.down) <= env.S;
+    ball.shown.x = ball.x; ball.shown.down = down;
     drawn.ground = sunk ? ball.y + radius() : Infinity; drawn.sky = sky();
     drawn.twinkles = state === 'lying' && !ball.going; drawn.gold = state === 'offered' && !ball.going;
     // (One with somebody stuck in it can be over the edge for a moment.)
@@ -948,7 +950,12 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
       rests();
     },
     // One that lies there gets so many units of snow more, by the person's rubbing: it grows, as far as it can on that heap, and is theirs.
-    fatter(units) { if (ball?.state === 'lying' && ball.on.heap) { grow(Math.min(units, wants(ball.on.heap))); Object.assign(ball, { lies: clockNow(), from: null, made: null }); } },
+    fatter(units) {
+      if (ball?.state !== 'lying' || !ball.on.heap) return;
+      const was = radius();
+      grow(Math.min(units, wants(ball.on.heap)));
+      Object.assign(ball, { y: ball.y - radius() + was, lies: clockNow(), from: null, made: null });      // (its underside stays where it is)
+    },
     // One that lies there makes room for another.
     crumble() { if (ball?.state === 'lying') goes('crumble'); },
     // Gone at once, out of the hand, too, and there is none before the next step. (`stays`: the snow does; what it borrowed of that is where it was again.)

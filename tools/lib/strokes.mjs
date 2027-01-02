@@ -1,5 +1,7 @@
 // What somebody might color on a companion of their own, for tests of maker/carry-plays.js.
 //   everybody()                    [[a name, () => its source or null]]: the ready shapes, the drawings kept in tools/maker and a copy of every companion there is
+//   winners(list, word, many)      of such a list those whose names win with that word, one or as many as that, in the order of the list. Each name has a number that only
+//                                  the word and itself make, and the highest win: whoever is new in the list takes the places it wins, and everywhere else all stays as it was
 //   strokesOn(source, view)        { a word for it: the source with that stroke }, those there is a place for: a nose, an eye by hand in two colors, cheeks,
 //                                  one on either side of each eye (blush), glasses, a stripe, a horn, a tail, two more columns beside its body, the end of an arm or a leg, a bald spot ("gone") and a hole
 //   anyStroke(source, view, seed)  the source with one by chance: some squares side by side in one color, a new one or one it has, or erased, now and then
@@ -22,6 +24,12 @@ export function everybody() {
     ...[1, 2].map(n => [`the saved one ${n}`, () => cleanSource(read(`tools/maker/saved-free-${n}.json`).source)]),
     ...read('companions/index.json').map(id => [`a copy of ${id}`, () => copied(id)]),
   ];
+}
+
+const numberFor = (word, name) => randomFrom(seedOf(`${word}, ${name}`))();
+export function winners(list, word, many = 1) {
+  const numbers = new Map(list.map(one => [one, numberFor(word, one[0])])), won = new Set(list.toSorted((a, b) => numbers.get(b) - numbers.get(a)).slice(0, many));
+  return list.filter(one => won.has(one));
 }
 
 const drawnIn = art => art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r]])));

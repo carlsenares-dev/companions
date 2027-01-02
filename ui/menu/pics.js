@@ -77,12 +77,9 @@ export const riseOf = ({ high, body, hat, over, under }) => Math.max(0, Math.rou
 function paint(canvas, sp, body) {
   const { what: [design, look, outfit], w, h: high, above, hat, under, most, scale, even, top } = wants.get(canvas), shown = top ? canopy(sp) : sp, fits = top || scale ? shown : body;
   const k = even ? scaleIn(body, w, high + above, even) : scale ? Math.max(1, Math.round(scale * dots())) : scaleIn(fits, w, high, most);
-  // It stands on its feet: what hangs lower, like the end of a spear, goes over the edge its picture stands on.
-  const hangs = top || under !== null ? 0 : Math.max(0, fits.h + (fits.y ?? 0)) * k, below = Math.ceil(hangs / dots()), tall = high + above + hat + (under ?? 0) + below;
-  Object.assign(canvas.style, { height: `${tall}px`, marginBottom: `${-(under ?? 0) - below}px` });
-  canvas.width = w * dots(); canvas.height = tall * dots();
+  canvas.width = w * dots(); canvas.height = (high + above + hat + (under ?? 0)) * dots();
   const ctx = canvas.getContext('2d'), x = Math.round((canvas.width - fits.w * k) / 2) - (fits.x ?? 0) * k;
-  const rise = under === null ? below * dots() - hangs : riseOf({ high: high * dots(), body: fits.h * k, hat: Math.max(0, (fits.y ?? 0) - (sp.y ?? 0)) * k, over: (above + hat) * dots(), under: under * dots() }), y = canvas.height - rise - (fits.h + (fits.y ?? 0)) * k;
+  const rise = under === null ? 0 : riseOf({ high: high * dots(), body: fits.h * k, hat: Math.max(0, (fits.y ?? 0) - (sp.y ?? 0)) * k, over: (above + hat) * dots(), under: under * dots() }), y = canvas.height - rise - (fits.h + (fits.y ?? 0)) * k;
   stands.set(canvas, { k, x, y });
   if (top) { ctx.imageSmoothingEnabled = false; ctx.drawImage(shown.canvas, x, y, shown.w * k, shown.h * k); return; }
   // Drawn at this very size, not made larger from a picture of one dot a pixel: what a small companion holds, a shield or a spear, lies

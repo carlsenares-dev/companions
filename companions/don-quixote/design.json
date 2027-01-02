@@ -191,8 +191,8 @@
   },
   "items": {
     "lance": {
-      "art": ["..T..", "..T..", ".Tt..", "..W..", "..W..", "..w..", "..WRR", "..WRR", "..WqR", "..W..", "..W..", "..W..", "..W..", "..w..", "..W..", "..W..", "..W..", "..w..", "..W..", ".LYg.", "LYYgg", "..W..", "..w..", "..W.."],
-      "grip": [2, 21], "front": true
+      "art": ["..T..", "..T..", ".Tt..", "..W..", "..WRR", "..WRR", "..WqR", "..W..", "..w..", "..W..", "..W..", "..w..", "..W..", "..W..", ".LYg.", "LYYgg", "..W..", "..w..", "..W.."],
+      "grip": [2, 15.5], "front": true
     }
   },
   "moves": { "walk": "droopinglance", "travel": ["windmill"], "attack": "lanceround", "sleep": "vigil", "idle": ["helmettest", "smallgiant", "dulcinea", "bigbook"],

@@ -9,7 +9,8 @@ export default {
     const { eyes } = p;
     const base = me.view === 'side' ? me.shapes.side : me.shapes.normal;
     const spread = amount => {
-      const room = Math.floor(2 * Math.min(me.x, env.W - me.x) / me.s) - base.bw;
+      // (Whole squares to either side: at an odd width one side has one more than the other.)
+      const room = 2 * Math.floor(Math.min(me.x, env.W - me.x) / me.s) - base.bw;
       squish(me, Math.round(amount * Math.max(0, Math.min(7, room))));
       me.shape.bh = Math.max(4, base.bh - Math.round(amount * 8));
       me.target.bh = me.shape.bh;

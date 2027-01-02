@@ -7,14 +7,13 @@
 //             to, also by way of Add companions; one that hasn't got that kind has its skins open
 //   step      on 'make': null for its first page, else { name, … }, a page inside it with whatever it needs to know
 //   kind, query       on 'add' and 'clicks': the kind that is chosen, and what is searched for
-//   mode      whose switches the page shows, where that isn't the screen's mode: somebody was led to one of them (off-words.js). null: the screen's
 //   pop       the key of the button whose small menu is open, or null
 //   trying    what is tried on, { id, skin } or { id, outfit } or { id, parachute }: seen in the big picture, and nothing is saved
 //   isList    in a narrow window: the side bar is what is seen, and the page lies behind it
 //
 // Everything a page can be left with is in the list of ways back: it comes again as it was, at the height it was scrolled to, and with what
 // it had worked out (still).
-const START = { page: 'everyone', id: null, tab: 'looks', looks: 'skin', step: null, kind: 'all', query: '', mode: null };
+const START = { page: 'everyone', id: null, tab: 'looks', looks: 'skin', step: null, kind: 'all', query: '' };
 const WHERE = Object.keys(START);
 
 export function createPlace() {

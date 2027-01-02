@@ -1469,7 +1469,7 @@ they still decide themselves.
 - `partner(id, key)` → the one it takes when none is asked for: the first of `partners`, or for
   an own thing done with a particular friend (an ability's `partners`: the elf helps
   Santa) that friend, the one on screen first. `null` when there's none.
-- `play(id, key, { with, what, ultra })` → a promise of `{ played, reason }` once the move is over. When it
+- `play(id, key, { with, what })` → a promise of `{ played, reason }` once the move is over. When it
   couldn't, `played` is false and `reason` a word for why: `room` (no free spot on screen for it;
   known limit: on a floor so narrow that a way works only from one side of it, one standing in the
   middle gets this too),
@@ -1488,8 +1488,6 @@ they still decide themselves.
   Still and Hidden); and `step: async g => { ... }`: the host's own version of a move that one does alone, played in
   its place with the companion's run token (the website's trip to a point its page chose); and `ended: () => boolean`: whether the host
   has called it off while something still loaded for it, then it doesn't begin (`replaced`).
-  For `'fight.ultra'` alone there is `ultra`: which of its last resorts, by its name in the design. Without it, or with one it
-  doesn't have, they come one after the other.
   For `'weather'` alone there is `what`: `'fight'` (a snowball fight) or `'snowman'`. It is that or nothing, never something
   else by chance, and any other word throws. With it `with` is who does it too, and with `with` alone it is chosen as ever,
   but whatever needs a friend is done with that one. This can be anybody who plays in the snow, though `partners` offers nobody:
