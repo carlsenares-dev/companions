@@ -9,7 +9,7 @@ import { decodePng } from '../../../web/test/png.mjs';
 import { shareOf } from './log.mjs';
 
 // The color windows.swift and windows.cs fill their windows with.
-const WINDOW = [0x2E, 0x9E, 0x5B];
+export const WINDOW = [0x2E, 0x9E, 0x5B];
 const CAPTURE = file => `Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);' -Name Dpi -Namespace Live
 [void][Live.Dpi]::SetProcessDPIAware()

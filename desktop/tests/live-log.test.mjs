@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Log, absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notInPlace, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, parse, pressedIn, restarts, restedFor, savedAfter, settled, shareOf, showMeResult, silences, stuckSpells, toPage, topsOf, unanswered } from './live/log.mjs';
 import { programOf, startApp } from './live/app.mjs';
-import { judgePainted, NO_PAINTED } from './live/painted.mjs';
+import { CARD, cardHere, judgePainted, NO_CARD, NO_PAINTED } from './live/painted.mjs';
 import { rowsUnder } from './live/picture.mjs';
 import { seconds } from './live/processes.mjs';
 import { allDesigns, castOf, CORNERS, madeIn, RIBBONS, writeSkin } from './live/cast.mjs';
@@ -269,6 +269,21 @@ test('a picture of an ordinary web view says whether the machine shows painted c
     const { shown, why } = shows(some);
     assert.equal(shown, null, 'without the element it says nothing: the window is not in the picture');
     assert.match(why, /^the test's own web view is not in the picture/);
+  }
+});
+
+test('the app is asked to draw without the graphics card only where a web view shows nothing with it and something without', async () => {
+  const NOTHING = { shown: false, why: 'nothing' }, SOMETHING = { shown: true, why: 'all' }, UNKNOWN = { shown: null, why: 'no picture' }, as = { env: {}, off: [], note: null };
+  for (const [its, answers, looks] of [
+    [[SOMETHING], { ...as, ...SOMETHING }, [[]]],
+    [[UNKNOWN], { ...as, ...UNKNOWN }, [[]]],
+    [[NOTHING, NOTHING], { ...as, ...NOTHING }, [[], CARD]],
+    [[NOTHING, UNKNOWN], { ...as, ...NOTHING }, [[], CARD]],
+    [[NOTHING, SOMETHING], { env: { COMPANIONS_DEBUG_NO_CARD: '1' }, off: CARD, note: NO_CARD, ...SOMETHING }, [[], CARD]],
+  ]) {
+    const asked = [], left = [...its];
+    assert.deepEqual(await cardHere('a folder', async (folder, off = []) => { asked.push(off); return left.shift(); }), answers);
+    assert.deepEqual(asked, looks);
   }
 });
 

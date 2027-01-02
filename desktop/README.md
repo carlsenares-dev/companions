@@ -1985,6 +1985,10 @@ Environment variables, all off by default:
   permission: Trying it without the permission, above).
 - `COMPANIONS_DEBUG_AX_SETTINGS=0` (macOS): System Settings never opens for the permission; the
   log says when it would have (tests on a Mac in use, where it would come to the front).
+- `COMPANIONS_DEBUG_NO_CARD=1` (macOS, only in the app that the live test builds): every page is drawn without the graphics card, by two
+  switches of WebKit's own (`macos/no_card.rs`); with `COMPANIONS_DEBUG=log` each window says so (`{"kind":"no_card"}`, with the `problem`
+  when one stayed on). The app people get doesn't have it: it is behind the feature `live-test`, which only `tests/live/build.json` asks
+  for, `build.rs` refuses it under an identifier that doesn't end in `.dev`, and `scripts/release-build.mjs` takes no program that has it.
 - `COMPANIONS_DEBUG_SOURCE=0`: the menu's link to the source code opens no browser; the log says that it was asked
   (`{"kind":"panel","source":…,"opened":false}`).
 
@@ -2167,8 +2171,10 @@ screen, with whatever is on it, for each failed check. A check passes, fails or 
 it needs didn't come about on this computer (the window never went full screen, the screen is too
 small), which the report counts and shows on its own. With `--all` that counts as a failure: the test
 runners manage every check. Where a picture of the screen misses something of the app, `painted.mjs` shows a canvas and a line of text in
-an ordinary web view: a machine that doesn't bring those onto its screen either (GitHub's with macOS 27) can't show the app, and the check
-is **not judged**, which fails nothing.
+an ordinary web view: a machine that doesn't bring those onto its screen either can't show the app, and the check is **not judged**, which
+fails nothing. The same is asked before that check's own start of the app (the part `picture`): a machine that shows them only when they
+are drawn without the graphics card (GitHub's with macOS 27) gets the app drawn so (`COMPANIONS_DEBUG_NO_CARD`, above), and the report says
+it. Nothing else of the live test runs that way.
 
 The checks are in `tests/live/checks.mjs`, how they drive the app in `tests/live/driving.mjs` and the system's window for
 saving in `tests/live/saving.mjs`, how they read
@@ -2184,8 +2190,8 @@ engine what is at the places that are clicked.
 
 `.github/workflows/test.yml` runs it on macOS 26, macOS 27 and Windows for every change that can reach the app
 (for a draft pull request, a try, on Windows only: macOS machines are few), and keeps the built app for three days (artifact `companions-app-macOS`,
-`-macOS 27` or `-Windows`). GitHub's machines with 27 bring no canvas and no text of any web view onto their screen, so there the picture of the
-screen is not judged. It runs in a
+`-macOS 27` or `-Windows`). GitHub's machines with 27 bring no canvas and no text onto their screen that a web view draws with the graphics
+card, so the picture of the screen there says nothing of how the app is drawn on a Mac with 27 that somebody uses. It runs in a
 public repository only: a private one would pay for every run. Its last job, "All tests", fails unless
 every job passed or had nothing to test (`tools/ci.mjs`), so that one name can be required.
 
@@ -2476,6 +2482,23 @@ to do so on a computer of your own, `tests/live/presses.mjs` says what is done, 
 `tests/live/pressing-page.js` is the box: it is put into the checkout that is built for this only, so the app has nothing of it.
 `tests/live-pressing.test.mjs` tests them on a made-up desktop and in a headless browser.
 
+### When the displays change
+
+Whether the overlays are right again when a second display comes and goes, twice, and when the only one gets another size and its own
+back. Each time the overlays from before are closed and new ones opened. The app has to live on, every display has to have one overlay
+as large as it, and whoever is on it has to be drawn, move and take a press, which beside them goes through to the window behind. While
+there are two, a companion is carried from one to the other. And once the app only starts and quits, without any change. By hand only, and
+only on a Mac that GitHub lends out, as it changes the displays:
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=macos -f script=desktop/tests/live/displays.mjs [-f commit=<all 40 digits>]
+```
+
+Where the machine shows nothing else, the app is drawn without the graphics card, as for the live test's picture, and the report says it.
+The report says which exceptions were thrown in the app and by whom, and has what macOS wrote when it crashed. `tests/live/displays.mjs`
+runs it, `tests/live/displays.swift` changes the displays, and `tests/live/screens.mjs` says what is tried;
+`tests/live-displays.test.mjs` tests that on a made-up desktop.
+
 ### What an app made with Electron says about a screen reader
 
 Editors made with Electron ask it whether a screen reader is there (`app.accessibilitySupportEnabled`, and the event
@@ -2626,7 +2649,8 @@ Browser discovery reads App Paths for the user and the machine before checking t
   output, Applications, a read-only volume, translocation), moving it into Applications
   (`moving.rs` the question, `installing.rs` putting the copy there, `handover.rs` from the old copy
   to the new one; the last two tested on made-up bundles), the Accessibility permission (`accessibility.rs`: whether it is given, asking
-  for it, the offer) and the one for the pictures on the desktop (`desktop_pictures.rs`). `src-tauri/Info.plist` (no
+  for it, the offer) and the one for the pictures on the desktop (`desktop_pictures.rs`); only in the live test's build, drawing without the graphics
+  card (`no_card.rs`). `src-tauri/Info.plist` (no
   Dock icon, the app's languages, why it asks for the files on the desktop) and `src-tauri/tauri.macos.conf.json` (the .app and the disk image, macOS 13 or
   newer, signed ad hoc unless a Developer ID is given) are merged in on macOS only.
 - `src-tauri/src/system/`: what is on screen, idle time, lock and sleep, power and the display, one

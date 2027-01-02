@@ -165,6 +165,12 @@ pub fn run() {
     let builder = builder.on_web_content_process_terminate(|webview| {
         webview.state::<Overlays>().page_ended(&webview.state::<panel::Panel>(), webview.label(), true);
     });
+    // Only in a build for the live test (`macos/no_card.rs`).
+    #[cfg(all(target_os = "macos", feature = "live-test"))]
+    let builder = match macos::no_card::plugin() {
+        Some(plugin) => builder.plugin(plugin),
+        None => builder,
+    };
     // The plugin goes by app identifier. Live checks have independent folders even with
     // the same identifier, so there only the folder decides.
     let config = debug_config();
