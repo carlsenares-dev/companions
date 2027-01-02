@@ -55,6 +55,43 @@
       "color": "#6D6F78"
     },
     "clothesRow": 8,
+    "sized": {
+      "11x13": {
+        "art": [
+          "..BBBBBBB..",
+          ".BBBBBBBBB.",
+          "BBBBBBBBBBB",
+          "BBBWBBBBWBB",
+          "BBBWWWWWWBB",
+          "BBWWWWWWWWB",
+          "BBWOOWOOWWB",
+          "BBWOOWOOWWB",
+          "BBWWWWWWWWB",
+          "BBWWWWWWWWB",
+          "BBBWWBBWWBB",
+          ".BBBBBBBBB.",
+          "..BBBBBBB.."
+        ],
+        "eyes": [[3, 6], [6, 6]]
+      },
+      "11x12": {
+        "art": [
+          "..BBBBBBB..",
+          ".BBBBBBBBB.",
+          "BBBBBBBBBBB",
+          "BBBWBBBBWBB",
+          "BBBWWWWWWBB",
+          "BBWWWWWWWWB",
+          "BBWOOWOOWWB",
+          "BBWOOWOOWWB",
+          "BBWWWWWWWWB",
+          "BBBWWBBWWBB",
+          ".BBBBBBBBB.",
+          "..BBBBBBB.."
+        ],
+        "eyes": [[3, 6], [6, 6]]
+      }
+    },
     "variants": {
       "blank": {
         "art": [
@@ -84,8 +121,10 @@
       "ping",
       "typesforages",
       "playsitself",
-      "newrole"
+      "newrole",
+      "bubbleseat"
     ],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"],
     "travel": [
       "dothop",
       "dotbounce"

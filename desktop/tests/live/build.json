@@ -1,4 +1,5 @@
 {
   "identifier": "io.github.ares-empire.companions.live-test.dev",
+  "build": { "features": ["live-test"] },
   "bundle": { "createUpdaterArtifacts": false }
 }

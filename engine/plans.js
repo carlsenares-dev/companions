@@ -29,10 +29,9 @@ export const PLANS = {
       moves: {
         walk: 'profile', attack: 'playerfight', weapon: 'sword', sleep: 'playerbed',
         travel: ['playerbridge', 'playersave', 'playertree', 'playerfirework', 'playerbubble'],   // (playersave first of those that go down: one that's dropped lands in its pool)
-        idle: ['playerbows', 'playerlikeness', 'playerpockets', 'playerswap', 'playerhide', 'playerpillows', 'playerrace', 'playergiant', 'playerarmor', 'playercake', 'playerbalcony'],
+        idle: ['playerbows', 'playerlikeness', 'playerpockets', 'playerswap', 'playerhide', 'playerpillows', 'playerrace', 'playergiant', 'playerarmor', 'playercake', 'playerbalcony', 'playerfishing'],
       },
-      // (Its giant wins whenever it comes: so it isn't a last stand as often as others are, and it takes a hit less in every other duel.)
-      fight: { ultra: 'playergiantfight', stands: 0.1, hits: [1, 2] },
+      fight: { ultra: 'playergiantfight' },
       outfits: ['head', 'body'],
       clothes: { moonarmor: 'Moon armor', lionarmor: 'Lion armor', thornarmor: 'Thorn armor' },
       // What it builds with, one of these (drawn in abilities/playerblocks.js); the first when nobody chose.

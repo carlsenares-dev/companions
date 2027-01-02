@@ -429,7 +429,7 @@ test('asked for a fight that can\'t be: nothing else is done instead, and the an
   assert.deepEqual(await answers('clawd', { what: 'fight' }, 20 * SECOND), no('partner'), 'nobody is there');
   // (It only visits, for somebody else.)
   let visited = null;
-  desk.runtime.showMe.run('bit', 'lounge').then(did => { visited = did; });
+  desk.runtime.showMe.run('bit', 'poppixel').then(did => { visited = did; });
   await desk.until(() => desk.runtime.inspect.cast.includes(desk.me('bit')));
   assert.deepEqual(await answers('clawd', fight, SECOND), no('partner'), 'it only visits');
   assert.equal(desk.me('clawd').moving, false);

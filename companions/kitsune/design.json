@@ -363,6 +363,61 @@
             ]
           ],
           "tips": [[-3.5, 4], [-2.5, -1], [0.5, -4]]
+        },
+        "tucked": {
+          "art": [
+            "..........W...",
+            ".........wRW..",
+            "....wWWW.WRRW.",
+            "..wWWWWWWWRWW.",
+            ".wWWWWWWWWWWWW",
+            "wWWWWWwWWWWWWN",
+            "wWWWWWWwWWWmm.",
+            ".vwwwwwwwwwwv."
+          ],
+          "eyes": [[11, 3]],
+          "head": {"cols": [8, 12], "top": 2},
+          "behind": []
+        },
+        "bride": {
+          "art": [
+            "...W......",
+            "..wRW.....",
+            "..wRRW....",
+            ".wWRWWWW..",
+            ".WWWWWWRW.",
+            ".WWWWWWWWW",
+            ".WWWWWWWWN",
+            ".wWWWWNmm.",
+            "..WWWWWv..",
+            "..BBWWBb..",
+            ".BBBBWBb..",
+            ".BBBBBWWb.",
+            ".BBBBBWWb.",
+            ".BBBBBBbb.",
+            "BBBBBBBBb.",
+            "BBBBBBBBb.",
+            "wWWWWWWWWv"
+          ],
+          "eyes": [[6, 4]],
+          "head": {"cols": [2, 7], "top": 3},
+          "behind": [
+            [-5, 3, [
+              "....y...",
+              "...yY...",
+              "...YYT..",
+              ".y.TTTt.",
+              "yY.tTTTt",
+              "YYTtTTTt",
+              "TTTtTTTt",
+              ".TTTtTTt",
+              "y.tTtTTt",
+              "YYtTtTTt",
+              "YTTTtTtt",
+              ".TTTTTtt",
+              "..tttt.."
+            ]]
+          ]
         }
       }
     },
@@ -531,12 +586,11 @@
     }
   },
   "outfits": ["head"],
-  "does": {"bed": false},
   "moves": {
     "walk": "foxtrot",
     "travel": ["foxfirewarp", "leafswing"],
     "attack": "kitsunebi",
-    "sleep": "curlup",
+    "sleep": "tailfan",
     "idle": ["ninetails", "leaftrick", "inarishrine"],
     "no": ["lean"]
   }

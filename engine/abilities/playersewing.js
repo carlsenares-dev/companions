@@ -151,7 +151,7 @@ export function cloud(x, y, s, wide = 13, n = 26) {
     fx.emit({ kind: 'square', x: x + way * far * wide * 0.5 * s, y: y - rand(0.5, 5.5 * (1.15 - far)) * s, vx: way * far * wide * 0.9 * s, vy: -rand(0.5, 3) * s, life: rand(700, 1300), size: rand(2, 3.6), color: DUST[i % 3], shrink: true, fade: 0.8 });
   }
 }
-// Wind that goes up from a place in rings, the wider the higher.
+// Wind that goes up from a place in rings, the wider the higher. Gives the thing that draws it.
 export function gust(me, x, y, power = 1) {
   const born = clockNow(), s = me.s, life = 460;
   const prop = { kind: 'gust', owner: null, x, y, drawFront(now) {
@@ -173,6 +173,7 @@ export function gust(me, x, y, power = 1) {
     ctx.globalAlpha = 1;
   } };
   props.add(prop, me);
+  return prop;
 }
 // Wind going round its feet, faster and faster (t from 0 to 1).
 export function swirl(me, t) {

@@ -48,8 +48,8 @@ export function crownOf(me) {
 
 // The tentacle, from from() to to() (screen points, read every frame). front: drawn in front of
 // everyone (wrapped around a friend), else behind.
-export function tentacleProp(me, { from, to, bend = 0.3, curl = 0, front = false, still = false }) {
-  const t = { kind: 'tentacle', owner: me, from, to, bend, curl, still, reach: 0 };
+export function tentacleProp(me, { from, to, bend = 0.3, curl = 0, front = false, still = false, tipStyle = null }) {
+  const t = { kind: 'tentacle', owner: me, from, to, bend, curl, still, tipStyle, reach: 0 };
   t[front ? 'drawFront' : 'draw'] = now => drawTentacle(me, t, now);
   props.add(t);
   return t;
@@ -95,7 +95,11 @@ function drawTentacle(me, t, now) {
       middle.set(`${Math.round(x)},${Math.round(y)}`, k === CURL ? sucker : flesh);
     }
   }
-  const px = [...beside, ...middle].map(([k, tag]) => { const [c, r] = k.split(',').map(Number); return [c, r, tag]; });
+  const tipKey = `${Math.round(x)},${Math.round(y)}`, px = [];
+  for (const part of [beside, middle]) for (const [k, tag] of part) {
+    const [c, r] = k.split(',').map(Number);
+    px.push(t.tipStyle && part === middle && k === tipKey ? [c, r, ...t.tipStyle(tag)] : [c, r, tag]);
+  }
   blit(px, m.x - s / 2, m.y - s / 2, s, now, me.look);
 }
 

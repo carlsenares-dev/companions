@@ -214,8 +214,10 @@ const SHADOW = "document.querySelector('companions-overlay')?.shadowRoot";
 const CAST = "globalThis[Symbol.for('companions.modules')]['engine/companion.js'].cast";
 const faceReady = `const c = ${SHADOW}.querySelector('.opener canvas');
   return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v > 0);`;
-const oneFace = requests => requests.some(u => /\/companions\/bit-[A-Z0-9]+\.js$/.test(u))
-  && !requests.some(u => /\/companions\/designs-[A-Z0-9]+\.js$/.test(u));
+// The files with the designs alone (a few for all companions), by the addresses of a page's requests and those the build wrote.
+const ofDesigns = requests => requests.filter(u => /\/companions\/designs-\d+-[A-Z0-9]+\.js$/.test(u));
+const designsWritten = () => ofDesigns(fs.readdirSync(path.join(WEB, 'dist/companions')).map(name => '/companions/' + name)).length;
+const oneFace = requests => requests.some(u => /\/companions\/bit-[A-Z0-9]+\.js$/.test(u)) && !ofDesigns(requests).length;
 const rectOf = (page, expr) => page.eval(`const r = (${expr}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.left, t: r.top, r: r.right, b: r.bottom };`);
 const regions = page => page.eval('return Companions.regions();');
 // Whether two regions of a companion are on the same spot: its feet at the same height, its middle close
@@ -461,7 +463,7 @@ try {
   {
     const page = await openPage('/web/test/bundle.html?manual', { startOptions: { companions: ['bit'] },
       blocked: ['*/web/dist/companions/bit-*.js'] });
-    check(await page.waitFor(faceReady, 3000) && !page.requests.some(u => /\/companions\/designs-/.test(u)),
+    check(await page.waitFor(faceReady, 3000) && !ofDesigns(page.requests).length,
       'bundle: if the missing file is the usual face, the button shows another');
     await page.close();
   }
@@ -568,10 +570,10 @@ try {
     const opened = await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open;`, 3000);
     check(opened, 'bundle: the settings button opens the sheet');
     check(await page.eval(`const a = (() => { ${focusedExpr} })(); return ${SHADOW}.querySelector('dialog').contains(a);`), 'bundle: focus moves into the sheet');
-    // (The first time it opens, every companion's design loads for the pictures: one file.)
+    // (The first time it opens, every companion's design loads for the pictures, a file for each group.)
     check(await page.waitFor(`return !!${SHADOW}.querySelector(${JSON.stringify(MENU.is)});`, 5000), 'bundle: the sheet holds the settings menu');
-    const designsFiles = page.requests.filter(u => u.startsWith(PARTS + 'designs-'));
-    check(designsFiles.length === 1, 'bundle: opening the sheet loads the designs, once', designsFiles.join(', '));
+    const designsFiles = ofDesigns(page.requests);
+    check(designsFiles.length > 1 && designsFiles.length === designsWritten() && new Set(designsFiles).size === designsFiles.length, 'bundle: opening the sheet loads all files with the designs, each once', designsFiles.join(', '));
     // The page of one not on screen: its description comes with the designs, its switches with its
     // file.
     const termiAbout = await page.eval(`const s = ${SHADOW}, moment = () => new Promise(r => setTimeout(r, 50)); ${MENU.about}`);
@@ -690,9 +692,9 @@ try {
     check(/isn't loaded yet/.test(later.early) && later.aboutBefore === '' && later.aboutAfter.length > 0 && later.skins > 0
       && later.on === 'clawd,chrome,ferris' && later.shown && ferrisFile.length === 1,
       'page API: load() of one brings its own file, with its looks and description, and setOnScreen() puts it there', JSON.stringify(later));
-    const everyDesign = () => page.requests.filter(u => /\/web\/dist\/companions\/designs-[A-Z0-9]+\.js$/.test(u)).length, before = everyDesign();
+    const everyDesign = () => ofDesigns(page.requests).length, before = everyDesign();
     await page.eval('await Companions.load();');
-    check(before === 0 && everyDesign() === 1, 'page API: the file with every design comes only when they are all asked for', `${before}, then ${everyDesign()}`);
+    check(before === 0 && everyDesign() === designsWritten(), 'page API: the files with the designs come only when they are all asked for, each once', `${before}, then ${everyDesign()}`);
     // When the settings button's face can't be drawn, the page still hears who left.
     const heard = await page.eval(`const face = ${SHADOW}.querySelector('.opener canvas'), report = console.error, heard = [], reported = [];
       const off = Companions.on('change', c => heard.push(c.type + ' ' + c.id));
@@ -725,7 +727,7 @@ try {
     // With everyone taken off nobody comes, and the settings button still shows its face.
     const start = page.requests.length, nobody = await startWith([]);
     const face = await page.waitFor(faceReady, 3000);
-    check(oneFace(page.requests.slice(start)), 'saved choices: an empty cast loads one face without the designs file');
+    check(oneFace(page.requests.slice(start)), 'saved choices: an empty cast loads one face without the files with the designs');
     check(nobody === '' && face, 'saved choices: with everyone taken off nobody comes, and the settings button has its face', `on screen: "${nobody}"; face: ${face}`);
     const parked = (watched = CORNERS) => page.eval(`const f = __test.frames; await new Promise(r => setTimeout(r, 400));
       return __test.frames === f && ${watched};`);

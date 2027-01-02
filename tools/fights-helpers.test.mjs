@@ -377,7 +377,7 @@ test('a visitor for Show me stays out even while free', async () => {
     await world.runtime.setOnScreen('byte', false);
     let visiting = false;
     let done = false;
-    world.runtime.showMe.run('byte', 'think', { step: async g => {
+    world.runtime.showMe.run('byte', 'shiftwiggle', { step: async g => {
       world.place('byte', 'floor', 300);
       visiting = true;
       while (!D.result) await tick(g);

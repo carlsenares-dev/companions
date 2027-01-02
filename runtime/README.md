@@ -1170,7 +1170,7 @@ companion keeps still as long as nobody has chosen a mode, for the screen or for
 `options.modeChosen` at startup, and `chosen` in the second argument of `setMode`, also when the mode stays the same. Left out,
 it is a choice.
 
-In a mode whose row in `engine/mode-rules.js` has `steps` (Ambient) a place too far for one trip becomes a companion's goal
+In a mode whose row in `engine/mode-rules.js` has `travel.steps` (Ambient) a place too far for one trip becomes a companion's goal
 (`engine/mode-steps.js`), and it gets there in steps over what lies between: along a surface, a short way up or down, a few seconds'
 rest, on. `engine/steps.js` works the steps out, anew each time. One goal at a time on the screen; whoever has been on the floor for 20
 minutes comes first. A goal ends with its window, with the mode, when its companion is taken somewhere else, and after 5 minutes or 16
@@ -1213,6 +1213,94 @@ as everyone) and `screen` ask about modes that a menu is only about to set; left
 Without modes only the switches and Still do. The answer is null where nothing can be said: no such companion,
 its moves aren't loaded, it can't do that at all, there is no weather here, or the pictures of an animation
 don't go with the skin it wears. The scripts for websites and the site don't have this question.
+Asked by a name with a colon in it (`idle:onsen`) it answers by the switches of each mode, with other reasons: see below.
+
+Each thing that a mode can switch by itself has a name, and `engine/mode-names.js` is the only place where names are made. A menu asks
+by them (below), and nothing that a companion does goes by them yet. They need no runtime, only the design as it runs:
+
+```js
+nameOf(capybara, { kind: 'idle', id: 'onsen' })    // 'idle:onsen', and the same for { kind: 'snow', id: 'onsen' } and { id: 'onsen' }
+nameOf(ares, { id: 'attack.hoplite.warcry' })      // 'attack:hoplite.warcry', also before his abilities are loaded
+nameOf(ares, { kind: 'walk', id: 'profile' })      // null: that has no switch
+namesFor(capybara)                                 // [..., { name: 'idle:onsen', size: 'playful', events: ['snow'], bySize: true }, ...]
+sizeOfName(clock, 'idle:alarm')                    // 'playful', and with a friend (true as the third) 'big'
+eventsOf(ares, 'epic:wrath')                       // ['fights']
+known('idle:nobody')                               // false
+```
+
+- Whatever has an id in the catalog is `does:<id>`, a general way to travel too (`does:jetpack`). What a design brings along has its
+  kind before it: `idle:`, `travel:`, `snow:`, `attack:` (one of several), `epic:` (a last resort) and `play:` (drawn by somebody).
+- One thing has one name, whatever it is for. How one sleeps, plays with the pointer or makes its only attack has none: `does:nap`,
+  `does:pointer`, `does:fight.duel` and `does:pests` say already whether it does. The ready dances have none either.
+- An attack that isn't there any more (`attack.hoplite.missing`, in an old choice) still gets a name from `nameOf` until the ability is
+  loaded, and null after. So whoever saves names before that asks `known(name)` again once it is loaded. A name that is unknown then may stay:
+  nothing goes by it. `known` is null only for an attack whose ability is still to be loaded, and false for one that no ability has.
+- null is "that can't be told before its abilities are loaded", undefined "this companion can't do that". A size is null for attacks, dances
+  and the rows that stand for all an event brings.
+- `bySize` is whether its size's switch stands over it. What only comes with an event (an attack, a snow game, a nap) goes by that alone,
+  and is on no size's list. `events` is what it can serve at all, not whether it may now: that is `whyNot`'s.
+- A choice saved for a nap, a ready dance or file basketball before there were names counts for nothing (`hasSwitch` in
+  `engine/catalog.js`), though `nameOf` has a name for two of them.
+
+The sizes are in `engine/mode-sizes.js`, a line for each ability: what a person would call it, `calm`, `playful`, `big` or `epic`. The `size` in an
+ability's own file is another one, by which the rules let something begin. A new ability needs both, and `node --test
+tools/mode-names.test.mjs` fails for one without a line, and for one with several attacks that isn't on the list `SEVERAL` in
+`engine/mode-names.js`. Something that gets another name leaves the old one in `RENAMED`, and nothing else may have that again.
+
+What a mode is stands in its row in `engine/mode-rules.js`: `row('relaxed')` gives `{ on, may, much, travel, clocks }`, each field for one question,
+and its head says what each is. `on` is what is switched on at first, the seven events and the four sizes.
+
+`runtime.setModes(saved)` takes what a person changed about the modes, all of it at once and in the place of what it was told before:
+
+```js
+runtime.setModes({
+  lively: { on: { fights: false }, its: { size: 3 } },                  // for a mode: events and sizes, and what else is the mode's own
+  of: { ares: { lively: { 'attack:hoplite.warcry': false } } },         // for one companion, in a mode
+  all: { lively: { 'does:think': false } },                             // for everybody, in a mode
+  taken: true,                                                          // the switches from before are in here
+});
+```
+
+What isn't in it is as the mode comes. Modes, names and fields that it doesn't know stay in it, and one that is broken counts as not there, alone.
+Every runtime of a host needs it, also one that is only there for a menu: at the start, and after each change. **It isn't in force yet:** as long as
+`MODES_IN_FORCE` in `engine/saved-modes.js` is false, or `taken` isn't exactly `true`, the switches from before count (`does`, `events`, the snow, Pointer play in
+Ambient), the same in every mode, and everybody does what they did. A test puts it in force with `setModes(saved, { inForce: true })`.
+
+These answer from what was chosen alone, also on a runtime that was never started and for companions that aren't on screen. None of them asks whether
+there is room now, or whether something's time has come.
+
+```js
+const { inspect } = runtime;
+inspect.modes()                                        // what is in force, in the form above, with every event and size of the four modes
+inspect.given('relaxed')                               // { on: { calm: true, …, fights: false } }: as the mode comes
+inspect.tickOf('ares', 'idle:warcry', 'lively')        // { on: true, by: 'size' }: its tick, before anything above it
+inspect.whyNot('ares', 'does:fight.duel', { mode: 'lively', screen: 'ambient' })       // [{ why: 'screenMode', mode: 'ambient', event: 'fights' }]
+inspect.keepsOne('ares', 'lively', 'attack:hoplite.thrust')        // ['fights', 'bugs']: it is the last one for both
+inspect.sizeOf('bit', 'idle:poppixel')                 // 'calm'
+inspect.eventsOf('ares', 'attack:hoplite.thrust')      // ['fights', 'bugs']
+inspect.canAt('bit', 'epic')                           // false: it has nothing of that size, whatever is switched
+```
+
+- null is "that can't be told yet" (its abilities are loading, or a drawn animation doesn't go with its skin) or a mode there isn't, undefined "this
+  companion can't do that".
+- `by` is `hand` (this companion's own), `all` (everybody's), `size` (its size's switch) or `given` (as it starts).
+- `whyNot` has all that stands against it, in the order in which the rules ask, `[]` when it may: `{ why: 'still' }` alone; `{ why: 'event', event, mode }`; `{ why:
+  'screenMode', mode, event }` for parties, fights, evil and snow, which the screen's mode has to have as well (for a game of basketball `size` in
+  place of `event`, or `name: 'does:basketball'` where it is the tick under Everyone in that mode); `{ why:
+  'row', event, name }`, where the companion's own row for the event is off (`does:fight.duel` over its attacks); `{ why: 'one' }`, its own tick; `{ why: 'size',
+  size, mode }`, also over the tick of a last resort; `{ why: 'lessFlashing' }`. Each names a switch that is off now. Of each event there is only the first
+  that keeps it off (its switch in the companion's mode, in the screen's, then the companion's row), so the next one can show once that is on. One that starts off for this companion (a
+  general way to travel, or a drawn animation that is switched off in its own file) gives its size first, if that is off as well, and then `one`: ticked it comes, whatever its size.
+- With an attack that somebody drew, which comes for every bug, its others are for duels alone, and one that is only for bugs is something it can't do.
+- One attack always stays for fights and one for bugs, each by itself. Where none that can be used is ticked, it is the first the companion has.
+
+While it snows because somebody asked for that (a shower for now), in a mode whose Snow is off, whoever asks adds `snowing: true` to the modes: until that is over
+Snow counts as on in the screen's mode, and they play in it. As long as the switches from before count nobody has to: `startShower` and `moreSnow` bring
+snow only where it is chosen, and there it is on anyway.
+
+One place decides all of this, `engine/mode-verdict.js`: `mayDo(me, what, { mode, screen })` is true exactly where `whyNot` is empty. It also takes what the
+engine calls an action (`help`, `hunt`, `shareBed`), and with `event` in its last argument it is about that one alone: whether an attack may come in a duel, or for a
+bug. Its head has the rules and what is different from them.
 
 An automatic `think` is a small action. It checks the mode and action switches before
 the companion looks up or shows a thought bubble. A Show me request can still play it
@@ -1517,6 +1605,12 @@ With a screen mode, a host that supplies the module can give `options.snowByMode
 `calm` counts (`'snow'` or `'off'`, off until chosen). In Relaxed, Lively and Wild an unset `kind` means snow and an unset
 `often` means rarely. Timing, extra snow and the other choices are shared, and count in Ambient as anywhere. Without that option or without a mode the
 ordinary choice holds. A website still requests its own snow.
+
+Where snow is off in the mode of the screen, a host can let it snow once all the same: it gives `weather.once` beside
+`weather.started`, `{"started":<the same time>,"mode":"ambient"}` as text, from its store at the start and as `once` in
+`readWeather`. In that mode snow then counts as on, for the shower that began at that `started`, until somebody stops it or asks for
+another one. None comes by itself, and the choice stays off. The host takes it away (`''`) when that snow has melted and when the
+screen is in another mode. The runtime never writes it.
 
 `runtime.inspect.inForce()` gives the weather in effect here, including the times this screen uses for Snow now,
 More and Stop. Switching modes saves nothing. A shower interrupted by a switch to off stays over on this screen,

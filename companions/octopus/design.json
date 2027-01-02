@@ -208,9 +208,9 @@
     "walk": "tentaclewalk",
     "hop": "tentaclewalk",
     "travel": ["tentacleswing", "webbedarms"],
-    "no": ["lean", "jetpack"],
+    "no": ["lean", "jetpack", "lounge", "sunglasses", "chair", "think"],
     "attack": "inkfight",
     "sleep": "jarnap",
-    "idle": ["camouflage", "jarhide", "tentaclejuggle", "bighug"]
+    "idle": ["camouflage", "jarhide", "tentaclejuggle", "bighug", "spillnoodles"]
   }
 }

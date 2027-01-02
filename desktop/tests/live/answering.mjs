@@ -7,9 +7,10 @@ export const STATES = ['before', 'after'];
 // One with a big page, the player skin, and one with a small one, each opened twice: the second time after the other
 // was open, so what the window keeps of a page shows.
 const PAGES = ['big', 'small'], OPENINGS = [1, 2];
-const SETTINGS = { 'desktop.hinted': '1', 'desktop.flashingTold': '1', 'desktop.axOffered': 'again', language: 'en', 'companion.bit': JSON.stringify({ activity: 'still' }) };
-// Nothing else goes on meanwhile: one companion on screen, that keeps still, and no reading of other apps' windows.
-const ENV = { COMPANIONS_DEBUG_COMPANIONS: 'bit', COMPANIONS_DEBUG_APPS: '0' };
+const SETTINGS = { 'desktop.hinted': '1', 'desktop.flashingTold': '1', 'desktop.axOffered': 'again', language: 'en' };
+// How every start begins. Nothing else goes on meanwhile: those on the screen (ids) keep still, and no other app's windows are read.
+const withThem = ids => ({ settings: { ...SETTINGS, ...Object.fromEntries(ids.map(id => [`companion.${id}`, JSON.stringify({ activity: 'still' })])) },
+  env: { COMPANIONS_DEBUG_COMPANIONS: ids.join(), COMPANIONS_DEBUG_APPS: '0' } });
 
 // startApp(state, { settings, env, start }) → app.mjs startApp(), for each state in a folder of its own; skin: cast.mjs
 // writeSkin(); small: { id, name } of the other companion; clock { now(), sleep(ms) }.
@@ -19,8 +20,8 @@ export async function measure({ startApp, skin, small, rounds, clock, tell = () 
   let app = null;
   const { until, ask, openSettings, dropSkin, quit } = driving({ clock, running: () => app });
   const found = [], ids = {}, starts = { before: 0, after: 0 };
-  async function run(state, what) {
-    app = startApp(state, { start: ++starts[state], env: ENV, ...(starts[state] === 1 && { settings: SETTINGS }) });
+  async function run(state, onScreen, what) {
+    app = startApp(state, { start: ++starts[state], ...withThem(onScreen) });
     try {
       await until(`${state}: the app starts`, () => (app.log.find(e => e.kind === 'started') ? null : 'no page reported that it started'), 60000);
       await openSettings();
@@ -33,10 +34,11 @@ export async function measure({ startApp, skin, small, rounds, clock, tell = () 
     } finally { await app.end(); }
   }
   // (Each state makes the companion itself: its file is what that state writes.)
-  for (const state of STATES) await run(state, async () => { ids[state] = await dropSkin(skin); });
+  for (const state of STATES) await run(state, ['bit'], async () => { ids[state] = await dropSkin(skin); });
   for (let round = 1; round <= rounds; round++) {
     // (Taking turns at going first, so that a computer that gets faster or slower favors neither: an even number of rounds.)
-    for (const state of round % 2 ? STATES : [...STATES].reverse()) await run(state, async ({ title }) => {
+    // (The window's list has only those on the screen, so both that are clicked are there.)
+    for (const state of round % 2 ? STATES : [...STATES].reverse()) await run(state, ['bit', ids[state], small.id], async ({ title }) => {
       const pages = { big: { id: ids[state], name: skin.name }, small };
       if (PAGES.some(page => pages[page].name === title)) throw new Error(`${state}: the window opens with ${title}, so its first opening can't be measured`);
       for (const opening of OPENINGS) for (const page of PAGES) {

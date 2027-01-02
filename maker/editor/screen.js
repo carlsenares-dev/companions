@@ -226,6 +226,9 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
     oninput: () => its.typing(field.value), onblur: () => { if (!gone && (work?.open('name') || field.value !== its.now().name)) named(); }, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { named(); parts?.grid.focus(); } } });
   const status = h('span', { class: 'ed-state' }), voice = h('span', { class: 'ed-said', role: 'status' }), undoing = h('span', { class: 'ed-undo' }), useIt = h('span', { class: 'ed-use' });
   const error = h('span', { class: 'ed-said', role: 'alert' });
+  // (In the smallest windows there is no room in it for more than the one word.)
+  const roomFor = new ResizeObserver(() => { field.placeholder = t(bar.clientWidth < 480 ? 'name' : 'nameIt'); });
+  roomFor.observe(bar);
   const back = onBack && button({ name: 'back', label: t('back'), text: t('back'), cls: 'btn quiet ed-back', press: () => { work?.end(); if (!gone) onBack(); } });
   bar.append(...[back, field, undoing, h('span', { class: 'ed-grow' }), status, voice, error, its.last, useIt].filter(Boolean));
   // (What is typed and doesn't count yet is for both of them to take back. So a press leaves the keyboard in that field: leaving it would make it count.
@@ -331,6 +334,7 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
     focus() { parts?.grid.focus(); },
     destroy() {
       if (gone) return;
+      roomFor.disconnect();
       gone = true;                                             // (first: who is told of the last step may close it once more)
       work?.close();
       clearTimeout(slow);

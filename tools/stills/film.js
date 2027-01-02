@@ -9,8 +9,8 @@ import { measure } from '/maker/stage-world.js';
 import '/engine/weather/index.js';                             // (here already, so that nothing is waited for while a move plays)
 import { HIGH, WIDE, cutOut, fadeSides, frameAt, inFight, isEvil, litBy, momentOf, worthOf } from './moment.js';
 
-const STEP = 1000 / 30, EVERY = 2;                             // ms between two frames, and every how many of them one is kept
-const LONGEST = 45;                                            // seconds: what isn't over by then is shown as far as it got
+export const STEP = 1000 / 30, EVERY = 2;                      // ms between two frames, and every how many of them one is kept
+export const LONGEST = 45;                                     // seconds: what isn't over by then is shown as far as it got
 const ROOM = 150, FLOOR = 6;                                   // how wide the scene is, and how high its floor, in the companion's pixels
 const UP = 24, OVER = 26;                                      // how high it is: what sizeIn in maker/scene-world.js asks for in a wide one
 const designs = await loadDesigns(), canvas = document.getElementById('canvas'), copy = document.createElement('canvas');
@@ -21,10 +21,10 @@ const BENEATH = { window: 'rgba(138,138,138,.2)', bar: 'rgba(138,138,138,.36)', 
 const WIDER = 'fight.ultra';                                   // (its tile is as wide as two: css/moves.js)
 
 // What says most about a moment of these moves isn't only how much there is to see.
-const WORTHS = { 'fight.duel': (worth, shot) => inFight(worth, shot.lit, shot.theirs), 'fight.evil': (worth, shot) => isEvil(worth, shot.shut) };
+export const WORTHS = { 'fight.duel': (worth, shot) => inFight(worth, shot.lit, shot.theirs), 'fight.evil': (worth, shot) => isEvil(worth, shot.shut) };
 
 // A scene with that companion alone in it: { play(key) → frames as it goes, close() }.
-async function open(id, scale, up) {
+export async function open(id, scale, up) {
   let view = { width: ROOM * scale, height: (Math.min(up, UP) + OVER + FLOOR) * scale, dpr: 1, unit: 1, floorHigh: FLOOR * scale };
   const answers = new Map(), scene = { boxes: [], floor: 0, arrow: null };
   const show = createSceneShow({ canvas, view: () => view, check: async design => design, bring: async ids => Object.fromEntries(ids.map(one => [one, structuredClone(designs[one])])),
@@ -48,7 +48,7 @@ async function open(id, scale, up) {
 
 // How high a companion is, in its own pixels.
 const heights = new Map();
-async function heightOf(id) {
+export async function heightOf(id) {
   if (!heights.has(id)) {
     clock.reset(1000, 1);
     const one = await open(id, 2, UP);
@@ -61,7 +61,7 @@ async function heightOf(id) {
 
 let last = null;                                               // where it was when it was last seen
 const isSeen = me => !!me.bbox && me.alpha > 0.05;
-function shoot({ me, scene, show }, scale, key) {
+export function shoot({ me, scene, show }, scale, key) {
   copy.width = canvas.width; copy.height = canvas.height;
   pen.drawImage(canvas, 0, 0);
   if (isSeen(me)) last = { ...me.bbox };

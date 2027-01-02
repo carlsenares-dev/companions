@@ -134,8 +134,9 @@ const voxelize = {
       squish(me, -1);
       // ...and the pest is little cubes, in its own colors.
       const foe = mite.foe, b = foe?.bbox;
-      const at = () => (foe && foe.bbox ? { x: (foe.bbox.l + foe.bbox.r) / 2, y: (foe.bbox.t + foe.bbox.b) / 2 } : { x: mite.x, y: mite.y - 2 * mite.s });
       const cols = b ? clamp(Math.round((b.r - b.l) / (3 * s)), 2, 6) : 3, rows = b ? clamp(Math.round((b.b - b.t) / (3 * s)), 2, 6) : 2;
+      // (Their middle: the lowest row stands where the pest stood.)
+      const up = (rows * 1.5 + 1) * s, at = () => (foe?.bbox ? { x: (foe.bbox.l + foe.bbox.r) / 2, y: foe.bbox.b - up } : { x: mite.x, y: mite.y - up });
       cubes = cubesProp(me, at, cols, rows, mite.colors);
       fx.burst(at().x, at().y, s, ['#FFFFFF', ...mite.colors.slice(0, 2)], 8, 8, 0, 260);
       if (foe) mite.hit = 1;

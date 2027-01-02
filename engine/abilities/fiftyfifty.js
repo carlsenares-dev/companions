@@ -10,6 +10,7 @@ import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
+import { another } from './another.js';
 import { footing } from './footing.js';
 import { confetti } from './confetti.js';
 import { PITCH, TALL, drawTile, tileRow, roomFor, hopTo, flagProp, plant, onHead, lamp } from './tiles.js';
@@ -18,7 +19,7 @@ import { kaboom, smoulder } from './kaboom.js';
 const sweat = me => { for (const d of [-1, 1]) fx.emit({ kind: 'square', x: me.x + d * 6 * me.s, y: me.y - me.jump - 12 * me.s, vx: d * rand(3, 6) * me.s, vy: -7 * me.s, g: 34 * me.s, life: 520, size: 0.9, color: '#7FC8F2', fade: 0.7 }); };
 
 // lucky: whether it jumps on the right one. first: the side it puts its flag on first (-1 left, 1 right).
-export async function guess(g, lucky = chance(0.5), first = chance(0.5) ? 1 : -1) {
+export async function guess(g, lucky = another(g.me, 'fiftyfifty', ['well', 'badly'], how => how === 'well' || may(g, 'big')) === 'well', first = chance(0.5) ? 1 : -1) {
   const me = g.me, p = me.pose, s = me.s;
   standHere(me);
   if (!me.anchor) return;

@@ -195,7 +195,7 @@ test('so does a Show me of a dance somebody made, and nothing else they can do w
   const dance = leaningOf(design('bit'), 'dance', { view: 'front', n: 1 });
   live.runtime.setOwn('bit', { animations: [dance] });
   await live.step(5);
-  assert.deepEqual(await answer(live.runtime.showMe.play('bit', 'think')), 'none');
+  assert.deepEqual(await answer(live.runtime.showMe.play('bit', 'poppixel')), 'none');
   await live.until(() => live.all.bit.idle);
   assert.equal(host.asked.length, 0);
   const shown = live.runtime.showMe.play('bit', `bit.${dance.play.id}`);

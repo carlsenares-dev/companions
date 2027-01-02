@@ -1,6 +1,9 @@
 // Why a companion doesn't do something by itself, without playing it: what a menu says beside the move. It asks the
 // same rules that decide when the time comes (engine/catalog.js, engine/mode-rules.js), of what was chosen for it.
 // It works on a runtime that never starts. What it takes and gives: runtime/README.md.
+//
+// That is about ids of the catalog and a mode as it comes. What is asked by the names of what a mode can switch (`idle:juggle`), and
+// what a person changed about the modes, is in mode-questions.js. Both are given to the runtime from here.
 import { EVENTS, attackMoves, attacksOn, can, eventOf, forEveryone, offFor, ownTravel, possible, readyTravel, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
 import { hasOwn, rankOf } from '../engine/mode-trips.js';
@@ -8,9 +11,10 @@ import { quietWay, smallWay } from '../engine/mode-steps.js';
 import { STILL, keepsStill, pace } from '../engine/activity.js';
 import { asChosen } from '../engine/settings.js';
 import { modeOf, order, screenMode } from '../engine/modes.js';
-import { MODES, events, louder, outside, pointerAllowed, sizeOf } from '../engine/mode-rules.js';
+import { row, events, louder, outside, pointerAllowed, sizeOf } from '../engine/mode-rules.js';
 import { playsFor } from '../engine/plays-here.js';
 import { GENERAL_WAYS, wayDown } from '../engine/travel.js';
+import { createModeQuestions, endModes, setModes } from './mode-questions.js';
 
 const FIGHTS = ['fight.duel'], ATTACKS = ['pests', ...FIGHTS], DANCES = ['party.join', 'party.host'];      // (one turned evil only fights where they do anyway)
 // What only comes with something else: it's out when all of that is. (win, lose, fight, dance: the moments of animations
@@ -32,7 +36,7 @@ const playName = (design, { id }) => `${design.id}.${id}`;         // (as in eng
 export function createWhyNot({ all, isReady, snowsIn }) {
   // Whether a mode leaves it out, for this one (null: for whoever there is).
   function leavesOut(mode, id, me, chosen) {
-    if (id === 'nap') return MODES[mode].tired === null;
+    if (id === 'nap') return !row(mode).may.naps;
     if (id === 'weather' || RESTS.has(id)) return false;
     if (!outside(mode, id, sizeOf(me, { id: id === 'pests' ? 'bug' : catches(id) }))) return false;
     if (!me) return true;
@@ -40,7 +44,7 @@ export function createWhyNot({ all, isReady, snowsIn }) {
     // (Asked as if it were on: what is switched off is said besides.)
     const way = readyTravel(me.design).includes(id) && ability(id), short = way && (way.smallTrip || walkStyle(me.design) === 'none' && way.travel);
     const on = { ...chosen, does: { ...chosen.does, [id]: true } };
-    return !short && id !== wayDown(on) && !(MODES[mode].steps ? ownTravel(me.design).includes(id) && smallWay(id) : MODES[mode].back && waysBack(me, on).includes(id));
+    return !short && id !== wayDown(on) && !(row(mode).travel.steps ? ownTravel(me.design).includes(id) && smallWay(id) : row(mode).travel.back && waysBack(me, on).includes(id));
   }
   // The ways that bring it back up when it has been on the floor for long: the first there are, whatever the mode (rescueWays in engine/mode-trips.js).
   // (In Ambient it goes in steps, by those of its own ways that are small enough: engine/mode-steps.js.)
@@ -80,7 +84,7 @@ export function createWhyNot({ all, isReady, snowsIn }) {
     return [...(found.some(it => it.one) ? [{ why: 'one' }] : []), ...(found.some(it => it.everyone) ? [{ why: 'everyone' }] : []), ...(mode ? [{ why: 'mode', mode }] : [])];
   }
 
-  return function whyNot(id, what, { mode, screen = modeOf() } = {}) {
+  function whyNot(id, what, { mode, screen = modeOf() } = {}) {
     if (typeof what !== 'string' || mode && mode !== STILL && !order.includes(mode)) return null;
     if (!screenMode.mode) {                                     // (this runtime has no modes: only Still counts)
       screen = null;
@@ -110,5 +114,8 @@ export function createWhyNot({ all, isReady, snowsIn }) {
     if (its) return answer(withOthers(WITH[what], who), SWITCHED.has(what) ? { one: offFor(chosen, what) } : {});
     if (['dance', 'fight'].includes(play?.as)) return answer({ one: !can(chosen, what) }, withOthers(WITH[play.as], who));
     return answer(against(what, who));
-  };
+  }
+  return createModeQuestions({ all, isReady, snowsIn, before: whyNot });
 }
+// (They hang on this one name: that is all there is of this file where a page has no modes.)
+Object.assign(createWhyNot, { setModes, endModes });

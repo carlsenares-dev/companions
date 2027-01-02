@@ -17,7 +17,7 @@ import { setShape, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
 import { blit, linePx } from '../pixels.js';
 import { mixHex } from '../color.js';
-import { hopTo } from '../travel.js';
+import { stepOver } from './aboard.js';
 import * as fx from '../particles.js';
 import { drawTurned } from './weapons.js';
 import { fireOf, flame, letterColor } from './fire.js';
@@ -148,7 +148,7 @@ export function pointAt(c, dc, dr) {
   return { x: c.x + X * cos - Y * sin, y: c.y + X * sin + Y * cos };
 }
 
-// The chariot as a prop: horses and pole behind everyone, the box and wheel in front of its rider.
+// The chariot as a prop: horses and pole behind everyone, the box and wheel in front of its rider while there's one in it.
 // It gallops all the time it's there (faster with `speed`), its legs and wheel going round.
 // (Exported, with ride and roughLength, for other chariots: Hades's out of the earth, Apollo's sun
 // chariot.) Another chariot can bring its horses' `coat` ([body, sheen, highlight]; `far` for the far
@@ -157,15 +157,16 @@ export function pointAt(c, dc, dr) {
 export function chariotProp(me, x, y, dir, { coat, far = null, fire, car = null, hands = REINS[0] } = {}) {
   coat = coat || ['U', 'u', 't'].map((k, i) => letterColor(me, k) || BLACK[i]);
   const c = { kind: 'chariot', owner: me, x, y, s: me.s, dir, pitch: 0, squeeze: 1, phase: 0, turn: 0, speed: 1, look: me.look,
-    coat, far, fire: fire || fireOf(me), car, hands, alpha: 0, last: null, reins: false };
+    coat, far, fire: fire || fireOf(me), car, hands, alpha: 0, last: null, reins: false, inside: false };
   c.draw = now => {
     const dt = c.last === null ? 0 : Math.min(0.05, (now - c.last) / 1000);
     c.last = now;
     c.phase += dt * 15 * c.speed; c.turn += dt * 9 * c.speed;
     if (dt > 0 && c.alpha > 0.3) flamesOff(c, now);
     place(c, now, true);
+    if (!c.inside) place(c, now, false);
   };
-  c.drawFront = now => place(c, now, false);
+  c.drawFront = now => { if (c.inside) place(c, now, false); };
   props.add(c);
   return c;
 }
@@ -248,7 +249,7 @@ export default {
       p.armR = 'side'; p.eyes = dir > 0 ? 'right' : 'left';
       // Aboard: a jump up into it, turning to face the way.
       setShape(me, 'side', 'side', dir);
-      await hopTo(() => ({ x: c.x, y: c.y }), g);
+      await stepOver(g, c, true, () => ({ x: c.x, y: c.y }));
       setShape(me, 'side', 'side', dir);                        // (a hop lands facing you)
       me.moving = true;
       c.reins = true;
@@ -290,7 +291,7 @@ export default {
       me.bob = 0; p.tail = 0; me.rot = 0;
       c.reins = false;
       // Down onto the spot.
-      await hopTo(() => spotPoint(me, spot), g, spotScale(me, spot));
+      await stepOver(g, c, false, () => spotPoint(me, spot), spotScale(me, spot));
       // The chariot gallops off up into the sky and is gone in a burst of fire.
       const off = { x: c.x, y: c.y }, away = c.dir;
       c.speed = 1.6;

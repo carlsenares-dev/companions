@@ -656,6 +656,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     stopped: around.stopped,
     lock: on => focus.lock(on, { home: 'everyone', inLeftOut: () => !!around.maker?.isOpen && (around.maker.focus(), true) }),
     takeFiles: around.takeFiles,             // files that were dropped before the menu was there
-    finish: around.finish, unsaved: around.unsaved, unopened: around.unopened,   // before the host closes it
+    // (What waits for its turn hasn't asked the host for anything yet.)
+    finish: async () => (await Promise.all([around.finish(), history.settled()]))[0], unsaved: () => around.unsaved() || history.isBusy(), unopened: around.unopened,   // before the host closes it
   };
 }

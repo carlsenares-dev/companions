@@ -15,7 +15,8 @@ audio(kind => observer.display(kind));
 const { live, designs } = await import('./lib/live.mjs');
 const { testDesign } = await import('./skin/test-design.mjs');
 const { modeOf } = await import('../engine/modes.js');
-const { MODES, louder, sizeOf, events, strictest } = await import('../engine/mode-rules.js');
+const { row: rowOf, louder, sizeOf, events, strictest } = await import('../engine/mode-rules.js');
+const { order } = await import('../engine/modes.js');
 const { doing, refusal } = await import('../engine/records.js');
 const { trips: rules } = await import('../engine/mode-trips.js');
 const { ability } = await import('../engine/abilities.js');
@@ -36,7 +37,7 @@ const pointer = parts.at(-1) === '--pointer';
 if (day || pointer) parts.pop();
 const restingPointer = day || pointer || calmPointer;
 const n = Number(count), duration = Number(minutes) * 60000;
-assert.ok(Object.hasOwn(MODES, mode) && [2, 4, 6, 12].includes(n) && duration > 0 && parts.length && parts.length % 2 === 0);
+assert.ok(order.includes(mode) && [2, 4, 6, 12].includes(n) && duration > 0 && parts.length && parts.length % 2 === 0);
 if (day) assert.ok(parts.length === 2 && n >= 4 && duration <= 80 * 60000 && Number.isInteger(Number(parts[1])));
 const wall = Date.now, origins = new WeakMap(), trips = new WeakSet(), selected = new WeakSet();
 let start = 100000;
@@ -102,7 +103,7 @@ async function run(cast, seed) {
       info.distance = choice.distance;
       info.ways.push(choice.name);
       info.size = choice.size;
-      info.limit = limited && (check.life ? MODES[mode].largest : check.limit);
+      info.limit = limited && (check.life ? rowOf(mode).travel.limit : check.limit);
       if (limited && (louder(choice.size, info.limit) || !choice.near && (mode === 'ambient' || check.limit === 'small'))) {
         row.overTrip++;
         fault('trip outside limits ' + choice.name);
@@ -131,20 +132,20 @@ async function run(cast, seed) {
   function check(r, d) {
     if (d.asked || trips.has(d) || !d.size) return;
     const members = new Set([...d.members, ...r?.runs.keys() ?? []]);
-    const effective = strictest(members, events.has(d.what.id)), limit = MODES[effective];
+    const effective = strictest(members, events.has(d.what.id)), { may, much } = rowOf(effective);
     const pointer = d.what.id === 'pointer', calm = pointer && effective === 'ambient' && calmPointer;
-    if (louder(d.size, calm ? 'medium' : limit.largest) || pointer && !calm && !limit.pointer ||
-        ['fight.evil', 'hunt', 'flee'].includes(d.what.id) && !limit.evil || members.size > 2 && !['watch', 'help'].includes(d.what.id) && d.size !== 'big')
+    if (louder(d.size, calm ? 'medium' : may.largest) || pointer && !calm && !may.pointer ||
+        ['fight.evil', 'hunt', 'flee'].includes(d.what.id) && !may.evil || members.size > 2 && !['watch', 'help'].includes(d.what.id) && d.size !== 'big')
       fault('size ' + d.what.id + ' ' + d.size + ' ' + members.size);
     const owner = r?.turn?.owner ?? d.owner;
-    if (owner && limit.turn && !louder(limit.turn, d.size)) {
-      for (const other of owners) if (other !== owner && !louder(limit.turn, other.size)) fault('turn ' + owner.id + ' beside ' + other.id);
+    if (owner && much.alone && !louder(much.alone, d.size)) {
+      for (const other of owners) if (other !== owner && !louder(much.alone, other.size)) fault('turn ' + owner.id + ' beside ' + other.id);
     }
   }
 
   const games = {};
   if (cast === 'games') for (const kind of ['party', 'duel', 'ball', 'evil']) {
-    const interval = MODES[mode][kind];
+    const interval = rowOf(mode).clocks[kind].every;
     if (!interval) continue;
     const mean = Array.isArray(interval) ? (interval[0] + interval[1]) / 2 : interval;
     games[kind] = { eligible: 0, due: 0, held: 0, tries: 0, starts: 0, noRoom: 0, longest: 0, expected: 0, mean };
@@ -178,7 +179,7 @@ async function run(cast, seed) {
     chance(me, ownWays) {
       if (day) progress.delete(me);
       const mode = modeOf(me);
-      const p = MODES[mode].own / (MODES[mode].many ? Math.max(1, w.runtime.inspect.cast.filter(o => !o.atHome).length / 4) : 1);
+      const { own, many } = rowOf(mode).much, p = own / (many ? Math.max(1, w.runtime.inspect.cast.filter(o => !o.atHome).length / 4) : 1);
       row.chances++; row.expectedDraws += p;
       shadow = true;
       try {
@@ -333,7 +334,7 @@ async function run(cast, seed) {
   const looks = {};
   let visitor, arrival;
   if (day) {
-    const other = Object.keys(MODES).filter(m => m !== mode);
+    const other = order.filter(m => m !== mode);
     for (let i = 0; i < Math.floor(n / 4); i++) looks[ids[n - 1 - i]] = { mode: other[(Number(seed) + i) % other.length] };
     visitor = ids.find(id => looks[id] && looks[id].mode !== 'ambient') ?? ids[0];
     const source = await live([visitor], { start, seed: label, size: 3,
@@ -358,7 +359,7 @@ async function run(cast, seed) {
     home: { x: 1300, doorX: 1400, scale: 3 }, weather: () => import('../engine/weather/index.js'), options: { mode, looks, snowByMode: day } });
   const { commands, inspect, showMe } = w.runtime;
   if (calmPointer) w.runtime.setOptions({ pointer: { calm: 'on' } });
-  if (cast === 'games') startClocks(inspect.clocks, MODES[mode], random);
+  if (cast === 'games') startClocks(inspect.clocks, rowOf(mode).clocks, random);
   const restore = displays(inspect.props, observer.display);
   Date.now = () => 1800000000000 + w.now;
   const returning = new Map();
@@ -467,7 +468,7 @@ async function run(cast, seed) {
   console.log('actions by final size and participants', [...names].map(([key, k]) => key + '=' + k).join(' '));
   if (restingPointer) console.log('pointer play', pointerPlays);
   for (const [kind, sample] of Object.entries(games)) {
-    const first = kind === 'party' && MODES[mode].first || sample.mean;
+    const first = rowOf(mode).clocks[kind].first || sample.mean;
     sample.expected = expectedGames(sample, first);
     delete sample.mean;
     console.log('CLOCK', label, kind, 'eligible min', sample.eligible / 60000, 'tries', sample.tries,

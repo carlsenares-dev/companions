@@ -18,6 +18,7 @@ export const ABILITIES = path.join(ROOT, 'engine/abilities');
 // has none (LEFT_OUT in web/build.mjs), and what they need would load with it for nothing.
 async function readDesign(id, { snow = false } = {}) {
   const design = JSON.parse(await fs.readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8'));
+  if (design.id !== id) throw new Error(`companions/${id}/design.json has the id ${design.id}: it has to be the folder's name, as in companions/index.json.`);
   if (!snow) delete design.moves?.weather;
   return design;
 }
@@ -31,10 +32,10 @@ const reachOf = (id, { plan }) => Object.fromEntries([plan, id].filter(key => ID
 
 // What engine/rig.js uses of engine/careful.js, for the few designs with one of its fields. A file with such a design
 // brings it along as `care`, for a script that goes without (web/build.mjs).
-export const CARE_USES = ['carefulFit', 'carefulSquare', 'hangingLimbs', 'widestTurn'];
+export const CARE_USES = ['carefulFit', 'carefulSquare', 'clockHands', 'hangingLimbs', 'headLimb', 'neckOf', 'widestTurn'];
 // What such a script has in place of engine/careful.js: empty functions, which draw every design without those fields as ever.
 // takeCare() puts what a file brings in their place.
-export const WITHOUT_CARE = `export let ${CARE_USES.map(name => `${name} = () => ${name === 'hangingLimbs' ? '[]' : 'null'}`).join(', ')};
+export const WITHOUT_CARE = `export let ${CARE_USES.map(name => `${name} = () => ${['clockHands', 'hangingLimbs'].includes(name) ? '[]' : 'null'}`).join(', ')};
 export const takeCare = care => { ({ ${CARE_USES.join(', ')} } = care); };`;
 // Skins and animations somebody made for a companion (runtime/follow-own.js) come from the files a host keeps, and no website
 // keeps any: the script for websites has this instead. (Once one of them does, it goes there. Fitting them to a design takes 5 kB.)
@@ -94,10 +95,37 @@ export async function companionParts(ids, { snow = false } = {}) {
       ...careFor(drawn),
     ].join('\n');
   }
-  const every = Object.values(designs);
   if (Object.hasOwn(entries, 'designs')) throw new Error('A companion is called designs, like the part with every design.');
-  entries.designs = [...playsCodeFor(every), `export default ${sourcesOf(designs)};`, ...careFor(every)].join('\n');
+  entries.designs = designsSource(designs);
   return { designs, entries };
+}
+const designsSource = designs => [...playsCodeFor(Object.values(designs)), `export default ${sourcesOf(designs)};`, ...careFor(Object.values(designs))].join('\n');
+
+// The same designs in several files: one for each group of companions, and where that would get larger than DESIGNS_IN_ONE, the rest of the
+// group is in another. { group, ids, source } for each, in the order of the list, so one more at the end of a group moves nobody to another file.
+// How large a file gets is counted by what its texts come to, each text once: about 1.6 times what gzip makes of it, so some 40 kB at the most.
+// (Not by gzip itself. It packs a little differently from one version of Node to the next, and somebody would be in another file there.)
+const DESIGNS_IN_ONE = 60 * 1000;
+export function designFiles(designs, most = DESIGNS_IN_ONE) {
+  const files = [];
+  for (const [group, theirs] of Map.groupBy(Object.values(designs), design => design.group || 'Others')) {
+    let file = null;
+    for (const design of theirs) {
+      const texts = new Set(JSON.stringify(design).split('"'));
+      const newIn = had => [...texts].reduce((size, text) => size + (had.has(text) ? 0 : text.length + 1), 0);
+      if (!file || file.size + newIn(file.texts) > most) files.push(file = { group, designs: {}, texts: new Set(), size: 0 });
+      file.size += newIn(file.texts);
+      for (const text of texts) file.texts.add(text);
+      file.designs[design.id] = design;
+    }
+  }
+  return files.map(({ group, designs }) => ({ group, ids: Object.keys(designs), source: designsSource(designs) }));
+}
+// The number of the file with this one's design, for a script that asks for just that file. So it has to be in one, and in no other.
+export function fileWith(id, files) {
+  const those = files.flatMap(({ ids }, n) => (ids.includes(id) ? [n] : []));
+  if (those.length !== 1) throw new Error(`The design of ${id} is in ${those.length} of the files with designs, and has to be in exactly one (designFiles in web/parts.mjs).`);
+  return those[0];
 }
 
 // For the companions a page brings itself (web/made.js): the entry, which brings engine/careful.js along for those with one

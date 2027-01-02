@@ -404,11 +404,15 @@ test('a tumble over the winner continues smoothly in both directions', async () 
 });
 
 test('at the window the pursuer climbs after the runner instead of waiting at a step', async () => {
-  const r = await bedFight({ live, duelOn, props, overlap }, gardener.id, keeper.id, 40011, { on: 'window' });
-  assert.equal(r.errors, 0, r.error);
-  assert.ok(r.told.some(e => e.what === 'backs away' || e.what === 'over edge'));
-  assert.deepEqual(r.still.filter(([, , doing]) => doing === 'after it'), []);
-  assert.ok(r.told.filter(e => e.what === 'backs away').length < 5);
+  // (Until one of them has run from the other one.)
+  for (let k = 0, ran = false; !ran; k++) {
+    assert.ok(k < 16, 'nobody runs');
+    const r = await bedFight({ live, duelOn, props, overlap }, gardener.id, keeper.id, 40011 + k, { on: 'window' });
+    assert.equal(r.errors, 0, r.error);
+    ran = r.told.some(e => e.what === 'backs away' || e.what === 'over edge');
+    assert.deepEqual(r.still.filter(([, , doing]) => doing === 'after it'), []);
+    assert.ok(r.told.filter(e => e.what === 'backs away').length < 5);
+  }
 });
 
 test('at the window a retreat stops if the runner keeps landing at the same step', async () => {

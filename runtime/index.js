@@ -580,7 +580,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const joins = (me, asker = null) => {
       const session = showMe.of(me), asking = showMe.of(asker);
       return free(me) && (!asking || asking.members.size === 1 || session === asking)
-        && (session ? session === asking : own(me)) && trips?.friends(asker, me) !== false;
+        && (session ? session === asking : own(me) && !busy.has(me)) && trips?.friends(asker, me) !== false;
     };
     // Could play once it's free: the director's clock for games runs while someone could.
     const playsAlong = me => reachable(me) && own(me) && !showMe.of(me);
@@ -1947,6 +1947,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       try {
         stop(); destroyed = true; alive = false;
         modeEvents?.destroy();
+        if (!import.meta.companionsEmbed && import.meta.companionsModes !== false) createWhyNot.endModes();
         showsNoMore();
         showMe.dispose(); lang.reset();
         for (const me of Object.values(all)) { startRun(me); me.evil = null; }
@@ -1972,6 +1973,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const showsNoMore = shows(drawAgain);
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, forNow, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api, ...modeEvents?.relay,
+      // What a person changed about the modes, all of it at once (why-not.js). Not where there are no modes.
+      ...(!import.meta.companionsEmbed && import.meta.companionsModes !== false && { setModes: createWhyNot.setModes }),
       // Things of the host's that take clicks (things.js); failed(error) hears what goes wrong in one.
       ...(!import.meta.companionsEmbed && { things: failed => things.group(failed) }),
       // A description the host's catalog left out comes with the design, once that's here.
@@ -2006,8 +2009,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       inspect: { all, cast, state, get mode() { return modeEvents ? modeOf() : null; }, props, free, keepsGoing, weatherLevel: () => (started ? weather.level() : 'still'), weatherChoice: () => weather.chosen(),
         ...(!import.meta.companionsEmbed && { clocks, weatherCounts: () => weather.counts(), inForce: weather.inForce, modeOf: id => chosenModes?.of(id) ?? null,
           behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) }),
-        // whyNot(id, what, { mode, screen }): why it doesn't do that by itself, for a menu (why-not.js). Not where there are no modes.
-        ...(!import.meta.companionsEmbed && import.meta.companionsModes !== false && { whyNot: createWhyNot({ all, isReady, snowsIn: weather.snowsIn }) }) },
+        // What a menu asks about the modes, whyNot and its like (why-not.js). Not where there are no modes.
+        ...(!import.meta.companionsEmbed && import.meta.companionsModes !== false && createWhyNot({ all, isReady, snowsIn: weather.snowsIn })) },
     };
   } catch (e) {
     release();

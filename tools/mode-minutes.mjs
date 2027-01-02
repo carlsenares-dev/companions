@@ -6,7 +6,7 @@
 // thinking, the deck chair), anybody on the move.
 import { existsSync, readFileSync } from 'node:fs';
 import { live, ids } from './lib/live.mjs';
-import { MODES, events } from '../engine/mode-rules.js';
+import { row, events } from '../engine/mode-rules.js';
 import { taken } from '../engine/mode-steps.js';
 import { doing } from '../engine/records.js';
 import { ability } from '../engine/abilities.js';
@@ -14,8 +14,8 @@ import { FLOOR } from '../engine/world.js';
 import { baseOf } from '../engine/companion.js';
 
 const [mode, count, minutes, seed, once] = process.argv.slice(2), n = Number(count), length = Number(minutes) * 60000;
-if (!MODES[mode] || !(n > 0) || !(length > 0)) throw new Error('node tools/mode-minutes.mjs <mode> <companions> <minutes> <seed> [--once]');
-if (once) MODES[mode].steps = false;
+if (!row(mode) || !(n > 0) || !(length > 0)) throw new Error('node tools/mode-minutes.mjs <mode> <companions> <minutes> <seed> [--once]');
+if (once) row(mode).travel.steps = false;
 const chill = new Set(process.env.CHILL && existsSync(process.env.CHILL) ? readFileSync(process.env.CHILL, 'utf8').split('\n').map(l => l.split('\t')[0]).filter(Boolean) : []);
 const HABITS = new Set(['sunglasses', 'think', 'chair', 'wander']), FREE = new Set(['walk', 'hop', 'route']);
 const first = ['clawd', 'bit', 'chrome', 'ares', 'terminal', 'duo', 'cat', 'fox'], step = 7;

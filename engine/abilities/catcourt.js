@@ -20,6 +20,7 @@ import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
+import { another } from './another.js';
 import { sitDown, standUp } from './sitdown.js';
 import { sistrumProp, soundRings, rattle, beforeHer } from './sistrum.js';
 import { kittenProp, runTo, threeCoats } from './kittens.js';
@@ -156,13 +157,14 @@ export default {
   size: 'small',
   async idle(g) {
     // On her own a court only now and then (and less often, or never, as the screen's pace for
-    // getting together says); asked to (the preview's test button), always.
+    // getting together says); asked to, always: her guests, and asked again her kittens, or else only the sistrum.
     const me = g.me, due = !me.idle || clockNow() - (me.courtAt ?? -Infinity) > AGAIN * gatherings().wait;
-    if (!due || !may(g, 'big')) { await jingle(g); return; }
-    me.courtAt = clockNow();
     const others = cast.filter(o => ANIMALS.includes(o.design.id) && free(me, o))
       .sort((a, b) => CATS.includes(b.design.id) - CATS.includes(a.design.id) || Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, MOST);
-    if (others.length && hooks.playWith?.(me, others, court)) return;   // the court takes over from here
+    const comes = another(me, 'catcourt', { guests: 1, kittens: 0, sistrum: 0 }, who => who === 'sistrum' || (due && (who === 'kittens' || others.length > 0) && may(g, 'big')));
+    if (comes === 'sistrum') { await jingle(g); return; }
+    me.courtAt = clockNow();
+    if (comes === 'guests' && hooks.playWith?.(me, others, court)) return;   // the court takes over from here
     await court([g]);
   },
 };

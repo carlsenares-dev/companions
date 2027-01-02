@@ -2,11 +2,17 @@
 // { base, y, x1, x2 }, or null where they stand on nothing with ends (a seat). Not an ability itself: for what a move
 // puts beside them.
 
-import { env } from '../core.js';
+import { clamp, env } from '../core.js';
 import { baseOf } from '../travel.js';
 import { FLOOR, castleLeft, showsAt } from '../world.js';
 
 const BESIDE = 12;           // about where such a thing ends, its pixels from its middle
+
+// A small shift inward near the screen's edge, in the companion's pixels.
+export function screenShift(me, half, most) {
+  const left = clamp(half - me.x / me.s, 0, most), right = clamp(half - (env.W - me.x) / me.s, 0, most);
+  return Math.round(left - right);
+}
 
 export function endsOf(me) {
   const base = me.anchor && baseOf(me.anchor), q = base?.geom();

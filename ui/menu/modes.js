@@ -28,6 +28,13 @@ export function menuModes(host, does) {
   return {
     now: host.now,
     of: host.of,
+    // What a person changed about the modes themselves, for mode-ticks.js, which also makes the steps for Undo.
+    // (inForce: a host in a test or in the preview says it where the version itself doesn't yet.)
+    saved: host.saved,
+    change: host.change,
+    track: host.track,
+    inForce: host.inForce,
+    snowNow: host.snowNow,
     on: redraw => host.on(() => { screen(); redraw(); }),
     set(mode) {
       let left = null;

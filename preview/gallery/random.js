@@ -1,16 +1,2 @@
-// Shared deterministic randomness for gallery pictures and the Node idle reach recordings.
-export function seedOf(text) {
-  let h = 2166136261;
-  for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  return h >>> 0;
-}
-
-export function randomFrom(seed) {
-  let state = seed | 0;
-  return () => {
-    state = (state + 0x6D2B79F5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+// Shared deterministic randomness for gallery pictures and the Node idle reach recordings: the one of moves that play on a clock of their own.
+export { randomFrom, seedOf } from '../../maker/own-time.js';

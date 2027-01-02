@@ -227,8 +227,8 @@ test('a giant built at rest stays off screen after a change to Ambient', () =>
   }));
 
 test('giant feathers disappear while a separate bed and layer stay', () =>
-  scene([skin.id, 'bit', 'clawd'], async (w, c, a, b, other) => {
-    w.runtime.showMe.play(skin.id, 'fight.ultra', { with: 'bit' });
+  scene([skin.id, 'skin-soot', 'clawd'], async (w, c, a, b, other) => {
+    w.runtime.showMe.play(skin.id, 'fight.ultra', { with: 'skin-soot' });
     const h = current('duel');
     await w.until(() => picture('giant'));
     const bed = makeBed(other, { ledge: other.anchor.ledge, x: other.x + 120 });
@@ -388,7 +388,7 @@ for (const [kind, ids, key, span] of [
   ['duel', ['clawd', 'bit'], null, 5000],
   ['duel', ['ares', 'bit'], 'fight.ultra', 4200],
   ['duel', ['hades', 'bit'], 'fight.ultra', 4600],
-  ['duel', [skin.id, 'bit'], 'fight.ultra', 5200],
+  ['duel', [skin.id, 'skin-soot'], 'fight.ultra', 9200],
   ['duel', [skin.id, 'skin-soot'], null, 5000],
   ['ball', ['clawd', 'recycle-bin'], 'basketball.throw', 5000],
   ['evil', ['clawd', 'bit'], 'fight.evil', 7200],
@@ -404,7 +404,7 @@ for (const [kind, ids, key, span] of [
     if (!i && !h.record) { h.end(); await clear(w, h); return; }
     await w.until(() => h.record, 1500);
     await w.play(i * span / 40, 40);
-    for (const p of props) seen.add(p.kind);
+    for (const p of props) { seen.add(p.kind); if (p.phase === 'heap' && b.anchor) seen.add('in the heap'); }
     if (a.babies.length) seen.add('babies');
     if (a.evil) seen.add('evil');
     if (duelOn()) seen.add('duel');
@@ -417,4 +417,6 @@ for (const [kind, ids, key, span] of [
     : kind === 'ball' ? 'file' : kind;
   assert.ok(seen.has(expected), 'never saw ' + expected);
   if (kind === 'evil') assert.ok(seen.has('hunt'));
+  // (Up to where the one that loses sits in what is left of its giant.)
+  if (expected === 'giant') assert.ok(seen.has('in the heap'), [...seen].join());
 });

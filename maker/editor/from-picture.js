@@ -6,7 +6,6 @@ import { labeledSwitch } from '../../ui/dom.js';
 import { bytesOf, takeDrops } from '../../ui/files.js';
 import { whenLost } from '../../ui/lost.js';
 import { sentences } from '../../ui/strings.js';
-import { nameFromFile } from '../companions.js';
 import { openPicture } from '../picture-file.js';
 import { createReader } from '../picture-reader.js';
 import { COLORS, SIZES } from '../picture.js';
@@ -43,7 +42,7 @@ export function sourceOf({ art, colors }) {
   return cleanSource(foundAgain({ ...empty, colors, front: { ...empty.front, art } }, 'front', empty));
 }
 
-// t: the editor's texts; onStart(source, { name }); onSkin(file) or null. state:
+// t: the editor's texts; onStart(source); onSkin(file) or null. state:
 // what state() gave when it was left before; file: a picture that is there already, others: the files that came with it.
 // title(text): what the page asks or shows by now. reader: how drawings are worked out (tests give their own).
 export function createFromPicture({ t, onStart, onSkin = null, title = () => {}, state = null, file: given = null, others = [], open = openPicture, reader: readerFor = createReader }) {
@@ -72,13 +71,13 @@ export function createFromPicture({ t, onStart, onSkin = null, title = () => {},
     opens = null;
     if (refused) { fail(refused.code); return; }
     if (skin) { asks = { file, picture }; show('picture:asPicture'); say(t('picture.skin')); return; }
-    begin(file, picture);
+    begin(picture);
   }
   function fail(code) { opens = null; why = code; show(); say(whyWords()); }
-  function begin(file, picture) {
+  function begin(picture) {
     asks = null; why = null; parts = null;
     clearTimeout(later);                                       // (that was about the one before)
-    its = { picture, name: nameFromFile(file.name), part: null, size: undefined, colors: COLORS.usual, background: undefined, drawing: null, problem: null };
+    its = { picture, part: null, size: undefined, colors: COLORS.usual, background: undefined, drawing: null, problem: null };
     listen(); show('picture:go'); ask();
   }
   function listen() {
@@ -115,7 +114,7 @@ export function createFromPicture({ t, onStart, onSkin = null, title = () => {},
     if (opens) return;                                        // (they wanted another one, and that is seen first)
     if (working) { goes = true; parts.waits(true); return; }                      // (what was asked for last is what they want)
     if (its.problem || !its.drawing) return;
-    onStart(sourceOf(its.drawing), { name: its.name });
+    onStart(sourceOf(its.drawing));                           // (without a name: what a photo's file is called can say more than anybody means to send along)
   }
 
   // ---------- what is on the page ----------
@@ -137,7 +136,7 @@ export function createFromPicture({ t, onStart, onSkin = null, title = () => {},
   function skin() {
     const { file, picture } = asks;
     return h('div', { class: 'ed-is-skin' }, h('span', { class: 'ed-skin-pic' }, canvasOf(picture)), h('p', { class: 'ed-says' }, t('picture.skin')), whyNot(), onSkin ? null : h('p', { class: 'ed-hint' }, t('picture.skinWhere')),
-      h('div', { class: 'ed-way-does' }, onSkin && button('picture:asSkin', t('picture.asSkin'), () => onSkin(file)), button('picture:asPicture', t('picture.asPicture'), () => begin(file, picture)), button('picture:other', t('picture.other'), choose, 'btn quiet')));
+      h('div', { class: 'ed-way-does' }, onSkin && button('picture:asSkin', t('picture.asSkin'), () => onSkin(file)), button('picture:asPicture', t('picture.asPicture'), () => begin(picture)), button('picture:other', t('picture.other'), choose, 'btn quiet')));
   }
   function work() {
     const mine = its, whole = button('picture:whole', t('picture.whole'), () => { its.part = null; crop.show(null); change(); parts.update(); crop.focus(); });
